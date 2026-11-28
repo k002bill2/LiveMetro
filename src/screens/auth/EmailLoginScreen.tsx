@@ -13,7 +13,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { isBiometricAvailable, isBiometricLoginEnabled, getBiometricTypeName, enableBiometricLogin } from '@/services/auth/biometricService';
@@ -121,27 +121,28 @@ export const EmailLoginScreen: React.FC = () => {
   }, [email, resetPassword]);
 
   const inputStyle: TextStyle = {
-    height: 52,
+    height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1,
-    borderColor: semantic.lineSubtle,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    fontSize: WANTED_TOKENS.type.body1.size,
-    color: semantic.labelStrong,
+    borderColor: semantic.lineNormal,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelNormal,
     backgroundColor: semantic.bgBase,
   };
 
   const labelStyle: TextStyle = {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-    color: semantic.labelNormal,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelNeutral,
     marginBottom: WANTED_TOKENS.spacing.s2,
   };
 
   const primaryStyle: ViewStyle = {
-    height: 56,
-    borderRadius: WANTED_TOKENS.radius.r8,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     backgroundColor: loading ? semantic.primaryHover : semantic.primaryNormal,
     alignItems: 'center',
     justifyContent: 'center',
@@ -161,20 +162,16 @@ export const EmailLoginScreen: React.FC = () => {
             accessible
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            style={styles.backButton}
           >
-            <ChevronLeft size={26} color={semantic.labelNeutral} strokeWidth={2} />
+            <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text
             style={[
               styles.title,
-              {
-                color: semantic.labelStrong,
-                letterSpacing:
-                  WANTED_TOKENS.type.title3.size * WANTED_TOKENS.type.title3.tracking,
-              },
+              { color: semantic.labelStrong },
             ]}
           >
             이메일로 로그인
@@ -253,7 +250,7 @@ export const EmailLoginScreen: React.FC = () => {
             style={styles.linkRow}
             onPress={() => navigation.navigate('SignupStep1')}
           >
-            <Text style={[styles.linkText, { color: semantic.primaryNormal, fontWeight: '700', fontFamily: weightToFontFamily('700') }]}>
+            <Text style={[styles.linkText, styles.linkTextStrong, { color: semantic.primaryNormal }]}>
               계정이 없으신가요? 가입하기
             </Text>
           </TouchableOpacity>
@@ -267,51 +264,57 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   topBar: {
-    paddingTop: WANTED_TOKENS.spacing.s2,
-    paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingBottom: WANTED_TOKENS.spacing.s2,
+    minHeight: 60,
+    justifyContent: 'center',
+    paddingVertical: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: WANTED_TOKENS.spacing.s2,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: WANTED_TOKENS.radius.r4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s3,
     paddingBottom: WANTED_TOKENS.spacing.s8,
   },
   title: {
-    fontSize: WANTED_TOKENS.type.title3.size,
-    lineHeight: WANTED_TOKENS.type.title3.lh,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2'),
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: WANTED_TOKENS.type.body2.size,
-    lineHeight: WANTED_TOKENS.type.body2.lh,
-    fontWeight: '500',
+    marginTop: 6,
+    fontSize: 15,
+    lineHeight: 24,
     fontFamily: weightToFontFamily('500'),
   },
   field: {
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   persistNote: {
-    marginTop: WANTED_TOKENS.spacing.s4,
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '500',
+    marginTop: WANTED_TOKENS.spacing.s3,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('500'),
   },
   primaryLabel: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('label2', '700'),
   },
   linkRow: {
     alignItems: 'center',
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    justifyContent: 'center',
+    minHeight: 44,
   },
   linkText: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '600',
+    fontSize: 15,
+    lineHeight: 22,
     fontFamily: weightToFontFamily('600'),
+  },
+  linkTextStrong: {
+    fontFamily: weightToFontFamily('700'),
   },
 });
 
