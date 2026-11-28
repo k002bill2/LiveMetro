@@ -12,7 +12,6 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet } from 'react-native';
 import { MapPin } from 'lucide-react-native';
 
-import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge, type LineId } from '@/components/design';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
@@ -29,16 +28,14 @@ export const LineStationBanner: React.FC<LineStationBannerProps> = ({ lineId, st
     return null;
   }
 
-  const lineColor = getSubwayLineColor(lineId);
-
   return (
     <View
       testID="line-station-banner"
-      style={[styles.banner, { backgroundColor: lineColor }]}
+      style={styles.banner}
       accessibilityRole="summary"
       accessibilityLabel={`제보 대상 ${lineId}호선 ${stationName}역`}
     >
-      <LineBadge line={lineId as LineId} size={32} />
+      <LineBadge line={lineId as LineId} size={28} />
 
       <View style={styles.textColumn}>
         <Text style={styles.eyebrow}>제보 대상</Text>
@@ -48,47 +45,49 @@ export const LineStationBanner: React.FC<LineStationBannerProps> = ({ lineId, st
       </View>
 
       <View style={styles.pinWrap}>
-        <MapPin size={20} color={WANTED_TOKENS.light.labelOnColor} strokeWidth={2.2} />
+        <MapPin size={18} color={semantic.labelAlt} strokeWidth={2} />
       </View>
     </View>
   );
 };
 
-const createStyles = (_semantic: WantedSemanticTheme) =>
+const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgBase,
     },
     textColumn: {
       flex: 1,
+      gap: 2,
     },
     eyebrow: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 12,
+      lineHeight: 16,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
-      color: WANTED_TOKENS.light.labelOnColor,
-      opacity: 0.9,
-      marginBottom: 2,
+      color: semantic.labelAlt,
     },
     title: {
-      fontSize: WANTED_TOKENS.type.heading2.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: WANTED_TOKENS.light.labelOnColor,
-      letterSpacing: -0.4,
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
     },
     pinWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: 9999,
+      width: 24,
+      height: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255, 255, 255, 0.18)',
     },
   });
 

@@ -2,7 +2,7 @@
 
 - [x] REPORT·PROGRESS 초안
 - [x] 18 지연 제보 피드 (DelayFeedScreen, ReportCard, ReportFilterBar) — 라이트/다크
-- [ ] 19 지연 제보 입력 (DelayReportForm, DelayDurationStepper, DirectionToggle, LineStationBanner) — 라이트/다크
+- [x] 19 지연 제보 입력 (DelayReportForm, DelayDurationStepper, DirectionToggle, LineStationBanner) — 라이트/다크
 - [x] 20 제보글 상세 (ReportDetailScreen(+Adapter)) — 라이트/다크
 - [x] 21 제보 피드백 (ReportFeedbackScreen(+Adapter)) — 라이트/다크
 - [x] 22 의견 보내기 (FeedbackScreen) — 라이트/다크
