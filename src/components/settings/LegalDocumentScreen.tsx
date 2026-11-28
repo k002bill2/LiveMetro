@@ -249,7 +249,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
     },
     footerText: { fontSize: 13, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
-    footerEmail: { color: semantic.accentText, fontFamily: weightToFontFamily('700') },
+    // Footer sits on the bgSubtle note: light accentText there is 4.14:1 (< 4.5),
+    // so light sets (labelStrong #000) use primaryPress (7.07:1); dark keeps accentText.
+    footerEmail: {
+      color:
+        semantic.labelStrong === WANTED_TOKENS.light.labelStrong
+          ? semantic.primaryPress
+          : semantic.accentText,
+      fontFamily: weightToFontFamily('700'),
+    },
   });
 
 export default LegalDocumentScreen;
