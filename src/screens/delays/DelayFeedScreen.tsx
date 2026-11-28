@@ -237,10 +237,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: 8,
-      paddingBottom: 12,
+      alignItems: 'flex-start',
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     headerCompact: {
       paddingTop: 12,
@@ -251,14 +251,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     headerSubtitle: {
       fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelAlt,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      marginTop: 2,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
+      marginTop: WANTED_TOKENS.spacing.s1,
     },
     addButton: {
-      width: 36,
-      height: 36,
+      width: WANTED_TOKENS.spacing.s10,
+      height: WANTED_TOKENS.spacing.s10,
       borderRadius: 9999,
       backgroundColor: semantic.primaryNormal,
       alignItems: 'center',
@@ -270,7 +271,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       elevation: 4,
     },
     listContent: {
-      padding: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: 0,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     emptyState: {
       alignItems: 'center',
