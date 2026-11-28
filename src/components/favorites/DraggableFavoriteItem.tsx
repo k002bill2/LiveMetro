@@ -206,11 +206,11 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
         accessibilityRole="button"
         testID="favorite-swipe-delete"
       >
-        <Trash2 size={20} color="#FFFFFF" />
+        <Trash2 size={20} color={semantic.labelOnColor} />
         <Text style={styles.swipeActionDeleteLabel}>삭제</Text>
       </TouchableOpacity>
     </View>
-  ), [styles, handleMute, handleDelete, stationDisplayName, muteLabel, MuteIcon, semantic.labelStrong]);
+  ), [styles, handleMute, handleDelete, stationDisplayName, muteLabel, MuteIcon, semantic.labelStrong, semantic.labelOnColor]);
 
   /**
    * Render error card if station data is missing.
@@ -458,11 +458,11 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     fontFamily: weightToFontFamily('700'),
   },
   swipeActionDelete: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: semantic.statusNegative,
   },
   swipeActionDeleteLabel: {
     fontSize: 12,
-    color: '#FFFFFF',
+    color: semantic.labelOnColor,
     fontFamily: weightToFontFamily('700'),
   },
   pillText: {
