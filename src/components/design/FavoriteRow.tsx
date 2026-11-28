@@ -204,8 +204,8 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
         )}
         {imminent && nextMinutes !== null && (
           <View style={styles.imminentWrap}>
-            <View style={[styles.imminentDot, { backgroundColor: '#00A84D' }]} />
-            <Text style={[styles.imminentText, { color: '#008F30' }]}>
+            <View style={[styles.imminentDot, { backgroundColor: semantic.statusPositive }]} />
+            <Text style={[styles.imminentText, { color: semantic.positiveText }]}>
               곧 도착
             </Text>
           </View>
