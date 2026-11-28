@@ -8,7 +8,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Animated, Easing, Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
 import { Fingerprint } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 
@@ -78,28 +78,20 @@ const FaceIDButtonImpl: React.FC<FaceIDButtonProps> = ({
   }, [pulseAnim, shouldReduceMotion]);
 
   const buttonStyle: ViewStyle = {
-    height: 56,
-    borderRadius: WANTED_TOKENS.radius.r8,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     backgroundColor: semantic.primaryNormal,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    shadowColor: WANTED_TOKENS.blue[500],
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    gap: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: WANTED_TOKENS.spacing.s6,
     opacity: loading ? 0.7 : 1,
   };
 
   const labelStyle: TextStyle = {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.16,
+    ...typeStyle('label2', '700'),
   };
 
   return (
@@ -117,7 +109,7 @@ const FaceIDButtonImpl: React.FC<FaceIDButtonProps> = ({
       {variant === 'face' ? (
         <FaceIDGlyph color="#FFFFFF" />
       ) : (
-        <Fingerprint size={26} color="#FFFFFF" strokeWidth={2.4} />
+        <Fingerprint size={20} color="#FFFFFF" strokeWidth={2} />
       )}
       <Text style={labelStyle} numberOfLines={1}>
         {label}
@@ -135,27 +127,27 @@ const FaceIDButtonImpl: React.FC<FaceIDButtonProps> = ({
 
 const styles = StyleSheet.create({
   glyphFrame: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    borderWidth: 2.4,
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 0,
     position: 'relative',
   },
   corner: {
     position: 'absolute',
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
   },
-  cornerTL: { top: -2, left: -2, borderTopWidth: 2.4, borderLeftWidth: 2.4 },
-  cornerTR: { top: -2, right: -2, borderTopWidth: 2.4, borderRightWidth: 2.4 },
-  cornerBL: { bottom: -2, left: -2, borderBottomWidth: 2.4, borderLeftWidth: 2.4 },
-  cornerBR: { bottom: -2, right: -2, borderBottomWidth: 2.4, borderRightWidth: 2.4 },
-  eye: { position: 'absolute', width: 3, height: 3, borderRadius: 2, top: 7 },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 2, borderLeftWidth: 2 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 2, borderRightWidth: 2 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 2, borderLeftWidth: 2 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 2, borderRightWidth: 2 },
+  eye: { position: 'absolute', width: 3, height: 3, borderRadius: 2, top: 6 },
   eyeLeft: { left: 5 },
   eyeRight: { right: 5 },
   mouth: {
     position: 'absolute',
-    bottom: 6,
+    bottom: 5,
     left: 6,
     right: 6,
     height: 2,

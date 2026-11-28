@@ -66,7 +66,7 @@ const AppleSignInButtonImpl: React.FC<AppleSignInButtonProps> = ({
       <AppleAuthenticationButton
         buttonType={AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={AppleAuthenticationButtonStyle.BLACK}
-        cornerRadius={14}
+        cornerRadius={12}
         style={styles.button}
         onPress={onPress}
       />
@@ -77,7 +77,7 @@ const AppleSignInButtonImpl: React.FC<AppleSignInButtonProps> = ({
 const styles = StyleSheet.create({
   wrap: { width: '100%' },
   disabled: { opacity: 0.7 },
-  button: { width: '100%', height: 52 },
+  button: { width: '100%', height: 48 },
 });
 
 export const AppleSignInButton = memo(AppleSignInButtonImpl);
