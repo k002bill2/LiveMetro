@@ -39,6 +39,16 @@ export const WANTED_TOKENS_LIGHT_HC: SemanticTokenSet = {
   statusNegative: '#C42727',
   statusCautionary: '#A06A00',
   statusInfo: '#006B7A',
+  positiveText: '#005C1F',
+  positiveBg: 'rgba(0,191,64,0.16)',
+  negativeText: '#9E1515',
+  negativeBg: 'rgba(255,66,66,0.16)',
+  cautionaryText: '#5C3C00',
+  cautionaryBg: 'rgba(255,180,0,0.24)',
+  violetText: '#4A26C9',
+  violetBg: 'rgba(151,71,255,0.16)',
+  accentText: '#0044BB',
+  sheetBackdrop: 'rgba(0,0,0,0.7)',
 };
 
 /** High-contrast dark: pure-white text/borders on pure black, brightened accents. */
@@ -64,4 +74,14 @@ export const WANTED_TOKENS_DARK_HC: SemanticTokenSet = {
   statusNegative: '#FF6B6B',
   statusCautionary: '#FFC04D',
   statusInfo: '#4DD0E1',
+  positiveText: '#6BF294',
+  positiveBg: 'rgba(0,191,64,0.20)',
+  negativeText: '#FFA8A8',
+  negativeBg: 'rgba(255,66,66,0.20)',
+  cautionaryText: '#FFD666',
+  cautionaryBg: 'rgba(255,180,0,0.24)',
+  violetText: '#D2C2FF',
+  violetBg: 'rgba(151,71,255,0.20)',
+  accentText: '#A3C8FF',
+  sheetBackdrop: 'rgba(0,0,0,0.8)',
 };

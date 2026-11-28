@@ -316,13 +316,26 @@ export const WANTED_TOKENS = {
     statusNegative:   '#FF4242',
     statusCautionary: '#FFB400',
     statusInfo:       '#0098B2',
+
+    /* Tinted status pairs (design `.lm` --pos/--neg/--warn/--vio/--accent) */
+    positiveText:   '#007A29',
+    positiveBg:     'rgba(0,191,64,0.10)',
+    negativeText:   '#C42727',
+    negativeBg:     'rgba(255,66,66,0.10)',
+    cautionaryText: '#8A5A00',
+    cautionaryBg:   'rgba(255,180,0,0.16)',
+    violetText:     '#6541F2',
+    violetBg:       'rgba(151,71,255,0.12)',
+    accentText:     '#0066FF',
+    /* Bottom-sheet scrim (design VibeSheet 31) */
+    sheetBackdrop:  'rgba(0,0,0,0.5)',
   },
 
   /* Semantic — Dark */
   dark: {
     bgBase:        '#1B1C1E',
     bgSubtle:      'rgba(255,255,255,0.06)',
-    bgSubtlePage:  '#14191E',
+    bgSubtlePage:  '#0F1115', // design --page (dark)
     bgElevated:    '#1B1C1E',
     bgTranslucent: 'rgba(27,28,30,0.6)',
 
@@ -346,6 +359,18 @@ export const WANTED_TOKENS = {
     statusNegative:   '#FF4242',
     statusCautionary: '#FFB400',
     statusInfo:       '#0098B2',
+
+    /* Tinted status pairs (design `.lm[data-theme="dark"]`) */
+    positiveText:   '#3DD46C',
+    positiveBg:     'rgba(0,191,64,0.10)',
+    negativeText:   '#FF8080',
+    negativeBg:     'rgba(255,66,66,0.10)',
+    cautionaryText: '#FFC233',
+    cautionaryBg:   'rgba(255,180,0,0.16)',
+    violetText:     '#B79BFF',
+    violetBg:       'rgba(151,71,255,0.12)',
+    accentText:     '#6FA8FF',
+    sheetBackdrop:  'rgba(0,0,0,0.5)',
   },
 
   /* Congestion semantic — 4 levels matching design's CONG_TONE */
