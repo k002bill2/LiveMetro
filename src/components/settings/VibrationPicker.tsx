@@ -68,7 +68,7 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
             <View style={styles.iconContainer}>
               <IconComponent
                 size={20}
-                color={disabled ? semantic.labelDisabled : WANTED_TOKENS.blue[500]}
+                color={disabled ? semantic.labelDisabled : semantic.labelNeutral}
                 strokeWidth={2}
               />
             </View>
@@ -91,7 +91,7 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
           {selectedOption && (
             <Text style={styles.selectedValue}>{selectedOption.label}</Text>
           )}
-          <ChevronRight size={20} color={semantic.labelAlt} />
+          <ChevronRight size={18} color={semantic.labelAlt} />
         </View>
       </TouchableOpacity>
 
@@ -165,10 +165,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      minHeight: 56,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      paddingVertical: 14,
     },
     disabled: {
       opacity: 0.5,
@@ -182,8 +181,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     iconContainer: {
       width: 36,
       height: 36,
-      backgroundColor: `${WANTED_TOKENS.blue[500]}1A`,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      backgroundColor: semantic.bgSubtle,
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
@@ -192,12 +191,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 14,
+      fontSize: 15,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     subtitle: {
       fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -211,7 +212,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     selectedValue: {
-      fontSize: 14,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
