@@ -11,8 +11,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
-import { useTheme } from '@/services/theme/themeContext';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 export type SignupStep = 1 | 2 | 3;
 
@@ -31,7 +30,6 @@ export const SignupHeader: React.FC<SignupHeaderProps> = ({
   onBack,
   testID = 'signup-header',
 }) => {
-  const { isDark } = useTheme();
   const semantic = useSemanticTokens();
 
   const segments = Array.from({ length: totalSteps }, (_, i) => i + 1);
@@ -45,15 +43,9 @@ export const SignupHeader: React.FC<SignupHeaderProps> = ({
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-            style={[
-              styles.backButton,
-              {
-                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(112,115,124,0.08)',
-              },
-            ]}
+            style={styles.backButton}
           >
-            <ChevronLeft size={22} color={semantic.labelStrong} strokeWidth={2.2} />
+            <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -70,12 +62,7 @@ export const SignupHeader: React.FC<SignupHeaderProps> = ({
             flex: 1,
             height: 4,
             borderRadius: 2,
-            backgroundColor: isFilled
-              ? semantic.primaryNormal
-              : isDark
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(112,115,124,0.18)',
-            marginHorizontal: 2,
+            backgroundColor: isFilled ? semantic.primaryNormal : semantic.lineNormal,
           };
           return <View key={step} style={segStyle} testID={`${testID}-segment-${step}`} />;
         })}
@@ -85,7 +72,7 @@ export const SignupHeader: React.FC<SignupHeaderProps> = ({
         <Text
           style={[
             styles.counter,
-            { color: semantic.labelAlt, fontFamily: weightToFontFamily('800') },
+            { color: semantic.labelAlt },
           ]}
           testID={`${testID}-counter`}
         >
@@ -100,22 +87,22 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: WANTED_TOKENS.spacing.s2,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s1,
-    height: 52,
-    gap: WANTED_TOKENS.spacing.s3,
+    paddingVertical: WANTED_TOKENS.spacing.s2,
+    paddingLeft: WANTED_TOKENS.spacing.s2,
+    paddingRight: WANTED_TOKENS.spacing.s5,
+    minHeight: 60,
+    gap: WANTED_TOKENS.spacing.s2,
   },
   backSlot: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: WANTED_TOKENS.radius.r4,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -123,16 +110,16 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s1,
   },
   counterSlot: {
     minWidth: 36,
+    marginLeft: WANTED_TOKENS.spacing.s2,
     alignItems: 'flex-end',
   },
   counter: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.22,
+    ...typeStyle('caption2', '600'),
+    fontVariant: ['tabular-nums'],
   },
 });
 

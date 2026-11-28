@@ -27,7 +27,7 @@ import { ArrowRight, Check, ChevronRight, Eye, EyeOff, Lock, Mail, User as UserI
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { useOnboarding } from '@/contexts/OnboardingContext';
@@ -62,13 +62,11 @@ const evalPasswordStrength = (pw: string): PasswordStrength => {
   return { score: met, label: labels[met] };
 };
 
-const strengthColor = (score: number, primary: string): string => {
+const strengthColor = (score: number, semantic: WantedSemanticTheme): string => {
   switch (score) {
-    case 1: return '#E04A3F';
-    case 2: return '#F2A53A';
-    case 3: return '#1FB05A';
-    case 4: return primary;
-    default: return primary;
+    case 1: return semantic.statusNegative;
+    case 2: return semantic.statusCautionary;
+    default: return semantic.statusPositive;
   }
 };
 
@@ -186,11 +184,11 @@ export const SignupStep2Screen: React.FC = () => {
   ]);
 
   const inputRowStyle: ViewStyle = {
-    height: 52,
+    height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1,
-    borderColor: semantic.lineSubtle,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    borderColor: semantic.lineNormal,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s2,
@@ -199,21 +197,22 @@ export const SignupStep2Screen: React.FC = () => {
 
   const inputInside: TextStyle = {
     flex: 1,
-    fontSize: WANTED_TOKENS.type.body1.size,
-    color: semantic.labelStrong,
+    fontSize: 15,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelNormal,
     paddingVertical: 0,
   };
 
   const labelStyle: TextStyle = {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('700'),
-    color: semantic.labelNormal,
+    color: semantic.labelNeutral,
   };
 
   const hintStyle: TextStyle = {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
   };
@@ -227,18 +226,19 @@ export const SignupStep2Screen: React.FC = () => {
         <SignupHeader currentStep={2} testID="signup-step2-header" />
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text
-            style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
+            style={[styles.title, { color: semantic.labelStrong }]}
             testID="signup-step2-title"
           >
             계정 만들기
           </Text>
           <Text
-            style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
+            style={[styles.subtitle, { color: semantic.labelAlt }]}
             testID="signup-step2-subtitle"
           >
             이메일로 가입하면 출퇴근 패턴 학습과{'\n'}기기 간 동기화를 사용할 수 있어요.
           </Text>
 
+          <View style={styles.fields}>
           {/* Email — optional */}
           <View style={styles.field}>
             <Text style={[labelStyle, styles.fieldLabelSpacing]}>이메일</Text>
@@ -307,6 +307,7 @@ export const SignupStep2Screen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
                 hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+                style={styles.iconButton}
                 testID="password-toggle"
               >
                 {showPassword ? (
@@ -328,8 +329,8 @@ export const SignupStep2Screen: React.FC = () => {
                           styles.strengthBar,
                           {
                             backgroundColor: filled
-                              ? strengthColor(strength.score, semantic.primaryNormal)
-                              : semantic.lineSubtle,
+                              ? strengthColor(strength.score, semantic)
+                              : semantic.lineNormal,
                           },
                         ]}
                       />
@@ -341,7 +342,7 @@ export const SignupStep2Screen: React.FC = () => {
                     style={[
                       styles.strengthLabel,
                       {
-                        color: strengthColor(strength.score, semantic.primaryNormal),
+                        color: strengthColor(strength.score, semantic),
                         fontFamily: weightToFontFamily('700'),
                       },
                     ]}
@@ -370,21 +371,20 @@ export const SignupStep2Screen: React.FC = () => {
                 accessibilityLabel="비밀번호 확인 입력"
               />
               {passwordsMatch ? (
-                <View
-                  style={[styles.matchBadge, { backgroundColor: semantic.statusPositive }]}
-                  testID="password-confirm-match"
-                >
-                  <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                <View style={styles.matchBadge} testID="password-confirm-match">
+                  <Check size={18} color={semantic.statusPositive} strokeWidth={2.4} />
                 </View>
               ) : null}
             </View>
+          </View>
+
           </View>
 
           {/* Agreements */}
           <View
             style={[
               styles.agreementBox,
-              { backgroundColor: semantic.bgSubtle, borderColor: semantic.lineSubtle },
+              { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle },
             ]}
             testID="agreements-box"
           >
@@ -393,20 +393,25 @@ export const SignupStep2Screen: React.FC = () => {
               accessibilityRole="checkbox"
               accessibilityLabel="전체 동의"
               accessibilityState={{ checked: allAgreed }}
-              style={styles.agreementHeaderRow}
+              style={[styles.agreementHeaderRow, { backgroundColor: semantic.bgSubtle }]}
               testID="agreement-all"
             >
-              <CheckBox checked={allAgreed} primary={semantic.primaryNormal} subtle={semantic.lineNormal} />
+              <CheckBox
+                checked={allAgreed}
+                primary={semantic.primaryNormal}
+                subtle={semantic.lineNormal}
+                base={semantic.bgBase}
+                mark={semantic.labelOnColor}
+              />
               <Text
                 style={[
                   styles.agreementHeaderLabel,
-                  { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
+                  { color: semantic.labelStrong, fontFamily: weightToFontFamily('700') },
                 ]}
               >
                 전체 동의
               </Text>
             </Pressable>
-            <View style={[styles.agreementDivider, { backgroundColor: semantic.lineSubtle }]} />
             {AGREEMENT_ROWS.map((row) => {
               const checked = agreements[row.id];
               return (
@@ -423,20 +428,22 @@ export const SignupStep2Screen: React.FC = () => {
                       checked={checked}
                       primary={semantic.primaryNormal}
                       subtle={semantic.lineNormal}
+                      base={semantic.bgBase}
+                      mark={semantic.labelOnColor}
                     />
                     <Text
                       style={[
                         styles.agreementLabel,
                         {
-                          color: row.required ? semantic.labelStrong : semantic.labelNormal,
-                          fontFamily: weightToFontFamily('600'),
+                          color: semantic.labelNeutral,
+                          fontFamily: weightToFontFamily('500'),
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          color: semantic.labelAlt,
-                          fontFamily: weightToFontFamily('600'),
+                          color: row.required ? semantic.primaryNormal : semantic.labelAlt,
+                          fontFamily: weightToFontFamily('700'),
                         }}
                       >
                         ({row.required ? '필수' : '선택'}){' '}
@@ -450,6 +457,7 @@ export const SignupStep2Screen: React.FC = () => {
                     hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                     // TODO: route to terms detail screen — placeholder noop
                     onPress={() => undefined}
+                    style={styles.agreementDetail}
                     testID={`agreement-${row.id}-detail`}
                   >
                     <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
@@ -459,12 +467,13 @@ export const SignupStep2Screen: React.FC = () => {
             })}
           </View>
 
-          {/* Submit */}
+          {/* Submit — pinned to the bottom via flexGrow body + marginTop:auto */}
+          <View style={styles.footer}>
           <TouchableOpacity
             testID="signup-step2-cta"
             style={[
               styles.primary,
-              { backgroundColor: canSubmit ? semantic.primaryNormal : semantic.lineSubtle },
+              { backgroundColor: canSubmit ? semantic.primaryNormal : semantic.bgSubtle },
             ]}
             onPress={handleSubmit}
             disabled={!canSubmit}
@@ -475,17 +484,18 @@ export const SignupStep2Screen: React.FC = () => {
               style={[
                 styles.primaryLabel,
                 {
-                  color: canSubmit ? semantic.labelOnColor : semantic.labelAlt,
-                  fontFamily: weightToFontFamily('800'),
+                  color: canSubmit ? semantic.labelOnColor : semantic.labelDisabled,
+                  fontFamily: weightToFontFamily('700'),
                 },
               ]}
             >
               {submitting ? '처리중…' : '동의하고 계속하기'}
             </Text>
             {!submitting && canSubmit && (
-              <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
+              <ArrowRight size={16} color={semantic.labelOnColor} strokeWidth={2.4} />
             )}
           </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -496,26 +506,32 @@ interface CheckBoxProps {
   checked: boolean;
   primary: string;
   subtle: string;
+  base: string;
+  mark: string;
 }
 
-const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle }) => (
+const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
   <View
     style={[
       checkBoxStyles.box,
       {
-        backgroundColor: checked ? primary : 'transparent',
+        backgroundColor: checked ? primary : base,
         borderColor: checked ? primary : subtle,
       },
     ]}
   >
-    {checked ? <Check size={12} color="#FFFFFF" strokeWidth={3} /> : null}
+    {checked ? <Check size={14} color={mark} strokeWidth={3} /> : null}
   </View>
 );
 
 const checkBoxStyles = StyleSheet.create({
   box: {
-    width: 20, height: 20, borderRadius: 6, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center',
+    width: 22,
+    height: 22,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 
@@ -523,71 +539,130 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    flexGrow: 1,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
   },
   title: {
-    fontSize: 26, lineHeight: 32, letterSpacing: -0.6,
-    fontWeight: '800', fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2'),
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14, lineHeight: 21,
-    fontWeight: '500', fontFamily: weightToFontFamily('500'),
+    marginTop: 6,
+    fontSize: 15,
+    lineHeight: 24,
+    fontFamily: weightToFontFamily('500'),
   },
-  field: { marginTop: WANTED_TOKENS.spacing.s5 },
+  fields: {
+    marginTop: WANTED_TOKENS.spacing.s4,
+    gap: WANTED_TOKENS.spacing.s5,
+  },
+  field: {},
   fieldHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
-  fieldLabelSpacing: { marginBottom: WANTED_TOKENS.spacing.s2 },
-  strengthRow: {
-    flexDirection: 'row', alignItems: 'center',
-    gap: WANTED_TOKENS.spacing.s2, marginTop: WANTED_TOKENS.spacing.s2,
+  fieldLabelSpacing: {
+    marginBottom: WANTED_TOKENS.spacing.s2,
   },
-  strengthBars: { flex: 1, flexDirection: 'row', gap: 4 },
-  strengthBar: { flex: 1, height: 4, borderRadius: 2 },
+  iconButton: {
+    width: 44,
+    height: 44,
+    marginRight: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  strengthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
+    marginTop: WANTED_TOKENS.spacing.s2,
+  },
+  strengthBars: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: WANTED_TOKENS.spacing.s1,
+  },
+  strengthBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+  },
   strengthLabel: {
-    fontSize: 12, fontWeight: '700', fontFamily: weightToFontFamily('700'),
-    minWidth: 30, textAlign: 'right',
+    ...typeStyle('caption2', '700'),
+    minWidth: 30,
+    textAlign: 'right',
   },
   matchBadge: {
-    width: 18, height: 18, borderRadius: 9,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   agreementBox: {
-    marginTop: WANTED_TOKENS.spacing.s5,
-    paddingVertical: WANTED_TOKENS.spacing.s3,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    borderRadius: WANTED_TOKENS.radius.r6, borderWidth: 1,
+    marginTop: WANTED_TOKENS.spacing.s6,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   agreementHeaderRow: {
-    flexDirection: 'row', alignItems: 'center',
-    gap: WANTED_TOKENS.spacing.s3, paddingVertical: WANTED_TOKENS.spacing.s2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
+    paddingVertical: 14,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
   },
   agreementHeaderLabel: {
-    fontSize: 14, fontWeight: '800', fontFamily: weightToFontFamily('800'),
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
   },
-  agreementDivider: { height: 1, marginVertical: WANTED_TOKENS.spacing.s2 },
   agreementRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: WANTED_TOKENS.spacing.s2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingVertical: 2,
+    paddingLeft: WANTED_TOKENS.spacing.s4,
+    paddingRight: WANTED_TOKENS.spacing.s1,
   },
   agreementCheckArea: {
-    flex: 1, flexDirection: 'row', alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
     gap: WANTED_TOKENS.spacing.s3,
   },
   agreementLabel: {
-    fontSize: 13.5, fontWeight: '600', fontFamily: weightToFontFamily('600'),
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('500'),
+  },
+  agreementDetail: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: {
+    marginTop: 'auto',
+    paddingTop: WANTED_TOKENS.spacing.s6,
+    gap: WANTED_TOKENS.spacing.s2,
   },
   primary: {
-    flexDirection: 'row', height: 56, borderRadius: WANTED_TOKENS.radius.r8,
-    alignItems: 'center', justifyContent: 'center',
-    gap: WANTED_TOKENS.spacing.s2, marginTop: WANTED_TOKENS.spacing.s6,
+    flexDirection: 'row',
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   primaryLabel: {
-    fontSize: 16, fontWeight: '800', fontFamily: weightToFontFamily('800'),
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
   },
 });
 

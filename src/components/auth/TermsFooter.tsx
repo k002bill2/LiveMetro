@@ -6,7 +6,7 @@
 import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, TextStyle } from 'react-native';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 interface TermsFooterProps {
   onTermsPress: () => void;
@@ -18,18 +18,15 @@ const TermsFooterImpl: React.FC<TermsFooterProps> = ({ onTermsPress, onPrivacyPr
   const semantic = useSemanticTokens();
 
   const baseText: TextStyle = {
-    fontSize: 12,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
-    lineHeight: 17,
+    ...typeStyle('caption2', '500'),
+    lineHeight: 20,
     color: semantic.labelAlt,
     textAlign: 'center',
   };
 
   const linkText: TextStyle = {
     ...baseText,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelNeutral,
     textDecorationLine: 'underline',
   };
 
@@ -66,8 +63,8 @@ const TermsFooterImpl: React.FC<TermsFooterProps> = ({ onTermsPress, onPrivacyPr
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingTop: WANTED_TOKENS.spacing.s3,
-    paddingHorizontal: WANTED_TOKENS.spacing.s2,
+    paddingTop: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: 0,
     paddingBottom: WANTED_TOKENS.spacing.s6,
     alignItems: 'center',
   },

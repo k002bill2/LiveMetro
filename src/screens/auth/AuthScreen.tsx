@@ -30,7 +30,7 @@ import { ChevronRight, Eye, Mail } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { isBiometricAvailable, isBiometricLoginEnabled, getBiometricTypeName, performBiometricLogin } from '@/services/auth/biometricService';
@@ -205,58 +205,44 @@ export const AuthScreen: React.FC = () => {
   }
 
   const titleStyle: TextStyle = {
-    fontSize: WANTED_TOKENS.type.heading1.size,
-    lineHeight: WANTED_TOKENS.type.heading1.lh * 1.1,
-    letterSpacing:
-      WANTED_TOKENS.type.heading1.size * WANTED_TOKENS.type.heading1.tracking,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2'),
     color: semantic.labelStrong,
   };
 
   const subtitleStyle: TextStyle = {
     marginTop: 6,
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.size * 1.5,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('body2'),
     color: semantic.labelAlt,
   };
 
   const emailButtonStyle: ViewStyle = {
-    marginTop: 10,
-    height: 52,
+    height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1,
-    borderColor: semantic.lineSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: WANTED_TOKENS.spacing.s2,
-    backgroundColor: 'transparent',
+    backgroundColor: semantic.bgSubtle,
   };
 
   const emailButtonLabel: TextStyle = {
-    color: semantic.labelStrong,
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('label2', '700'),
+    color: semantic.labelNormal,
   };
 
   const browseButtonStyle: ViewStyle = {
-    marginTop: WANTED_TOKENS.spacing.s5,
+    marginTop: WANTED_TOKENS.spacing.s2,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    gap: 2,
+    minHeight: 44,
     paddingHorizontal: WANTED_TOKENS.spacing.s3,
   };
 
   const browseLabel: TextStyle = {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('headline2', '700'),
+    fontSize: 15,
     color: semantic.labelNeutral,
   };
 
@@ -264,15 +250,18 @@ export const AuthScreen: React.FC = () => {
     <SafeAreaView style={[styles.safe, { backgroundColor: semantic.bgBase }]}>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        style={{ backgroundColor: semantic.bgBase }}
         showsVerticalScrollIndicator={false}
       >
         <LoginHero testID="auth-hero" />
 
         <View style={styles.body}>
-          <Text style={titleStyle}>출퇴근, 1초도 낭비 없이.</Text>
-          <Text style={subtitleStyle}>
-            내 출퇴근 패턴을 학습해 도착 시간을 예측하고,{'\n'}실시간 혼잡도와 지연 정보를 알려드려요.
-          </Text>
+          <View style={styles.headWrap}>
+            <Text style={titleStyle}>출퇴근, 1초도 낭비 없이.</Text>
+            <Text style={subtitleStyle}>
+              내 출퇴근 패턴을 학습해 도착 시간을 예측하고,{'\n'}실시간 혼잡도와 지연 정보를 알려드려요.
+            </Text>
+          </View>
 
           <View style={styles.faceCtaWrap}>
             <FaceIDButton
@@ -295,7 +284,7 @@ export const AuthScreen: React.FC = () => {
             accessibilityState={{ disabled: busy }}
             activeOpacity={0.8}
           >
-            <Mail size={18} color={semantic.labelStrong} strokeWidth={2} />
+            <Mail size={18} color={semantic.labelNormal} strokeWidth={2} />
             <Text style={emailButtonLabel}>이메일로 로그인</Text>
           </TouchableOpacity>
 
@@ -339,10 +328,12 @@ export const AuthScreen: React.FC = () => {
             accessibilityLabel="로그인 없이 둘러보기"
             accessibilityState={{ disabled: busy }}
           >
-            <Eye size={15} color={semantic.labelNeutral} strokeWidth={2} />
+            <Eye size={16} color={semantic.labelNeutral} strokeWidth={2} />
             <Text style={browseLabel}>로그인 없이 둘러보기</Text>
-            <ChevronRight size={14} color={semantic.labelNeutral} strokeWidth={2} />
+            <ChevronRight size={16} color={semantic.labelNeutral} strokeWidth={2} />
           </TouchableOpacity>
+
+          <View style={styles.spacer} />
 
           <TermsFooter
             onTermsPress={() => openExternal(TOS_URL)}
@@ -357,22 +348,29 @@ export const AuthScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingBottom: 0 },
+  scroll: { flexGrow: 1, paddingBottom: 0 },
   body: {
     flex: 1,
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingTop: 28,
+  },
+  headWrap: {
     paddingBottom: WANTED_TOKENS.spacing.s4,
   },
   faceCtaWrap: {
-    marginTop: WANTED_TOKENS.spacing.s6,
+    paddingTop: WANTED_TOKENS.spacing.s2,
+    marginBottom: WANTED_TOKENS.spacing.s2,
   },
   dividerWrap: {
-    marginTop: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s6,
+    paddingBottom: WANTED_TOKENS.spacing.s3,
   },
   socialStack: {
-    marginTop: WANTED_TOKENS.spacing.s4,
     gap: WANTED_TOKENS.spacing.s2,
+  },
+  spacer: {
+    flex: 1,
+    minHeight: WANTED_TOKENS.spacing.s4,
   },
   autoLoginPanel: {
     flex: 1,
