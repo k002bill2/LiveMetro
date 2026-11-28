@@ -381,7 +381,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryNormal,
+      color: semantic.labelAlt,
     },
     footer: {
       fontSize: 12,
