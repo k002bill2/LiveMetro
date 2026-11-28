@@ -42,9 +42,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowRight,
-  Building2,
   ChevronRight,
-  Home,
   Repeat,
   Search,
 } from 'lucide-react-native';
@@ -53,6 +51,7 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 
 import {
   WANTED_TOKENS,
+  typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
 } from '@/styles/modernTheme';
@@ -886,22 +885,18 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
     type: StationSelectionType,
     station: StationSelection | null,
     label: string,
-    Icon: typeof Home,
     placeholder: string,
     disabled: boolean,
-    // Wanted handoff (image 15): departure uses a neutral gray icon tile,
-    // arrival uses the primary blue tile. The visual asymmetry frames the
-    // route as origin (subdued) → destination (active accent).
+    // Design refresh (artboard 11): departure = strong-label dot, arrival =
+    // primary dot. The asymmetry frames origin (neutral) → destination (accent).
     accent: 'neutral' | 'primary' = 'neutral',
   ): React.ReactElement => {
     const handlePress = (): void => {
       if (disabled) return;
       openStationPicker(type);
     };
-    const iconBg =
-      accent === 'primary' ? semantic.primaryBg : 'rgba(112,115,124,0.10)';
-    const iconFg =
-      accent === 'primary' ? semantic.primaryNormal : semantic.labelAlt;
+    const dotColor =
+      accent === 'primary' ? semantic.primaryNormal : semantic.labelStrong;
     return (
       <TouchableOpacity
         testID={`station-row-${type}`}
@@ -915,9 +910,7 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
         accessibilityRole="button"
         accessibilityLabel={`${label} 선택`}
       >
-        <View style={[styles.stationIconWrap, { backgroundColor: iconBg }]}>
-          <Icon size={20} color={iconFg} strokeWidth={2.2} />
-        </View>
+        <View style={[styles.stationDot, { backgroundColor: dotColor }]} />
         <View style={styles.stationBody}>
           <Text style={styles.stationLabel}>{label}</Text>
           {station ? (
@@ -940,7 +933,7 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
             <Text style={styles.stationPlaceholder}>{placeholder}</Text>
           )}
         </View>
-        <ChevronRight size={18} color={semantic.labelAlt} strokeWidth={2} />
+        <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
       </TouchableOpacity>
     );
   };
@@ -986,15 +979,13 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
             'departure',
             departureStation,
             '출발역',
-            Home,
             '출발역을 검색하세요',
             false,
             'neutral',
           )}
-          <View style={styles.connectorTrack} />
-          <View style={styles.transferGateOuter}>
-            <View style={styles.stationIconWrap}>
-              <Repeat size={18} color={semantic.labelAlt} strokeWidth={2.2} />
+          <View style={[styles.transferGateOuter, styles.rowDivider]}>
+            <View style={styles.transferIconWrap}>
+              <Repeat size={16} color={semantic.labelAlt} strokeWidth={2.2} />
             </View>
             <View
               style={[
@@ -1017,12 +1008,11 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             </View>
           </View>
-          <View style={styles.connectorTrack} />
+          <View style={styles.rowDivider} />
           {renderStationRow(
             'arrival',
             arrivalStation,
             '도착역',
-            Building2,
             '도착역을 검색하세요',
             false,
             'primary',
@@ -1117,55 +1107,44 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
 
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
-    safe: { flex: 1, backgroundColor: semantic.bgBase },
+    // Design refresh (artboard 11): page = subtle gray, cards = base surface.
+    safe: { flex: 1, backgroundColor: semantic.bgSubtlePage },
     body: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s6,
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s3,
       paddingBottom: WANTED_TOKENS.spacing.s8,
     },
     eyebrow: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption2', '700'),
       color: semantic.primaryNormal,
-      letterSpacing: 0.55,
     },
     title: {
       marginTop: 6,
-      fontSize: 26,
-      lineHeight: 32,
-      letterSpacing: -0.6,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('title2'),
       color: semantic.labelStrong,
     },
 
-    /* Stacked station card — Wanted handoff: subtle gray outer card
-       with two vertical connector tracks between the three rows. */
+    /* Station card — design .card: base surface, hairline border, rows
+       separated by lineSubtle dividers. */
     stationCard: {
       marginTop: WANTED_TOKENS.spacing.s5,
-      backgroundColor: semantic.bgSubtlePage,
-      borderRadius: 18,
+      backgroundColor: semantic.bgBase,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      overflow: 'hidden',
     },
-    // Vertical hairline between rows, aligned with the icon column center.
-    // Icon container is 40 wide, sitting in 14px paddingHorizontal — center
-    // is at 14 + 20 = 34. Track width 2 → marginLeft: 33.
-    connectorTrack: {
-      width: 2,
-      height: 14,
-      marginLeft: 33,
-      backgroundColor: semantic.lineNormal,
-      opacity: 0.5,
+    rowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
     stationRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      gap: 12,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: 14,
+      minHeight: 56,
+      gap: WANTED_TOKENS.spacing.s3,
     },
     stationRowFilled: {
       backgroundColor: 'transparent',
@@ -1173,30 +1152,29 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     stationRowDisabled: {
       opacity: 0.5,
     },
-    stationIconWrap: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
+    // 12pt dot + 6pt side margins = 24pt lead column (design row marker).
+    stationDot: {
+      width: 12,
+      height: 12,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      marginHorizontal: 6,
     },
-    /* Transfer gate — distinct highlight box with primary border */
+    /* Transfer gate — kept as a regular card row (feature retained). */
     transferGateOuter: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 4,
-      gap: 12,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
+      gap: WANTED_TOKENS.spacing.s3,
+    },
+    transferIconWrap: {
+      width: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     transferGateBox: {
       flex: 1,
-      backgroundColor: semantic.bgBase,
-      borderWidth: 2,
-      borderColor: semantic.primaryNormal,
-      borderRadius: 14,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      minHeight: 56,
       justifyContent: 'center',
     },
     transferGateLabel: {
@@ -1204,9 +1182,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     transferGateValue: {
       marginTop: 2,
-      fontSize: 15,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
     },
     transferGateMuted: {
@@ -1217,49 +1193,37 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       minWidth: 0,
     },
     stationLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption2'),
       color: semantic.labelAlt,
-      letterSpacing: 0.4,
     },
     stationValueRow: {
-      marginTop: 4,
+      marginTop: 2,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
     stationValue: {
-      fontSize: 16,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('headline2', '700'),
       color: semantic.labelStrong,
       flexShrink: 1,
     },
     stationPlaceholder: {
-      marginTop: 4,
-      fontSize: 14,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      marginTop: 2,
+      ...typeStyle('caption1'),
       color: semantic.labelAlt,
     },
 
-    /* Recommendation */
+    /* Recommendation — design .sec header (18/26 bold) + hint */
     recommendSection: {
-      marginTop: WANTED_TOKENS.spacing.s6,
+      marginTop: 28,
     },
     recommendTitle: {
-      fontSize: 14,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('headline1', '700'),
       color: semantic.labelStrong,
     },
     recommendHint: {
       marginTop: 4,
-      fontSize: 12,
-      lineHeight: 17,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
     },
     searchRow: {
@@ -1268,27 +1232,23 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       paddingHorizontal: 14,
       height: 44,
-      borderRadius: 12,
+      borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-      backgroundColor: semantic.bgSubtlePage,
+      backgroundColor: semantic.bgBase,
       gap: 10,
     },
     searchInput: {
       flex: 1,
       fontSize: 13,
-      fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     recommendSubtitle: {
       marginTop: WANTED_TOKENS.spacing.s4,
       marginBottom: WANTED_TOKENS.spacing.s2,
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption2', '700'),
       color: semantic.labelAlt,
-      letterSpacing: 0.5,
       textTransform: 'uppercase',
     },
     optionList: {
@@ -1298,33 +1258,28 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: 24,
       textAlign: 'center',
       fontSize: 13,
-      fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
 
-    /* Bottom CTA */
+    /* Bottom CTA — design .cta (16/20/24) + wb-btn--lg (48h, r12, flat) */
     bottomBar: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s6,
-      paddingTop: WANTED_TOKENS.spacing.s3,
-      paddingBottom: WANTED_TOKENS.spacing.s5,
-      borderTopWidth: 1,
-      borderTopColor: semantic.lineSubtle,
-      backgroundColor: semantic.bgBase,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      paddingBottom: WANTED_TOKENS.spacing.s6,
+      backgroundColor: semantic.bgSubtlePage,
       gap: WANTED_TOKENS.spacing.s2,
     },
     primary: {
       flexDirection: 'row',
-      height: 56,
-      borderRadius: 14,
+      height: 48,
+      borderRadius: WANTED_TOKENS.radius.r6,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 6,
       backgroundColor: semantic.primaryNormal,
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.3,
-      shadowRadius: 20,
-      elevation: 6,
+      shadowOpacity: 0,
+      elevation: 0,
     },
     primaryDisabled: {
       backgroundColor: 'rgba(112,115,124,0.18)',
@@ -1333,10 +1288,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     primaryLabel: {
       fontSize: 16,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
-      letterSpacing: -0.16,
+      letterSpacing: 0.1,
     },
     primaryLabelDisabled: {
       color: semantic.labelDisabled,
@@ -1344,7 +1298,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     footerSummary: {
       textAlign: 'center',
       fontSize: 12,
-      fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
