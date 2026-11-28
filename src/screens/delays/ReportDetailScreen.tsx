@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react-native';
+import { ChevronLeft, MoreHorizontal, MessageSquare } from 'lucide-react-native';
 
 import { delayReportService } from '@/services/delay/delayReportService';
 import { DelayReport, ReportTypeLabels, calculateCredibilityScore } from '@/models/delayReport';
@@ -261,7 +261,6 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
                     </Text>
                   ) : null}
                 </View>
-                <ChevronRight size={18} color={semantic.labelAlt} />
               </View>
             ))
           )}
