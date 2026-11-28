@@ -9,6 +9,6 @@
 - [x] 23 통계 대시보드 (StatisticsDashboardScreen, components/statistics) — 라이트/다크
 - [x] 32 지연증명서 (DelayCertificateScreen, components/delays/certificate) — 라이트/다크
 - [x] 통합 — 1차 실행분은 통합 브랜치(3a248c40)에 머지됨; 2차는 서브에이전트 없이 메인 직접
-- [ ] 게이트: tsc / eslint / jest / lint:typography
-- [ ] git diff main -- src/services src/hooks src/models src/navigation 비어 있음
-- [ ] REPORT 최종화
+- [x] 게이트: tsc / eslint / jest / lint:typography (모두 EXIT=0)
+- [x] git diff 3a248c40 -- src/services src/hooks src/models src/navigation 비어 있음
+- [x] REPORT 최종화
