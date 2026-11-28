@@ -278,7 +278,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                     <Text
                       style={[
                         styles.barNum,
-                        { color: isPicked ? semantic.primaryNormal : isRecommended ? semantic.statusPositive : semantic.labelAlt },
+                        { color: isPicked ? semantic.primaryNormal : isRecommended ? semantic.labelStrong : semantic.labelAlt },
                         (isPicked || isRecommended) && styles.barNumStrong,
                       ]}
                     >
