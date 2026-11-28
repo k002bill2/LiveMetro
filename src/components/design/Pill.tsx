@@ -3,41 +3,61 @@
  *
  * Mirrors the design handoff's `Pill` atom with 6 tones × 3 sizes. Used for
  * "검증됨", "곧 도착", nicknames, route tags, etc.
+ *
+ * Theme-aware: tone colors come from the active Wanted semantic set
+ * (`useSemanticTokens`), so light / dark / high-contrast all resolve to the
+ * design `.lm` --pos/--neg/--warn/--accent pairs.
  */
 import React, { memo, ReactNode } from 'react';
 import { Text, View, ViewStyle, TextStyle } from 'react-native';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { useSemanticTokens } from '@/services/theme';
+import {
+  WANTED_TOKENS,
+  weightToFontFamily,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 
 export type PillTone = 'neutral' | 'primary' | 'pos' | 'neg' | 'warn' | 'cool';
 export type PillSize = 'sm' | 'md' | 'lg';
+export type PillShape = 'pill' | 'rect';
 
 interface PillProps {
   children: ReactNode;
   tone?: PillTone;
   size?: PillSize;
+  /** 'pill' (default) = fully rounded. 'rect' = 24pt tall, r6 rounded rectangle. */
+  shape?: PillShape;
   style?: ViewStyle;
   testID?: string;
 }
 
-// Hex-alpha suffixes used to derive tint backgrounds from the canonical
-// status colors: 1A ≈ 10%, 29 ≈ 16%. Pill stays theme-agnostic so we read
-// from the root `WANTED_TOKENS` palettes (not the light/dark semantic
-// scopes) — the tones are intentionally consistent across backgrounds.
-const TINT_10 = '1A';
-const TINT_16 = '29';
-const { status, blue } = WANTED_TOKENS;
+// Cyan has no design text/bg pair; keep the prior 10% tint of statusInfo.
+const COOL_BG = `${WANTED_TOKENS.status.cyan500}1A`;
+// Neutral tint: design labelAlt grayscale at 10% (bgSubtle is 8%).
+const NEUTRAL_BG = 'rgba(112,115,124,0.10)';
+const RECT_HEIGHT = 24;
+const RECT_RADIUS = 6;
 
-const TONES: Record<PillTone, { bg: string; fg: string }> = {
-  // Neutral tint has no canonical token equivalent: design uses labelAlt
-  // grayscale at 10%, but `WANTED_TOKENS.light.bgSubtle` is 8% and
-  // theme-scoped. Keep raw rgba documenting the source.
-  neutral: { bg: 'rgba(112,115,124,0.10)',          fg: WANTED_TOKENS.light.labelNeutral },
-  primary: { bg: blue[50],                          fg: blue[700] },
-  pos:     { bg: `${status.green500}${TINT_10}`,    fg: status.green700 },
-  neg:     { bg: `${status.red500}${TINT_10}`,      fg: status.red700 },
-  warn:    { bg: `${status.yellow500}${TINT_16}`,   fg: status.amber700 },
-  cool:    { bg: `${status.cyan500}${TINT_10}`,     fg: status.cyan500 },
-};
+function toneColors(
+  tone: PillTone,
+  semantic: WantedSemanticTheme,
+): { bg: string; fg: string } {
+  switch (tone) {
+    case 'primary':
+      return { bg: semantic.primaryBg, fg: semantic.accentText };
+    case 'pos':
+      return { bg: semantic.positiveBg, fg: semantic.positiveText };
+    case 'neg':
+      return { bg: semantic.negativeBg, fg: semantic.negativeText };
+    case 'warn':
+      return { bg: semantic.cautionaryBg, fg: semantic.cautionaryText };
+    case 'cool':
+      return { bg: COOL_BG, fg: semantic.statusInfo };
+    case 'neutral':
+    default:
+      return { bg: NEUTRAL_BG, fg: semantic.labelNeutral };
+  }
+}
 
 const SIZES: Record<PillSize, { paddingV: number; paddingH: number; fontSize: number; height: number }> = {
   sm: { paddingV: 2, paddingH: 8,  fontSize: 12, height: 20 },
@@ -49,19 +69,22 @@ const PillImpl: React.FC<PillProps> = ({
   children,
   tone = 'neutral',
   size = 'md',
+  shape = 'pill',
   style,
   testID,
 }) => {
-  const t = TONES[tone];
+  const semantic = useSemanticTokens();
+  const t = toneColors(tone, semantic);
   const s = SIZES[size];
+  const isRect = shape === 'rect';
 
   const containerStyle: ViewStyle = {
     flexDirection: 'row',
     alignItems: 'center',
-    height: s.height,
-    paddingVertical: s.paddingV,
+    height: isRect ? RECT_HEIGHT : s.height,
+    paddingVertical: isRect ? 0 : s.paddingV,
     paddingHorizontal: s.paddingH,
-    borderRadius: 9999,
+    borderRadius: isRect ? RECT_RADIUS : 9999,
     backgroundColor: t.bg,
     alignSelf: 'flex-start',
     gap: 4,
