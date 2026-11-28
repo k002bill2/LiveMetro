@@ -15,6 +15,7 @@ import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-na
 import { useSemanticTokens } from '@/services/theme';
 import {
   WANTED_TOKENS,
+  typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
 } from '@/styles/modernTheme';
@@ -56,19 +57,25 @@ const PredictionFactorsSectionComponent: React.FC<PredictionFactorsSectionProps>
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
   return (
-    <View style={styles.container}>
+    <View>
       <Text style={styles.title}>{SECTION_TITLE}</Text>
-      {factors.map(f => {
-        const color = impactColor(semantic, f.impact);
-        const Icon = f.icon;
-        return (
-          <View key={f.id} style={styles.row} testID={`factor-row-${f.id}`}>
-            <Icon size={ICON_SIZE} color={color} />
-            <Text style={styles.label}>{f.label}</Text>
-            <Text style={[styles.value, { color }]}>{f.value}</Text>
-          </View>
-        );
-      })}
+      <View style={styles.card}>
+        {factors.map((f, i) => {
+          const color = impactColor(semantic, f.impact);
+          const Icon = f.icon;
+          return (
+            <View
+              key={f.id}
+              style={[styles.row, i > 0 && styles.rowDivider]}
+              testID={`factor-row-${f.id}`}
+            >
+              <Icon size={ICON_SIZE} color={color} />
+              <Text style={styles.label}>{f.label}</Text>
+              <Text style={[styles.value, { color }]}>{f.value}</Text>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 };
@@ -78,40 +85,48 @@ const PredictionFactorsSectionComponent: React.FC<PredictionFactorsSectionProps>
 // ============================================================================
 
 const createStyles = (semantic: WantedSemanticTheme): {
-  container: ViewStyle;
   title: TextStyle;
+  card: ViewStyle;
   row: ViewStyle;
+  rowDivider: ViewStyle;
   label: TextStyle;
   value: TextStyle;
 } =>
   StyleSheet.create({
-    container: {
-      backgroundColor: semantic.bgElevated,
-      borderRadius: WANTED_TOKENS.radius.r8,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      gap: WANTED_TOKENS.spacing.s1,
-    },
+    // Design: section title sits above a white bordered card (18/26 bold).
     title: {
-      fontSize: 16,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNormal,
-      marginBottom: WANTED_TOKENS.spacing.s2,
+      ...typeStyle('headline1', '700'),
+      color: semantic.labelStrong,
+      marginBottom: WANTED_TOKENS.spacing.s3,
+    },
+    card: {
+      backgroundColor: semantic.bgBase,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      overflow: 'hidden',
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingVertical: 14,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       gap: WANTED_TOKENS.spacing.s3,
+    },
+    rowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
     label: {
       flex: 1,
       fontSize: 14,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelNormal,
+      lineHeight: 20,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNeutral,
     },
     value: {
-      fontSize: 14,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
     },
   });

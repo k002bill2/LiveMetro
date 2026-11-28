@@ -32,13 +32,13 @@ const SectionHeaderImpl: React.FC<SectionHeaderProps> = ({
   const semantic = useSemanticTokens();
 
   const titleStyle: TextStyle = {
-    ...typeStyle('heading2'),
+    ...typeStyle('headline1', '700'),
     color: semantic.labelStrong,
   };
 
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    ...typeStyle('caption1'),
+    ...typeStyle('label2', '500'),
     color: semantic.labelAlt,
   };
 
@@ -60,10 +60,11 @@ const SectionHeaderImpl: React.FC<SectionHeaderProps> = ({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingTop: WANTED_TOKENS.spacing.s4,
+    // Design section header: padding 24/20/12, title headline1 700, subtitle label2 500.
+    paddingTop: WANTED_TOKENS.spacing.s6,
     paddingBottom: WANTED_TOKENS.spacing.s3,
   },
   textBlock: {

@@ -230,17 +230,18 @@ const styles = StyleSheet.create({
   },
   stationName: {
     fontSize: 16,
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.2,
+    lineHeight: 24,
+    fontFamily: weightToFontFamily('700'),
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 3,
+    marginTop: 2,
   },
   subText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('500'),
   },
   congDot: {
     width: 6,
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   minutesUnit: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   noArrival: {

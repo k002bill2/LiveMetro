@@ -10,6 +10,7 @@
  * Extracted verbatim from HomeScreen.tsx (file-size split) — no behavior change.
  */
 import React, { memo, useEffect, useState } from 'react';
+import type { ViewStyle } from 'react-native';
 
 import { useRealtimeTrains } from '@hooks/useRealtimeTrains';
 import { FavoriteRow } from '@components/design';
@@ -28,11 +29,13 @@ interface HomeFavoriteRowProps {
   isFocused: boolean;
   isFirst?: boolean;
   onPress: () => void;
+  /** Visual override forwarded to FavoriteRow (grouped-list styling on Home). */
+  style?: ViewStyle;
   testID?: string;
 }
 
 export const HomeFavoriteRow: React.FC<HomeFavoriteRowProps> = memo(
-  ({ station, alias, lineId, direction, isFocused, isFirst = false, onPress, testID }) => {
+  ({ station, alias, lineId, direction, isFocused, isFirst = false, onPress, style, testID }) => {
     const { trains, error } = useRealtimeTrains(station.name, { enabled: isFocused });
     // The arrival snapshot is per station, so a transfer station mixes lines and
     // both directions — the earliest of all of them is almost always "0분". Keep
@@ -93,6 +96,7 @@ export const HomeFavoriteRow: React.FC<HomeFavoriteRowProps> = memo(
         connectionLost={error !== null && error !== undefined}
         imminent={imminent}
         onPress={onPress}
+        style={style}
         testID={testID}
       />
     );
