@@ -17,13 +17,12 @@ import React, { useEffect, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BellRing, Check, ChevronRight, Crosshair, MapPin, Navigation, Route, RotateCw, Settings, ShieldCheck, TrainFront, Zap, type LucideIcon } from 'lucide-react-native';
+import { BellRing, ChevronRight, Crosshair, MapPin, Navigation, Route, RotateCw, Settings, ShieldCheck, TrainFront, Zap, type LucideIcon } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 import { SettingsStackParamList } from '@/navigation/types';
-import SettingSection from '@/components/settings/SettingSection';
 import SettingToggle from '@/components/settings/SettingToggle';
 import { locationService } from '@/services/location/locationService';
 import { getNearbyAutoSearchEnabled, setNearbyAutoSearchEnabled, subscribeNearbyAutoSearch } from '@/services/location/nearbySearchPreference';
@@ -328,19 +327,12 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
-      <ScrollView style={styles.content}>
-        {/* Status hero card (handoff 443-491) */}
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        {/* Status hero card — design .card.p (padding 20, gap 16) */}
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            <View style={[styles.heroIconSquare, { backgroundColor: statusColor + '20' }]}>
-              <MapPin size={26} color={statusColor} strokeWidth={2.2} />
-              {permissionStatus === 'granted' && (
-                <View style={styles.heroBadgeOuter}>
-                  <View style={styles.heroBadgeInner}>
-                    <Check size={9} color="#FFFFFF" strokeWidth={4} />
-                  </View>
-                </View>
-              )}
+            <View style={[styles.heroIconCircle, { backgroundColor: statusColor + '20' }]}>
+              <MapPin size={24} color={statusColor} strokeWidth={2.2} />
             </View>
             <View style={styles.heroTextColumn}>
               <View style={styles.heroPillRow}>
@@ -367,7 +359,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
               accessibilityRole="button"
               accessibilityLabel="시스템 설정에서 변경"
             >
-              <Settings size={14} color={semantic.labelNeutral} strokeWidth={2} />
+              <Settings size={16} color={semantic.labelNeutral} strokeWidth={2} />
               <Text style={styles.heroButtonNeutralText}>시스템 설정에서 변경</Text>
             </TouchableOpacity>
           ) : (
@@ -378,7 +370,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
               accessibilityRole="button"
               accessibilityLabel="위치 권한 요청"
             >
-              <MapPin size={14} color="#FFFFFF" strokeWidth={2} />
+              <MapPin size={16} color={semantic.labelOnColor} strokeWidth={2} />
               <Text style={styles.heroButtonPrimaryText}>
                 {requesting ? '권한 요청 중...' : '위치 권한 요청'}
               </Text>
@@ -386,15 +378,15 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
           )}
         </View>
 
-        {/* Why we need it (handoff 493-504, 실기능 3행) */}
-        <SettingSection title="위치 정보 사용 목적">
+        {/* Why we need it — .gl + .card rows */}
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>위치 정보 사용 목적</Text>
+        </View>
+        <View style={styles.card}>
           {PURPOSE_ROWS.map((row, index) => (
             <View
               key={row.label}
-              style={[
-                styles.purposeRow,
-                index === PURPOSE_ROWS.length - 1 && styles.purposeRowLast,
-              ]}
+              style={[styles.purposeRow, index > 0 && styles.rowDivider]}
             >
               <View
                 style={[
@@ -404,7 +396,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
               >
                 <row.Icon
                   size={16}
-                  color={row.tinted ? WANTED_TOKENS.blue[500] : semantic.labelNeutral}
+                  color={row.tinted ? semantic.primaryNormal : semantic.labelNeutral}
                   strokeWidth={2}
                 />
               </View>
@@ -414,10 +406,13 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             </View>
           ))}
-        </SettingSection>
+        </View>
 
-        {/* Fine controls (handoff 506-512) */}
-        <SettingSection title="세부 설정">
+        {/* Fine controls */}
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>세부 설정</Text>
+        </View>
+        <View style={styles.card}>
           <SettingToggle
             icon={Crosshair}
             label="정확한 위치 사용"
@@ -441,9 +436,9 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
             onValueChange={handleBackgroundToggle}
             disabled={requestingBackground || isLoading}
           />
-        </SettingSection>
+        </View>
 
-        {/* Privacy link (handoff 514-528) */}
+        {/* Privacy link — design .note */}
         <TouchableOpacity
           style={styles.privacyCard}
           onPress={handlePrivacyPress}
@@ -451,11 +446,11 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
           accessibilityLabel="개인정보 처리방침 보기"
           testID="privacy-link-card"
         >
-          <ShieldCheck size={20} color={WANTED_TOKENS.blue[500]} strokeWidth={2.2} />
+          <ShieldCheck size={16} color={semantic.labelAlt} strokeWidth={2} />
           <Text style={styles.privacyText}>
             위치 정보는 기기에만 저장되며, LiveMetro 서버로 전송되지 않습니다.
           </Text>
-          <ChevronRight size={16} color={WANTED_TOKENS.blue[500]} strokeWidth={2} />
+          <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -464,6 +459,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
 
 LocationPermissionScreen.displayName = 'LocationPermissionScreen';
 
+/* Design artboard 35 (위치 권한): hero .card.p → .gl + .card rows → .note. */
 const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
   container: {
     flex: 1,
@@ -472,175 +468,179 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
   content: {
     flex: 1,
   },
+  contentContainer: {
+    paddingBottom: WANTED_TOKENS.spacing.s8,
+  },
   heroCard: {
     backgroundColor: semantic.bgBase,
-    marginHorizontal: WANTED_TOKENS.spacing.s4,
-    marginTop: WANTED_TOKENS.spacing.s4,
-    marginBottom: WANTED_TOKENS.spacing.s5,
-    paddingVertical: WANTED_TOKENS.spacing.s5,
-    paddingHorizontal: 18,
-    borderRadius: 18,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    marginTop: WANTED_TOKENS.spacing.s2,
+    padding: WANTED_TOKENS.spacing.s5,
+    gap: WANTED_TOKENS.spacing.s4,
+    borderRadius: WANTED_TOKENS.radius.r8,
     borderWidth: 1,
     borderColor: semantic.lineSubtle,
   },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 14,
   },
-  heroIconSquare: {
+  heroIconCircle: {
     width: 56,
     height: 56,
-    borderRadius: WANTED_TOKENS.radius.r8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  heroBadgeOuter: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 18,
-    height: 18,
     borderRadius: WANTED_TOKENS.radius.pill,
-    backgroundColor: semantic.bgBase,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heroBadgeInner: {
-    width: 12,
-    height: 12,
-    borderRadius: WANTED_TOKENS.radius.pill,
-    backgroundColor: semantic.statusPositive,
     justifyContent: 'center',
     alignItems: 'center',
   },
   heroTextColumn: {
     flex: 1,
+    minWidth: 0,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   heroPillRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
   heroPill: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s2,
-    paddingVertical: 3,
-    borderRadius: WANTED_TOKENS.radius.pill,
+    height: 20,
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: WANTED_TOKENS.radius.r2,
   },
   heroPillText: {
-    fontSize: WANTED_TOKENS.type.caption2.size,
-    fontFamily: weightToFontFamily('700'),
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: weightToFontFamily('600'),
   },
   heroPillCaption: {
-    fontSize: WANTED_TOKENS.type.caption2.size,
-    fontFamily: weightToFontFamily('700'),
-    color: semantic.labelAlt,
-    marginLeft: 6,
-  },
-  heroTitle: {
-    fontSize: 16,
-    fontFamily: weightToFontFamily('800'),
-    color: semantic.labelStrong,
-    letterSpacing: -0.16,
-    marginTop: 6,
-  },
-  heroSub: {
     fontSize: 12,
+    lineHeight: 16,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
-    marginTop: 2,
+  },
+  heroTitle: {
+    fontSize: 18,
+    lineHeight: 26,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelStrong,
+  },
+  heroSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelAlt,
   },
   heroButtonNeutral: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: WANTED_TOKENS.spacing.s4,
-    minHeight: 44,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    gap: 6,
+    minHeight: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
     borderRadius: WANTED_TOKENS.radius.r6,
     backgroundColor: semantic.bgSubtle,
   },
   heroButtonNeutralText: {
-    fontSize: WANTED_TOKENS.type.label2.size,
+    fontSize: 16,
+    lineHeight: 24,
     fontFamily: weightToFontFamily('700'),
-    color: semantic.labelStrong,
-    marginLeft: 6,
+    color: semantic.labelNormal,
   },
   heroButtonPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: WANTED_TOKENS.spacing.s4,
-    minHeight: 44,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    gap: 6,
+    minHeight: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
     borderRadius: WANTED_TOKENS.radius.r6,
-    backgroundColor: WANTED_TOKENS.blue[500],
+    backgroundColor: semantic.primaryNormal,
   },
   heroButtonPrimaryText: {
-    fontSize: WANTED_TOKENS.type.label2.size,
+    fontSize: 16,
+    lineHeight: 24,
     fontFamily: weightToFontFamily('700'),
-    color: '#FFFFFF',
-    marginLeft: 6,
+    color: semantic.labelOnColor,
+  },
+  groupLabel: {
+    paddingTop: WANTED_TOKENS.spacing.s6,
+    paddingBottom: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+  },
+  groupLabelText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelAlt,
+  },
+  card: {
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    backgroundColor: semantic.bgBase,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
+    borderColor: semantic.lineSubtle,
+    overflow: 'hidden',
   },
   purposeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: semantic.lineSubtle,
   },
-  purposeRowLast: {
-    borderBottomWidth: 0,
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: semantic.lineSubtle,
   },
   purposeIconSquare: {
-    width: 32,
-    height: 32,
-    borderRadius: WANTED_TOKENS.radius.r4,
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
     backgroundColor: semantic.bgSubtle,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: WANTED_TOKENS.spacing.s3,
   },
   purposeIconSquareTinted: {
-    backgroundColor: 'rgba(0,102,255,0.12)',
+    backgroundColor: semantic.primaryBg,
   },
   purposeTextColumn: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   purposeLabel: {
-    fontSize: 14,
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
     color: semantic.labelStrong,
   },
   purposeSub: {
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
-    lineHeight: 16,
-    marginTop: 2,
   },
   privacyCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: WANTED_TOKENS.spacing.s4,
-    marginBottom: WANTED_TOKENS.spacing.s6,
+    gap: WANTED_TOKENS.spacing.s2,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    marginTop: WANTED_TOKENS.spacing.s4,
     minHeight: 44,
-    paddingVertical: 14,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,102,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(0,102,255,0.15)',
+    paddingVertical: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: 14,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    backgroundColor: semantic.bgSubtle,
   },
   privacyText: {
     flex: 1,
-    fontSize: WANTED_TOKENS.type.caption1.size,
-    fontFamily: weightToFontFamily('600'),
-    color: semantic.labelNeutral,
-    lineHeight: Math.round(WANTED_TOKENS.type.caption1.size * 1.45),
-    marginHorizontal: WANTED_TOKENS.spacing.s3,
+    fontSize: 13,
+    lineHeight: 20,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelAlt,
   },
 });
 
