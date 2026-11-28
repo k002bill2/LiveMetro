@@ -43,6 +43,7 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { firebaseConfig } from '@/services/firebase/config';
 import { toE164KR } from '@/utils/phoneFormat';
 import { distributeOtpDigits, extractInsertedDigits, OtpCellSelection } from '@/screens/auth/otpInput';
+import { useSmsUserConsent } from '@/hooks/useSmsUserConsent';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -98,6 +99,11 @@ export const SignupStep1Screen: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [birth, setBirth] = useState('');
   const [verificationId, setVerificationId] = useState<string | null>(null);
+  // #378: 인증번호 요청·재전송마다 증가 → SMS User Consent 수신 대기를 다시 시작한다.
+  const [otpSession, setOtpSession] = useState(0);
+  const [smsListenActive, setSmsListenActive] = useState(false);
+  const [otpRequest, setOtpRequest] = useState<{ kind: 'initial' | 'resend'; phone: string } | null>(null);
+  const [pendingSmsCode, setPendingSmsCode] = useState<string | null>(null);
 
   const [otpDigits, setOtpDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
   const [secondsLeft, setSecondsLeft] = useState(OTP_TIMEOUT_SECONDS);
@@ -158,46 +164,84 @@ export const SignupStep1Screen: React.FC = () => {
 
   const isOtpComplete = useMemo(() => otpDigits.every((d) => d.length === 1), [otpDigits]);
 
-  const handleRequestOtp = useCallback(async () => {
+  const beginOtpRequest = useCallback((kind: 'initial' | 'resend'): void => {
+    setRequesting(true);
+    setPendingSmsCode(null);
+    setOtpDigits(Array(OTP_LENGTH).fill(''));
+    otpSelectionsRef.current = Array.from({ length: OTP_LENGTH }, () => [null, null]);
+    otpReselectPendingRef.current = Array(OTP_LENGTH).fill(false);
+    setOtpSession((n) => n + 1);
+    setSmsListenActive(true);
+    setOtpRequest({ kind, phone });
+  }, [phone]);
+
+  const handleRequestOtp = useCallback((): void => {
     if (!isInputComplete || requesting) return;
     if (!recaptchaRef.current) {
       Alert.alert('오류', '인증 모듈을 초기화하지 못했습니다. 잠시 후 다시 시도해주세요.');
       return;
     }
-    setRequesting(true);
-    try {
-      const e164 = toE164KR(phone);
-      const id = await requestPhoneVerification(e164, recaptchaRef.current);
-      setVerificationId(id);
-      setOtpDigits(Array(OTP_LENGTH).fill(''));
-      setSecondsLeft(OTP_TIMEOUT_SECONDS);
-      setPhase('otp');
-    } catch (err) {
-      Alert.alert('인증 요청 실패', err instanceof Error ? err.message : '잠시 후 다시 시도해주세요.');
-    } finally {
-      setRequesting(false);
-    }
-  }, [isInputComplete, requesting, phone, requestPhoneVerification]);
+    beginOtpRequest('initial');
+  }, [isInputComplete, requesting, beginOtpRequest]);
 
-  const handleResend = useCallback(async () => {
-    if (!recaptchaRef.current) return;
-    setRequesting(true);
-    try {
-      const e164 = toE164KR(phone);
-      const id = await requestPhoneVerification(e164, recaptchaRef.current);
-      setVerificationId(id);
-      setOtpDigits(Array(OTP_LENGTH).fill(''));
-      setSecondsLeft(OTP_TIMEOUT_SECONDS);
-      // 재요청 시 이전 코드에 대한 선택 기록·재선택 플래그를 버린다.
-      otpSelectionsRef.current = Array.from({ length: OTP_LENGTH }, () => [null, null]);
-      otpReselectPendingRef.current = Array(OTP_LENGTH).fill(false);
-      otpRefs.current[0]?.focus();
-    } catch (err) {
-      Alert.alert('재전송 실패', err instanceof Error ? err.message : '잠시 후 다시 시도해주세요.');
-    } finally {
+  const handleResend = useCallback((): void => {
+    if (!recaptchaRef.current || requesting || verifying) return;
+    beginOtpRequest('resend');
+  }, [requesting, verifying, beginOtpRequest]);
+
+  // 요청 Promise보다 먼저 도착한 코드도 OTP 단계까지 보관한다. 자동 제출은 하지 않는다.
+  const handleSmsCode = useCallback(
+    (code: string): void => {
+      if (verifying) return;
+      setPendingSmsCode(code);
+    },
+    [verifying],
+  );
+  useSmsUserConsent(smsListenActive, handleSmsCode, otpSession, OTP_LENGTH);
+
+  // 훅의 수신 시작 effect 다음에 발송한다. 성공 시 세션을 바꾸거나 재시작하지 않는다.
+  useEffect(() => {
+    if (otpRequest === null) return undefined;
+    const verifier = recaptchaRef.current;
+    if (!verifier) {
+      setSmsListenActive(false);
+      setOtpRequest(null);
       setRequesting(false);
+      return undefined;
     }
-  }, [phone, requestPhoneVerification]);
+    let cancelled = false;
+    const send = async (): Promise<void> => {
+      try {
+        const id = await requestPhoneVerification(toE164KR(otpRequest.phone), verifier);
+        if (cancelled) return;
+        setVerificationId(id);
+        setSecondsLeft(OTP_TIMEOUT_SECONDS);
+        setPhase('otp');
+      } catch (err) {
+        if (cancelled) return;
+        setSmsListenActive(false);
+        setPendingSmsCode(null);
+        Alert.alert(otpRequest.kind === 'initial' ? '인증 요청 실패' : '재전송 실패',
+          err instanceof Error ? err.message : '잠시 후 다시 시도해주세요.');
+      } finally {
+        if (!cancelled) {
+          setOtpRequest(null);
+          setRequesting(false);
+        }
+      }
+    };
+    void send();
+    return () => { cancelled = true; };
+  }, [otpRequest, requestPhoneVerification]);
+
+  useEffect(() => {
+    if (phase !== 'otp' || requesting || verifying || pendingSmsCode === null) return;
+    setOtpDigits([...distributeOtpDigits(Array(OTP_LENGTH).fill(''), 0, pendingSmsCode).cells]);
+    setPendingSmsCode(null);
+    otpSelectionsRef.current = Array.from({ length: OTP_LENGTH }, () => [null, null]);
+    otpReselectPendingRef.current = Array(OTP_LENGTH).fill(false);
+    otpRefs.current[OTP_LENGTH - 1]?.focus();
+  }, [phase, requesting, verifying, pendingSmsCode]);
 
   const handleOtpChange = useCallback((index: number, value: string) => {
     const digits = value.replace(/[^0-9]/g, '');
@@ -288,6 +332,10 @@ export const SignupStep1Screen: React.FC = () => {
   }, [isOtpComplete, verifying, verificationId, otpDigits, confirmPhoneCode]);
 
   const handleBack = useCallback(() => {
+    setSmsListenActive(false);
+    setPendingSmsCode(null);
+    setOtpRequest(null);
+    setRequesting(false);
     if (phase === 'otp') {
       setPhase('input');
       return;

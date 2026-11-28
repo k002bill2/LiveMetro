@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 11+ 패키지 가시성: 동의 Intent 의 resolveActivity 로 Play 서비스 소유를 검증하려면 필요 (#378). -->
+  <queries>
+    <package android:name="com.google.android.gms" />
+  </queries>
+</manifest>
