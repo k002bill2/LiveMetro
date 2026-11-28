@@ -19,6 +19,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class SmsUserConsentModule : Module() {
   private var receiver: BroadcastReceiver? = null
   private var receiverContext: Context? = null
+  private var generation = 0
+  private var pendingConsentGeneration = -1
 
   override fun definition() = ModuleDefinition {
     Name("SmsUserConsent")
@@ -27,10 +29,13 @@ class SmsUserConsentModule : Module() {
 
     Function("start") { start() }
 
-    Function("stop") { unregister() }
+    Function("stop") { stop() }
 
     OnActivityResult { _, payload ->
       if (payload.requestCode != REQUEST_CODE) return@OnActivityResult
+      val consentGeneration = pendingConsentGeneration
+      pendingConsentGeneration = -1
+      if (consentGeneration != generation) return@OnActivityResult
       if (payload.resultCode == Activity.RESULT_OK) {
         val message = payload.data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE)
         if (message != null) {
@@ -43,19 +48,20 @@ class SmsUserConsentModule : Module() {
       }
     }
 
-    OnDestroy { unregister() }
+    OnDestroy { stop() }
   }
 
   private fun start() {
     // 멱등: 이전 리스너를 정리하고 다시 시작한다.
-    unregister()
+    stop()
+    val gen = generation
     val activity = appContext.currentActivity
     if (activity == null) {
       sendEvent(EVENT_ERROR, mapOf("code" to "NO_ACTIVITY"))
       return
     }
     val context = activity.applicationContext
-    val newReceiver = createReceiver()
+    val newReceiver = createReceiver(gen)
     val filter = IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION)
     try {
       // Android 13+(API 33): 비시스템 브로드캐스트 리시버는 EXPORTED/NOT_EXPORTED 플래그 필수(34 에서 미지정 시 SecurityException).
@@ -74,13 +80,15 @@ class SmsUserConsentModule : Module() {
     SmsRetriever.getClient(activity)
       .startSmsUserConsent(null)
       .addOnFailureListener {
+        if (gen != generation) return@addOnFailureListener
         unregister()
         sendEvent(EVENT_ERROR, mapOf("code" to "START_FAILED"))
       }
   }
 
-  private fun createReceiver(): BroadcastReceiver = object : BroadcastReceiver() {
+  private fun createReceiver(gen: Int): BroadcastReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+      if (gen != generation) return
       if (intent.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
       val extras = intent.extras ?: return
       @Suppress("DEPRECATION")
@@ -88,14 +96,15 @@ class SmsUserConsentModule : Module() {
       // 1회성: 결과를 받으면 리시버를 해제한다(재수신은 start() 재호출).
       unregister()
       when (status.statusCode) {
-        CommonStatusCodes.SUCCESS -> launchConsent(extras)
+        CommonStatusCodes.SUCCESS -> launchConsent(extras, gen)
         CommonStatusCodes.TIMEOUT -> sendEvent(EVENT_TIMEOUT)
         else -> sendEvent(EVENT_ERROR, mapOf("code" to "STATUS_" + status.statusCode))
       }
     }
   }
 
-  private fun launchConsent(extras: android.os.Bundle) {
+  private fun launchConsent(extras: android.os.Bundle, gen: Int) {
+    if (gen != generation) return
     @Suppress("DEPRECATION")
     val consentIntent = extras.getParcelable<Intent>(SmsRetriever.EXTRA_CONSENT_INTENT)
     val activity = appContext.currentActivity
@@ -112,10 +121,18 @@ class SmsUserConsentModule : Module() {
     consentIntent.flags = consentIntent.flags and
       (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION).inv()
     try {
+      pendingConsentGeneration = gen
       activity.startActivityForResult(consentIntent, REQUEST_CODE)
     } catch (e: Exception) {
+      pendingConsentGeneration = -1
       sendEvent(EVENT_ERROR, mapOf("code" to "LAUNCH_FAILED"))
     }
+  }
+
+  private fun stop() {
+    generation += 1
+    pendingConsentGeneration = -1
+    unregister()
   }
 
   private fun unregister() {

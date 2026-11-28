@@ -24,12 +24,17 @@ export const useSmsUserConsent = (
 
   useEffect(() => {
     if (!active || Platform.OS !== 'android' || !isSmsUserConsentAvailable()) return undefined;
+    let listening = true;
     const stop = startSmsUserConsent({
       onMessage: (message) => {
+        if (!listening) return;
         const code = extractOtpCode(message, codeLength);
         if (code !== null) onCodeRef.current(code);
       },
     });
-    return stop;
+    return () => {
+      listening = false;
+      stop();
+    };
   }, [active, sessionKey, codeLength]);
 };

@@ -42,16 +42,34 @@ const readString = (event: unknown, key: string): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
-/** 앞뒤가 숫자가 아닌 length 자리 숫자의 첫 매치. 없으면 null. */
+/** 숫자 경계가 있는 후보 중 인증 키워드와 가장 가까운 코드(동률이면 뒤 후보). */
 export const extractOtpCode = (message: string, length = 6): string | null => {
-  const match = new RegExp(`(?<!\\d)\\d{${length}}(?!\\d)`).exec(message);
-  return match ? match[0] : null;
+  const candidates = [...message.matchAll(new RegExp(`(?<!\\d)\\d{${length}}(?!\\d)`, 'g'))];
+  const keywords = [...message.matchAll(/인증\s*번호|code|코드/gi)];
+  let selected: string | null = candidates[0]?.[0] ?? null;
+  let nearest = Infinity;
+  let selectedAfter = false;
+  for (const candidate of candidates) {
+    for (const keyword of keywords) {
+      const after = candidate.index >= keyword.index + keyword[0].length;
+      const distance = after
+        ? candidate.index - (keyword.index + keyword[0].length)
+        : keyword.index - (candidate.index + candidate[0].length);
+      if (distance < nearest || (distance === nearest && after && !selectedAfter)) {
+        selected = candidate[0];
+        nearest = distance;
+        selectedAfter = after;
+      }
+    }
+  }
+  return selected;
 };
 
 export const isSmsUserConsentAvailable = (): boolean => getNativeModule() !== null;
 
 /**
  * SMS 1건 수신 대기를 시작하고, 정리 함수(리스너 해제 + 네이티브 stop)를 돌려준다.
+ * 단일 소비자 전제: 여러 화면의 동시 수신은 지원하지 않는다.
  * 네이티브 쪽 start() 는 멱등(이전 리시버 정리 후 재시작)이다.
  */
 export const startSmsUserConsent = (handlers: SmsUserConsentHandlers): (() => void) => {
