@@ -20,15 +20,15 @@
 - src/components/settings/: SettingSection.tsx, SettingToggle.tsx, NotificationTimeline.tsx, TimeFieldBox.tsx, SoundRadioList.tsx, VibrationPicker.tsx, VibrationPatternGlyph.tsx, VolumeSlider.tsx
 - 테스트 파일 변경 없음.
 
-## 게이트 (이 worktree, HEAD 42d242ab — 마지막 코드 변경 후 fresh 재실행, logs/*3.log)
+## 게이트 (이 worktree, HEAD 42d242ab — 마지막 코드 변경 후 fresh 재실행, tsc·jest·typography=logs/*3.log, eslint=logs/eslint-final.log)
 | 명령 | 결과 | 로그 |
 |---|---|---|
 | `npx tsc --noEmit -p .` | EXIT=0 | logs/tsc-final.log |
-| `npx eslint --no-eslintrc -c .eslintrc.js <변경 12파일>` | EXIT=0 | logs/eslint-final.log |
+| `npx eslint --no-eslintrc -c .eslintrc.js <변경 13파일>` | EXIT=0 | logs/eslint-final.log |
 | `npx jest src/screens/settings/__tests__ src/components/settings/__tests__ --watchman=false --maxWorkers=2` | EXIT=0, 31 suites / 490 tests 통과 | logs/jest-final.log |
 | `npm run --silent lint:typography` | EXIT=0 | logs/typography-final.log |
 | `git diff main --stat -- src/services src/hooks src/models src/navigation` | 비어 있음 | — |
-| 기능 불변 프록시: 변경 12파일의 `on*={...}`·accessibilityLabel/Role/State·testID 출현 수를 base(0f233ca)와 비교 | 전부 동일 | — |
+| 기능 불변 프록시: 변경 13파일의 `on*={...}`·accessibilityLabel/Role/State·testID 출현 수를 base(0f233ca)와 비교 | 전부 동일 | — |
 
 참고: worktree에 node_modules가 없어 `node_modules -> /Users/.../LiveMetro/node_modules` 심링크를 만들었다(gitignore 대상, 커밋 안 됨, npm install 안 함).
 
