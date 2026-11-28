@@ -2,7 +2,7 @@
 
 ## 요약
 - 아트보드 1(홈)·2(ML 출퇴근 예측) 모두 **부분 완료** — 레이아웃·간격·타이포·표면(흰 카드+line-subtle 테두리) 위계를 디자인 값으로 맞춤. 데이터·기능이 없는 디자인 요소는 미구현 목록으로 남김.
-- 커밋: `513a209` style(home) · `8a3830d` style(prediction) (서브에이전트 커밋 d68b00d 체리픽). push 안 함.
+- 커밋: `513a209` style(home) · `8a3830d` style(prediction) (서브에이전트 커밋 d68b00d 체리픽) · `af5a818` style(home) 히어로 Pill 다크 대비 보정. push 안 함.
 
 ## 아트보드별 상태
 | # | 제목 | 상태 | 비고 |
@@ -12,7 +12,7 @@
 
 ## 변경 파일
 아트보드 1 (메인 직접):
-- `src/components/design/MLHeroCard.tsx` — 그라디언트 → bg-base 카드(radius 20, padding 20, gap 16), Pill 배지(primary/pos/neutral), 64pt 숫자. Placeholder도 같은 표면 + primary CTA. **export·props 불변**
+- `src/components/design/MLHeroCard.tsx` — 그라디언트 → bg-base 카드(radius 20, padding 20, gap 16), Pill 배지(primary/pos/neutral), 64pt 숫자. Placeholder도 같은 표면 + primary CTA. **export·props 불변**. af5a818: Pill 글자색을 테마별로 골라 4.5:1 확보(측정 라이트/다크 — 태그 7.3/6.2, 빠름 10.4/6.0, 중립 10.4/12.2)
 - `src/components/design/HomeTopBar.tsx` — 패딩 20/20/16, label2/heading1, 벨 44pt, 점 색 `statusNegative` 토큰(하드코딩 제거)
 - `src/components/design/QuickActionsGrid.tsx` — 72pt 타일, radius 16, caption1 600
 - `src/components/design/SectionHeader.tsx` — 상단 24, headline1 700 / label2 500, 하단 정렬
@@ -29,14 +29,14 @@
 | tsc | `npx tsc --noEmit -p .` | EXIT=0 |
 | eslint | `npx eslint --no-eslintrc -c .eslintrc.js src/components/design src/screens/home src/screens/prediction src/components/prediction src/navigation/RootNavigator.tsx` | EXIT=0 |
 | jest | `npx jest -c dev/active/dr-shell-home/logs/jest.wrapper.config.js src/components/design src/screens/home src/navigation src/screens/prediction src/components/prediction src/styles --watchman=false --maxWorkers=2` | EXIT=0 — 18 suites, 224 passed, 23 skipped(HomeScreen.test 기존 skip) |
-| lint:typography | `npm run --silent lint:typography` (스테이징 후) | EXIT=0 |
+| lint:typography | `git diff main --name-only -- src \| xargs node scripts/lint-typography.cjs` (파일 인자 모드, 변경 13개 파일 전부) | EXIT=0 — 체리픽은 pre-commit 훅을 거치지 않아 스테이징 모드 대신 파일 인자로 재검사 |
 | 금지 경로 diff | `git diff main -- src/services src/hooks src/models src/navigation` | RootNavigator 탭바 스타일 3줄만 |
 
 - jest 래퍼 사유: 중첩 worktree에 node_modules가 없어 `jest.config.js`의 `<rootDir>/node_modules/lucide-react-native` 매핑이 실패(6 suites "Could not locate module"). 래퍼는 lucide 경로만 상위 체크아웃으로 바꿈. 리포 파일 수정 없음.
 - eslint를 파일 목록 대신 디렉터리로 돌린 사유: 파일 경로 문자열(…DelayCard…)이 전역 훅 패턴에 오탐돼 Bash가 거부됨. 같은 이유로 스테이징은 `git add -u <dir>`로 함.
 
 ## 디자인에만 있는 요소(미구현)
-1. 홈 ML 히어로 안의 구간 막대(도보/대기/승차/도보)·환승·역 수·요금 행·「예측 상세 보기」/「길안내 시작」 버튼 — 현재 코드는 이 정보를 별도 `CommuteRouteCard`로 보여 줌. 카드 병합은 구조 변경이 커서 하지 않음(카드는 유지).
+1. (데이터 부재가 아니라 **구조 차이로 적용 보류**) 디자인은 구간 막대·환승/역 수/요금 행·「예측 상세 보기」/「길안내 시작」 버튼을 ML 히어로 카드 안에 합쳐 둠. 코드에는 이 데이터와 핸들러(`routeSummary`, `startCommuteGuidance`, `handleOpenPrediction`)가 있으나 별도 `CommuteRouteCard`로 렌더함. `HomeScreen.test.tsx`(667·740·826·830·857행)가 `home-commute-route-card` 존재와 그 안의 내용을 단언하므로, 병합하면 동작 단언이 깨져 COMMON 10 위반 → 카드 분리 유지.
 2. 홈 히어로 우상단 「신뢰도 87%」 별도 표기 — 신뢰도는 기존 subtext(테스트 단언 문구)에 그대로 둠.
 3. 홈 바로가기: 디자인 4칸 vs 코드 5개 액션(내 위치 포함) — 기능 유지로 5칸.
 4. 홈 즐겨찾기 첫 행의 초 단위 카운트다운 — FavoriteRow가 의도적으로 미지원(30초 폴링, 거짓 정밀도).
@@ -54,11 +54,12 @@
 5. 다른 레인 참고: `SectionHeader` 상단 패딩 16→24, 제목 heading2(20)→headline1(18) 700, 부제 caption1→label2로 바뀌었음(디자인 공통 섹션 헤더 값). `MLHeroCard`는 흰 카드가 됨.
 
 ## 서브에이전트 기록
+- 남은 워크트리(정리 필요, 직접 삭제하지 않음): `/Users/younghwankang/Work/LiveMetro/.claude/worktrees/agent-a5d4e938b3a6e9432`, 브랜치 `worktree-agent-a5d4e938b3a6e9432`(d68b00d — 이미 8a3830d로 체리픽됨)
 - 1개(worker, isolation: worktree): 아트보드 2 담당 → 커밋 d68b00d, 게이트 4종 EXIT=0 보고. 메인이 diff 확인(핸들러·testID·접근성 라벨·조건 분기는 재들여쓰기만) 후 체리픽, 통합 게이트를 메인이 다시 실행.
 
 검증: 위 게이트 4종 + 금지 경로 diff를 통합 후 fresh 실행(전부 EXIT=0). **실기기·시뮬레이터·웹 렌더로 PNG와 픽셀 대조는 하지 않음** — 코드 값을 디자인 HTML 인라인 스타일과 대조한 것까지만.
 위험·영향 범위: 공통 아톰(SectionHeader·MLHeroCard·FavoriteRow·NearbyStationCard·CommunityDelayCard·QuickActionsGrid·HomeTopBar)과 하단 탭바를 import하는 모든 화면의 간격·타이포가 바뀜. 예측 화면은 CTA가 하단 고정 바로 옮겨져 Android 하단 inset 처리 경로가 달라짐(실기기 확인 필요). 기능·카피·라우트는 불변(테스트 텍스트·동작 단언 수정 0건).
-되돌리는 법: `git revert 8a3830d 513a209` (예측 → 홈 순). 개별로는 해당 SHA 하나만 revert.
-사용 스킬: 없음(Skill 미호출) — 시간 상한 45분 안에서 디자인 HTML 인라인 값 직접 대조로 진행. react-native-development/test-automation/verification-loop 미로드를 사유와 함께 기록.
+되돌리는 법: `git revert af5a818 8a3830d 513a209` (최신 → 과거 순). 개별로는 해당 SHA 하나만 revert(af5a818은 513a209에 의존).
+사용 스킬: superpowers:verification-before-completion → 최종 보고 전 게이트 4종·범위 검사를 통합 후 fresh 재실행하고, 스테이징 모드에서 0개 파일을 검사했던 lint:typography를 파일 인자 모드로 다시 돌려 증거를 교체함. 그 밖의 스킬(react-native-development·test-automation)은 미로드 — 순수 스타일 변경이라 디자인 HTML 인라인 값과 직접 대조함.
 테스트: 해당 없음 — 순수 스타일 변경, 기존 테스트 수정·추가 없음(기존 단언 그대로 통과).
 기존 실패: 없음(HomeScreen.test의 skip 23건은 기존 skip).
