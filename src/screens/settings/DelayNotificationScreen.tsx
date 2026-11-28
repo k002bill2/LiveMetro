@@ -737,7 +737,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(0,102,255,0.10)',
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s4,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginBottom: WANTED_TOKENS.spacing.s5,
       borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,

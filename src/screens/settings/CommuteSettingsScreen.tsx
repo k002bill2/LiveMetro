@@ -999,7 +999,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
       // Vertical padding only — horizontal inset is delegated to each
       // child (heroCard.marginHorizontal + SettingSection.sectionContent.
-      // marginHorizontal) so all sections sit at the same 16px inset.
+      // marginHorizontal) so all sections sit at the same 20px inset.
       paddingVertical: WANTED_TOKENS.spacing.s4,
     },
     loadingContainer: {
@@ -1134,7 +1134,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r8,
       padding: WANTED_TOKENS.spacing.s5,
       gap: 6,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginBottom: WANTED_TOKENS.spacing.s5,
     },
     heroEyebrow: {
@@ -1200,16 +1200,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     daysSectionTitle: {
       marginBottom: WANTED_TOKENS.spacing.s2,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('800'),
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
     },
     daysRow: {
       flexDirection: 'row',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       gap: 6,
     },
     dayPill: {
