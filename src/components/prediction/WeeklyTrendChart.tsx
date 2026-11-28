@@ -16,6 +16,7 @@ import { View, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-na
 import { useSemanticTokens } from '@/services/theme';
 import {
   WANTED_TOKENS,
+  typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
 } from '@/styles/modernTheme';
@@ -90,9 +91,11 @@ const WeeklyTrendChartComponent: React.FC<WeeklyTrendChartProps> = ({
 
   if (days.length === 0 || !hasAnyData) {
     return (
-      <View style={styles.container}>
+      <View>
         <Text style={styles.title}>이번 주 추이</Text>
-        <Text style={styles.emptyText}>이번 주 데이터 부족</Text>
+        <View style={[styles.card, styles.emptyCard]}>
+          <Text style={styles.emptyText}>이번 주 데이터 부족</Text>
+        </View>
       </View>
     );
   }
@@ -105,13 +108,13 @@ const WeeklyTrendChartComponent: React.FC<WeeklyTrendChartProps> = ({
   );
 
   return (
-    <View style={styles.container}>
+    <View>
       <Text style={styles.title}>이번 주 추이</Text>
       <Text style={styles.subtitle} testID="weekly-trend-subtitle">
         {subtitle}
       </Text>
 
-      <View style={styles.barsRow}>
+      <View style={[styles.card, styles.barsRow]}>
         {days.map((day, i) => {
           const heightRatio = day.durationMin / maxDuration;
           // Trust todayIndex as the single source of truth. The caller derives
@@ -154,7 +157,8 @@ const WeeklyTrendChartComponent: React.FC<WeeklyTrendChartProps> = ({
 const createStyles = (
   semantic: WantedSemanticTheme
 ): {
-  container: ViewStyle;
+  card: ViewStyle;
+  emptyCard: ViewStyle;
   title: TextStyle;
   subtitle: TextStyle;
   barsRow: ViewStyle;
@@ -170,27 +174,34 @@ const createStyles = (
   emptyText: TextStyle;
 } =>
   StyleSheet.create({
-    container: {
-      backgroundColor: semantic.bgElevated,
+    // Design: title/subtitle above a white bordered card (18/26 bold title).
+    card: {
+      backgroundColor: semantic.bgBase,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
       borderRadius: WANTED_TOKENS.radius.r8,
-      padding: WANTED_TOKENS.spacing.s4,
+      padding: WANTED_TOKENS.spacing.s5,
+    },
+    emptyCard: {
+      marginTop: WANTED_TOKENS.spacing.s3,
     },
     title: {
-      fontSize: 16,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNormal,
+      ...typeStyle('headline1', '700'),
+      color: semantic.labelStrong,
     },
     subtitle: {
       fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 4,
-      marginBottom: 16,
+      marginTop: 2,
+      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     barsRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'flex-end',
+      gap: WANTED_TOKENS.spacing.s3,
       minHeight: BAR_HEIGHT + 50,
     },
     barColumn: {
@@ -199,29 +210,31 @@ const createStyles = (
     },
     minuteLabel: {
       fontSize: 12,
-      fontFamily: weightToFontFamily('500'),
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
-      marginBottom: 6,
+      marginBottom: WANTED_TOKENS.spacing.s2,
     },
     minuteLabelToday: {
       color: semantic.primaryNormal,
       fontFamily: weightToFontFamily('700'),
     },
     bar: {
-      width: '70%',
-      borderRadius: 8,
+      width: '100%',
+      borderRadius: WANTED_TOKENS.radius.r4,
       minHeight: 8,
     },
-    barRest: { backgroundColor: semantic.bgSubtle },
+    barRest: { backgroundColor: semantic.lineNormal },
     barToday: { backgroundColor: semantic.primaryNormal },
     // No-data ghost: same neutral fill as barRest but de-emphasized so an empty
     // weekday reads as "awaiting data", not a real (very short) commute.
-    barGhost: { backgroundColor: semantic.bgSubtle, opacity: 0.4 },
+    barGhost: { backgroundColor: semantic.lineNormal, opacity: 0.4 },
     dayLabel: {
       fontSize: 13,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelAlt,
-      marginTop: 8,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNeutral,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     dayLabelToday: {
       color: semantic.primaryNormal,
@@ -232,7 +245,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',
-      paddingVertical: WANTED_TOKENS.spacing.s8,
+      paddingVertical: WANTED_TOKENS.spacing.s4,
     },
   });
 
