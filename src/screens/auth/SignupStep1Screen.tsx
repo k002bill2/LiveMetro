@@ -43,6 +43,7 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { firebaseConfig } from '@/services/firebase/config';
 import { toE164KR } from '@/utils/phoneFormat';
 import { distributeOtpDigits, extractInsertedDigits, OtpCellSelection } from '@/screens/auth/otpInput';
+import { useSmsUserConsent } from '@/hooks/useSmsUserConsent';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -98,6 +99,8 @@ export const SignupStep1Screen: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [birth, setBirth] = useState('');
   const [verificationId, setVerificationId] = useState<string | null>(null);
+  // #378: 인증번호 요청·재전송마다 증가 → SMS User Consent 수신 대기를 다시 시작한다.
+  const [otpSession, setOtpSession] = useState(0);
 
   const [otpDigits, setOtpDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
   const [secondsLeft, setSecondsLeft] = useState(OTP_TIMEOUT_SECONDS);
@@ -171,6 +174,7 @@ export const SignupStep1Screen: React.FC = () => {
       setVerificationId(id);
       setOtpDigits(Array(OTP_LENGTH).fill(''));
       setSecondsLeft(OTP_TIMEOUT_SECONDS);
+      setOtpSession((n) => n + 1);
       setPhase('otp');
     } catch (err) {
       Alert.alert('인증 요청 실패', err instanceof Error ? err.message : '잠시 후 다시 시도해주세요.');
@@ -191,6 +195,7 @@ export const SignupStep1Screen: React.FC = () => {
       // 재요청 시 이전 코드에 대한 선택 기록·재선택 플래그를 버린다.
       otpSelectionsRef.current = Array.from({ length: OTP_LENGTH }, () => [null, null]);
       otpReselectPendingRef.current = Array(OTP_LENGTH).fill(false);
+      setOtpSession((n) => n + 1);
       otpRefs.current[0]?.focus();
     } catch (err) {
       Alert.alert('재전송 실패', err instanceof Error ? err.message : '잠시 후 다시 시도해주세요.');
@@ -198,6 +203,19 @@ export const SignupStep1Screen: React.FC = () => {
       setRequesting(false);
     }
   }, [phone, requestPhoneVerification]);
+
+  // #378: Android SMS User Consent 로 받은 코드로 6칸 전체를 덮어쓴다(SMS 코드가 정답). 자동 제출은 하지 않는다.
+  const handleSmsCode = useCallback(
+    (code: string) => {
+      if (verifying) return;
+      setOtpDigits([...distributeOtpDigits(Array(OTP_LENGTH).fill(''), 0, code).cells]);
+      otpSelectionsRef.current = Array.from({ length: OTP_LENGTH }, () => [null, null]);
+      otpReselectPendingRef.current = Array(OTP_LENGTH).fill(false);
+      otpRefs.current[OTP_LENGTH - 1]?.focus();
+    },
+    [verifying],
+  );
+  useSmsUserConsent(phase === 'otp', handleSmsCode, otpSession, OTP_LENGTH);
 
   const handleOtpChange = useCallback((index: number, value: string) => {
     const digits = value.replace(/[^0-9]/g, '');
