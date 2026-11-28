@@ -103,6 +103,11 @@ describe('design atoms — Phase 1 foundation', () => {
       });
     });
 
+    it('keeps primary text >= 4.5:1 in light (pressed blue, not accentText)', () => {
+      const { getByText } = render(withTheme(<Pill tone="primary">검증됨</Pill>));
+      expect(getByText('검증됨')).toHaveStyle({ color: WANTED_TOKENS.light.primaryPress });
+    });
+
     it('supports the rect shape (24pt tall, r6)', () => {
       const { getByTestId } = render(
         withTheme(<Pill tone="primary" shape="rect" testID="pill-rect">출근</Pill>),

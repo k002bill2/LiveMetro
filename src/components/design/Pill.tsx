@@ -42,9 +42,16 @@ function toneColors(
   tone: PillTone,
   semantic: WantedSemanticTheme,
 ): { bg: string; fg: string } {
+  // Light sets (incl. high contrast) carry labelStrong #000000; derived from the
+  // token set itself so Pill needs no extra theme hook (screen test mocks of
+  // '@/services/theme' often provide only useSemanticTokens).
+  const isLightSet = semantic.labelStrong === WANTED_TOKENS.light.labelStrong;
   switch (tone) {
     case 'primary':
-      return { bg: semantic.primaryBg, fg: semantic.accentText };
+      // Light accentText (#0066FF) on primaryBg is 4.29:1 — below 4.5:1 for
+      // 12pt text — so light keeps the pressed blue (as before); dark uses
+      // the design accent (6.16:1).
+      return { bg: semantic.primaryBg, fg: isLightSet ? semantic.primaryPress : semantic.accentText };
     case 'pos':
       return { bg: semantic.positiveBg, fg: semantic.positiveText };
     case 'neg':
