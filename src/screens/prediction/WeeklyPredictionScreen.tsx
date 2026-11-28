@@ -537,6 +537,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
                   status="upcoming"
                   isFirst={i === 0}
                   isLast={i === routeSteps.length - 1}
+                  variant="prediction"
                 />
               ))}
             </View>
@@ -723,16 +724,20 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       borderRadius: radius.r8,
       overflow: 'hidden',
     },
+    // Rows (GuidanceStepRow variant="prediction") carry their own 16px
+    // padding + dividers, so the card has no inner padding (design 02).
     routeTimelineCard: {
-      paddingVertical: spacing.s3,
-      paddingHorizontal: spacing.s4,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
     },
     routeTimelineLabel: {
       fontSize: 12,
       lineHeight: 16,
       fontFamily: weightToFontFamily('700'),
       letterSpacing: 0.36,
-      marginBottom: spacing.s2,
+      paddingTop: spacing.s3,
+      paddingHorizontal: spacing.s4,
+      marginBottom: spacing.s1,
     },
     hourlyUnavailableCard: {
       padding: spacing.s4,

@@ -19,6 +19,12 @@ interface GuidanceStepRowProps {
   status: GuidanceStepStatus;
   isFirst: boolean;
   isLast: boolean;
+  /**
+   * 'guidance' (default) = timeline rail look on the guidance screen.
+   * 'prediction' = artboard 02 segment list: circular icon left, minutes
+   * right-aligned, divider between rows (no rail).
+   */
+  variant?: 'guidance' | 'prediction';
 }
 
 interface RowContent {
@@ -62,22 +68,72 @@ const META_LABEL: Record<GuidanceStepStatus, string> = {
   upcoming: '',
 };
 
-const StepIcon: React.FC<{ step: GuidanceStep; status: GuidanceStepStatus; color: string }> = ({
-  step,
-  status,
-  color,
-}) => {
-  if (status === 'done') return <Check size={15} color={color} strokeWidth={3} />;
+const StepIcon: React.FC<{
+  step: GuidanceStep;
+  status: GuidanceStepStatus;
+  color: string;
+  size?: number;
+}> = ({ step, status, color, size = 15 }) => {
+  if (status === 'done') return <Check size={size} color={color} strokeWidth={3} />;
   switch (step.kind) {
     case 'board':
-      return <TrainFront size={15} color={color} strokeWidth={2.2} />;
+      return <TrainFront size={size} color={color} strokeWidth={2.2} />;
     case 'ride':
-      return <MoveRight size={15} color={color} strokeWidth={2.2} />;
+      return <MoveRight size={size} color={color} strokeWidth={2.2} />;
     case 'transfer':
-      return <Footprints size={15} color={color} strokeWidth={2.2} />;
+      return <Footprints size={size} color={color} strokeWidth={2.2} />;
     case 'alight':
-      return <Flag size={15} color={color} strokeWidth={2.2} />;
+      return <Flag size={size} color={color} strokeWidth={2.2} />;
   }
+};
+
+/** Same rounding as contentFor's sub text; null when the step has no duration. */
+const minutesFor = (step: GuidanceStep): number | null => {
+  if (!(step.durationMinutes > 0)) return null;
+  if (step.kind === 'ride') return Math.max(1, Math.round(step.durationMinutes));
+  if (step.kind === 'transfer') return Math.max(1, Math.ceil(step.durationMinutes));
+  return null;
+};
+
+const accessibilityLabelFor = (content: RowContent, status: GuidanceStepStatus): string =>
+  `${content.title}, ${content.sub}${META_LABEL[status] ? `, ${META_LABEL[status]}` : ''}`;
+
+type PredictionRowProps = Omit<GuidanceStepRowProps, 'variant' | 'isLast'>;
+
+const PredictionStepRow: React.FC<PredictionRowProps> = ({ step, status, isFirst }) => {
+  const semantic = useSemanticTokens();
+  const styles = useMemo(() => createPredictionStyles(semantic), [semantic]);
+  const content = contentFor(step);
+  const minutes = minutesFor(step);
+
+  return (
+    <View
+      style={[styles.row, !isFirst && styles.rowDivider]}
+      testID={`guidance-step-${step.id}`}
+      accessibilityLabel={accessibilityLabelFor(content, status)}
+    >
+      <View style={styles.iconCircle}>
+        <StepIcon step={step} status={status} color={semantic.labelNeutral} size={18} />
+      </View>
+      <View style={styles.content}>
+        <View style={styles.titleRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {content.title}
+          </Text>
+          {content.lineId !== null && <LineBadge line={content.lineId as LineId} size={18} />}
+        </View>
+        <Text style={styles.sub} numberOfLines={1}>
+          {content.sub}
+        </Text>
+      </View>
+      {minutes !== null && (
+        <View style={styles.minutes} testID={`guidance-step-minutes-${step.id}`}>
+          <Text style={styles.minutesValue}>{minutes}</Text>
+          <Text style={styles.minutesUnit}>분</Text>
+        </View>
+      )}
+    </View>
+  );
 };
 
 const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
@@ -85,9 +141,14 @@ const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
   status,
   isFirst,
   isLast,
+  variant = 'guidance',
 }) => {
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
+
+  if (variant === 'prediction') {
+    return <PredictionStepRow step={step} status={status} isFirst={isFirst} />;
+  }
 
   const content = contentFor(step);
   const isDest = step.kind === 'alight';
@@ -109,7 +170,7 @@ const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
     <View
       style={styles.row}
       testID={`guidance-step-${step.id}`}
-      accessibilityLabel={`${content.title}, ${content.sub}${META_LABEL[status] ? `, ${META_LABEL[status]}` : ''}`}
+      accessibilityLabel={accessibilityLabelFor(content, status)}
     >
       <View style={styles.railColumn}>
         {!isFirst && <View style={[styles.railTop, { backgroundColor: railTopColor }]} />}
@@ -238,5 +299,73 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
+    },
+  });
+
+const createPredictionStyles = (
+  semantic: WantedSemanticTheme,
+): ReturnType<typeof StyleSheet.create> =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s3,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      minHeight: 64,
+    },
+    rowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      backgroundColor: semantic.bgSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    content: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    title: {
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
+    },
+    sub: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+    },
+    minutes: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 1,
+    },
+    minutesValue: {
+      fontSize: 16,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('800'),
+      color: semantic.labelStrong,
+      fontVariant: ['tabular-nums'],
+    },
+    minutesUnit: {
+      fontSize: 12,
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelAlt,
     },
   });
