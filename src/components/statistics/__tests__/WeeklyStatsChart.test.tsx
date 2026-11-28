@@ -9,6 +9,10 @@ jest.mock('react-native', () => {
   return RN;
 });
 
+jest.mock('@/services/theme', () => ({
+  useSemanticTokens: jest.fn(() => jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light),
+}));
+
 describe('WeeklyStatsChart', () => {
   it('renders empty state when data is empty', () => {
     const { getByText } = render(<WeeklyStatsChart data={[]} />);

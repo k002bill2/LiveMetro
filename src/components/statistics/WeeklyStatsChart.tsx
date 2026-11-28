@@ -3,10 +3,15 @@
  * Displays weekly on-time rate trend using a line chart
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { ChartDataPoint } from '@/services/statistics/statisticsService';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { useSemanticTokens } from '@/services/theme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -21,6 +26,9 @@ interface WeeklyStatsChartProps {
 // ============================================================================
 
 const WeeklyStatsChart: React.FC<WeeklyStatsChartProps> = ({ data }) => {
+  const semantic = useSemanticTokens();
+  const styles = useMemo(() => createStyles(semantic), [semantic]);
+
   if (data.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -42,9 +50,9 @@ const WeeklyStatsChart: React.FC<WeeklyStatsChartProps> = ({ data }) => {
   };
 
   const getBarColor = (value: number): string => {
-    if (value >= 90) return '#4CAF50';
-    if (value >= 70) return '#FF9800';
-    return '#F44336';
+    if (value >= 90) return semantic.statusPositive;
+    if (value >= 70) return semantic.statusCautionary;
+    return semantic.statusNegative;
   };
 
   return (
@@ -99,15 +107,15 @@ const WeeklyStatsChart: React.FC<WeeklyStatsChartProps> = ({ data }) => {
       {/* Legend */}
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#4CAF50' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusPositive }]} />
           <Text style={styles.legendText}>90%+</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#FF9800' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusCautionary }]} />
           <Text style={styles.legendText}>70-89%</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#F44336' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusNegative }]} />
           <Text style={styles.legendText}>70%↓</Text>
         </View>
       </View>
@@ -119,104 +127,106 @@ const WeeklyStatsChart: React.FC<WeeklyStatsChartProps> = ({ data }) => {
 // Styles
 // ============================================================================
 
-const styles = StyleSheet.create({
-  container: {
-    paddingTop: 8,
-  },
-  emptyContainer: {
-    height: 150,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#999',
-  },
-  yAxis: {
-    position: 'absolute',
-    left: 0,
-    top: 8,
-    height: 150,
-    justifyContent: 'space-between',
-    width: 40,
-  },
-  yAxisLabel: {
-    fontSize: 12,
-    color: '#999',
-    textAlign: 'right',
-  },
-  chartArea: {
-    marginLeft: 45,
-    marginRight: 8,
-  },
-  gridLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: '#E0E0E0',
-  },
-  barsContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-  },
-  barWrapper: {
-    alignItems: 'center',
-  },
-  bar: {
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    justifyContent: 'flex-start',
-    alignItems: 'center',
-    paddingTop: 4,
-    minHeight: 24,
-  },
-  barValue: {
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-    color: '#FFF',
-  },
-  xAxis: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 8,
-  },
-  xLabelWrapper: {
-    alignItems: 'center',
-  },
-  xAxisLabel: {
-    fontSize: 12,
-    color: '#666',
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
-  },
-  xAxisSubLabel: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 2,
-  },
-  legend: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 16,
-    gap: 16,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 6,
-  },
-  legendText: {
-    fontSize: 12,
-    color: '#666',
-  },
-});
+const createStyles = (semantic: WantedSemanticTheme) =>
+  StyleSheet.create({
+    container: {
+      paddingTop: WANTED_TOKENS.spacing.s2,
+    },
+    emptyContainer: {
+      height: 150,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyText: {
+      ...typeStyle('label2', '500'),
+      color: semantic.labelAlt,
+    },
+    yAxis: {
+      position: 'absolute',
+      left: 0,
+      top: 8,
+      height: 150,
+      justifyContent: 'space-between',
+      width: 40,
+    },
+    yAxisLabel: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+      textAlign: 'right',
+      fontVariant: ['tabular-nums'],
+    },
+    chartArea: {
+      marginLeft: 45,
+      marginRight: 8,
+    },
+    gridLine: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: 1,
+      backgroundColor: semantic.lineSubtle,
+    },
+    barsContainer: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-around',
+    },
+    barWrapper: {
+      alignItems: 'center',
+    },
+    bar: {
+      borderTopLeftRadius: 6,
+      borderTopRightRadius: 6,
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      minHeight: 24,
+    },
+    barValue: {
+      ...typeStyle('caption2', '700'),
+      color: semantic.labelOnColor,
+      fontVariant: ['tabular-nums'],
+    },
+    xAxis: {
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      marginTop: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineNormal,
+    },
+    xLabelWrapper: {
+      alignItems: 'center',
+    },
+    xAxisLabel: {
+      ...typeStyle('caption2'),
+      color: semantic.labelAlt,
+    },
+    xAxisSubLabel: {
+      ...typeStyle('caption2', '500'),
+      color: semantic.labelAlt,
+      marginTop: 2,
+    },
+    legend: {
+      flexDirection: 'row',
+      justifyContent: 'flex-start',
+      marginTop: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s4,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
+    },
+    legendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 3,
+    },
+    legendText: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+    },
+  });
 
 export default WeeklyStatsChart;
