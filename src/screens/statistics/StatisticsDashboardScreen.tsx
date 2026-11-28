@@ -9,7 +9,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator }
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/services/auth/AuthContext';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { statisticsService, StatsSummary, WeeklyStats } from '@/services/statistics/statisticsService';
 import { commuteLogService } from '@/services/pattern';
 import { CommuteLog } from '@/models/pattern';
@@ -167,9 +167,9 @@ const StatisticsDashboardScreen: React.FC = () => {
           ].map((kpi) => {
             const valueColor =
               kpi.tone === 'pos'
-                ? WANTED_TOKENS.status.green500
+                ? semantic.statusPositive
                 : kpi.tone === 'neg'
-                ? WANTED_TOKENS.status.red500
+                ? semantic.statusNegative
                 : semantic.labelStrong;
             return (
               <View key={kpi.label} style={styles.kpiCard}>
@@ -178,86 +178,90 @@ const StatisticsDashboardScreen: React.FC = () => {
                   <Text style={[styles.kpiValue, { color: valueColor }]}>
                     {kpi.value}
                   </Text>
-                  <Text style={styles.kpiUnit}>{kpi.unit}</Text>
+                  <Text style={[styles.kpiUnit, { color: valueColor }]}>{kpi.unit}</Text>
                 </View>
               </View>
             );
           })}
         </View>
 
-        {/* Weekly On-Time Rate Chart */}
+        {/* Weekly On-Time Rate Chart — section title sits above the card */}
+        <Text style={styles.sectionTitle}>주간 정시율 추이</Text>
         <View style={styles.chartSection}>
-          <Text style={styles.sectionTitle}>주간 정시율 추이</Text>
           <WeeklyStatsChart data={weeklyTrendData} />
-        </View>
-
-        {/* Delay by Day Chart */}
-        <View style={styles.chartSection}>
-          <Text style={styles.sectionTitle}>요일별 평균 지연</Text>
-          <DelayStatsChart data={delayByDayData} />
         </View>
 
         {/* Line Usage Pie Chart */}
         {lineUsageData.length > 0 && (
-          <View style={styles.chartSection}>
+          <>
             <Text style={styles.sectionTitle}>노선별 이용 현황</Text>
-            <LineUsagePieChart data={lineUsageData} />
-          </View>
-        )}
-
-        {/* Delay Distribution */}
-        <View style={styles.chartSection}>
-          <Text style={styles.sectionTitle}>지연 시간 분포</Text>
-          <View style={styles.distributionContainer}>
-            {delayDistribution.map((item, index) => (
-              <View key={index} style={styles.distributionItem}>
-                <View style={styles.distributionBar}>
-                  <View
-                    style={[
-                      styles.distributionFill,
-                      { width: `${Math.min(item.percentage * 2, 100)}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.distributionLabel}>{item.range}</Text>
-                <Text style={styles.distributionValue}>
-                  {item.count}회 ({item.percentage}%)
-                </Text>
+            <View style={styles.chartSection}>
+                <LineUsagePieChart data={lineUsageData} />
               </View>
-            ))}
-          </View>
-        </View>
-
-        {/* This Week Summary */}
-        {weeklyStats && (
+            </>
+          )}
+  
+          {/* Delay by Day Chart */}
+          <Text style={styles.sectionTitle}>요일별 평균 지연</Text>
           <View style={styles.chartSection}>
-            <Text style={styles.sectionTitle}>이번 주 요약</Text>
-            <View style={styles.weekSummary}>
-              <View style={styles.weekSummaryItem}>
-                <Text style={styles.weekSummaryValue}>
-                  {weeklyStats.totalTrips}
-                </Text>
-                <Text style={styles.weekSummaryLabel}>총 이동</Text>
-              </View>
-              <View style={styles.weekSummaryItem}>
-                <Text style={styles.weekSummaryValue}>
-                  {weeklyStats.delayedTrips}
-                </Text>
-                <Text style={styles.weekSummaryLabel}>지연 횟수</Text>
-              </View>
-              <View style={styles.weekSummaryItem}>
-                <Text style={styles.weekSummaryValue}>
-                  {weeklyStats.onTimeRate.toFixed(0)}%
-                </Text>
-                <Text style={styles.weekSummaryLabel}>정시율</Text>
-              </View>
+            <DelayStatsChart data={delayByDayData} />
+          </View>
+  
+          {/* Delay Distribution */}
+          <Text style={styles.sectionTitle}>지연 시간 분포</Text>
+          <View style={styles.chartSection}>
+            <View style={styles.distributionContainer}>
+              {delayDistribution.map((item, index) => (
+                <View key={index} style={styles.distributionItem}>
+                  <View style={styles.distributionBar}>
+                    <View
+                      style={[
+                        styles.distributionFill,
+                        { width: `${Math.min(item.percentage * 2, 100)}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.distributionLabel}>{item.range}</Text>
+                  <Text style={styles.distributionValue}>
+                    {item.count}회 ({item.percentage}%)
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
+  
+          {/* This Week Summary */}
+          {weeklyStats && (
+            <>
+              <Text style={styles.sectionTitle}>이번 주 요약</Text>
+              <View style={styles.chartSection}>
+              <View style={styles.weekSummary}>
+                <View style={styles.weekSummaryItem}>
+                  <Text style={styles.weekSummaryValue}>
+                    {weeklyStats.totalTrips}
+                  </Text>
+                  <Text style={styles.weekSummaryLabel}>총 이동</Text>
+                </View>
+                <View style={styles.weekSummaryItem}>
+                  <Text style={styles.weekSummaryValue}>
+                    {weeklyStats.delayedTrips}
+                  </Text>
+                  <Text style={styles.weekSummaryLabel}>지연 횟수</Text>
+                </View>
+                <View style={styles.weekSummaryItem}>
+                  <Text style={styles.weekSummaryValue}>
+                    {weeklyStats.onTimeRate.toFixed(0)}%
+                  </Text>
+                  <Text style={styles.weekSummaryLabel}>정시율</Text>
+                </View>
+              </View>
+            </View>
+          </>
         )}
 
         {/* Insights */}
+        <Text style={styles.sectionTitle}>인사이트</Text>
         <View style={styles.insightsSection}>
-          <Text style={styles.sectionTitle}>인사이트</Text>
           <View style={styles.insightCard}>
             {summary.mostUsedLine && (
               <Text style={styles.insightText}>
@@ -302,7 +306,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     loadingContainer: {
       flex: 1,
@@ -310,117 +314,98 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     loadingText: {
-      marginTop: 12,
-      fontSize: 16,
+      marginTop: WANTED_TOKENS.spacing.s3,
+      ...typeStyle('body1', '500'),
       color: semantic.labelAlt,
     },
     emptyContainer: {
       flex: 1,
       justifyContent: 'center',
       alignItems: 'center',
-      padding: 40,
+      padding: WANTED_TOKENS.spacing.s10,
     },
     emptyIcon: {
       fontSize: 64,
-      marginBottom: 16,
+      marginBottom: WANTED_TOKENS.spacing.s4,
     },
     emptyTitle: {
-      fontSize: 20,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      ...typeStyle('heading2'),
       color: semantic.labelStrong,
-      marginBottom: 8,
+      marginBottom: WANTED_TOKENS.spacing.s2,
     },
     emptyDescription: {
-      fontSize: 14,
+      ...typeStyle('label1', '500'),
       color: semantic.labelAlt,
       textAlign: 'center',
     },
+    // Design top bar: centered 17/600 title in a 60pt-tall row, period
+    // subtitle below it (label2 · labelAlt).
     header: {
-      marginBottom: 20,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     title: {
-      fontSize: 28,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('headline2'),
       color: semantic.labelStrong,
-      letterSpacing: -0.6,
-    },
-    subtitle: {
-      fontSize: 14,
-      color: semantic.labelAlt,
-      marginTop: 4,
+      textAlign: 'center',
+      paddingVertical: 18,
     },
     periodSubtitle: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('label2', '500'),
       color: semantic.labelAlt,
-      marginTop: 6,
     },
     kpiGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 10,
-      marginBottom: 16,
+      gap: WANTED_TOKENS.spacing.s2,
     },
     kpiCard: {
       // Two cards per row: 50% minus half the gap.
       flexBasis: '48%',
       flexGrow: 1,
       backgroundColor: semantic.bgBase,
-      borderRadius: 14,
-      padding: 14,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      padding: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s1,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
     kpiLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1'),
       color: semantic.labelAlt,
     },
     kpiValueRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: 3,
-      marginTop: 6,
+      gap: 2,
     },
     kpiValue: {
-      fontSize: 26,
-      fontWeight: '800',
+      fontSize: 32,
+      lineHeight: 40,
       fontFamily: weightToFontFamily('800'),
-      letterSpacing: -0.52,
+      letterSpacing: -0.64,
       fontVariant: ['tabular-nums'],
     },
     kpiUnit: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNeutral,
+      ...typeStyle('body2', '700'),
+      color: semantic.labelStrong,
     },
     chartSection: {
       backgroundColor: semantic.bgBase,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 16,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      padding: WANTED_TOKENS.spacing.s4,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-      shadowColor: '#171717',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 2,
-      elevation: 1,
     },
+    // Section heading sits above its card (design .sec: 28 top / 12 bottom,
+    // headline1 · 700 · labelStrong).
     sectionTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('headline1', '700'),
       color: semantic.labelStrong,
-      marginBottom: 16,
+      paddingTop: 28,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     distributionContainer: {
-      gap: 12,
+      gap: WANTED_TOKENS.spacing.s3,
     },
     distributionItem: {
       flexDirection: 'row',
@@ -428,27 +413,28 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     distributionBar: {
       flex: 1,
-      height: 24,
-      backgroundColor: 'rgba(112,115,124,0.14)',
-      borderRadius: 12,
+      height: WANTED_TOKENS.spacing.s3,
+      backgroundColor: semantic.bgSubtle,
+      borderRadius: WANTED_TOKENS.radius.r2,
       overflow: 'hidden',
-      marginRight: 12,
+      marginRight: WANTED_TOKENS.spacing.s3,
     },
     distributionFill: {
       height: '100%',
       backgroundColor: semantic.primaryNormal,
-      borderRadius: 12,
+      borderRadius: WANTED_TOKENS.radius.r2,
     },
     distributionLabel: {
       width: 60,
-      fontSize: 13,
+      ...typeStyle('caption1'),
       color: semantic.labelAlt,
     },
     distributionValue: {
       width: 80,
-      fontSize: 13,
-      color: semantic.labelNormal,
+      ...typeStyle('caption1', '700'),
+      color: semantic.labelStrong,
       textAlign: 'right',
+      fontVariant: ['tabular-nums'],
     },
     weekSummary: {
       flexDirection: 'row',
@@ -456,41 +442,34 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     weekSummaryItem: {
       alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
     },
     weekSummaryValue: {
-      fontSize: 32,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.primaryNormal,
-      letterSpacing: -0.4,
+      ...typeStyle('title2', '800'),
+      color: semantic.labelStrong,
+      fontVariant: ['tabular-nums'],
     },
     weekSummaryLabel: {
-      fontSize: 14,
+      ...typeStyle('caption1'),
       color: semantic.labelAlt,
-      marginTop: 4,
     },
     insightsSection: {
-      marginBottom: 16,
+      marginBottom: WANTED_TOKENS.spacing.s4,
     },
     insightCard: {
       backgroundColor: semantic.bgBase,
-      borderRadius: 16,
-      padding: 16,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      padding: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s2,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-      shadowColor: '#171717',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 2,
-      elevation: 1,
     },
     insightText: {
-      fontSize: 14,
-      color: semantic.labelNormal,
-      lineHeight: 24,
+      ...typeStyle('label1', '500'),
+      color: semantic.labelNeutral,
     },
     footer: {
-      height: 40,
+      height: WANTED_TOKENS.spacing.s6,
     },
   });
 

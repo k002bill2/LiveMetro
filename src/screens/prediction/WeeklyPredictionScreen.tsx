@@ -24,10 +24,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/services/auth/AuthContext';
 import { Alert, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ArrowRight, Bell, ChevronLeft, Settings2, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
+import { ArrowRight, Bell, ChevronLeft, ChevronRight, Settings2, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { useCommutePattern } from '@/hooks/useCommutePattern';
 import { usePredictionFactors } from '@/hooks/usePredictionFactors';
@@ -35,7 +34,7 @@ import { useIntegratedAlerts } from '@/hooks/useIntegratedAlerts';
 import { useCommuteHeroEstimate } from '@/hooks/useCommuteHeroEstimate';
 import { useCommuteRouteSteps } from '@/hooks/useCommuteRouteSteps';
 import { useSemanticTokens } from '@/services/theme';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { Pill } from '@/components/design';
 import { WeeklyTrendChart, PredictionFactorsSection, type DayBarData, type WeekdayLabel } from '@/components/prediction';
@@ -82,9 +81,6 @@ const WEEKDAY_KEYS = [1, 2, 3, 4, 5] as const;
  * `isToday` is the single source of truth; `todayIndex` is derived
  * from `findIndex(d => d.isToday)` to keep them consistent.
  */
-// Dash segments for the confidence divider. Over-provisioned and clipped by the
-// container's `overflow: 'hidden'`, so it fills any width without measuring.
-const DIVIDER_DASH_COUNT = 40;
 const buildWeeklyDays = (
   weekPredictions: readonly PredictedCommute[],
   now: Date,
@@ -128,7 +124,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
   // bar and the last CTA need the safe-area insets added explicitly.
   const insets = useSafeAreaInsets();
   const androidInsetPadding =
-    Platform.OS === 'android' ? { paddingTop: 8 + insets.top, paddingBottom: 24 + insets.bottom } : null;
+    Platform.OS === 'android' ? { paddingTop: 8 + insets.top } : null;
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
   // 출퇴근 경로 등록/변경 진입점. HomeScreen.handleOpenCommuteSettings와 동일
@@ -331,263 +327,269 @@ export const WeeklyPredictionScreen: React.FC = () => {
   const markerLeftPct = clampPct(((predictedMinutes - trackMin) / TRACK_SPAN_MIN) * 100);
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.scrollContent, androidInsetPadding]}
-      contentInsetAdjustmentBehavior="automatic"
-      testID="commute-prediction-screen"
-    >
-      {/* 1. Top bar */}
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="뒤로 가기"
-          style={styles.topBarLeft}
-          testID="commute-prediction-back"
-        >
-          <ChevronLeft size={26} color={semantic.labelAlt} strokeWidth={2} />
-          <Text style={[styles.topBarLeftText, { color: semantic.labelAlt }]}>홈</Text>
-        </Pressable>
-        <Pressable
-          onPress={handleOpenCommuteSettings}
-          accessibilityRole="button"
-          accessibilityLabel="출퇴근 경로 설정"
-          testID="commute-prediction-settings"
-          hitSlop={8}
-        >
-          <Settings2 size={22} color={semantic.labelNormal} strokeWidth={1.8} />
-        </Pressable>
-      </View>
-
-      {/* 2. Hero header */}
-      <View style={styles.heroHeader}>
-        <View style={styles.heroTagRow}>
-          <Pill tone="primary" size="sm" testID="commute-prediction-tag">
-            <View style={styles.tagInner}>
-              <Sparkles size={12} color={semantic.primaryPress} strokeWidth={2.2} />
-              <Text style={[styles.tagText, { color: semantic.primaryPress }]}>ML 예측</Text>
-            </View>
-          </Pill>
-          {arrivalLabel && (
-            <Text style={[styles.heroTagTime, { color: semantic.labelAlt }]}>오늘 {arrivalLabel} 도착</Text>
-          )}
-        </View>
-        <Text style={[styles.heroLead, { color: semantic.labelStrong }]}>오늘 출근, 약</Text>
-      </View>
-
-      {/* 3. Big number card */}
-      <View style={styles.sectionPad}>
-        <View style={[styles.bigCard, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}>
-          <View style={styles.bigNumberRow}>
-            <Text
-              style={[styles.bigNumber, { color: semantic.labelStrong }]}
-              accessibilityRole="text"
-              testID="commute-prediction-minutes"
-            >
-              {effectiveHero ? displayMin : '—'}
-            </Text>
-            <Text style={[styles.bigUnit, { color: semantic.labelNeutral }]}>분</Text>
-            {hasRealPrediction && (
-              <View style={styles.deltaPillWrap}>
-                <Pill tone="pos" size="md">
-                  <View style={styles.tagInner}>
-                    <TrendingDown size={12} color="#008F30" strokeWidth={2.4} />
-                    <Text style={styles.deltaText}>3분 빨라요</Text>
-                  </View>
-                </Pill>
-              </View>
-            )}
-          </View>
-
-          {/* Range bar — hidden until a shared estimate is available. */}
-          {effectiveHero && (
-          <View style={styles.rangeWrap}>
-            <View style={styles.rangeLabels}>
-              <Text style={[styles.rangeLabelSide, { color: semantic.labelAlt }]}>최단 {truncateMinutes(rangeMin[0])}분</Text>
-              <Text style={[styles.rangeLabelCenter, { color: semantic.primaryNormal }]}>
-                예상 {truncateMinutes(predictedMinutes)}분
-              </Text>
-              <Text style={[styles.rangeLabelSide, { color: semantic.labelAlt }]}>최장 {truncateMinutes(rangeMin[1])}분</Text>
-            </View>
-            <View style={styles.rangeTrack}>
-              <LinearGradient
-                colors={[
-                  'rgba(0,102,255,0.25)',
-                  'rgba(0,102,255,0.55)',
-                  'rgba(0,102,255,0.25)',
-                ]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={[
-                  styles.rangeFill,
-                  { left: `${fillLeftPct}%`, width: `${fillWidthPct}%` },
-                ]}
-              />
-              <View
-                style={[
-                  styles.rangeMarker,
-                  {
-                    left: `${markerLeftPct}%`,
-                    backgroundColor: semantic.bgBase,
-                    borderColor: semantic.primaryNormal,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-          )}
-
-          {/* Dashed divider — rendered as clipped dash segments because RN
-              warns on (and won't draw) a single-side `borderStyle: 'dashed'`. */}
-          <View style={styles.confidenceDivider}>
-            {Array.from({ length: DIVIDER_DASH_COUNT }).map((_, i) => (
-              <View
-                key={i}
-                style={[styles.confidenceDash, { backgroundColor: semantic.lineSubtle }]}
-              />
-            ))}
-          </View>
-
-          {/* Confidence row */}
-          <View style={styles.confidenceRow}>
-            <View style={styles.confidenceLeft}>
-              <ShieldCheck size={16} color={semantic.primaryNormal} strokeWidth={2} />
-              <Text style={[styles.confidenceLabel, { color: semantic.labelNeutral }]}>예측 신뢰도</Text>
-            </View>
-            <View style={styles.confidenceRight}>
-              {hasRealPrediction ? (
-                <>
-                  <Text style={[styles.confidenceValue, { color: semantic.labelStrong }]}>{confidencePct}%</Text>
-                  <Text style={[styles.confidenceMeta, { color: semantic.labelAlt }]}>· 지난 30일 학습</Text>
-                </>
-              ) : (
-                <Text
-                  style={[styles.confidenceMeta, { color: semantic.labelAlt }]}
-                  testID="commute-prediction-collecting"
-                >
-                  데이터 수집중
-                </Text>
-              )}
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* 4. Route summary — 설정 시 '경로 변경' 진입, 미설정 시 설정 유도 배너.
-          미설정 상태에서는 todayPrediction/factors 등 하위 섹션이 모두 빈
-          상태("경로 정보 없음" 등)가 되므로, 침묵하는 공백 대신 원인을 설명하고
-          CommuteSettings로 보내는 탭 가능한 배너를 노출한다. */}
-      {commuteStationNames.origin && commuteStationNames.destination ? (
-        <View style={styles.sectionPad}>
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, androidInsetPadding]}
+        contentInsetAdjustmentBehavior="automatic"
+        testID="commute-prediction-screen"
+      >
+        {/* 1. Top bar */}
+        <View style={styles.topBar}>
           <Pressable
-            onPress={handleOpenCommuteSettings}
+            onPress={() => navigation.goBack()}
             accessibilityRole="button"
-            accessibilityLabel="출퇴근 경로 변경"
-            testID="commute-prediction-route-row"
-            style={({ pressed }) => [styles.routeRow, { opacity: pressed ? 0.7 : 1 }]}
+            accessibilityLabel="뒤로 가기"
+            style={styles.topBarLeft}
+            testID="commute-prediction-back"
           >
-            <Text style={[styles.routeText, { color: semantic.labelStrong }]}>
-              {commuteStationNames.origin}
-            </Text>
-            <ArrowRight size={16} color={semantic.labelAlt} strokeWidth={2.4} />
-            <Text style={[styles.routeText, { color: semantic.labelStrong }]}>
-              {commuteStationNames.destination}
-            </Text>
-            <Text style={[styles.routeAction, { color: semantic.primaryNormal }]}>경로 변경</Text>
+            <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
+            <Text style={[styles.topBarLeftText, { color: semantic.labelNeutral }]}>홈</Text>
           </Pressable>
-        </View>
-      ) : (
-        <View style={styles.sectionPad}>
           <Pressable
             onPress={handleOpenCommuteSettings}
             accessibilityRole="button"
             accessibilityLabel="출퇴근 경로 설정"
-            testID="commute-prediction-route-setup"
-            style={({ pressed }) => [
-              styles.routeSetupBanner,
-              { backgroundColor: semantic.bgElevated, opacity: pressed ? 0.85 : 1 },
-            ]}
+            testID="commute-prediction-settings"
+            style={styles.topBarIconButton}
+            hitSlop={8}
           >
-            <View style={styles.routeSetupTextWrap}>
-              <Text style={[styles.routeSetupTitle, { color: semantic.labelStrong }]}>
-                출퇴근 경로를 설정해 주세요
-              </Text>
-              <Text style={[styles.routeSetupSub, { color: semantic.labelAlt }]}>
-                경로를 등록하면 도착 시간·혼잡도 예측이 정확해져요
-              </Text>
-            </View>
-            <View style={styles.routeSetupCta}>
-              <Text style={[styles.routeSetupCtaText, { color: semantic.primaryNormal }]}>
-                설정하기
-              </Text>
-              <ArrowRight size={15} color={semantic.primaryNormal} strokeWidth={2.4} />
-            </View>
+            <Settings2 size={22} color={semantic.labelNeutral} strokeWidth={1.8} />
           </Pressable>
         </View>
-      )}
 
-      {/* 7. Hourly congestion forecast — "preparing" card while the data source
-          is missing (TODO(혼잡도), see the note above the hooks). Hidden when no
-          route is configured: the route-setup banner above already explains it. */}
-      {congestionContext === undefined ? null : (
-        <View style={styles.sectionPad}>
-          <View
-            style={[
-              styles.hourlyUnavailableCard,
-              { backgroundColor: semantic.bgElevated },
-            ]}
-            testID="hourly-congestion-pending"
-          >
-            <Text style={[styles.hourlyUnavailableTitle, { color: semantic.labelStrong }]}>
-              시간대별 혼잡도
-            </Text>
-            <Text style={[styles.hourlyUnavailableBody, { color: semantic.labelAlt }]}>
-              혼잡도 예측 데이터를 준비하고 있어요
-            </Text>
+        {/* 2. Hero header */}
+        <View style={styles.heroHeader}>
+          <View style={styles.heroTagRow}>
+            <Pill tone="primary" size="sm" testID="commute-prediction-tag">
+              <View style={styles.tagInner}>
+                <Sparkles size={12} color={semantic.primaryNormal} strokeWidth={2.2} />
+                <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>ML 예측</Text>
+              </View>
+            </Pill>
+            {arrivalLabel && (
+              <Text style={[styles.heroTagTime, { color: semantic.labelAlt }]}>오늘 {arrivalLabel} 도착</Text>
+            )}
+          </View>
+          <Text style={[styles.heroLead, { color: semantic.labelStrong }]}>오늘 출근, 약</Text>
+        </View>
+
+        {/* 3. Big number card */}
+        <View style={styles.cardPad}>
+          <View style={[styles.bigCard, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}>
+            <View style={styles.bigNumberRow}>
+              <View style={styles.bigNumberGroup}>
+                <Text
+                  style={[styles.bigNumber, { color: semantic.labelStrong }]}
+                  accessibilityRole="text"
+                  testID="commute-prediction-minutes"
+                >
+                  {effectiveHero ? displayMin : '—'}
+                </Text>
+                <Text style={[styles.bigUnit, { color: semantic.labelNeutral }]}>분</Text>
+              </View>
+              {hasRealPrediction && (
+                <View style={styles.deltaPillWrap}>
+                  <Pill tone="pos" size="md">
+                    <View style={styles.tagInner}>
+                      <TrendingDown size={12} color={WANTED_TOKENS.status.green700} strokeWidth={2.4} />
+                      <Text style={styles.deltaText}>3분 빨라요</Text>
+                    </View>
+                  </Pill>
+                </View>
+              )}
+            </View>
+
+            {/* Range bar — hidden until a shared estimate is available. */}
+            {effectiveHero && (
+            <View style={styles.rangeWrap}>
+              <View style={styles.rangeLabels}>
+                <Text style={[styles.rangeLabelSide, { color: semantic.labelAlt }]}>최단 {truncateMinutes(rangeMin[0])}분</Text>
+                <Text style={[styles.rangeLabelCenter, { color: semantic.primaryNormal }]}>
+                  예상 {truncateMinutes(predictedMinutes)}분
+                </Text>
+                <Text style={[styles.rangeLabelSide, { color: semantic.labelAlt }]}>최장 {truncateMinutes(rangeMin[1])}분</Text>
+              </View>
+              <View style={[styles.rangeTrack, { backgroundColor: semantic.bgSubtle }]}>
+                <View
+                  style={[
+                    styles.rangeFill,
+                    { left: `${fillLeftPct}%`, width: `${fillWidthPct}%` },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.rangeMarker,
+                    {
+                      left: `${markerLeftPct}%`,
+                      backgroundColor: semantic.bgBase,
+                      borderColor: semantic.primaryNormal,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+            )}
+
+            {/* Confidence row — solid top rule (design: border-top line-subtle). */}
+            <View style={[styles.confidenceRow, { borderTopColor: semantic.lineSubtle }]}>
+              <View style={styles.confidenceLeft}>
+                <ShieldCheck size={18} color={semantic.primaryNormal} strokeWidth={2} />
+                <Text style={[styles.confidenceLabel, { color: semantic.labelNeutral }]}>예측 신뢰도</Text>
+              </View>
+              <View style={styles.confidenceRight}>
+                {hasRealPrediction ? (
+                  <>
+                    <Text style={[styles.confidenceValue, { color: semantic.labelStrong }]}>{confidencePct}%</Text>
+                    <Text style={[styles.confidenceMeta, { color: semantic.labelAlt }]}>· 지난 30일 학습</Text>
+                  </>
+                ) : (
+                  <Text
+                    style={[styles.confidenceMeta, { color: semantic.labelAlt }]}
+                    testID="commute-prediction-collecting"
+                  >
+                    데이터 수집중
+                  </Text>
+                )}
+              </View>
+            </View>
           </View>
         </View>
-      )}
 
-      {/* 6. 전체 경로 타임라인 — 설정된 출퇴근 경로를 길안내 화면과 동일한
-          board→ride→transfer→alight 스텝으로 보여준다. routeSteps는
-          useCommuteRouteSteps가 OD에서 즉시 계산하므로 ML 로그 누적 전에도
-          노출된다. 미설정/미해결(빈 배열)이면 섹션을 숨긴다 — 위 설정 배너가
-          이미 원인을 안내한다. 라이브 여정이 아닌 미리보기라 모든 스텝은
-          'upcoming'(중립 아웃라인) 상태. 경계 있는 짧은 리스트(≤~10 스텝)라
-          ScrollView 내부 .map() 사용 — FlatList 중첩 시 VirtualizedList 경고. */}
-      {routeSteps.length > 0 && (
-        <View style={styles.sectionPad} testID="commute-prediction-route-timeline">
-          <Text style={[styles.routeTimelineLabel, { color: semantic.labelAlt }]}>
-            전체 경로
-          </Text>
-          {routeSteps.map((step, i) => (
-            <GuidanceStepRow
-              key={step.id}
-              step={step}
-              status="upcoming"
-              isFirst={i === 0}
-              isLast={i === routeSteps.length - 1}
-            />
-          ))}
+        {/* 4. Route summary — 설정 시 '경로 변경' 진입, 미설정 시 설정 유도 배너.
+            미설정 상태에서는 todayPrediction/factors 등 하위 섹션이 모두 빈
+            상태("경로 정보 없음" 등)가 되므로, 침묵하는 공백 대신 원인을 설명하고
+            CommuteSettings로 보내는 탭 가능한 배너를 노출한다. */}
+        {commuteStationNames.origin && commuteStationNames.destination ? (
+          <View style={styles.routeHeaderPad}>
+            <Pressable
+              onPress={handleOpenCommuteSettings}
+              accessibilityRole="button"
+              accessibilityLabel="출퇴근 경로 변경"
+              testID="commute-prediction-route-row"
+              style={({ pressed }) => [styles.routeRow, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.routeText, { color: semantic.labelStrong }]}>
+                {commuteStationNames.origin}
+              </Text>
+              <ArrowRight size={18} color={semantic.labelAlt} strokeWidth={2} />
+              <Text style={[styles.routeText, { color: semantic.labelStrong }]}>
+                {commuteStationNames.destination}
+              </Text>
+              <View style={styles.routeActionWrap}>
+                <Text style={[styles.routeAction, { color: semantic.primaryNormal }]}>경로 변경</Text>
+                <ChevronRight size={16} color={semantic.primaryNormal} strokeWidth={2.2} />
+              </View>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.routeSetupPad}>
+            <Pressable
+              onPress={handleOpenCommuteSettings}
+              accessibilityRole="button"
+              accessibilityLabel="출퇴근 경로 설정"
+              testID="commute-prediction-route-setup"
+              style={({ pressed }) => [
+                styles.routeSetupBanner,
+                {
+                  backgroundColor: semantic.bgBase,
+                  borderColor: semantic.lineSubtle,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={styles.routeSetupTextWrap}>
+                <Text style={[styles.routeSetupTitle, { color: semantic.labelStrong }]}>
+                  출퇴근 경로를 설정해 주세요
+                </Text>
+                <Text style={[styles.routeSetupSub, { color: semantic.labelAlt }]}>
+                  경로를 등록하면 도착 시간·혼잡도 예측이 정확해져요
+                </Text>
+              </View>
+              <View style={styles.routeSetupCta}>
+                <Text style={[styles.routeSetupCtaText, { color: semantic.primaryNormal }]}>
+                  설정하기
+                </Text>
+                <ArrowRight size={15} color={semantic.primaryNormal} strokeWidth={2.4} />
+              </View>
+            </Pressable>
+          </View>
+        )}
+
+        {/* 6. 전체 경로 타임라인 — 설정된 출퇴근 경로를 길안내 화면과 동일한
+            board→ride→transfer→alight 스텝으로 보여준다. routeSteps는
+            useCommuteRouteSteps가 OD에서 즉시 계산하므로 ML 로그 누적 전에도
+            노출된다. 미설정/미해결(빈 배열)이면 섹션을 숨긴다 — 위 설정 배너가
+            이미 원인을 안내한다. 라이브 여정이 아닌 미리보기라 모든 스텝은
+            'upcoming'(중립 아웃라인) 상태. 경계 있는 짧은 리스트(≤~10 스텝)라
+            ScrollView 내부 .map() 사용 — FlatList 중첩 시 VirtualizedList 경고.
+            디자인 배치: 경로 헤더(4) 바로 아래 흰 카드. */}
+        {routeSteps.length > 0 && (
+          <View style={styles.cardPad} testID="commute-prediction-route-timeline">
+            <View style={[styles.surfaceCard, styles.routeTimelineCard, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}>
+              <Text style={[styles.routeTimelineLabel, { color: semantic.labelAlt }]}>
+                전체 경로
+              </Text>
+              {routeSteps.map((step, i) => (
+                <GuidanceStepRow
+                  key={step.id}
+                  step={step}
+                  status="upcoming"
+                  isFirst={i === 0}
+                  isLast={i === routeSteps.length - 1}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* 7. Hourly congestion forecast — "preparing" card while the data source
+            is missing (TODO(혼잡도), see the note above the hooks). Hidden when no
+            route is configured: the route-setup banner above already explains it. */}
+        {congestionContext === undefined ? null : (
+          <View style={styles.sectionPad} testID="hourly-congestion-pending">
+            <Text style={[styles.sectionTitle, { color: semantic.labelStrong }]}>
+              시간대별 혼잡도
+            </Text>
+            <View
+              style={[
+                styles.surfaceCard,
+                styles.hourlyUnavailableCard,
+                { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle },
+              ]}
+            >
+              <Text style={[styles.hourlyUnavailableBody, { color: semantic.labelAlt }]}>
+                혼잡도 예측 데이터를 준비하고 있어요
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* 8. Prediction factors (Section 8 — wired in Task 7). */}
+        <View style={styles.sectionPad}>
+          <PredictionFactorsSection factors={factors} />
         </View>
-      )}
 
-      {/* 9. Weekly trend (Section 9 — wired in Task 4). */}
-      <View style={styles.sectionPad}>
-        <WeeklyTrendChart
-          days={weeklyDays}
-          todayIndex={weeklyTodayIndex}
-        />
-      </View>
+        {/* 9. Weekly trend (Section 9 — wired in Task 4). */}
+        <View style={styles.sectionPad}>
+          <WeeklyTrendChart
+            days={weeklyDays}
+            todayIndex={weeklyTodayIndex}
+          />
+        </View>
+      </ScrollView>
 
-      {/* 8. Prediction factors (Section 8 — wired in Task 7). */}
-      <View style={styles.sectionPad}>
-        <PredictionFactorsSection factors={factors} />
-      </View>
-
-      {/* 5. CTA */}
-      <View style={styles.sectionPad}>
+      {/* 5. CTA — bottom-fixed footer (design: sticky bar, bg-base + top rule). */}
+      <View
+        style={[
+          styles.ctaFooter,
+          {
+            backgroundColor: semantic.bgBase,
+            borderTopColor: semantic.lineSubtle,
+            paddingBottom: Math.max(insets.bottom, WANTED_TOKENS.spacing.s5),
+          },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="출발 시간에 알림 예약"
@@ -624,277 +626,284 @@ export const WeeklyPredictionScreen: React.FC = () => {
             }
           }}
         >
-          <Bell size={18} color="#FFFFFF" strokeWidth={2.2} />
-          <Text style={styles.ctaText}>
+          <Bell size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
+          <Text style={[styles.ctaText, { color: semantic.labelOnColor }]}>
             출발 시간에 알려드릴게요{arrivalTime ? ` (${arrivalTime})` : ''}
           </Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </View>
   );
 };
 
 const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
+  const { spacing, radius } = WANTED_TOKENS;
   return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: semantic.bgSubtlePage,
     },
+    scroll: {
+      flex: 1,
+    },
     scrollContent: {
-      paddingTop: 8,
-      paddingBottom: 24,
+      paddingTop: spacing.s2,
+      paddingBottom: spacing.s6,
     },
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingTop: 8,
+      paddingHorizontal: spacing.s2,
+      paddingVertical: spacing.s2,
     },
     topBarLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 2,
+      height: 44,
+      paddingLeft: spacing.s2,
+      paddingRight: spacing.s3,
     },
     topBarLeftText: {
       fontSize: 15,
-      fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
     },
+    topBarIconButton: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.r5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     heroHeader: {
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 8,
+      paddingHorizontal: spacing.s5,
+      paddingTop: spacing.s2,
+      paddingBottom: spacing.s3,
+      gap: spacing.s2,
     },
     heroTagRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      marginBottom: 6,
+      gap: spacing.s2,
     },
     heroTagTime: {
-      fontSize: 12,
-      fontWeight: '600',
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
     },
     heroLead: {
-      fontSize: 22,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      letterSpacing: -0.4,
+      ...typeStyle('heading1'),
     },
     tagInner: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: spacing.s1,
     },
     tagText: {
       fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      letterSpacing: 0.4,
+      fontFamily: weightToFontFamily('700'),
+      letterSpacing: 0.3,
     },
+    // Card wrapper with no section title above it (hero card, route timeline).
+    cardPad: {
+      paddingHorizontal: spacing.s5,
+    },
+    // Titled section — design: padding 28 20 0, title → card gap 12.
     sectionPad: {
-      paddingHorizontal: 20,
-      paddingTop: 12,
+      paddingHorizontal: spacing.s5,
+      paddingTop: spacing.s6 + spacing.s1,
+    },
+    sectionTitle: {
+      ...typeStyle('headline1', '700'),
+      marginBottom: spacing.s3,
+    },
+    surfaceCard: {
+      borderWidth: 1,
+      borderRadius: radius.r8,
+      overflow: 'hidden',
+    },
+    routeTimelineCard: {
+      paddingVertical: spacing.s3,
+      paddingHorizontal: spacing.s4,
     },
     routeTimelineLabel: {
       fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('700'),
       letterSpacing: 0.36,
-      marginBottom: 10,
+      marginBottom: spacing.s2,
     },
     hourlyUnavailableCard: {
-      borderRadius: 16,
-      paddingVertical: 20,
-      paddingHorizontal: 18,
-    },
-    hourlyUnavailableTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      letterSpacing: -0.2,
+      padding: spacing.s4,
     },
     hourlyUnavailableBody: {
       fontSize: 13,
-      fontWeight: '500',
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
-      marginTop: 6,
-      lineHeight: 19,
     },
     bigCard: {
-      borderRadius: 24,
-      padding: 24,
+      borderRadius: radius.r10,
+      padding: spacing.s6,
       borderWidth: 1,
-      shadowColor: '#171717',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.04,
-      shadowRadius: 2,
-      elevation: 1,
+      gap: spacing.s5,
     },
     bigNumberRow: {
       flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: spacing.s2,
+    },
+    bigNumberGroup: {
+      flexDirection: 'row',
       alignItems: 'baseline',
-      gap: 8,
+      gap: 6,
     },
     bigNumber: {
-      // lineHeight(84) >= fontSize(80): RN/iOS clips glyphs that overflow the
-      // lineHeight box, so the old 96/88 pair cut the top/bottom of the digits.
-      // Smaller font + lineHeight ≥ fontSize keeps "25"·"분" fully visible.
-      fontSize: 80,
-      fontWeight: '800',
+      // lineHeight(88) >= fontSize(64): RN/iOS clips glyphs that overflow the
+      // lineHeight box, so keep lineHeight ≥ fontSize to show "25"·"분" fully.
+      fontSize: 64,
       fontFamily: weightToFontFamily('800'),
-      lineHeight: 84,
-      letterSpacing: -4.0,
+      lineHeight: 88,
+      letterSpacing: -3.2,
       fontVariant: ['tabular-nums'],
     },
     bigUnit: {
-      fontSize: 28,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      letterSpacing: -0.6,
+      ...typeStyle('title2'),
     },
     deltaPillWrap: {
-      marginLeft: 'auto',
+      marginBottom: spacing.s5 / 2,
     },
     deltaText: {
       fontSize: 12,
-      fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
-      color: '#008F30',
+      color: WANTED_TOKENS.status.green700,
     },
     rangeWrap: {
-      marginTop: 16,
+      gap: spacing.s2,
     },
     rangeLabels: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      marginBottom: 6,
     },
     rangeLabelSide: {
       fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('600'),
     },
     rangeLabelCenter: {
       fontSize: 12,
-      fontWeight: '700',
+      lineHeight: 16,
       fontFamily: weightToFontFamily('700'),
     },
     rangeTrack: {
       position: 'relative',
-      height: 8,
-      borderRadius: 999,
-      backgroundColor: 'rgba(112,115,124,0.12)',
+      height: spacing.s2,
+      borderRadius: radius.pill,
       overflow: 'visible',
     },
     rangeFill: {
       position: 'absolute',
       top: 0,
       bottom: 0,
-      borderRadius: 999,
+      borderRadius: radius.pill,
+      backgroundColor: WANTED_TOKENS.blue[300],
     },
     rangeMarker: {
       position: 'absolute',
-      top: -3,
-      width: 14,
-      height: 14,
-      borderRadius: 9999,
-      borderWidth: 3,
-      marginLeft: -7,
-      shadowColor: '#0066FF',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.3,
-      shadowRadius: 4,
-      elevation: 4,
-    },
-    confidenceDivider: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      overflow: 'hidden',
-      marginTop: 14,
-    },
-    confidenceDash: {
-      // 4px dash + 4px gap, repeated and clipped to the container width — a
-      // cross-platform dashed rule without the single-side `borderStyle:
-      // 'dashed'` that RN renders solid and warns on.
-      width: 4,
-      height: 1,
-      marginRight: 4,
+      top: -spacing.s1,
+      width: spacing.s4,
+      height: spacing.s4,
+      borderRadius: radius.pill,
+      borderWidth: spacing.s1,
+      marginLeft: -spacing.s2,
     },
     confidenceRow: {
-      paddingTop: 14,
+      paddingTop: spacing.s4,
+      borderTopWidth: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: spacing.s2,
     },
     confidenceLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: spacing.s2,
     },
     confidenceLabel: {
-      fontSize: 13,
-      fontWeight: '600',
+      fontSize: 14,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
     },
     confidenceRight: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       gap: 6,
     },
     confidenceValue: {
-      fontSize: 14,
-      fontWeight: '800',
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       fontVariant: ['tabular-nums'],
     },
     confidenceMeta: {
       fontSize: 12,
-      fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
+    },
+    // Route header — design: padding 24 20 12, 18/26 bold title + accent action.
+    routeHeaderPad: {
+      paddingHorizontal: spacing.s5,
+      // minHeight 44 row adds ~9px above/below the 26px title line.
+      paddingTop: spacing.s4,
+      paddingBottom: spacing.s1,
     },
     routeRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: spacing.s2,
+      minHeight: 44,
     },
     routeText: {
-      fontSize: 15,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('headline1', '700'),
+    },
+    routeActionWrap: {
+      marginLeft: 'auto',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
     },
     routeAction: {
-      marginLeft: 'auto',
-      fontSize: 12,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 13,
+      fontFamily: weightToFontFamily('700'),
+    },
+    routeSetupPad: {
+      paddingHorizontal: spacing.s5,
+      paddingTop: spacing.s6,
     },
     routeSetupBanner: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      borderRadius: 16,
-      paddingVertical: 16,
-      paddingHorizontal: 18,
-      gap: 12,
+      borderRadius: radius.r8,
+      borderWidth: 1,
+      paddingVertical: spacing.s4,
+      paddingHorizontal: spacing.s4,
+      gap: spacing.s3,
     },
     routeSetupTextWrap: {
       flex: 1,
     },
     routeSetupTitle: {
       fontSize: 15,
-      fontWeight: '700',
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       letterSpacing: -0.2,
     },
     routeSetupSub: {
-      fontSize: 12,
-      fontWeight: '500',
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
-      marginTop: 4,
-      lineHeight: 17,
+      marginTop: 2,
+      lineHeight: 18,
     },
     routeSetupCta: {
       flexDirection: 'row',
@@ -903,25 +912,26 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
     },
     routeSetupCtaText: {
       fontSize: 13,
-      fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
+    },
+    ctaFooter: {
+      borderTopWidth: 1,
+      paddingTop: spacing.s3,
+      paddingHorizontal: spacing.s5,
     },
     ctaButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 6,
       width: '100%',
-      height: 56,
-      borderRadius: 14,
-      marginTop: 8,
+      height: spacing.s12,
+      borderRadius: radius.r6,
     },
     ctaText: {
-      color: '#FFFFFF',
       fontSize: 16,
-      fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
-      letterSpacing: -0.2,
+      letterSpacing: 0.1,
     },
   });
 };

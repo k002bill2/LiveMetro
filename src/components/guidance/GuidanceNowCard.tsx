@@ -10,10 +10,16 @@
 import React, { memo, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DoorOpen, Footprints, MapPin, TrainFront } from 'lucide-react-native';
+import { DoorOpen, Footprints, MapPin } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  weightToFontFamily,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
+import { LineBadge, type LineId } from '@/components/design/LineBadge';
 import { computeRideProgress } from '@/services/guidance/guidanceSteps';
 import type { GuidanceStep, RideStep } from '@/models/guidance';
 
@@ -111,8 +117,8 @@ const GuidanceNowCardImpl: React.FC<GuidanceNowCardProps> = ({
 
   return (
     <View style={styles.card} testID="guidance-now-card">
-      <View style={[styles.cardHeader, { backgroundColor: lineColor }]}>
-        <TrainFront size={19} color={WANTED_TOKENS.light.labelOnColor} strokeWidth={2.2} />
+      <View style={styles.cardHeader}>
+        <LineBadge line={lineId as LineId} size={26} />
         <Text style={styles.cardHeaderTitle}>{headerTitle}</Text>
         <View style={styles.cardHeaderBadge}>
           <View style={styles.cardHeaderBadgeDot} />
@@ -303,7 +309,7 @@ const RideBody: React.FC<RideBodyProps> = ({
           </View>
         </View>
         <View style={styles.countdownWrap}>
-          <Text style={[styles.countdown, { color: lineColor }]} testID="guidance-countdown">
+          <Text style={styles.countdown} testID="guidance-countdown">
             {formatMinSec(secToNextStop)}
           </Text>
           <Text style={styles.countdownCaption}>후 도착</Text>
@@ -401,7 +407,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     card: {
       backgroundColor: semantic.bgBase,
-      borderRadius: 20,
+      borderRadius: WANTED_TOKENS.radius.r10,
       overflow: 'hidden',
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
@@ -409,54 +415,51 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     cardHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 9,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: 12,
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s5,
     },
     cardHeaderTitle: {
       flex: 1,
-      fontSize: 14,
-      fontFamily: weightToFontFamily('800'),
-      color: WANTED_TOKENS.light.labelOnColor,
-      letterSpacing: -0.14,
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
     },
     cardHeaderBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      backgroundColor: 'rgba(255,255,255,0.22)',
-      paddingHorizontal: 9,
-      paddingVertical: 3,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      gap: 6,
+      backgroundColor: semantic.bgSubtle,
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s1,
+      borderRadius: WANTED_TOKENS.radius.r2,
     },
     cardHeaderBadgeDot: {
       width: 6,
       height: 6,
       borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: WANTED_TOKENS.light.labelOnColor,
+      backgroundColor: semantic.statusPositive,
     },
     cardHeaderBadgeText: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('800'),
-      color: WANTED_TOKENS.light.labelOnColor,
+      ...typeStyle('caption2'),
+      color: semantic.labelNeutral,
     },
     cardBody: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s4,
-      paddingBottom: 18,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     smallLabel: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
     bigStation: {
-      fontSize: 28,
-      lineHeight: 34,
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('title2'),
       color: semantic.labelStrong,
-      letterSpacing: -0.56,
-      marginTop: 3,
+      marginTop: 2,
     },
     nextStationRow: {
       flexDirection: 'row',
@@ -484,8 +487,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     countdown: {
       fontSize: 22,
+      lineHeight: 30,
       fontFamily: weightToFontFamily('800'),
       letterSpacing: -0.44,
+      color: semantic.labelStrong,
     },
     countdownCaption: {
       fontSize: 12,
@@ -494,8 +499,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 1,
     },
     railWrap: {
-      marginTop: 18,
-      marginBottom: 4,
+      marginTop: WANTED_TOKENS.spacing.s5,
+      marginBottom: WANTED_TOKENS.spacing.s1,
     },
     railTrack: {
       position: 'absolute',
@@ -562,11 +567,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      marginTop: 14,
+      marginTop: WANTED_TOKENS.spacing.s4,
     },
     alightSummaryText: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 14,
+      lineHeight: 20,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
     alightSummaryStrong: {

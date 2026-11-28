@@ -26,7 +26,7 @@ import { DelayCertHeroCard } from '@/components/delays/certificate/DelayCertHero
 import { DelayCertEligibleRow } from '@/components/delays/certificate/DelayCertEligibleRow';
 import { DelayCertIssuedRow } from '@/components/delays/certificate/DelayCertIssuedRow';
 import { CERT_VALID_DAYS, formatBoardTime, isEntryExpired, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 type TabId = 'eligible' | 'issued';
 
@@ -420,7 +420,7 @@ export const DelayCertificateScreen: React.FC = () => {
               </Text>
             </View>
           </View>
-          <View style={styles.infoRow}>
+          <View style={[styles.infoRow, styles.infoRowDivider]}>
             <View style={styles.infoIconBox}>
               <History size={16} color={semantic.labelNeutral} strokeWidth={2} />
             </View>
@@ -431,13 +431,13 @@ export const DelayCertificateScreen: React.FC = () => {
               </Text>
             </View>
           </View>
-        </View>
 
-        {/* 시안 하단 노트 — 실제 데이터 출처에 맞춘 honest copy */}
-        <Text style={styles.dataSourceNote} testID="data-source-note">
-          지연 기록은 서울교통공사 · 코레일 등 운영기관 실시간 데이터를 기반으로
-          자동 감지돼요.
-        </Text>
+          {/* 시안 하단 노트 — 실제 데이터 출처에 맞춘 honest copy */}
+          <Text style={styles.dataSourceNote} testID="data-source-note">
+            지연 기록은 서울교통공사 · 코레일 등 운영기관 실시간 데이터를 기반으로
+            자동 감지돼요.
+          </Text>
+        </View>
 
         {__DEV__ && (
           <TouchableOpacity
@@ -515,13 +515,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     /* ---- Tabs ---- */
     tabsWrap: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingBottom: WANTED_TOKENS.spacing.s3,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     tabsTrack: {
       flexDirection: 'row',
       backgroundColor: semantic.bgSubtle,
       borderRadius: WANTED_TOKENS.radius.r6,
       padding: WANTED_TOKENS.spacing.s1,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
     },
     tabButton: {
       flex: 1,
@@ -529,10 +531,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
+      gap: WANTED_TOKENS.spacing.s1,
       paddingVertical: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s2,
-      borderRadius: WANTED_TOKENS.radius.r5,
+      borderRadius: WANTED_TOKENS.radius.r4,
     },
     tabButtonActive: {
       backgroundColor: semantic.bgBase,
@@ -543,31 +545,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       elevation: 2,
     },
     tabLabel: {
-      fontSize: 13,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '600'),
       color: semantic.labelAlt,
     },
     tabLabelActive: {
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
     },
     tabCountChip: {
-      paddingHorizontal: 7,
-      paddingVertical: 1,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.bgSubtle,
+      paddingHorizontal: 0,
     },
-    tabCountChipActive: {
-      backgroundColor: semantic.primaryNormal,
-    },
+    tabCountChipActive: {},
     tabCountText: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption1', '600'),
       color: semantic.labelAlt,
     },
     tabCountTextActive: {
-      color: semantic.labelOnColor,
+      ...typeStyle('caption1', '700'),
+      color: semantic.labelStrong,
     },
 
     /* ---- Section labels ---- */
@@ -575,22 +570,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'space-between',
-      paddingHorizontal: WANTED_TOKENS.spacing.s6,
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     sectionLabel: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: 0.48,
-      textTransform: 'uppercase',
+      ...typeStyle('caption1', '700'),
+      color: semantic.labelNeutral,
     },
     sectionLabelHint: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
     },
 
@@ -624,12 +613,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     /* ---- Footer ---- */
     listFooterNote: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s1,
-      fontSize: 12,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelAlt,
+      ...typeStyle('caption2', '500'),
       lineHeight: 17,
+      color: semantic.labelAlt,
     },
     infoCard: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
@@ -637,12 +625,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgBase,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
+      overflow: 'hidden',
     },
     infoRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
-      paddingVertical: 14,
+      paddingVertical: WANTED_TOKENS.spacing.s4,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
     },
     infoRowDivider: {
@@ -650,8 +639,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderBottomColor: semantic.lineSubtle,
     },
     infoIconBox: {
-      width: 32,
-      height: 32,
+      width: 36,
+      height: 36,
       borderRadius: WANTED_TOKENS.radius.r4,
       backgroundColor: semantic.bgSubtle,
       alignItems: 'center',
@@ -666,26 +655,22 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       minWidth: 0,
     },
     infoRowLabel: {
-      fontSize: 14,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      ...typeStyle('label2', '700'),
       color: semantic.labelStrong,
     },
     infoRowSub: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('500'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
       marginTop: 2,
       lineHeight: 16,
     },
     dataSourceNote: {
-      marginTop: WANTED_TOKENS.spacing.s3,
-      marginHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingHorizontal: WANTED_TOKENS.spacing.s1,
-      fontSize: 12,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelAlt,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      backgroundColor: semantic.bgSubtle,
+      ...typeStyle('caption2', '500'),
       lineHeight: 17,
+      color: semantic.labelAlt,
     },
     sampleButton: {
       marginTop: WANTED_TOKENS.spacing.s4,

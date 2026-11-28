@@ -361,7 +361,7 @@ StationTimetableSection.displayName = 'StationTimetableSection';
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: WANTED_TOKENS.spacing.s6,
+    paddingTop: WANTED_TOKENS.spacing.s8,
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingBottom: WANTED_TOKENS.spacing.s3,
     gap: WANTED_TOKENS.spacing.s2,
@@ -372,8 +372,8 @@ const styles = StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s2,
   },
   title: {
-    fontSize: WANTED_TOKENS.type.heading2.size,
-    lineHeight: WANTED_TOKENS.type.heading2.lh,
+    fontSize: WANTED_TOKENS.type.headline1.size,
+    lineHeight: WANTED_TOKENS.type.headline1.lh,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -438,8 +438,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   tabText: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
+    fontSize: WANTED_TOKENS.type.caption1.size,
+    lineHeight: WANTED_TOKENS.type.caption1.lh,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },

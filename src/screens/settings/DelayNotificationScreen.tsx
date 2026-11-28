@@ -2,10 +2,9 @@
  * Delay Notification Settings Screen
  * Configure delay alerts and thresholds.
  *
- * Wanted handoff (settings-detail.jsx:385-528 SettingsAlertsScreen) —
- * 블루 그라디언트 마스터 히어로 카드, 알림 기준 디스크리트 슬라이더
- * (3/5/10/15분), 원형 노선 배지 pill 그리드, 출처별 알림 종류 3토글
- * (공식/제보/긴급 — 틴트 아이콘).
+ * 디자인 리프레시(아트보드 28 지연 알림) — 플레인 마스터 카드(레드 틴트
+ * 아이콘), 알림 기준 세그먼트 컨트롤(3/5/10/15분) + 카드 푸터, 카드 없는
+ * 노선 칩 그리드(원형 배지), 출처별 알림 종류 3토글(공식/제보/긴급 — 틴트 아이콘).
  *
  * 시안에 없는 "상세 알림 종류" 5토글·테스트 알림 버튼·인포 박스는
  * 실기능(notificationService의 alertTypes 필터링)이 배선되어 있어
@@ -16,7 +15,6 @@ import React, { useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { AlertTriangle, ArrowRightLeft, Building2, Check, Megaphone, Train, Users, XCircle, Zap, type LucideIcon } from 'lucide-react-native';
 import { useAuth } from '@/services/auth/AuthContext';
@@ -63,9 +61,10 @@ const snapToThresholdStep = (value: number): number =>
   );
 
 // wanted-tokens.css --red-500 — WANTED_TOKENS에 red 스케일이 없어 로컬 상수.
-const RED_500 = '#FF4242';
-// 시안 hero: linear-gradient(135deg, #0066FF 0%, #2C7BFF 100%)
-const HERO_GRADIENT_COLORS = ['#0066FF', '#2C7BFF'] as const;
+// 아이콘 틴트(neg-bg/warn-bg)는 semantic 토큰이 없어 status 토큰에 알파(8자리 hex)를 붙여 만든다
+// (라이트/다크 공용, 10%·16%).
+const NEG_TINT_BG = `${WANTED_TOKENS.status.red500}1A`;
+const WARN_TINT_BG = `${WANTED_TOKENS.status.yellow500}29`;
 
 interface AlertSourceRowSpec {
   readonly key: keyof AlertSourcePreferences;
@@ -90,16 +89,16 @@ const ALERT_SOURCE_ROWS: readonly AlertSourceRowSpec[] = [
     Icon: Megaphone,
     label: '실시간 제보',
     sub: '검증된 사용자 제보 3건 이상',
-    iconBg: 'rgba(255,180,0,0.16)',
-    iconFg: '#A06A00',
+    iconBg: WARN_TINT_BG,
+    iconFg: WANTED_TOKENS.status.amber700,
   },
   {
     key: 'urgent',
     Icon: Zap,
     label: '긴급 푸시',
     sub: '10분 이상 심각한 지연만 진동/소리',
-    iconBg: 'rgba(255,66,66,0.10)',
-    iconFg: RED_500,
+    iconBg: NEG_TINT_BG,
+    iconFg: WANTED_TOKENS.status.red500,
   },
 ];
 
@@ -117,8 +116,6 @@ export const DelayNotificationScreen: React.FC = () => {
   const threshold = snapToThresholdStep(
     notificationSettings?.delayThresholdMinutes ?? 5,
   );
-  const thresholdFillPct =
-    (THRESHOLD_STEPS.indexOf(threshold) / (THRESHOLD_STEPS.length - 1)) * 100;
 
   const handleToggleLine = async (lineId: string): Promise<void> => {
     if (!user) return;
@@ -236,40 +233,15 @@ export const DelayNotificationScreen: React.FC = () => {
     }
   };
 
-  // Hero 내용은 ON(그라디언트)/OFF(플레인 카드) 컨테이너가 갈려 공유 변수로 구성
+  // 시안 28: ON/OFF 모두 플레인 카드 + 레드 틴트 아이콘 (그라디언트 히어로 제거)
   const heroContent = (
     <>
-      <View
-        style={[
-          styles.heroIconSquare,
-          {
-            backgroundColor: enabled
-              ? 'rgba(255,255,255,0.18)'
-              : 'rgba(255,66,66,0.10)',
-          },
-        ]}
-      >
-        <AlertTriangle
-          size={22}
-          color={enabled ? '#FFFFFF' : RED_500}
-          strokeWidth={2.2}
-        />
+      <View style={styles.heroIconSquare}>
+        <AlertTriangle size={22} color={semantic.statusNegative} strokeWidth={2.2} />
       </View>
       <View style={styles.heroTextColumn}>
-        <Text
-          style={[
-            styles.heroTitle,
-            { color: enabled ? '#FFFFFF' : semantic.labelStrong },
-          ]}
-        >
-          지연 알림
-        </Text>
-        <Text
-          style={[
-            styles.heroSub,
-            { color: enabled ? 'rgba(255,255,255,0.9)' : semantic.labelAlt },
-          ]}
-        >
+        <Text style={styles.heroTitle}>지연 알림</Text>
+        <Text style={styles.heroSub}>
           {enabled
             ? '내 노선의 지연을 실시간으로 알려드려요'
             : '지연 알림이 꺼져 있어요'}
@@ -281,9 +253,8 @@ export const DelayNotificationScreen: React.FC = () => {
         value={enabled}
         onValueChange={handleToggleEnabled}
         disabled={saving}
-        // 블루 그라디언트 위에서는 흰 트랙 + 블루 thumb이 시안의 대비
-        trackColor={{ false: semantic.lineNormal, true: '#FFFFFF' }}
-        thumbColor={enabled ? WANTED_TOKENS.blue[500] : '#FFFFFF'}
+        trackColor={{ false: semantic.lineNormal, true: semantic.primaryNormal }}
+        thumbColor={semantic.labelOnColor}
         ios_backgroundColor={semantic.lineNormal}
         style={styles.switchScale}
       />
@@ -294,47 +265,20 @@ export const DelayNotificationScreen: React.FC = () => {
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
       <ScrollView style={styles.content}>
         {/* Master hero (handoff 405-429) */}
-        {enabled ? (
-          <LinearGradient
-            colors={HERO_GRADIENT_COLORS}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroCard}
-          >
-            {heroContent}
-          </LinearGradient>
-        ) : (
-          <View style={[styles.heroCard, styles.heroCardOff]}>{heroContent}</View>
-        )}
+        <View style={styles.heroCard}>{heroContent}</View>
 
         {/* Threshold (handoff 431-467) */}
         <View style={styles.groupLabelRow}>
           <Text style={styles.groupLabelText}>알림 기준</Text>
-          <Text style={styles.groupLabelHint}>{threshold}분 이상 지연</Text>
+          <Text style={[styles.groupLabelHint, styles.groupLabelHintAccent]}>
+            {threshold}분 이상 지연
+          </Text>
         </View>
         <View style={styles.groupCard}>
-          <View style={styles.sliderInner}>
-            <View style={styles.sliderLabelsRow}>
-              {THRESHOLD_STEPS.map((step) => (
-                <Text
-                  key={step}
-                  style={[
-                    styles.sliderLabel,
-                    step === threshold && styles.sliderLabelActive,
-                  ]}
-                >
-                  {step}분
-                </Text>
-              ))}
-            </View>
-            <View style={styles.sliderTrackArea}>
-              <View style={styles.sliderTrackBase} />
-              <View
-                style={[styles.sliderTrackFill, { width: `${thresholdFillPct}%` }]}
-              />
-              {THRESHOLD_STEPS.map((step, index) => {
+          <View style={styles.segBlock}>
+            <View style={styles.segTrack}>
+              {THRESHOLD_STEPS.map((step) => {
                 const active = step === threshold;
-                const pct = (index / (THRESHOLD_STEPS.length - 1)) * 100;
                 return (
                   <TouchableOpacity
                     key={step}
@@ -343,18 +287,20 @@ export const DelayNotificationScreen: React.FC = () => {
                     accessibilityRole="button"
                     accessibilityLabel={`${step}분 이상 지연 시 알림`}
                     accessibilityState={{ selected: active }}
-                    style={[styles.sliderStepTouch, { left: `${pct}%` }]}
+                    style={[styles.segItem, active && styles.segItemActive]}
                   >
-                    <View style={active ? styles.sliderThumbActive : styles.sliderDot} />
+                    <Text style={[styles.segLabel, active && styles.segLabelActive]}>
+                      {step}분
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
+          <Text style={styles.cardFooter}>
+            설정한 시간보다 짧은 지연은 알림이 오지 않아요.
+          </Text>
         </View>
-        <Text style={styles.groupFooter}>
-          설정한 시간보다 짧은 지연은 알림이 오지 않아요.
-        </Text>
 
         {/* Lines (handoff 469-499) */}
         <View style={styles.groupLabelRow}>
@@ -365,61 +311,56 @@ export const DelayNotificationScreen: React.FC = () => {
               : `${lineFilter.length}개 선택됨`}
           </Text>
         </View>
-        <View style={styles.groupCard}>
-          <View style={styles.linesWrap}>
-            {LINE_IDS.map((lineId) => {
-              const selected = lineFilter.includes(lineId);
-              const lineColor = getSubwayLineColor(lineId);
-              return (
-                <TouchableOpacity
-                  key={lineId}
-                  onPress={() => handleToggleLine(lineId)}
-                  // Intentionally not gated by `saving` — chips are optimistic
-                  // multi-select. Each tap derives `next` from the latest
-                  // lineFilter snapshot; rapid toggles remain responsive.
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={formatLineLabel(lineId)}
-                  accessibilityState={{ selected }}
+        <View style={styles.linesWrap}>
+          {LINE_IDS.map((lineId) => {
+            const selected = lineFilter.includes(lineId);
+            const lineColor = getSubwayLineColor(lineId);
+            const badgeLabel = LINE_BADGE_LABELS[lineId] ?? lineId;
+            return (
+              <TouchableOpacity
+                key={lineId}
+                onPress={() => handleToggleLine(lineId)}
+                // Intentionally not gated by `saving` — chips are optimistic
+                // multi-select. Each tap derives `next` from the latest
+                // lineFilter snapshot; rapid toggles remain responsive.
+                // 36pt pill + 4pt hitSlop 상하 = 44pt 터치 타깃.
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={formatLineLabel(lineId)}
+                accessibilityState={{ selected }}
+                style={[styles.linePill, selected && styles.linePillSelected]}
+              >
+                <View
                   style={[
-                    styles.linePill,
-                    selected
-                      ? { backgroundColor: lineColor, borderColor: lineColor }
-                      : {
-                          backgroundColor: semantic.bgSubtlePage,
-                          borderColor: semantic.lineNormal,
-                        },
+                    styles.lineBadge,
+                    badgeLabel.length > 2 && styles.lineBadgeWide,
+                    { backgroundColor: lineColor },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.lineBadge,
-                      {
-                        backgroundColor: selected
-                          ? 'rgba(255,255,255,0.22)'
-                          : lineColor,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.lineBadgeText}>
-                      {LINE_BADGE_LABELS[lineId] ?? lineId}
-                    </Text>
-                  </View>
                   <Text
                     style={[
-                      styles.linePillText,
-                      { color: selected ? '#fff' : semantic.labelNeutral },
+                      styles.lineBadgeText,
+                      badgeLabel.length > 2 && styles.lineBadgeTextWide,
                     ]}
                   >
-                    {formatLineLabel(lineId)}
+                    {badgeLabel}
                   </Text>
-                  {selected ? (
-                    <Check size={13} color="#fff" strokeWidth={3} />
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                </View>
+                <Text
+                  style={[
+                    styles.linePillText,
+                    selected && styles.linePillTextSelected,
+                  ]}
+                >
+                  {formatLineLabel(lineId)}
+                </Text>
+                {selected ? (
+                  // 색만으로 선택 상태를 구분하지 않도록 체크 아이콘 동반 (WCAG 1.4.1)
+                  <Check size={12} color={semantic.primaryNormal} strokeWidth={3} />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Sources (handoff 501-523) */}
@@ -442,7 +383,7 @@ export const DelayNotificationScreen: React.FC = () => {
                 ]}
               >
                 <row.Icon
-                  size={16}
+                  size={18}
                   color={row.iconFg ?? semantic.labelNeutral}
                   strokeWidth={2}
                 />
@@ -459,9 +400,9 @@ export const DelayNotificationScreen: React.FC = () => {
                 disabled={saving}
                 trackColor={{
                   false: semantic.lineNormal,
-                  true: WANTED_TOKENS.blue[500],
+                  true: semantic.primaryNormal,
                 }}
-                thumbColor="#FFFFFF"
+                thumbColor={semantic.labelOnColor}
                 ios_backgroundColor={semantic.lineNormal}
                 style={styles.switchScale}
               />
@@ -557,198 +498,187 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     content: {
       flex: 1,
     },
-    // ── Hero (handoff 405-429: radius 18, padding 18/20, gap 14) ──
+    // ── Hero (시안 28: plain .card, row padding 18/16, gap 12) ──
     heroCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginTop: WANTED_TOKENS.spacing.s2,
-      borderRadius: 18,
       paddingVertical: 18,
-      paddingHorizontal: 20,
-    },
-    heroCardOff: {
-      backgroundColor: semantic.bgBase,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgBase,
     },
     heroIconSquare: {
       width: 44,
       height: 44,
-      borderRadius: 12,
+      borderRadius: WANTED_TOKENS.radius.r6,
+      backgroundColor: NEG_TINT_BG,
       justifyContent: 'center',
       alignItems: 'center',
-      marginRight: 14,
+      marginRight: WANTED_TOKENS.spacing.s3,
     },
     heroTextColumn: {
       flex: 1,
-      marginRight: 14,
+      marginRight: WANTED_TOKENS.spacing.s3,
     },
     heroTitle: {
-      fontSize: 16,
-      fontFamily: weightToFontFamily('800'),
-      letterSpacing: -0.16,
+      fontSize: 17,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
     },
     heroSub: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
       marginTop: 2,
     },
     switchScale: {
       // Wanted handoff toggles are 44×26 — RN iOS default(51×31)에 0.85 스케일
       transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }],
     },
-    // ── Group label / card / footer (handoff GroupLabel·GroupCard) ──
+    // ── Group label / card (시안 .gl: 24/20/8, 13/700 labelAlt) ──
     groupLabelRow: {
       flexDirection: 'row',
-      alignItems: 'baseline',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingHorizontal: WANTED_TOKENS.spacing.s1,
-      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s6,
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     groupLabelText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
-    },
-    groupLabelHint: {
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
+    },
+    groupLabelHint: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+    },
+    groupLabelHintAccent: {
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.primaryNormal,
     },
     groupCard: {
       backgroundColor: semantic.bgBase,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      borderRadius: 16,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-    },
-    sourcesCard: {
       overflow: 'hidden',
     },
-    groupFooter: {
+    sourcesCard: {
+      marginBottom: WANTED_TOKENS.spacing.s8,
+    },
+    // 시안 .ft — 카드 하단 회색 푸터
+    cardFooter: {
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       fontSize: 12,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 17,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingHorizontal: WANTED_TOKENS.spacing.s1,
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      backgroundColor: semantic.bgSubtle,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
-    // ── Threshold discrete slider (handoff 434-465) ──
-    sliderInner: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s4,
-      paddingBottom: 14,
+    // ── Threshold segmented control (시안 .seg.in / .sg, 버튼 높이 44) ──
+    segBlock: {
+      padding: WANTED_TOKENS.spacing.s4,
     },
-    sliderLabelsRow: {
+    segTrack: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: WANTED_TOKENS.spacing.s2,
+      padding: WANTED_TOKENS.spacing.s1,
+      borderRadius: WANTED_TOKENS.radius.r6,
+      backgroundColor: semantic.bgSubtle,
     },
-    sliderLabel: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelAlt,
-    },
-    sliderLabelActive: {
-      color: WANTED_TOKENS.blue[500],
-    },
-    // height 44 = 스텝 터치 타깃. 트랙(4px)은 수직 중앙(top 20)에 absolute.
-    sliderTrackArea: {
-      position: 'relative',
+    segItem: {
+      flex: 1,
       height: 44,
-      marginHorizontal: WANTED_TOKENS.spacing.s2,
-    },
-    sliderTrackBase: {
-      position: 'absolute',
-      top: 20,
-      left: 0,
-      right: 0,
-      height: 4,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: 'rgba(112,115,124,0.18)',
-    },
-    sliderTrackFill: {
-      position: 'absolute',
-      top: 20,
-      left: 0,
-      height: 4,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: WANTED_TOKENS.blue[500],
-    },
-    sliderStepTouch: {
-      position: 'absolute',
-      top: 0,
-      width: 44,
-      height: 44,
-      marginLeft: -22,
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
     },
-    sliderDot: {
-      width: 12,
-      height: 12,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: 'rgba(112,115,124,0.32)',
+    segItemActive: {
+      backgroundColor: semantic.bgBase,
+      shadowColor: semantic.labelStrong,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06,
+      shadowRadius: 2,
+      elevation: 1,
     },
-    sliderThumbActive: {
-      width: 20,
-      height: 20,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: '#FFFFFF',
-      borderWidth: 4,
-      borderColor: WANTED_TOKENS.blue[500],
-      shadowColor: WANTED_TOKENS.blue[500],
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.3,
-      shadowRadius: 6,
-      elevation: 3,
+    segLabel: {
+      fontSize: 13,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelAlt,
     },
-    // ── Line pills with circular badge (handoff 472-498) ──
+    segLabelActive: {
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
+    },
+    // ── Line chips (시안 .chips.wrap / .chip, 카드 없이 페이지 위) ──
     linesWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingTop: 14,
-      paddingBottom: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingBottom: WANTED_TOKENS.spacing.s1,
     },
     linePill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingVertical: 8,
-      paddingLeft: 8,
-      paddingRight: 12,
+      gap: 6,
+      height: 36,
+      paddingLeft: WANTED_TOKENS.spacing.s2,
+      paddingRight: 14,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
+      borderColor: semantic.lineNormal,
+      backgroundColor: semantic.bgBase,
+    },
+    linePillSelected: {
+      borderColor: semantic.primaryNormal,
+      backgroundColor: semantic.primaryBg,
     },
     lineBadge: {
-      minWidth: 22,
-      height: 22,
+      minWidth: 20,
+      height: 20,
       borderRadius: WANTED_TOKENS.radius.pill,
-      paddingHorizontal: 5,
       justifyContent: 'center',
       alignItems: 'center',
     },
+    lineBadgeWide: {
+      paddingHorizontal: 6,
+    },
     lineBadgeText: {
-      fontSize: 12,
+      fontSize: 11,
       fontFamily: weightToFontFamily('800'),
-      color: '#FFFFFF',
+      color: semantic.labelOnColor,
+    },
+    lineBadgeTextWide: {
+      fontSize: 10,
     },
     linePillText: {
       fontSize: 13,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNormal,
+    },
+    linePillTextSelected: {
       fontFamily: weightToFontFamily('700'),
+      color: semantic.primaryNormal,
     },
     // ── Alert source rows (handoff Row: 32px icon square + 14/600 label) ──
     sourceRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      minHeight: 56,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: 14,
       borderBottomWidth: 1,
@@ -758,9 +688,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderBottomWidth: 0,
     },
     sourceIconSquare: {
-      width: 32,
-      height: 32,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
@@ -770,20 +700,21 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     sourceLabel: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     sourceSub: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 16,
+      lineHeight: 18,
       marginTop: 2,
     },
     // ── Legacy sections (unchanged) ──
     legacySectionTop: {
-      marginTop: WANTED_TOKENS.spacing.s5,
+      marginTop: 0,
     },
     section: {
       marginBottom: WANTED_TOKENS.spacing.s5,
@@ -806,7 +737,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(0,102,255,0.10)',
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s4,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginBottom: WANTED_TOKENS.spacing.s5,
       borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,

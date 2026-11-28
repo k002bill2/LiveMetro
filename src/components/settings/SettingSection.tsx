@@ -61,22 +61,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'baseline',
       justifyContent: 'space-between',
       marginBottom: WANTED_TOKENS.spacing.s2,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
     },
     sectionTitle: {
-      // Wanted handoff (settings-detail.jsx:25-37 GroupLabel): 12/800/0.04em
-      // labelAlt uppercase eyebrow. Stronger weight + smaller size widens the
-      // hierarchy gap with the 14/600 row labels inside the card.
+      // Design refresh (dr-settings-a, artboards 26-30 `.gl` group label):
+      // 13/700 labelAlt, no uppercase/tracking. 13px → nearest caption1 token.
       fontSize: WANTED_TOKENS.type.caption1.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
     },
     sectionContent: {
       backgroundColor: semantic.bgBase,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,

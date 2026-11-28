@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTranslation } from '@/services/i18n';
 import { StoredNotification } from '../../services/notification/notificationStorageService';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
 
 import { addTestNotifications, addRandomNotification } from '../../utils/notificationTestHelper';
 import { LineBadge, type LineId } from '@/components/design';
@@ -24,6 +24,13 @@ const extractLineId = (data: StoredNotification['data']): LineId | undefined => 
   const v = data?.lineId;
   return typeof v === 'string' && v.length > 0 ? (v as LineId) : undefined;
 };
+
+/** Design refresh (artboard 25): the round icon chip uses a soft tint of
+ *  the type colour (design `.ico.r/.y/.v` ≈ 10–16% alpha). Derived from
+ *  the hex token itself so no new colour literal is introduced; non-hex
+ *  tokens fall back to the neutral subtle surface. */
+const tintOf = (color: string, fallback: string): string =>
+  /^#[0-9A-Fa-f]{6}$/.test(color) ? `${color}1F` : fallback;
 
 /**
  * Phase 41 (AL2): top-axis filter for the alerts list, mirroring the
@@ -296,6 +303,12 @@ export const AlertsScreen: React.FC = () => {
     </View>
   );
 
+  // Hairline between rows inside the grouped list card (design `.card>.row+.row`).
+  const RowSeparator = useCallback(
+    () => <View style={styles.separator} />,
+    [styles]
+  );
+
   const keyExtractor = useCallback(
     (notification: StoredNotification) => notification.id,
     []
@@ -317,7 +330,17 @@ export const AlertsScreen: React.FC = () => {
           activeOpacity={0.6}
         >
           <View style={styles.notificationContent}>
-            <View style={styles.iconContainer}>
+            <View
+              style={[
+                styles.iconContainer,
+                {
+                  backgroundColor:
+                    iconColor === semantic.primaryNormal
+                      ? semantic.primaryBg
+                      : tintOf(iconColor, semantic.bgSubtle),
+                },
+              ]}
+            >
               <IconComponent
                 size={18}
                 color={iconColor}
@@ -329,7 +352,7 @@ export const AlertsScreen: React.FC = () => {
               {/* Header row: optional LineBadge → title → unread dot →
                   timestamp. Mirrors design handoff (rest.jsx 528-533). */}
               <View style={styles.headerRow}>
-                {lineId && <LineBadge line={lineId} size={18} />}
+                {lineId && <LineBadge line={lineId} size={20} />}
                 <Text style={styles.notificationTitle} numberOfLines={1}>
                   {notification.title}
                 </Text>
@@ -338,7 +361,13 @@ export const AlertsScreen: React.FC = () => {
                   {formatTimestamp(notification.createdAt)}
                 </Text>
               </View>
-              <Text style={styles.notificationBody} numberOfLines={2}>
+              <Text
+                style={[
+                  styles.notificationBody,
+                  !notification.isRead && styles.unreadBody,
+                ]}
+                numberOfLines={2}
+              >
                 {notification.body}
               </Text>
             </View>
@@ -348,7 +377,7 @@ export const AlertsScreen: React.FC = () => {
               onPress={() => handleDelete(notification.id)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <X size={18} color={semantic.labelAlt} />
+              <X size={16} color={semantic.labelAlt} />
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -416,6 +445,7 @@ export const AlertsScreen: React.FC = () => {
               accessibilityLabel={t.alerts.markAllRead}
               onPress={handleMarkAllAsRead}
               hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+              style={styles.markAllButton}
             >
               <Text style={styles.markAllText}>{t.alerts.markAllRead}</Text>
             </TouchableOpacity>
@@ -450,9 +480,10 @@ export const AlertsScreen: React.FC = () => {
                 styles.filterChip,
                 isSelected
                   ? { backgroundColor: semantic.labelStrong, borderColor: semantic.labelStrong }
-                  : { borderColor: semantic.lineSubtle, backgroundColor: semantic.bgBase },
+                  : { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
               ]}
               onPress={() => setSelectedFilter(item.id)}
+              hitSlop={{ top: 4, bottom: 4 }}
               accessibilityRole="button"
               accessibilityLabel={`알림 필터: ${item.label}`}
               accessibilityState={{ selected: isSelected }}
@@ -460,7 +491,9 @@ export const AlertsScreen: React.FC = () => {
               <Text
                 style={[
                   styles.filterChipText,
-                  { color: isSelected ? semantic.labelOnColor : semantic.labelNeutral },
+                  isSelected
+                    ? { color: semantic.bgBase, fontFamily: weightToFontFamily('700') }
+                    : { color: semantic.labelNormal },
                 ]}
               >
                 {item.label}
@@ -476,11 +509,12 @@ export const AlertsScreen: React.FC = () => {
         contentContainerStyle={
           filteredNotifications.length === 0
             ? styles.contentContainer
-            : [styles.contentContainer, styles.listContainer]
+            : styles.listContainer
         }
         data={filteredNotifications}
         keyExtractor={keyExtractor}
         renderItem={renderNotificationItem}
+        ItemSeparatorComponent={RowSeparator}
         ListEmptyComponent={renderEmptyState}
         refreshControl={
           <RefreshControl
@@ -509,21 +543,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      paddingBottom: WANTED_TOKENS.spacing.s1,
+      paddingLeft: WANTED_TOKENS.spacing.s5,
+      paddingRight: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     headerTitleWrap: {
       flex: 1,
     },
     headerTitle: {
-      fontSize: WANTED_TOKENS.type.title2.size,
-      lineHeight: WANTED_TOKENS.type.title2.lh,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('title2', '700'),
+      fontWeight: '700',
       color: semantic.labelStrong,
-      letterSpacing:
-        WANTED_TOKENS.type.title2.size * WANTED_TOKENS.type.title2.tracking,
     },
     headerSubtitle: {
       fontSize: WANTED_TOKENS.type.caption1.size,
@@ -534,6 +565,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     headerActions: {
       flexDirection: 'row',
+      alignItems: 'center',
       gap: 6,
     },
     headerButton: {
@@ -548,22 +580,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     filterRow: {
       flexGrow: 0,
-      paddingBottom: WANTED_TOKENS.spacing.s2,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     filterRowContent: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingVertical: WANTED_TOKENS.spacing.s1,
       gap: WANTED_TOKENS.spacing.s2,
     },
     filterChip: {
+      height: 36,
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
     },
     filterChipText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '600'),
+      fontWeight: '600',
     },
     content: {
       flex: 1,
@@ -571,24 +605,31 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     contentContainer: {
       flexGrow: 1,
     },
+    // Grouped list card (design `.card`: margin 0 20, radius 16, 1px subtle line).
     listContainer: {
-      padding: WANTED_TOKENS.spacing.s4,
-      gap: WANTED_TOKENS.spacing.s2,
-    },
-    notificationCard: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginBottom: WANTED_TOKENS.spacing.s4,
       backgroundColor: semantic.bgBase,
       borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       overflow: 'hidden',
     },
+    separator: {
+      height: 1,
+      backgroundColor: semantic.lineSubtle,
+    },
+    notificationCard: {
+      width: '100%',
+    },
     unreadCard: {
-      borderColor: semantic.primaryNormal,
       backgroundColor: semantic.primaryBg,
     },
     notificationContent: {
       flexDirection: 'row',
-      padding: WANTED_TOKENS.spacing.s4,
+      minHeight: 56,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
       alignItems: 'flex-start',
       gap: WANTED_TOKENS.spacing.s3,
     },
@@ -596,50 +637,54 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       width: 36,
       height: 36,
       borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.bgBase,
-      borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
     textContainer: {
       flex: 1,
+      gap: WANTED_TOKENS.spacing.s1,
     },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      marginBottom: 4,
     },
     notificationTitle: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('body2', '700'),
+      fontWeight: '700',
       color: semantic.labelStrong,
-      flex: 1,
+      flexShrink: 1,
     },
     unreadDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 999,
-      backgroundColor: semantic.primaryNormal,
+      width: 8,
+      height: 8,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      backgroundColor: semantic.statusNegative,
     },
     timestamp: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption2', '600'),
+      fontWeight: '600',
       color: semantic.labelAlt,
+      marginLeft: 'auto',
+    },
+    markAllButton: {
+      minHeight: 44,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      justifyContent: 'center',
     },
     markAllText: {
-      fontSize: 13,
+      ...typeStyle('body2', '700'),
       fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
       color: semantic.primaryNormal,
     },
     notificationBody: {
-      fontSize: WANTED_TOKENS.type.body2.size,
+      ...typeStyle('caption1', '500'),
+      fontWeight: '500',
       color: semantic.labelAlt,
-      lineHeight: WANTED_TOKENS.type.body2.lh,
+    },
+    unreadBody: {
+      color: semantic.labelNeutral,
     },
     deleteButton: {
       padding: WANTED_TOKENS.spacing.s1,

@@ -42,13 +42,13 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
 
   const titleStyle: TextStyle = {
     marginTop: WANTED_TOKENS.spacing.s3,
-    ...typeStyle('title1', '800'),
+    ...typeStyle('title1'),
     color: semantic.labelStrong,
   };
 
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    ...typeStyle('label2'),
+    ...typeStyle('caption1'),
     color: semantic.labelAlt,
   };
 
@@ -56,9 +56,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
   const favoriteColor = isFavorite ? semantic.primaryNormal : semantic.labelNeutral;
 
   const topBarStyle: ViewStyle = {
-    paddingTop: WANTED_TOKENS.spacing.s2,
-    paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingBottom: WANTED_TOKENS.spacing.s1,
+    padding: WANTED_TOKENS.spacing.s2,
     flexDirection: 'row',
     alignItems: 'center',
   };
@@ -75,8 +73,8 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
 
   const heroStyle: ViewStyle = {
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingTop: WANTED_TOKENS.spacing.s3,
-    paddingBottom: WANTED_TOKENS.spacing.s4,
+    paddingTop: WANTED_TOKENS.spacing.s2,
+    paddingBottom: WANTED_TOKENS.spacing.s5,
   };
 
   return (
@@ -89,7 +87,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
             accessible
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            style={styles.iconButton}
           >
             <ChevronLeft size={26} strokeWidth={2} color={iconColor} />
           </TouchableOpacity>
@@ -104,7 +102,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
             accessible
             accessibilityRole="button"
             accessibilityLabel="공유하기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            style={styles.iconButton}
           >
             <Share2 size={20} color={iconColor} />
           </TouchableOpacity>
@@ -115,8 +113,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
             accessibilityRole="button"
             accessibilityLabel={isFavorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
             accessibilityState={{ selected: isFavorite }}
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-            style={styles.favoriteIcon}
+            style={styles.iconButton}
           >
             <Star
               size={20}
@@ -133,7 +130,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
             <LineBadge
               key={`${line}-${idx}`}
               line={line}
-              size={32}
+              size={28}
               testID={testID ? `${testID}-line-${idx}` : undefined}
             />
           ))}
@@ -157,17 +154,20 @@ const styles = StyleSheet.create({
   },
   actionGroup: {
     flexDirection: 'row',
-    gap: WANTED_TOKENS.spacing.s2,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
-  favoriteIcon: {
-    marginLeft: 6,
+  // 디자인: 아이콘 버튼 44×44 고정 터치 영역.
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   lineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: WANTED_TOKENS.spacing.s2,
+    gap: 6,
   },
 });
 

@@ -113,13 +113,13 @@ CommunityDelayCard.displayName = 'CommunityDelayCard';
 const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 12,
   },
   body: {
     flex: 1,
@@ -131,19 +131,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 14,
-    fontFamily: weightToFontFamily('800'),
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
     flexShrink: 1,
   },
   description: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: weightToFontFamily('500'),
-    lineHeight: 18,
+    lineHeight: 20,
     marginTop: 4,
   },
   meta: {
     fontSize: 12,
+    lineHeight: 16,
     fontFamily: weightToFontFamily('600'),
-    marginTop: 6,
+    marginTop: 4,
   },
 });

@@ -1,9 +1,9 @@
 /**
  * VibrationPatternGlyph — a small visual glyph representing a vibration pattern.
  *
- * Renders a rounded square box outlined in the brand blue, containing one or
- * more vertical bars whose count/height encode the pattern. Used inside the
- * VibrationPicker modal rows to preview each pattern at a glance.
+ * Renders a rounded tinted pill containing one or more vertical bars whose
+ * count/height encode the pattern (Wanted "진동 패턴" sheet). When `selected`,
+ * the pill takes the primary tint and the bars the primary colour.
  *
  * Visual-only: this glyph carries no semantics of its own — the parent row
  * provides the accessibility label — so it is hidden from assistive tech.
@@ -16,23 +16,26 @@ import type { VibrationPatternId } from '@/models/user';
 
 interface VibrationPatternGlyphProps {
   patternId: VibrationPatternId;
+  /** Optional: highlight the glyph for the currently selected pattern. */
+  selected?: boolean;
 }
 
-/** Bar height variants (keyed into the StyleSheet bar styles). */
-type BarVariant = 'tall' | 'medium' | 'short' | 'dot';
+/** Bar shape variants (keyed into the StyleSheet bar styles). */
+type BarVariant = 'tall' | 'medium' | 'pair' | 'trio' | 'short' | 'dash';
 
 /** Per-pattern bar specification: list of bar variants to render left→right. */
 const PATTERN_BARS: Record<VibrationPatternId, readonly BarVariant[]> = {
   default: ['medium'],
   short: ['short'],
   long: ['tall'],
-  double: ['medium', 'medium'],
-  triple: ['medium', 'medium', 'medium'],
-  none: ['dot'],
+  double: ['pair', 'pair'],
+  triple: ['trio', 'trio', 'trio'],
+  none: ['dash'],
 };
 
 const VibrationPatternGlyphComponent: React.FC<VibrationPatternGlyphProps> = ({
   patternId,
+  selected = false,
 }) => {
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
@@ -43,7 +46,7 @@ const VibrationPatternGlyphComponent: React.FC<VibrationPatternGlyphProps> = ({
 
   return (
     <View
-      style={styles.box}
+      style={[styles.box, selected && styles.boxSelected]}
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
@@ -51,7 +54,7 @@ const VibrationPatternGlyphComponent: React.FC<VibrationPatternGlyphProps> = ({
         <View
           key={`${patternId}-bar-${index}`}
           testID="vib-bar"
-          style={[styles.bar, styles[variant]]}
+          style={[styles.bar, styles[variant], selected && styles.barSelected]}
         />
       ))}
     </View>
@@ -63,24 +66,29 @@ VibrationPatternGlyphComponent.displayName = 'VibrationPatternGlyph';
 export const VibrationPatternGlyph = React.memo(VibrationPatternGlyphComponent);
 
 const createStyles = (
-  _semantic: WantedSemanticTheme,
+  semantic: WantedSemanticTheme,
 ): ReturnType<typeof StyleSheet.create> =>
   StyleSheet.create({
     box: {
-      width: 40,
-      height: 44,
-      borderWidth: 1.5,
-      borderColor: WANTED_TOKENS.blue[500],
-      borderRadius: WANTED_TOKENS.radius.r6,
+      width: 56,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      backgroundColor: semantic.bgSubtle,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: WANTED_TOKENS.spacing.s1,
+      gap: 3,
+    },
+    boxSelected: {
+      backgroundColor: semantic.primaryBg,
     },
     bar: {
-      width: 3,
-      borderRadius: WANTED_TOKENS.radius.r2,
-      backgroundColor: WANTED_TOKENS.blue[500],
+      width: 4,
+      borderRadius: 2,
+      backgroundColor: semantic.labelNeutral,
+    },
+    barSelected: {
+      backgroundColor: semantic.primaryNormal,
     },
     tall: {
       height: 24,
@@ -88,11 +96,18 @@ const createStyles = (
     medium: {
       height: 16,
     },
-    short: {
+    pair: {
       height: 10,
     },
-    dot: {
-      height: 4,
+    trio: {
+      height: 8,
+    },
+    short: {
+      height: 7,
+    },
+    dash: {
+      width: 16,
+      height: 2,
     },
   });
 

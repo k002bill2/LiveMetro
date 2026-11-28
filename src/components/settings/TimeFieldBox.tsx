@@ -171,12 +171,13 @@ export const TimeFieldBox: React.FC<TimeFieldBoxProps> = ({
 
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
+    // 시안 29 .tb — radius 12, border lineNormal, 시작/종료 캡션 + 20/700 값
     box: {
       flex: 1,
       backgroundColor: semantic.bgSubtle,
-      borderRadius: WANTED_TOKENS.radius.r8,
+      borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
       paddingVertical: WANTED_TOKENS.spacing.s3,
     },
@@ -185,20 +186,21 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     label: {
-      fontSize: WANTED_TOKENS.type.caption2.size,
+      fontSize: 12,
+      lineHeight: 16,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
     value: {
       marginTop: 2,
-      fontSize: 26,
-      lineHeight: 32,
-      letterSpacing: -0.6,
-      fontFamily: weightToFontFamily('800'),
+      fontSize: 20,
+      lineHeight: 28,
+      letterSpacing: -0.4,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     valueReadonly: {
-      color: semantic.labelAlt,
+      color: semantic.labelNeutral,
     },
     iosPickerContainer: {
       backgroundColor: semantic.bgBase,
@@ -216,7 +218,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     doneButton: {
       fontSize: 14,
       fontFamily: weightToFontFamily('600'),
-      color: WANTED_TOKENS.blue[500],
+      color: semantic.primaryNormal,
     },
     iosPicker: {
       height: 200,

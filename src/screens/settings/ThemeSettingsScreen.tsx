@@ -29,7 +29,6 @@ import { useI18n } from '@/services/i18n';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { SettingsStackParamList } from '@/navigation/types';
 import AccentColorSwatches from '@/components/settings/AccentColorSwatches';
-import SettingSection from '@/components/settings/SettingSection';
 import SettingToggle from '@/components/settings/SettingToggle';
 import ThemeModePreviewCard from '@/components/settings/ThemeModePreviewCard';
 
@@ -116,35 +115,37 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
-      <ScrollView style={styles.content}>
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         {/* 모드 — 미니 앱 미리보기 3장 그리드 (카드 밖, 페이지 배경 위) */}
-        <View style={styles.modeSection}>
-          <Text style={styles.modeSectionTitle}>{ko ? '모드' : 'Mode'}</Text>
-          <View
-            style={[styles.modeGrid, autoSwitchEnabled && styles.modeGridDimmed]}
-          >
-            {THEME_MODE_OPTIONS.map((option) => (
-              <ThemeModePreviewCard
-                key={option.id}
-                mode={option.id}
-                title={ko ? option.titleKo : option.titleEn}
-                selected={!autoSwitchEnabled && themeMode === option.id}
-                onPress={() => handleThemeChange(option.id)}
-              />
-            ))}
-          </View>
-          <Text style={styles.footerCaption}>
-            {ko
-              ? `현재 적용된 테마: ${isDark ? '다크 모드' : '라이트 모드'}`
-              : `Currently applied: ${isDark ? 'Dark Mode' : 'Light Mode'}`}
-          </Text>
+        <View style={[styles.groupLabel, styles.groupLabelFirst]}>
+          <Text style={styles.groupLabelText}>{ko ? '모드' : 'Mode'}</Text>
         </View>
+        <View
+          style={[styles.modeGrid, autoSwitchEnabled && styles.modeGridDimmed]}
+        >
+          {THEME_MODE_OPTIONS.map((option) => (
+            <ThemeModePreviewCard
+              key={option.id}
+              mode={option.id}
+              title={ko ? option.titleKo : option.titleEn}
+              selected={!autoSwitchEnabled && themeMode === option.id}
+              onPress={() => handleThemeChange(option.id)}
+            />
+          ))}
+        </View>
+        <Text style={styles.modeCaption}>
+          {ko
+            ? `현재 적용된 테마: ${isDark ? '다크 모드' : '라이트 모드'}`
+            : `Currently applied: ${isDark ? 'Dark Mode' : 'Light Mode'}`}
+        </Text>
 
         {/* 다크 모드 자동 전환 — 서울 일출/일몰 기준 (themeContext 실연동) */}
-        <SettingSection
-          title={ko ? '다크 모드 자동 전환' : 'Auto Dark Mode'}
-          style={styles.sectionTight}
-        >
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>
+            {ko ? '다크 모드 자동 전환' : 'Auto Dark Mode'}
+          </Text>
+        </View>
+        <View style={styles.card}>
           <SettingToggle
             icon={MoonStar}
             label={ko ? '시간대별 자동 전환' : 'Switch by Time of Day'}
@@ -156,27 +157,28 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
             value={autoSwitchEnabled}
             onValueChange={handleToggleAutoSwitch}
           />
-        </SettingSection>
-        <Text style={styles.sectionCaption}>
-          {autoSwitchEnabled
-            ? ko
-              ? '서울 일출 · 일몰 기준으로 자동 전환돼요.'
-              : 'Switches automatically at Seoul sunrise and sunset.'
-            : ko
-              ? '직접 모드를 선택해 사용해요.'
-              : 'Pick a mode above to use it manually.'}
-        </Text>
+          <Text style={[styles.cardFooter, styles.cardFooterAfterToggle]}>
+            {autoSwitchEnabled
+              ? ko
+                ? '서울 일출 · 일몰 기준으로 자동 전환돼요.'
+                : 'Switches automatically at Seoul sunrise and sunset.'
+              : ko
+                ? '직접 모드를 선택해 사용해요.'
+                : 'Pick a mode above to use it manually.'}
+          </Text>
+        </View>
 
         {/* 강조 색상 — colors.primary 계열 오버라이드 */}
-        <View style={styles.accentSection}>
-          <View style={styles.accentHeaderRow}>
-            <Text style={styles.accentTitle}>
-              {ko ? '강조 색상' : 'Accent Color'}
-            </Text>
-            <Text style={styles.accentCurrentLabel} testID="accent-current-label">
-              {ko ? currentAccent.labelKo : currentAccent.labelEn}
-            </Text>
-          </View>
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>
+            {ko ? '강조 색상' : 'Accent Color'}
+          </Text>
+          <Text style={styles.groupLabelHint} testID="accent-current-label">
+            {ko ? currentAccent.labelKo : currentAccent.labelEn}
+          </Text>
+        </View>
+        {/* AccentColorSwatches(설정 A 레인)가 자체 카드를 그리므로 외곽 카드 없이 배치 */}
+        <View style={styles.swatchWrap}>
           <AccentColorSwatches
             selectedId={accentColorId}
             onSelect={handleSelectAccent}
@@ -189,34 +191,41 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
         </Text>
 
         {/* 접근성 빠른 설정 — AccessibilityContext 실연동 */}
-        <SettingSection title={ko ? '접근성' : 'Accessibility'}>
-          <SettingToggle
-            icon={Contrast}
-            label={ko ? '고대비 모드' : 'High Contrast'}
-            subtitle={ko ? '텍스트와 배경 대비 강화' : 'Stronger text/background contrast'}
-            value={settings.highContrastEnabled}
-            onValueChange={handleToggleHighContrast}
-          />
-          <SettingToggle
-            icon={Type}
-            label={ko ? '굵은 글씨' : 'Bold Text'}
-            subtitle={ko ? '모든 텍스트를 굵게' : 'Bolder text everywhere'}
-            value={settings.boldTextEnabled}
-            onValueChange={handleToggleBoldText}
-          />
-          <SettingToggle
-            icon={Aperture}
-            label={ko ? '모션 줄이기' : 'Reduce Motion'}
-            subtitle={ko ? '화면 전환 애니메이션 비활성화' : 'Disable transition animations'}
-            value={settings.reduceMotionEnabled}
-            onValueChange={handleToggleReduceMotion}
-          />
-        </SettingSection>
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>{ko ? '접근성' : 'Accessibility'}</Text>
+        </View>
+        <View style={styles.card}>
+          <View style={styles.clipLastDivider}>
+            <SettingToggle
+              icon={Contrast}
+              label={ko ? '고대비 모드' : 'High Contrast'}
+              subtitle={ko ? '텍스트와 배경 대비 강화' : 'Stronger text/background contrast'}
+              value={settings.highContrastEnabled}
+              onValueChange={handleToggleHighContrast}
+            />
+            <SettingToggle
+              icon={Type}
+              label={ko ? '굵은 글씨' : 'Bold Text'}
+              subtitle={ko ? '모든 텍스트를 굵게' : 'Bolder text everywhere'}
+              value={settings.boldTextEnabled}
+              onValueChange={handleToggleBoldText}
+            />
+            <SettingToggle
+              icon={Aperture}
+              label={ko ? '모션 줄이기' : 'Reduce Motion'}
+              subtitle={ko ? '화면 전환 애니메이션 비활성화' : 'Disable transition animations'}
+              value={settings.reduceMotionEnabled}
+              onValueChange={handleToggleReduceMotion}
+            />
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
+/* Design artboard 34 (테마): .gl group label(13/700, 24·20·8 padding) →
+ * .card(radius 16, margin 20) with the caption as an in-card .ft strip. */
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
@@ -226,70 +235,86 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     content: {
       flex: 1,
     },
-    modeSection: {
-      marginBottom: WANTED_TOKENS.spacing.s5,
+    contentContainer: {
+      paddingBottom: WANTED_TOKENS.spacing.s8,
     },
-    modeSectionTitle: {
-      // GroupLabel idiom (settings-detail.jsx:25-37): 12/800/0.04em uppercase
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('800'),
+    groupLabel: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s6,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    },
+    groupLabelFirst: {
+      paddingTop: WANTED_TOKENS.spacing.s2,
+    },
+    groupLabelText: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
-      marginBottom: WANTED_TOKENS.spacing.s2,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
+    },
+    groupLabelHint: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
     },
     modeGrid: {
       flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     modeGridDimmed: {
       opacity: 0.5,
     },
-    footerCaption: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    modeCaption: {
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s2,
       fontSize: 12,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 12 * 1.45,
     },
-    sectionTight: {
-      marginBottom: WANTED_TOKENS.spacing.s2,
+    card: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.bgBase,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      overflow: 'hidden',
+    },
+    swatchWrap: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
     },
     sectionCaption: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      marginBottom: WANTED_TOKENS.spacing.s5,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s2,
       fontSize: 12,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 12 * 1.45,
     },
-    accentSection: {
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      marginBottom: WANTED_TOKENS.spacing.s2,
+    // SettingToggle draws a bottom divider on every row; pull the last one
+    // under the card's clipped edge so it doesn't double the card border.
+    clipLastDivider: {
+      marginBottom: -1,
     },
-    accentHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'space-between',
-      marginBottom: WANTED_TOKENS.spacing.s2,
+    cardFooterAfterToggle: {
+      borderTopWidth: 0,
     },
-    accentTitle: {
-      // GroupLabel idiom — SettingSection.sectionTitle과 동일 규격
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
-    },
-    accentCurrentLabel: {
+    cardFooter: {
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNeutral,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+      backgroundColor: semantic.bgSubtle,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
   });
 

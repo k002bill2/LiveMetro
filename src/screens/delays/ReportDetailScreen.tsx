@@ -11,13 +11,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, MoreHorizontal, MessageSquare, MapPin } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, MoreHorizontal, MessageSquare } from 'lucide-react-native';
 
 import { delayReportService } from '@/services/delay/delayReportService';
 import { DelayReport, ReportTypeLabels, calculateCredibilityScore } from '@/models/delayReport';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
-import { LineBadge, Pill, type LineId } from '@/components/design';
+import { LineBadge, Pill, type LineId, type PillTone } from '@/components/design';
 
 interface ReportDetailScreenProps {
   report: DelayReport;
@@ -64,6 +64,12 @@ const synthesizeImpactRows = (report: DelayReport): { name: string; status: '정
     { name: '역삼', status: '대기' },
     { name: '선릉', status: '대기' },
   ];
+};
+
+const IMPACT_STATUS_TONE: Record<'정상' | '정차 중' | '대기', PillTone> = {
+  정상: 'pos',
+  '정차 중': 'neg',
+  대기: 'warn',
 };
 
 export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, onBack, onOpenFeedback }) => {
@@ -123,7 +129,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: lineColor }]} testID="report-detail-hero">
+        <View style={styles.hero} testID="report-detail-hero">
           <View style={styles.heroTopRow}>
             <LineBadge line={report.lineId as LineId} size={28} />
             {report.verified && (
@@ -138,6 +144,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
           {report.estimatedDelayMinutes != null && (
             <Text style={styles.heroSubtitle}>약 {report.estimatedDelayMinutes}분 정차 중</Text>
           )}
+          <View style={styles.heroDivider} />
           <View style={styles.heroMetaRow}>
             <Text style={styles.heroMeta}>{formatMinAgo(reportAt)}</Text>
             <Text style={styles.heroMetaDot}>·</Text>
@@ -171,24 +178,24 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
         </View>
 
         {/* Body */}
+        <Text style={styles.sectionTitle}>상세 내용</Text>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>상세 내용</Text>
           <Text style={styles.bodyText} testID="report-detail-body">
             {report.description || '추가 설명이 없는 제보입니다.'}
           </Text>
           <View style={styles.hashtagRow}>
-            <Pill tone="neutral" size="sm">{`#${ReportTypeLabels[report.reportType]}`}</Pill>
+            <Pill tone="warn" size="md">{`#${ReportTypeLabels[report.reportType]}`}</Pill>
             {report.estimatedDelayMinutes != null && (
-              <Pill tone="neutral" size="sm">{`#${report.estimatedDelayMinutes}분`}</Pill>
+              <Pill tone="neutral" size="md">{`#${report.estimatedDelayMinutes}분`}</Pill>
             )}
-            <Pill tone="neutral" size="sm">{`#${report.lineId}호선`}</Pill>
+            <Pill tone="neutral" size="md">{`#${report.lineId}호선`}</Pill>
           </View>
         </View>
 
         {/* Trend */}
+        <Text style={styles.sectionTitle}>제보 추이</Text>
+        <Text style={styles.sectionHint}>최근 30분간 같은 구간</Text>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>제보 추이</Text>
-          <Text style={styles.sectionHint}>최근 30분간 같은 구간</Text>
           <View style={styles.trendRow}>
             {trendTicks.map((tick, idx) => (
               <View key={idx} style={styles.trendTick} testID={`trend-tick-${idx}`}>
@@ -205,32 +212,44 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
         </View>
 
         {/* Impact stations */}
+        <Text style={styles.sectionTitle}>영향 구간</Text>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>영향 구간</Text>
           <View style={styles.impactList}>
             {impactRows.map((row, idx) => (
               <View key={row.name} style={styles.impactRow} testID={`impact-row-${idx}`}>
-                <View style={[styles.impactDot, { backgroundColor: lineColor }]} />
-                <Text style={styles.impactName}>{row.name}</Text>
-                <Text style={[styles.impactStatus, row.status === '정차 중' && styles.impactStatusBad]}>
+                <View style={styles.impactRail}>
+                  {idx > 0 && <View style={[styles.impactConnector, { backgroundColor: lineColor }]} />}
+                  <View
+                    style={[
+                      styles.impactDot,
+                      { borderColor: row.status === '정차 중' ? semantic.statusNegative : lineColor },
+                      row.status === '정차 중' && styles.impactDotActive,
+                    ]}
+                  />
+                  {idx < impactRows.length - 1 && (
+                    <View style={[styles.impactConnector, { backgroundColor: lineColor }]} />
+                  )}
+                </View>
+                <Text style={[styles.impactName, row.status === '정차 중' && styles.impactNameActive]}>{row.name}</Text>
+                <Pill tone={IMPACT_STATUS_TONE[row.status]} size="sm">
                   {row.status}
-                </Text>
+                </Pill>
               </View>
             ))}
           </View>
         </View>
 
         {/* Related reports */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>관련 제보</Text>
-          <Text style={styles.sectionHint}>같은 노선 · 30분 이내</Text>
+        <Text style={styles.sectionTitle}>관련 제보</Text>
+        <Text style={styles.sectionHint}>같은 노선 · 30분 이내</Text>
+        <View style={[styles.section, styles.relatedSection]}>
           {related.length === 0 ? (
-            <Text style={styles.emptyHint} testID="related-empty">
+            <Text style={[styles.emptyHint, styles.relatedEmpty]} testID="related-empty">
               관련 제보가 없습니다.
             </Text>
           ) : (
-            related.map(r => (
-              <View key={r.id} style={styles.relatedItem} testID={`related-${r.id}`}>
+            related.map((r, idx) => (
+              <View key={r.id} style={[styles.relatedItem, idx === 0 && styles.relatedItemFirst]} testID={`related-${r.id}`}>
                 <LineBadge line={r.lineId as LineId} size={20} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.relatedTitle}>
@@ -242,7 +261,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
                     </Text>
                   ) : null}
                 </View>
-                <MapPin size={16} color={semantic.labelAlt} />
+                <ChevronRight size={18} color={semantic.labelAlt} />
               </View>
             ))
           )}
@@ -274,60 +293,61 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s2,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
-      backgroundColor: semantic.bgBase,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      paddingVertical: WANTED_TOKENS.spacing.s1,
+      backgroundColor: semantic.bgSubtlePage,
     },
     headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     headerTitle: {
       flex: 1,
       textAlign: 'center',
-      fontSize: WANTED_TOKENS.type.heading2.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('headline2', '700'),
       color: semantic.labelStrong,
     },
     scroll: { flex: 1 },
     scrollContent: { paddingBottom: 96 },
     hero: {
-      margin: WANTED_TOKENS.spacing.s4,
-      padding: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
-      gap: WANTED_TOKENS.spacing.s2,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginTop: WANTED_TOKENS.spacing.s2,
+      marginBottom: WANTED_TOKENS.spacing.s3,
+      padding: WANTED_TOKENS.spacing.s5,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgBase,
     },
     heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heroVerified: {},
     heroTitle: {
-      fontSize: WANTED_TOKENS.type.heading2.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: WANTED_TOKENS.light.labelOnColor,
-      marginTop: WANTED_TOKENS.spacing.s1,
+      ...typeStyle('title3', '800'),
+      color: semantic.labelStrong,
+      marginTop: WANTED_TOKENS.spacing.s3,
     },
     heroSubtitle: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: WANTED_TOKENS.light.labelOnColor,
-      opacity: 0.95,
+      ...typeStyle('title3', '800'),
+      color: semantic.labelStrong,
+    },
+    heroDivider: {
+      height: 1,
+      backgroundColor: semantic.lineSubtle,
+      marginTop: WANTED_TOKENS.spacing.s3,
     },
     heroMetaRow: {
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
       gap: WANTED_TOKENS.spacing.s1,
-      marginTop: WANTED_TOKENS.spacing.s2,
+      marginTop: WANTED_TOKENS.spacing.s3,
     },
-    heroMeta: { fontSize: WANTED_TOKENS.type.caption1.size, color: WANTED_TOKENS.light.labelOnColor, opacity: 0.9 },
-    heroMetaDot: { color: WANTED_TOKENS.light.labelOnColor, opacity: 0.7 },
+    heroMeta: { ...typeStyle('caption1', '500'), color: semantic.labelAlt },
+    heroMetaDot: { ...typeStyle('caption1', '500'), color: semantic.labelAlt },
     reporterCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      padding: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       backgroundColor: semantic.bgBase,
@@ -335,82 +355,92 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     reporterAvatar: {
       width: 40,
       height: 40,
-      borderRadius: 9999,
-      backgroundColor: semantic.bgSubtle,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      backgroundColor: semantic.primaryNormal,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    reporterAvatarText: { fontSize: 16, fontWeight: '700', fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
-    reporterName: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelStrong,
-    },
-    reporterMeta: { fontSize: WANTED_TOKENS.type.caption1.size, color: semantic.labelAlt, marginTop: 2 },
+    reporterAvatarText: { ...typeStyle('label2', '700'), color: semantic.labelOnColor },
+    reporterName: { ...typeStyle('label1', '700'), color: semantic.labelStrong },
+    reporterMeta: { ...typeStyle('caption1', '500'), color: semantic.labelAlt, marginTop: 2 },
     followBtn: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
-      borderColor: semantic.primaryNormal,
+      borderColor: semantic.lineNormal,
+      backgroundColor: semantic.bgBase,
     },
-    followBtnText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.primaryNormal,
+    followBtnText: { ...typeStyle('label2', '600'), color: semantic.labelStrong },
+    sectionTitle: {
+      ...typeStyle('headline1', '700'),
+      color: semantic.labelStrong,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginTop: WANTED_TOKENS.spacing.s8,
+    },
+    sectionHint: {
+      ...typeStyle('caption1', '500'),
+      color: semantic.labelAlt,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginTop: 2,
     },
     section: {
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginTop: WANTED_TOKENS.spacing.s3,
       padding: WANTED_TOKENS.spacing.s4,
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
-    sectionTitle: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelStrong,
-    },
-    sectionHint: { fontSize: WANTED_TOKENS.type.caption1.size, color: semantic.labelAlt, marginTop: 2 },
     bodyText: {
-      marginTop: WANTED_TOKENS.spacing.s2,
-      fontSize: WANTED_TOKENS.type.label1.size,
-      color: semantic.labelStrong,
-      lineHeight: 22,
+      ...typeStyle('label2', '500'),
+      color: semantic.labelNormal,
+      lineHeight: 26,
     },
-    hashtagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: WANTED_TOKENS.spacing.s1, marginTop: WANTED_TOKENS.spacing.s2 },
-    trendRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: WANTED_TOKENS.spacing.s3 },
+    hashtagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: WANTED_TOKENS.spacing.s2, marginTop: WANTED_TOKENS.spacing.s3 },
+    trendRow: { flexDirection: 'row', justifyContent: 'space-between' },
     trendTick: { alignItems: 'center', gap: 6 },
-    trendDot: { width: 10, height: 10, borderRadius: 9999, backgroundColor: semantic.lineSubtle },
-    trendDotActive: { backgroundColor: semantic.primaryNormal },
-    trendLabel: { fontSize: WANTED_TOKENS.type.caption2.size, color: semantic.labelAlt },
-    trendLabelActive: { color: semantic.primaryNormal, fontWeight: '700', fontFamily: weightToFontFamily('700') },
-    trendAnchorLabel: { marginTop: WANTED_TOKENS.spacing.s2, fontSize: WANTED_TOKENS.type.caption1.size, color: semantic.primaryNormal },
-    impactList: { marginTop: WANTED_TOKENS.spacing.s2, gap: WANTED_TOKENS.spacing.s2 },
-    impactRow: { flexDirection: 'row', alignItems: 'center', gap: WANTED_TOKENS.spacing.s3 },
-    impactDot: { width: 10, height: 10, borderRadius: 9999 },
-    impactName: { flex: 1, fontSize: WANTED_TOKENS.type.label1.size, color: semantic.labelStrong },
-    impactStatus: { fontSize: WANTED_TOKENS.type.label2.size, color: semantic.labelAlt },
-    impactStatusBad: { color: semantic.statusNegative, fontWeight: '700', fontFamily: weightToFontFamily('700') },
-    emptyHint: { marginTop: WANTED_TOKENS.spacing.s2, fontSize: WANTED_TOKENS.type.label2.size, color: semantic.labelAlt },
-    relatedItem: {
+    trendDot: { width: 10, height: 10, borderRadius: WANTED_TOKENS.radius.pill, backgroundColor: semantic.lineNormal },
+    trendDotActive: { backgroundColor: semantic.statusNegative },
+    trendLabel: { ...typeStyle('caption2', '500'), color: semantic.labelAlt },
+    trendLabelActive: { ...typeStyle('caption2', '700'), color: semantic.labelStrong },
+    trendAnchorLabel: {
       marginTop: WANTED_TOKENS.spacing.s3,
-      paddingTop: WANTED_TOKENS.spacing.s3,
+      ...typeStyle('caption1', '600'),
+      color: semantic.labelNeutral,
+    },
+    impactList: {},
+    impactRow: { flexDirection: 'row', alignItems: 'center', gap: WANTED_TOKENS.spacing.s4, minHeight: 38 },
+    impactRail: { width: 22, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+    impactConnector: { width: 3, flex: 1 },
+    impactDot: {
+      width: 14,
+      height: 14,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      borderWidth: 3,
+      backgroundColor: semantic.bgBase,
+    },
+    impactDotActive: { width: 22, height: 22, borderWidth: 4 },
+    impactName: { flex: 1, ...typeStyle('label2', '600'), color: semantic.labelStrong },
+    impactNameActive: { ...typeStyle('label2', '700') },
+    emptyHint: { ...typeStyle('label2', '500'), color: semantic.labelAlt },
+    relatedSection: { paddingVertical: 0 },
+    relatedItem: {
+      paddingVertical: WANTED_TOKENS.spacing.s4,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
     },
-    relatedTitle: { fontSize: WANTED_TOKENS.type.label1.size, fontWeight: '600', fontFamily: weightToFontFamily('600'), color: semantic.labelStrong },
-    relatedDesc: { fontSize: WANTED_TOKENS.type.caption1.size, color: semantic.labelAlt, marginTop: 2 },
+    relatedItemFirst: { borderTopWidth: 0 },
+    relatedEmpty: { paddingVertical: WANTED_TOKENS.spacing.s4 },
+    relatedTitle: { ...typeStyle('label2', '700'), color: semantic.labelStrong },
+    relatedDesc: { ...typeStyle('caption1', '500'), color: semantic.labelNeutral, marginTop: 2 },
     footer: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingVertical: WANTED_TOKENS.spacing.s3,
       backgroundColor: semantic.bgBase,
       borderTopWidth: 1,
@@ -421,16 +451,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: WANTED_TOKENS.spacing.s2,
+      minHeight: 48,
       paddingVertical: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r6,
       backgroundColor: semantic.primaryNormal,
     },
-    feedbackCtaText: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: WANTED_TOKENS.light.labelOnColor,
-    },
+    feedbackCtaText: { ...typeStyle('body1', '700'), color: semantic.labelOnColor },
   });
 
 export default ReportDetailScreen;

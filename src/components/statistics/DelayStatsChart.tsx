@@ -3,10 +3,15 @@
  * Displays delay minutes by day of week as a bar chart
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { ChartDataPoint } from '@/services/statistics/statisticsService';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { useSemanticTokens } from '@/services/theme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -21,6 +26,9 @@ interface DelayStatsChartProps {
 // ============================================================================
 
 const DelayStatsChart: React.FC<DelayStatsChartProps> = ({ data }) => {
+  const semantic = useSemanticTokens();
+  const styles = useMemo(() => createStyles(semantic), [semantic]);
+
   if (data.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -38,10 +46,10 @@ const DelayStatsChart: React.FC<DelayStatsChartProps> = ({ data }) => {
   };
 
   const getBarColor = (value: number): string => {
-    if (value === 0) return '#E0E0E0';
-    if (value <= 3) return '#4CAF50';
-    if (value <= 7) return '#FF9800';
-    return '#F44336';
+    if (value === 0) return semantic.bgSubtle;
+    if (value <= 3) return semantic.statusPositive;
+    if (value <= 7) return semantic.statusCautionary;
+    return semantic.statusNegative;
   };
 
   return (
@@ -82,15 +90,15 @@ const DelayStatsChart: React.FC<DelayStatsChartProps> = ({ data }) => {
       {/* Legend */}
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#4CAF50' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusPositive }]} />
           <Text style={styles.legendText}>0-3분</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#FF9800' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusCautionary }]} />
           <Text style={styles.legendText}>4-7분</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#F44336' }]} />
+          <View style={[styles.legendDot, { backgroundColor: semantic.statusNegative }]} />
           <Text style={styles.legendText}>7분+</Text>
         </View>
       </View>
@@ -102,86 +110,85 @@ const DelayStatsChart: React.FC<DelayStatsChartProps> = ({ data }) => {
 // Styles
 // ============================================================================
 
-const styles = StyleSheet.create({
-  container: {
-    paddingTop: 8,
-  },
-  emptyContainer: {
-    height: 120,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#999',
-  },
-  chartArea: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-  },
-  barColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  barWrapper: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    flex: 1,
-  },
-  bar: {
-    width: 32,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    minHeight: 4,
-  },
-  barValue: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
-  },
-  dayLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-    color: '#333',
-    marginTop: 8,
-  },
-  summary: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 24,
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F0F0F0',
-  },
-  summaryText: {
-    fontSize: 12,
-    color: '#666',
-  },
-  legend: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 12,
-    gap: 16,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 6,
-  },
-  legendText: {
-    fontSize: 12,
-    color: '#666',
-  },
-});
+const createStyles = (semantic: WantedSemanticTheme) =>
+  StyleSheet.create({
+    container: {
+      paddingTop: WANTED_TOKENS.spacing.s2,
+    },
+    emptyContainer: {
+      height: 120,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyText: {
+      ...typeStyle('label2', '500'),
+      color: semantic.labelAlt,
+    },
+    chartArea: {
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      alignItems: 'flex-end',
+      gap: WANTED_TOKENS.spacing.s3,
+    },
+    barColumn: {
+      alignItems: 'center',
+      flex: 1,
+    },
+    barWrapper: {
+      alignItems: 'stretch',
+      alignSelf: 'stretch',
+      justifyContent: 'flex-end',
+      flex: 1,
+    },
+    bar: {
+      borderRadius: 6,
+      minHeight: 4,
+    },
+    barValue: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+      marginBottom: WANTED_TOKENS.spacing.s1,
+      textAlign: 'center',
+      fontVariant: ['tabular-nums'],
+    },
+    dayLabel: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+      marginTop: 6,
+    },
+    summary: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: WANTED_TOKENS.spacing.s6,
+      marginTop: WANTED_TOKENS.spacing.s4,
+      paddingTop: WANTED_TOKENS.spacing.s3,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+    },
+    summaryText: {
+      ...typeStyle('caption1'),
+      color: semantic.labelNeutral,
+    },
+    legend: {
+      flexDirection: 'row',
+      justifyContent: 'flex-start',
+      marginTop: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s4,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
+    },
+    legendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 3,
+    },
+    legendText: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+    },
+  });
 
 export default DelayStatsChart;
