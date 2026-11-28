@@ -124,7 +124,7 @@ export const HelpScreen: React.FC = () => {
       {/* 검색 바 — 디자인 763-780행 */}
       <View style={styles.searchContainer}>
         <View style={styles.searchCard}>
-          <Search size={18} color={semantic.labelAlt} strokeWidth={2} />
+          <Search size={16} color={semantic.labelAlt} strokeWidth={2} />
           <TextInput
             style={styles.searchInput}
             placeholder="궁금한 점을 검색해보세요"
@@ -173,7 +173,7 @@ export const HelpScreen: React.FC = () => {
                   size={18}
                   color={
                     channel.tone === 'blue'
-                      ? WANTED_TOKENS.blue[500]
+                      ? semantic.primaryNormal
                       : semantic.labelNeutral
                   }
                   strokeWidth={2.2}
@@ -235,19 +235,21 @@ export const HelpScreen: React.FC = () => {
                       </Text>
                     </View>
                     <Text style={styles.faqQuestionText}>{item.question}</Text>
-                    {isOpen ? (
-                      <ChevronUp
-                        size={16}
-                        color={semantic.labelAlt}
-                        strokeWidth={2.4}
-                      />
-                    ) : (
-                      <ChevronDown
-                        size={16}
-                        color={semantic.labelAlt}
-                        strokeWidth={2.4}
-                      />
-                    )}
+                    <View style={styles.faqChevron}>
+                      {isOpen ? (
+                        <ChevronUp
+                          size={16}
+                          color={semantic.labelAlt}
+                          strokeWidth={2.4}
+                        />
+                      ) : (
+                        <ChevronDown
+                          size={16}
+                          color={semantic.labelAlt}
+                          strokeWidth={2.4}
+                        />
+                      )}
+                    </View>
                   </TouchableOpacity>
 
                   {isOpen && (
@@ -324,15 +326,9 @@ export const HelpScreen: React.FC = () => {
 
 HelpScreen.displayName = 'HelpScreen';
 
-// 디자인 리터럴 (WANTED 스케일 사이값)
-const SEARCH_RADIUS = 14; // 디자인 766행
-const CONTACT_ICON_SIZE = 36; // 디자인 795행
-const MISC_ICON_SIZE = 32; // settings-detail.jsx Row 81행
-const QA_BADGE_SIZE = 22; // 디자인 822행
-const FAQ_QUESTION_LINE_HEIGHT = Math.round(14 * 1.4); // 디자인 829행
-const FAQ_ANSWER_LINE_HEIGHT = Math.round(13 * 1.65); // 디자인 846행
-const NEUTRAL_TINT = 'rgba(112,115,124,0.10)';
-const BLUE_TINT = 'rgba(0,102,255,0.10)';
+/* Design artboard 36 (도움말): .inp 검색 → .opt 2-그리드 → .gl + .card FAQ
+ * (Q/A 텍스트 마커) → .gl + .card 그 외 행. */
+const QA_MARKER_WIDTH = 20;
 
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
@@ -341,7 +337,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtlePage,
     },
     searchContainer: {
-      paddingTop: WANTED_TOKENS.spacing.s1,
+      paddingTop: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingBottom: WANTED_TOKENS.spacing.s3,
     },
@@ -349,18 +345,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s2,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      height: 48,
       paddingHorizontal: 14,
-      borderRadius: SEARCH_RADIUS,
+      borderRadius: WANTED_TOKENS.radius.r6,
       backgroundColor: semantic.bgBase,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
     },
     searchInput: {
       flex: 1,
-      fontSize: 14,
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelStrong,
+      fontSize: 15,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelNormal,
       padding: 0,
     },
     clearButton: {
@@ -371,12 +367,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     contactGrid: {
       flexDirection: 'row',
-      gap: 10,
+      gap: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingBottom: WANTED_TOKENS.spacing.s1,
     },
     contactCard: {
       flex: 1,
+      gap: 6,
       padding: 14,
       borderRadius: WANTED_TOKENS.radius.r8,
       backgroundColor: semantic.bgBase,
@@ -384,49 +380,49 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineSubtle,
     },
     contactIconSquare: {
-      width: CONTACT_ICON_SIZE,
-      height: CONTACT_ICON_SIZE,
-      borderRadius: 10,
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
       alignItems: 'center',
       justifyContent: 'center',
     },
     contactIconBlue: {
-      backgroundColor: BLUE_TINT,
+      backgroundColor: semantic.primaryBg,
     },
     contactIconNeutral: {
-      backgroundColor: NEUTRAL_TINT,
+      backgroundColor: semantic.bgSubtle,
     },
     contactLabel: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('800'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      marginTop: 10,
-      letterSpacing: -0.07,
     },
     contactSub: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 2,
     },
     groupLabelRow: {
       flexDirection: 'row',
-      alignItems: 'baseline',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      paddingTop: WANTED_TOKENS.spacing.s5,
-      paddingHorizontal: WANTED_TOKENS.spacing.s6,
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s6,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     groupLabel: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('800'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
     },
     groupLabelHint: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     groupCard: {
@@ -439,7 +435,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     faqDivider: {
       borderBottomWidth: 1,
-      borderBottomColor: NEUTRAL_TINT,
+      borderBottomColor: semantic.lineSubtle,
     },
     faqQuestionRow: {
       flexDirection: 'row',
@@ -447,59 +443,51 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s3,
       paddingVertical: 14,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      minHeight: 44,
+      minHeight: 56,
     },
     qaBadge: {
-      width: QA_BADGE_SIZE,
-      height: QA_BADGE_SIZE,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 1,
+      width: QA_MARKER_WIDTH,
     },
-    qBadgeOpen: {
-      backgroundColor: WANTED_TOKENS.blue[500],
-    },
-    qBadgeClosed: {
-      backgroundColor: NEUTRAL_TINT,
-    },
+    qBadgeOpen: {},
+    qBadgeClosed: {},
     qaBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('800'),
     },
     qBadgeTextOpen: {
-      color: '#FFFFFF',
+      color: semantic.primaryNormal,
     },
     qBadgeTextClosed: {
-      color: semantic.labelNeutral,
+      color: semantic.primaryNormal,
     },
     faqQuestionText: {
       flex: 1,
-      fontSize: 14,
+      fontSize: 15,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      lineHeight: FAQ_QUESTION_LINE_HEIGHT,
+    },
+    faqChevron: {
+      marginTop: 3,
     },
     faqAnswerRow: {
       flexDirection: 'row',
+      alignItems: 'flex-start',
       gap: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s4,
     },
-    aBadge: {
-      backgroundColor: BLUE_TINT,
-      marginTop: 0,
-    },
+    aBadge: {},
     aBadgeText: {
-      color: WANTED_TOKENS.blue[500],
+      color: semantic.labelAlt,
     },
     faqAnswerText: {
       flex: 1,
-      fontSize: 13,
+      fontSize: 14,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
-      lineHeight: FAQ_ANSWER_LINE_HEIGHT,
-      paddingTop: 2,
     },
     noResultsContainer: {
       alignItems: 'center',
@@ -508,7 +496,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     noResultsTitle: {
-      fontSize: WANTED_TOKENS.type.headline1.size,
+      fontSize: 18,
+      lineHeight: 26,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
       marginTop: WANTED_TOKENS.spacing.s4,
@@ -516,10 +505,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     noResultsSubtitle: {
       fontSize: 13,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',
-      lineHeight: FAQ_ANSWER_LINE_HEIGHT,
     },
     miscRow: {
       flexDirection: 'row',
@@ -527,33 +516,35 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s3,
       paddingVertical: 14,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      minHeight: 44,
+      minHeight: 56,
     },
     miscIconSquare: {
-      width: MISC_ICON_SIZE,
-      height: MISC_ICON_SIZE,
-      borderRadius: 8,
-      backgroundColor: NEUTRAL_TINT,
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      backgroundColor: semantic.bgSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
     miscTextContainer: {
       flex: 1,
+      minWidth: 0,
+      gap: 2,
     },
     miscLabel: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     miscSub: {
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 2,
-      lineHeight: 16,
     },
     bottomSpacer: {
-      height: WANTED_TOKENS.spacing.s6,
+      height: WANTED_TOKENS.spacing.s8,
     },
   });
 

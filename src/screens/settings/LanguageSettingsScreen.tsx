@@ -11,13 +11,11 @@ import React, { useCallback, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { useI18n, Language } from '@/services/i18n';
 
 import { SettingsStackParamList } from '@/navigation/types';
-import SettingSection from '@/components/settings/SettingSection';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'LanguageSettings'>;
 
@@ -53,50 +51,51 @@ export const LanguageSettingsScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
-      <ScrollView style={styles.content}>
-        <SettingSection title={t.languageSettings.title}>
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <View style={styles.groupLabel}>
+          <Text style={styles.groupLabelText}>{t.languageSettings.title}</Text>
+        </View>
+        <View style={styles.card}>
           {LANGUAGE_OPTIONS.map((option, index) => {
             const selected = language === option.id;
             return (
               <TouchableOpacity
                 key={option.id}
-                style={[
-                  styles.languageRow,
-                  index === LANGUAGE_OPTIONS.length - 1 && styles.languageRowLast,
-                ]}
+                style={[styles.languageRow, index > 0 && styles.rowDivider]}
                 onPress={() => handleLanguageChange(option.id)}
                 accessibilityRole="button"
                 accessibilityLabel={option.name}
                 accessibilityState={{ selected }}
                 testID={`language-${option.id}`}
               >
-                <Text style={styles.flag}>{option.flag}</Text>
+                <View
+                  style={styles.codeChip}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Text style={styles.codeChipText}>{option.flag}</Text>
+                </View>
                 <View style={styles.labelColumn}>
                   <Text style={styles.name}>{option.name}</Text>
                   <Text style={styles.native}>{option.native}</Text>
                 </View>
-                {selected ? (
-                  <View style={styles.checkCircle}>
-                    <Check size={14} color="#FFFFFF" strokeWidth={3} />
-                  </View>
-                ) : (
-                  <View style={styles.emptyCircle} />
-                )}
+                <View style={[styles.radio, selected && styles.radioSelected]} />
               </TouchableOpacity>
             );
           })}
-        </SettingSection>
-
-        <Text style={styles.footerCaption}>
-          {language === 'ko'
-            ? '언어를 변경하면 앱 전체에 즉시 적용됩니다.'
-            : 'Language changes will be applied immediately throughout the app.'}
-        </Text>
+          <Text style={styles.footerCaption}>
+            {language === 'ko'
+              ? '언어를 변경하면 앱 전체에 즉시 적용됩니다.'
+              : 'Language changes will be applied immediately throughout the app.'}
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
+/* Design artboard 33 (언어): .gl group label → .card(radius 16, margin 20)
+ * → .row(14/16, min 56) + .rd radio + .ft footer strip inside the card. */
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
@@ -106,62 +105,91 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     content: {
       flex: 1,
     },
+    contentContainer: {
+      paddingBottom: WANTED_TOKENS.spacing.s8,
+    },
+    groupLabel: {
+      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    },
+    groupLabelText: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelAlt,
+    },
+    card: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.bgBase,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      overflow: 'hidden',
+    },
     languageRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 14,
+      gap: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
       paddingVertical: 14,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      borderBottomWidth: 1,
-      borderBottomColor: 'rgba(112,115,124,0.10)',
     },
-    languageRowLast: {
-      borderBottomWidth: 0,
+    rowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
-    flag: {
-      fontSize: 24,
-      lineHeight: 28,
+    codeChip: {
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      backgroundColor: semantic.bgSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    codeChipText: {
+      fontSize: 18,
+      lineHeight: 22,
     },
     labelColumn: {
       flex: 1,
       minWidth: 0,
+      gap: 2,
     },
     name: {
       fontSize: 15,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      letterSpacing: -0.08,
     },
     native: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelAlt,
-      marginTop: 2,
-    },
-    checkCircle: {
-      width: 24,
-      height: 24,
-      borderRadius: 999,
-      backgroundColor: WANTED_TOKENS.blue[500],
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emptyCircle: {
-      width: 22,
-      height: 22,
-      borderRadius: 999,
-      borderWidth: 2,
-      borderColor: 'rgba(112,115,124,0.30)',
-      backgroundColor: semantic.bgBase,
-    },
-    footerCaption: {
-      marginTop: -WANTED_TOKENS.spacing.s4,
-      marginBottom: WANTED_TOKENS.spacing.s5,
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 12 * 1.45,
+    },
+    radio: {
+      width: 22,
+      height: 22,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      borderWidth: 2,
+      borderColor: semantic.lineNormal,
+      backgroundColor: semantic.bgBase,
+    },
+    radioSelected: {
+      borderWidth: 6,
+      borderColor: semantic.primaryNormal,
+    },
+    footerCaption: {
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      fontSize: 12,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+      backgroundColor: semantic.bgSubtle,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
   });
 
