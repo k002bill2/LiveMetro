@@ -168,13 +168,14 @@ const MainTabNavigator: React.FC = () => {
           backgroundColor: semantic.bgBase,
           borderTopWidth: 1,
           borderTopColor: semantic.lineSubtle,
+          // Design tab bar: padding 6/8, 48pt items, caption2 labels.
           height: 60 + bottomInset,
           paddingBottom: 8 + bottomInset,
-          paddingTop: 8,
+          paddingTop: 6,
         },
         tabBarAllowFontScaling: true,
         tabBarLabelStyle: {
-          fontSize: WANTED_TOKENS.type.caption1.size,
+          fontSize: WANTED_TOKENS.type.caption2.size,
           // '600' matches WANTED_TOKENS.type.caption1 weight; '700' was a
           // mismatch noted in cross-review.
           fontWeight: '600',

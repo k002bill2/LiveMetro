@@ -9,7 +9,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bell } from 'lucide-react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 interface HomeTopBarProps {
   /** "지수님" — preferred display name */
@@ -68,7 +68,7 @@ const HomeTopBarImpl: React.FC<HomeTopBarProps> = ({
             testID="home-top-bar-unread-dot"
             style={[
               styles.unreadDot,
-              { borderColor: semantic.bgBase },
+              { borderColor: semantic.bgBase, backgroundColor: semantic.statusNegative },
             ]}
           />
         )}
@@ -81,44 +81,41 @@ export const HomeTopBar = memo(HomeTopBarImpl);
 HomeTopBar.displayName = 'HomeTopBar';
 
 const styles = StyleSheet.create({
+  // Design (01 홈 header): padding 20/20/16, date label2 600, greeting heading1 700, 44pt bell.
   row: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   left: {
     flex: 1,
+    rowGap: 2,
   },
   date: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
-    marginBottom: 2,
+    ...typeStyle('label2', '600'),
   },
   greeting: {
-    fontSize: 22,
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.4,
+    ...typeStyle('heading1', '700'),
   },
   bellWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 9999,
+    width: 44,
+    height: 44,
+    borderRadius: WANTED_TOKENS.radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 12,
+    marginLeft: WANTED_TOKENS.spacing.s3,
   },
   unreadDot: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 10,
+    right: 11,
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FF4242',
     borderWidth: 2,
   },
 });

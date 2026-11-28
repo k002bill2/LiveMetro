@@ -232,8 +232,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    padding: 16,
     rowGap: 6,
   },
   topRow: {
@@ -256,10 +255,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   stationName: {
-    fontSize: 16,
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.16,
-    marginTop: 4,
+    fontSize: 17,
+    lineHeight: 24,
+    fontFamily: weightToFontFamily('700'),
+    marginTop: 6,
   },
   walkMetaWrap: {
     flexDirection: 'row',
@@ -273,7 +272,8 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    marginVertical: 8,
+    marginTop: 6,
+    marginBottom: 6,
   },
   arrivalRow: {
     flexDirection: 'row',
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('600'),
   },
   arrivalMinutes: {
-    fontSize: 18,
+    fontSize: 22,
     fontFamily: weightToFontFamily('800'),
     letterSpacing: -0.36,
     fontVariant: ['tabular-nums'],

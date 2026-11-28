@@ -601,6 +601,7 @@ export const HomeScreen: React.FC = () => {
                     direction={fav.direction}
                     isFocused={isFocused}
                     isFirst={isFirst}
+                    style={isFirst ? styles.favoriteRowFirst : styles.favoriteRowRest}
                     onPress={() => handleStationPress(station)}
                   />
                 );
@@ -610,7 +611,7 @@ export const HomeScreen: React.FC = () => {
       </View>
 
       {/* 7. 실시간 제보 — real activeDelays only. */}
-      <View style={styles.section}>
+      <View style={[styles.section, styles.lastSection]}>
         <SectionHeader title={t.home.liveReports} subtitle={t.home.nearbyLines} />
         {!firstDelay ? (
           <View style={styles.sectionEmpty}>
@@ -672,14 +673,17 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     quickActionsWrap: {
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
+    // Design (01 홈): sections sit directly on the page background — no white
+    // band; spacing comes from SectionHeader's 24pt top padding.
     section: {
-      backgroundColor: semantic.bgBase,
-      marginBottom: WANTED_TOKENS.spacing.s2,
-      paddingBottom: WANTED_TOKENS.spacing.s4,
+      paddingBottom: 0,
+    },
+    lastSection: {
+      paddingBottom: WANTED_TOKENS.spacing.s6,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-end',
       justifyContent: 'space-between',
       paddingRight: WANTED_TOKENS.spacing.s5,
     },
@@ -687,15 +691,31 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     locationBadgeWrap: {
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     nearbyScroll: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingBottom: WANTED_TOKENS.spacing.s1,
       columnGap: WANTED_TOKENS.spacing.s3,
     },
+    // Design: one grouped card (radius 16, line-subtle border) with hairline
+    // dividers between rows instead of separate row cards.
     favoriteList: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      rowGap: WANTED_TOKENS.spacing.s2,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.bgBase,
+      borderColor: semantic.lineSubtle,
+      borderWidth: 1,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      overflow: 'hidden',
+    },
+    favoriteRowFirst: {
+      borderWidth: 0,
+      borderRadius: 0,
+    },
+    favoriteRowRest: {
+      borderWidth: 0,
+      borderTopWidth: 1,
+      borderRadius: 0,
     },
     communityCardWrap: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
@@ -745,10 +765,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       textDecorationLine: 'underline',
     },
     allLink: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      lineHeight: WANTED_TOKENS.type.label1.lh,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: WANTED_TOKENS.type.label2.size,
+      lineHeight: WANTED_TOKENS.type.label2.lh,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingLeft: WANTED_TOKENS.spacing.s2,
     },
   });
 
