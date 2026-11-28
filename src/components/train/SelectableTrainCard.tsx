@@ -19,7 +19,7 @@
 import React, { memo, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { Star } from 'lucide-react-native';
+import { Check, Info, Star } from 'lucide-react-native';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
@@ -106,44 +106,37 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
       padding: WANTED_TOKENS.spacing.s4,
     };
     return selected
-      ? {
-          ...base,
-          borderWidth: 2,
-          borderColor: semantic.primaryNormal,
-          shadowColor: WANTED_TOKENS.blue[500],
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.12,
-          shadowRadius: 12,
-          elevation: 4,
-        }
+      ? { ...base, borderWidth: 2, borderColor: semantic.primaryNormal }
       : { ...base, borderWidth: 1, borderColor: semantic.lineSubtle };
   }, [selected, semantic]);
 
   const destinationStyle: TextStyle = {
-    ...typeStyle('body2', '800'),
+    ...typeStyle('body2', '700'),
     color: semantic.labelStrong,
   };
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    ...typeStyle('caption1'),
+    ...typeStyle('caption1', '500'),
     color: delayMinutes > 0 ? WANTED_TOKENS.status.red500 : semantic.labelAlt,
   };
+  const countdownColor = selected ? semantic.primaryNormal : semantic.labelStrong;
   const minutesNumStyle: TextStyle = {
-    fontSize: 26,
+    fontSize: 28,
+    lineHeight: 32,
     fontFamily: weightToFontFamily('800'),
-    color: selected ? semantic.primaryNormal : semantic.labelStrong,
+    color: countdownColor,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
+    letterSpacing: -0.84,
   };
   const minutesUnitStyle: TextStyle = {
-    ...typeStyle('label2', '700'),
-    color: selected ? semantic.primaryNormal : semantic.labelNeutral,
+    ...typeStyle('caption2', '700'),
+    color: countdownColor,
     marginLeft: 1,
   };
   const secondsStyle: TextStyle = {
-    ...typeStyle('label2', '700'),
-    color: semantic.labelAlt,
-    marginLeft: 4,
+    ...typeStyle('caption1', '700'),
+    color: countdownColor,
+    marginLeft: 3,
     fontVariant: ['tabular-nums'],
   };
 
@@ -168,17 +161,17 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
           testID={testID ? `${testID}-radio` : undefined}
           style={[
             styles.radio,
-            { borderColor: selected ? semantic.primaryNormal : semantic.lineSubtle },
+            {
+              backgroundColor: semantic.bgBase,
+              borderColor: selected ? semantic.primaryNormal : semantic.lineNormal,
+              borderWidth: selected ? 6 : 2,
+            },
           ]}
           accessibilityRole="radio"
           accessibilityState={{ selected }}
-        >
-          {selected ? (
-            <View style={[styles.radioDot, { backgroundColor: semantic.primaryNormal }]} />
-          ) : null}
-        </View>
+        />
 
-        <LineBadge line={line} size={24} />
+        <LineBadge line={line} size={28} />
 
         <View style={styles.destBlock}>
           <View style={styles.destLine}>
@@ -229,7 +222,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
           >
             <View style={styles.congestionHeader}>
-              <Text style={[styles.congestionLabel, { color: semantic.labelAlt }]}>
+              <Text style={[styles.congestionLabel, { color: semantic.labelStrong }]}>
                 탈 칸을 선택하세요
               </Text>
               <Text style={[styles.congestionAxis, { color: semantic.labelAlt }]}>
@@ -268,8 +261,12 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                       style={[
                         styles.barTrack,
                         { backgroundColor: semantic.bgSubtle },
-                        isPicked && {
+                        isRecommended && !isPicked && {
                           borderWidth: 2,
+                          borderColor: semantic.statusPositive,
+                        },
+                        isPicked && {
+                          borderWidth: 3,
                           borderColor: semantic.primaryNormal,
                         },
                       ]}
@@ -278,7 +275,15 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                         style={[styles.barFill, { backgroundColor: color, height: `${clamped}%` }]}
                       />
                     </View>
-                    <Text style={[styles.barNum, { color: semantic.labelAlt }]}>{carNumber}</Text>
+                    <Text
+                      style={[
+                        styles.barNum,
+                        { color: isPicked ? semantic.primaryNormal : isRecommended ? semantic.statusPositive : semantic.labelAlt },
+                        (isPicked || isRecommended) && styles.barNumStrong,
+                      ]}
+                    >
+                      {carNumber}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -287,9 +292,9 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             {recommendationText ? (
               <View
                 testID={testID ? `${testID}-recommendation` : undefined}
-                style={[styles.recoBanner, { backgroundColor: semantic.bgSubtle }]}
+                style={[styles.recoBanner, { backgroundColor: `${semantic.statusPositive}1A` }]}
               >
-                <Text style={styles.recoEmoji}>✨</Text>
+                <Check size={16} color={semantic.statusPositive} strokeWidth={2.2} />
                 <Text style={[styles.recoText, { color: semantic.labelNeutral }]}>
                   {recommendationText}
                 </Text>
@@ -307,12 +312,17 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             accessibilityRole="text"
             accessibilityLabel="혼잡도 정보 준비 중. 사용자 제보가 쌓이면 표시됩니다."
           >
-            <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
-              혼잡도 정보 준비 중
-            </Text>
-            <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
-              사용자 제보가 쌓이면 칸별로 안내해 드려요
-            </Text>
+            <View style={styles.emptyRow}>
+              <Info size={16} color={semantic.labelAlt} strokeWidth={2} />
+              <View style={styles.emptyTextWrap}>
+                <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
+                  혼잡도 정보 준비 중
+                </Text>
+                <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
+                  사용자 제보가 쌓이면 칸별로 안내해 드려요
+                </Text>
+              </View>
+            </View>
           </View>
         )
       ) : null}
@@ -330,14 +340,6 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   destBlock: {
     flex: 1,
@@ -348,13 +350,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tierBadge: {
+    height: 20,
     paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
+    justifyContent: 'center',
   },
   tierText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption2', '700'),
   },
   timeBlock: {
     alignItems: 'flex-end',
@@ -370,33 +372,31 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   congestionWrap: {
-    marginTop: 14,
+    marginTop: WANTED_TOKENS.spacing.s4,
     paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
   congestionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: WANTED_TOKENS.spacing.s3,
   },
   congestionLabel: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   congestionAxis: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('600'),
+    ...typeStyle('caption2', '600'),
   },
   barRow: {
     flexDirection: 'row',
-    gap: 3,
+    gap: WANTED_TOKENS.spacing.s1,
     alignItems: 'flex-end',
   },
   barColumn: {
     flex: 1,
     alignItems: 'center',
-    gap: 3,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   starSlot: {
     height: 12,
@@ -405,8 +405,8 @@ const styles = StyleSheet.create({
   },
   barTrack: {
     width: '100%',
-    height: 30,
-    borderRadius: 4,
+    height: 36,
+    borderRadius: 6,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
@@ -414,37 +414,41 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   barNum: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption2', '600'),
+    fontVariant: ['tabular-nums'],
+  },
+  barNumStrong: {
+    fontFamily: weightToFontFamily('800'),
   },
   recoBanner: {
-    marginTop: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: WANTED_TOKENS.radius.r5,
+    marginTop: WANTED_TOKENS.spacing.s3,
+    paddingVertical: 10,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
+    borderRadius: WANTED_TOKENS.radius.r6,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  recoEmoji: {
-    fontSize: 12,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   recoText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('600'),
+    ...typeStyle('caption1', '600'),
   },
   recoHintText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption2', '500'),
+  },
+  emptyRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: WANTED_TOKENS.spacing.s2,
+  },
+  emptyTextWrap: {
+    flex: 1,
+    gap: 2,
   },
   emptyText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '600'),
   },
   emptyHint: {
-    marginTop: 2,
-    fontSize: 12,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption2', '500'),
   },
 });
 
