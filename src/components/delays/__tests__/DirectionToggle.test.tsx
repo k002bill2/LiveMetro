@@ -30,6 +30,13 @@ describe('DirectionToggle', () => {
     expect(getByTestId('direction-option-교대 방면').props.accessibilityState.selected).toBe(false);
   });
 
+  it('extends the touch target with hitSlop (44pt)', () => {
+    const { getByTestId } = render(
+      <DirectionToggle options={options} value="역삼 방면" onChange={jest.fn()} />,
+    );
+    expect(getByTestId('direction-option-역삼 방면').props.hitSlop).toEqual({ top: 4, bottom: 4 });
+  });
+
   it('calls onChange with the pressed option', () => {
     const onChange = jest.fn();
     const { getByTestId } = render(
