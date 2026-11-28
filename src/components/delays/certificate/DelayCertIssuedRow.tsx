@@ -14,7 +14,7 @@ import { Download, FileText, Share2, Trash2 } from 'lucide-react-native';
 import { DelayCertificate } from '@/models/delayCertificate';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { formatIssuedDate, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 interface DelayCertIssuedRowProps {
   cert: DelayCertificate;
@@ -113,21 +113,26 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
-      paddingVertical: 14,
+      paddingVertical: WANTED_TOKENS.spacing.s4,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       marginHorizontal: WANTED_TOKENS.spacing.s5,
       backgroundColor: semantic.bgBase,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderLeftColor: semantic.lineSubtle,
+      borderRightColor: semantic.lineSubtle,
       borderBottomWidth: 1,
       borderBottomColor: semantic.lineSubtle,
     },
     rowFirst: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
       borderTopLeftRadius: WANTED_TOKENS.radius.r8,
       borderTopRightRadius: WANTED_TOKENS.radius.r8,
     },
     rowLastRadius: {
       borderBottomLeftRadius: WANTED_TOKENS.radius.r8,
       borderBottomRightRadius: WANTED_TOKENS.radius.r8,
-      borderBottomWidth: 0,
     },
     pdfIconBlock: {
       width: 40,
@@ -159,16 +164,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       minWidth: 0,
     },
     rowTitle: {
-      fontSize: 13,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
       flexShrink: 1,
     },
     rowSub: {
-      fontSize: 12,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
       marginTop: 3,
     },
