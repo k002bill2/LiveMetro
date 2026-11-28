@@ -113,18 +113,21 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     filterContainer: {
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     filterList: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       gap: WANTED_TOKENS.spacing.s2,
     },
     filterButton: {
+      height: 36,
+      justifyContent: 'center',
+      alignItems: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       backgroundColor: semantic.bgBase,
     },
     filterButtonSelected: {
@@ -135,13 +138,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.4,
     },
     filterText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelStrong,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNormal,
     },
     filterTextSelected: {
-      color: semantic.labelOnColor,
+      color: semantic.bgBase,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
     },
     filterTextDisabled: {
       color: semantic.labelAlt,

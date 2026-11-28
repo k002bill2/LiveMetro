@@ -87,7 +87,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ report, currentUserId, o
           + 검증됨 Pill (warn tone), 시간 우측 */}
       <View style={styles.reportHeader}>
         <View style={styles.reportMeta}>
-          <LineBadge line={report.lineId as LineId} size={26} />
+          <LineBadge line={report.lineId as LineId} size={24} />
           <Text style={styles.stationText}>{report.stationName}</Text>
           {report.verified && <Pill tone="warn" size="sm">검증됨</Pill>}
         </View>
@@ -150,8 +150,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     reportCard: {
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r10,
-      marginBottom: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      marginBottom: WANTED_TOKENS.spacing.s2,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       padding: WANTED_TOKENS.spacing.s4,
@@ -175,13 +175,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.2,
     },
     timeText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
     bodyText: {
       fontSize: 15,
-      color: semantic.labelNormal,
-      lineHeight: 22,
+      lineHeight: 24,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelNeutral,
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     reportFooter: {
@@ -206,10 +211,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     actionCount: {
-      fontSize: WANTED_TOKENS.type.label2.size,
+      fontSize: 12,
+      lineHeight: 16,
       color: semantic.labelAlt,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
     },
     actionCountActive: {
       color: semantic.primaryNormal,
