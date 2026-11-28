@@ -197,7 +197,7 @@ export const AlternativeRouteCard: React.FC<AlternativeRouteCardProps> = ({
       style={[
         styles.container,
         {
-          borderColor: isRecommended ? WANTED_TOKENS.blue[500] : semantic.lineNormal,
+          borderColor: isRecommended ? semantic.primaryNormal : semantic.lineSubtle,
           borderWidth: isRecommended ? 2 : 1,
         },
         style,
@@ -212,10 +212,10 @@ export const AlternativeRouteCard: React.FC<AlternativeRouteCardProps> = ({
             <View
               style={[
                 styles.recommendedBadge,
-                { backgroundColor: WANTED_TOKENS.blue[500] },
+                { backgroundColor: semantic.primaryBg },
               ]}
             >
-              <Text style={styles.recommendedText}>추천</Text>
+              <Text style={[styles.recommendedText, { color: semantic.primaryNormal }]}>추천</Text>
             </View>
           )}
           <Text style={styles.reasonText}>
@@ -326,38 +326,39 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     container: {
       backgroundColor: semantic.bgBase,
       borderRadius: WANTED_TOKENS.radius.r8,
-      padding: WANTED_TOKENS.spacing.s3,
+      padding: WANTED_TOKENS.spacing.s4,
       marginVertical: WANTED_TOKENS.spacing.s1,
-      ...WANTED_TOKENS.shadow.flat,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
     },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: WANTED_TOKENS.spacing.s2,
+      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     headerLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: WANTED_TOKENS.spacing.s1,
+      gap: WANTED_TOKENS.spacing.s2,
     },
     recommendedBadge: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s1,
-      paddingVertical: 2,
+      height: 24,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     recommendedText: {
-      color: '#FFFFFF',
-      fontSize: 12,
+      fontSize: WANTED_TOKENS.type.caption2.size,
       fontFamily: weightToFontFamily('700'),
     },
     reasonText: {
-      fontSize: 13,
+      fontSize: WANTED_TOKENS.type.caption1.size,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     routePathContainer: {
-      marginBottom: WANTED_TOKENS.spacing.s2,
+      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     detailsContainer: {
       gap: WANTED_TOKENS.spacing.s1,

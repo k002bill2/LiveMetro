@@ -6,19 +6,24 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal, Alert } from 'react-native';
-import { ArrowRightLeft, ChevronRight, Heart, Train, X } from 'lucide-react-native';
+import { ChevronRight, Heart, Train, X } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { getSubwayLineColor, getLineTextColor } from '@utils/colorUtils';
+import { getSubwayLineColor } from '@utils/colorUtils';
 import { LINE_NAMES } from '@utils/transferLabel';
 import { getLocalStationsByLine } from '@services/data/stationsDataService';
 import { LineFavoritePicker } from '@components/map/LineFavoritePicker';
 import { resolveLineFavorites, type FavoriteDiff } from './lineFavoriteResolver';
 import { useFavorites } from '@hooks/useFavorites';
 
-import { weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  weightToFontFamily,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 import { LineBadge, type LineId } from '@/components/design';
 import type { Station } from '@models/train';
 import type { AppStackParamList } from '@/navigation/types';
@@ -98,6 +103,9 @@ const buildSubwayLines = (): SubwayLineData[] => {
 };
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
+
+/** 36pt chips + 4pt vertical slop keep the touch target at 44pt. */
+const LINE_CHIP_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 } as const;
 
 export const SubwayMapScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
@@ -187,38 +195,31 @@ export const SubwayMapScreen: React.FC = () => {
           contentContainerStyle={styles.lineSelectorContent}
         >
           {subwayLines.map((line) => {
-            const lineColor = getSubwayLineColor(line.id);
-            const lineTextColor = getLineTextColor(line.id);
             const isSelected = selectedLine === line.id;
+            // Design artboard 24: numbered lines carry a round line badge
+            // before the chip label; named lines show the label only.
+            const showBadge = /^\d$/.test(line.id);
 
             return (
               <TouchableOpacity
                 key={line.id}
                 style={[
                   styles.lineButton,
-                  {
-                    backgroundColor: isSelected ? lineColor : semantic.bgSubtle,
-                    borderColor: lineColor,
-                    borderWidth: isSelected ? 0 : 2,
-                  },
-                  isSelected && {
-                    shadowColor: lineColor,
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.25,
-                    shadowRadius: 10,
-                    elevation: 4,
-                  },
+                  showBadge && styles.lineButtonWithBadge,
+                  isSelected && styles.lineButtonSelected,
                 ]}
                 onPress={() => handleLineSelect(line.id)}
+                hitSlop={LINE_CHIP_HIT_SLOP}
                 accessible
                 accessibilityRole="button"
                 accessibilityLabel={`${line.name} 선택`}
                 accessibilityState={{ selected: isSelected }}
               >
+                {showBadge && <LineBadge line={line.id as LineId} size={20} />}
                 <Text
                   style={[
                     styles.lineButtonText,
-                    { color: isSelected ? lineTextColor : lineColor },
+                    isSelected && styles.lineButtonTextSelected,
                   ]}
                 >
                   {line.name}
@@ -231,7 +232,10 @@ export const SubwayMapScreen: React.FC = () => {
 
       {/* Station List */}
       {selectedLineData && (
-        <ScrollView style={styles.stationList} contentContainerStyle={{ paddingBottom: bottomInset }}>
+        <ScrollView
+          style={styles.stationList}
+          contentContainerStyle={{ paddingBottom: bottomInset + WANTED_TOKENS.spacing.s6 }}
+        >
           <View style={styles.stationListHeader}>
             <Text style={styles.stationListTitle}>
               {selectedLineData.name} 역 목록
@@ -241,12 +245,11 @@ export const SubwayMapScreen: React.FC = () => {
             </Text>
           </View>
 
-          {/* Vertical timeline — design handoff (rest.jsx 405-471): a
-              grid-equivalent layout where the left rail column hosts
-              absolutely-positioned tracks (top half + bottom half) so the
-              line color flows continuously between station nodes.
-              Transfer nodes are 30px outlined circles with an icon;
-              normal nodes are 18px solid dots. */}
+          {/* Vertical timeline — design artboard 24 (노선도): a 28px rail
+              column hosts absolutely-positioned tracks (top half + bottom
+              half) so the line color flows continuously between nodes.
+              Nodes are outlined rings filled with the base surface —
+              transfer 22px / 4px stroke, normal 14px / 3px stroke. */}
           <View style={styles.lineVisualization}>
             {selectedLineData.stations.map((station, index) => {
               const lineColor = getSubwayLineColor(selectedLineData.id);
@@ -263,7 +266,7 @@ export const SubwayMapScreen: React.FC = () => {
                   accessibilityLabel={`${station.name}${station.isTransfer ? ', 환승역' : ''}`}
                   activeOpacity={0.7}
                 >
-                  {/* Rail column — 64 wide, hosts both tracks + node */}
+                  {/* Rail column — 28 wide, hosts both tracks + node */}
                   <View style={styles.railColumn}>
                     {!isFirst && (
                       <View
@@ -276,19 +279,11 @@ export const SubwayMapScreen: React.FC = () => {
                       />
                     )}
                     <View
-                      style={
-                        station.isTransfer
-                          ? [
-                              styles.nodeTransfer,
-                              { backgroundColor: semantic.bgBase, borderColor: lineColor },
-                            ]
-                          : [styles.nodeNormal, { backgroundColor: lineColor }]
-                      }
-                    >
-                      {station.isTransfer && (
-                        <ArrowRightLeft size={14} color={lineColor} strokeWidth={2.6} />
-                      )}
-                    </View>
+                      style={[
+                        station.isTransfer ? styles.nodeTransfer : styles.nodeNormal,
+                        { borderColor: lineColor },
+                      ]}
+                    />
                   </View>
 
                   {/* Station info — flex 1 */}
@@ -308,7 +303,7 @@ export const SubwayMapScreen: React.FC = () => {
                     )}
                   </View>
 
-                  {/* Chevron — 24 wide */}
+                  {/* Chevron — 20 wide */}
                   <View style={styles.chevronColumn}>
                     <ChevronRight size={18} color={semantic.labelAlt} strokeWidth={2} />
                   </View>
@@ -415,76 +410,74 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     flex: 1,
     backgroundColor: semantic.bgSubtlePage,
   },
+  // Artboard 24: chips sit directly on the page surface (no bar/shadow).
   lineSelector: {
-    backgroundColor: semantic.bgBase,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: semantic.lineSubtle,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
+    paddingTop: WANTED_TOKENS.spacing.s1,
+    paddingBottom: WANTED_TOKENS.spacing.s2,
   },
   lineSelectorContent: {
-    paddingHorizontal: 16,
-    gap: 8,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingVertical: WANTED_TOKENS.spacing.s1,
+    gap: WANTED_TOKENS.spacing.s2,
   },
   lineButton: {
-    height: 48,
-    minWidth: 84,
-    paddingHorizontal: 18,
-    borderRadius: 9999,
-    marginRight: 10,
+    flexDirection: 'row',
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    borderWidth: 1,
+    borderColor: semantic.lineNormal,
+    backgroundColor: semantic.bgBase,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+  },
+  lineButtonWithBadge: {
+    paddingLeft: WANTED_TOKENS.spacing.s2,
+  },
+  lineButtonSelected: {
+    borderColor: semantic.labelStrong,
+    backgroundColor: semantic.labelStrong,
   },
   lineButtonText: {
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.16,
+    ...typeStyle('caption1'),
+    color: semantic.labelNormal,
+  },
+  lineButtonTextSelected: {
+    ...typeStyle('caption1', '700'),
+    color: semantic.bgBase,
   },
   stationList: {
     flex: 1,
   },
   stationListHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-    backgroundColor: semantic.bgBase,
-    borderBottomWidth: 1,
-    borderBottomColor: semantic.lineSubtle,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
+    gap: 6,
   },
   stationListTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title3'),
     color: semantic.labelStrong,
-    letterSpacing: -0.44,
   },
   stationListSubtitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    ...typeStyle('caption1', '500'),
     color: semantic.labelAlt,
-    marginTop: 2,
   },
   lineVisualization: {
-    backgroundColor: semantic.bgBase,
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
   },
-  // Grid 3-col equivalent: 64 rail | flex 1 info | 24 chevron column.
+  // Grid 3-col equivalent: 28 rail | flex 1 info | 20 chevron, gap 12.
   // alignItems 'stretch' lets the rail tracks span the full row height
   // for continuous line coloring.
   stationItem: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    minHeight: 76,
+    minHeight: 60,
+    gap: WANTED_TOKENS.spacing.s3,
   },
   railColumn: {
-    width: 64,
+    width: 28,
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
@@ -508,52 +501,47 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     marginLeft: -2,
   },
   nodeTransfer: {
-    width: 30,
-    height: 30,
-    borderRadius: 9999,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 22,
+    height: 22,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    borderWidth: 4,
+    backgroundColor: semantic.bgBase,
     zIndex: 1,
   },
   nodeNormal: {
-    width: 18,
-    height: 18,
-    borderRadius: 9999,
+    width: 14,
+    height: 14,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    borderWidth: 3,
+    backgroundColor: semantic.bgBase,
     zIndex: 1,
   },
   stationInfo: {
     flex: 1,
     justifyContent: 'center',
-    paddingVertical: 16,
-    paddingLeft: 8,
-    paddingRight: 4,
+    paddingVertical: WANTED_TOKENS.spacing.s2,
+    gap: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: semantic.lineSubtle,
   },
   stationName: {
-    fontSize: 17,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('body2', '700'),
     color: semantic.labelStrong,
-    letterSpacing: -0.17,
   },
   stationNameEn: {
-    fontSize: 13,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption2', '500'),
     color: semantic.labelAlt,
-    marginTop: 2,
   },
   transferBadges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
-    marginTop: 8,
+    gap: WANTED_TOKENS.spacing.s1,
+    marginTop: 2,
   },
   chevronColumn: {
-    width: 40,
-    alignItems: 'flex-end',
+    width: 20,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingRight: 16,
   },
   modalOverlay: {
     flex: 1,

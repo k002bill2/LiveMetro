@@ -38,6 +38,9 @@ const chipLabel = (lineId: string): string => {
   return lineId;
 };
 
+// 36pt visual chip + 4pt vertical slop = 44pt touch target.
+const CHIP_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 } as const;
+
 const FavoritesLineChipsImpl: React.FC<FavoritesLineChipsProps> = ({
   lineIds,
   selectedLineId,
@@ -64,6 +67,7 @@ const FavoritesLineChipsImpl: React.FC<FavoritesLineChipsProps> = ({
       <TouchableOpacity
         onPress={handleSelectAll}
         style={[styles.chip, !selectedLineId && styles.chipActive]}
+        hitSlop={CHIP_HIT_SLOP}
         accessibilityRole="button"
         accessibilityLabel="전체 라인 보기"
         accessibilityState={{ selected: !selectedLineId }}
@@ -81,6 +85,7 @@ const FavoritesLineChipsImpl: React.FC<FavoritesLineChipsProps> = ({
             key={id}
             onPress={handleSelectLine(id)}
             style={[styles.chip, isActive && styles.chipActive]}
+            hitSlop={CHIP_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={`${chipLabel(id)} 라인만 보기`}
             accessibilityState={{ selected: isActive }}
@@ -106,29 +111,34 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     row: {
       flexDirection: 'row',
-      gap: 8,
+      gap: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
     },
+    // Design (15): 36pt pill, line-normal border, label-strong fill when on.
+    // minHeight keeps the touch target generous without changing the look.
     chip: {
+      height: 36,
       paddingHorizontal: 14,
-      paddingVertical: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
       borderRadius: WANTED_TOKENS.radius.pill,
       backgroundColor: semantic.bgBase,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
     },
     chipActive: {
       backgroundColor: semantic.labelStrong,
       borderColor: semantic.labelStrong,
     },
     chipText: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: semantic.labelNeutral,
+      fontSize: 13,
+      lineHeight: 18,
+      color: semantic.labelNormal,
       fontFamily: weightToFontFamily('600'),
     },
     chipTextActive: {
       color: semantic.bgBase,
+      fontFamily: weightToFontFamily('700'),
     },
   });

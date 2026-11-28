@@ -15,8 +15,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { ArrowUp, ArrowDown, ArrowUpDown, Briefcase, Check } from 'lucide-react-native';
-import { SPACING, RADIUS, TYPOGRAPHY } from '../../styles/modernTheme';
-import { useTheme, ThemeColors } from '../../services/theme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { useSemanticTokens } from '@/services/theme';
 import { FavoriteWithDetails } from '../../hooks/useFavorites';
 
 interface FavoriteEditFormProps {
@@ -36,8 +36,8 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
   onSave,
   onCancel,
 }) => {
-  const { colors } = useTheme();
-  const styles = createStyles(colors);
+  const semantic = useSemanticTokens();
+  const styles = createStyles(semantic);
   // Form state
   const [alias, setAlias] = useState(favorite.alias || '');
   const [direction, setDirection] = useState<'up' | 'down' | 'both'>(favorite.direction);
@@ -111,18 +111,20 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
       <View style={styles.content}>
         {/* Alias Input */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>별칭 (선택사항)</Text>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>별칭 (선택사항)</Text>
+            <Text style={styles.helperText}>{alias.length}/20</Text>
+          </View>
           <TextInput
             style={styles.input}
             placeholder="예: 집, 회사, 학교"
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={semantic.labelAlt}
             value={alias}
             onChangeText={setAlias}
             maxLength={20}
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <Text style={styles.helperText}>{alias.length}/20</Text>
         </View>
 
         {/* Direction Selector */}
@@ -132,14 +134,13 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
             <TouchableOpacity
               style={[
                 styles.segment,
-                styles.segmentLeft,
                 direction === 'up' && styles.segmentActive,
               ]}
               onPress={() => setDirection('up')}
             >
               <ArrowUp
                 size={16}
-                color={direction === 'up' ? colors.textInverse : colors.textSecondary}
+                color={direction === 'up' ? semantic.labelStrong : semantic.labelAlt}
               />
               <Text
                 style={[
@@ -154,14 +155,13 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
             <TouchableOpacity
               style={[
                 styles.segment,
-                styles.segmentMiddle,
                 direction === 'both' && styles.segmentActive,
               ]}
               onPress={() => setDirection('both')}
             >
               <ArrowUpDown
                 size={16}
-                color={direction === 'both' ? colors.textInverse : colors.textSecondary}
+                color={direction === 'both' ? semantic.labelStrong : semantic.labelAlt}
               />
               <Text
                 style={[
@@ -176,14 +176,13 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
             <TouchableOpacity
               style={[
                 styles.segment,
-                styles.segmentRight,
                 direction === 'down' && styles.segmentActive,
               ]}
               onPress={() => setDirection('down')}
             >
               <ArrowDown
                 size={16}
-                color={direction === 'down' ? colors.textInverse : colors.textSecondary}
+                color={direction === 'down' ? semantic.labelStrong : semantic.labelAlt}
               />
               <Text
                 style={[
@@ -201,14 +200,15 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
         <View style={styles.formGroup}>
           <View style={styles.switchRow}>
             <View style={styles.switchLabel}>
-              <Briefcase size={20} color={colors.textPrimary} />
-              <Text style={styles.label}>출퇴근 역으로 설정</Text>
+              <Briefcase size={20} color={semantic.labelNeutral} />
+              <Text style={styles.switchText}>출퇴근 역으로 설정</Text>
             </View>
             <Switch
               value={isCommute}
               onValueChange={setIsCommute}
-              trackColor={{ false: colors.borderLight, true: colors.textPrimary }}
-              thumbColor={colors.surface}
+              trackColor={{ false: semantic.lineNormal, true: semantic.primaryNormal }}
+              thumbColor={semantic.labelOnColor}
+              ios_backgroundColor={semantic.lineNormal}
             />
           </View>
           <Text style={styles.helperText}>
@@ -232,10 +232,10 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
             disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator size="small" color={colors.textInverse} />
+              <ActivityIndicator size="small" color={semantic.labelOnColor} />
             ) : (
               <>
-                <Check size={20} color={colors.textInverse} />
+                <Check size={18} color={semantic.labelOnColor} />
                 <Text style={styles.saveButtonText}>저장</Text>
               </>
             )}
@@ -246,75 +246,81 @@ export const FavoriteEditForm: React.FC<FavoriteEditFormProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
   container: {
-    marginTop: SPACING.sm,
+    marginTop: WANTED_TOKENS.spacing.s2,
   },
+  // Design (16): white card, 16 padding, 12 gap between fields.
   content: {
-    backgroundColor: colors.surface,
-    borderRadius: RADIUS.lg,
+    backgroundColor: semantic.bgBase,
+    borderRadius: WANTED_TOKENS.radius.r8,
     borderWidth: 1,
-    borderColor: colors.borderLight,
-    padding: SPACING.lg,
-    gap: SPACING.lg,
+    borderColor: semantic.lineSubtle,
+    padding: WANTED_TOKENS.spacing.s4,
+    gap: WANTED_TOKENS.spacing.s4,
   },
   formGroup: {
-    gap: SPACING.sm,
+    gap: WANTED_TOKENS.spacing.s2,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
   },
   label: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    color: colors.textPrimary,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelNeutral,
   },
   input: {
-    backgroundColor: colors.backgroundSecondary,
+    height: 48,
+    backgroundColor: semantic.bgBase,
     borderWidth: 1,
-    borderColor: colors.borderMedium,
-    borderRadius: RADIUS.base,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    fontSize: TYPOGRAPHY.fontSize.base,
-    color: colors.textPrimary,
+    borderColor: semantic.lineNormal,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelNormal,
   },
   helperText: {
-    fontSize: TYPOGRAPHY.fontSize.xs,
-    color: colors.textTertiary,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelAlt,
   },
+  // Segmented control: subtle track, raised white thumb on the active option.
   segmentedControl: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: colors.borderMedium,
-    borderRadius: RADIUS.base,
-    overflow: 'hidden',
+    backgroundColor: semantic.bgSubtle,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    padding: WANTED_TOKENS.spacing.s1,
   },
   segment: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: SPACING.sm,
-    backgroundColor: colors.backgroundSecondary,
+    gap: WANTED_TOKENS.spacing.s1,
+    height: 44,
+    borderRadius: WANTED_TOKENS.radius.r5,
+    backgroundColor: 'transparent',
   },
-  segmentLeft: {
-    borderRightWidth: 1,
-    borderRightColor: colors.borderMedium,
-  },
-  segmentMiddle: {
-    borderRightWidth: 1,
-    borderRightColor: colors.borderMedium,
-  },
-  segmentRight: {},
   segmentActive: {
-    backgroundColor: colors.textPrimary,
+    backgroundColor: semantic.bgBase,
+    ...WANTED_TOKENS.shadow.flat,
   },
   segmentText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontWeight: TYPOGRAPHY.fontWeight.medium,
-    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('600'),
+    color: semantic.labelAlt,
   },
   segmentTextActive: {
-    color: colors.textInverse,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelStrong,
   },
   switchRow: {
     flexDirection: 'row',
@@ -322,45 +328,51 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   switchLabel: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: WANTED_TOKENS.spacing.s3,
+  },
+  switchText: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelStrong,
   },
   actions: {
     flexDirection: 'row',
-    gap: SPACING.md,
-    marginTop: SPACING.sm,
+    gap: WANTED_TOKENS.spacing.s2,
+    paddingTop: WANTED_TOKENS.spacing.s1,
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: SPACING.md,
-    borderWidth: 1,
-    borderColor: colors.borderMedium,
-    borderRadius: RADIUS.base,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    backgroundColor: semantic.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelButtonText: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    color: colors.textSecondary,
+    fontSize: 16,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelNormal,
   },
   saveButton: {
-    flex: 1,
+    flex: 1.3,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: SPACING.xs,
-    paddingVertical: SPACING.md,
-    backgroundColor: colors.textPrimary,
-    borderRadius: RADIUS.base,
+    gap: 6,
+    backgroundColor: semantic.primaryNormal,
+    borderRadius: WANTED_TOKENS.radius.r6,
   },
   saveButtonDisabled: {
     opacity: 0.6,
   },
   saveButtonText: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontWeight: TYPOGRAPHY.fontWeight.semibold,
-    color: colors.textInverse,
+    fontSize: 16,
+    fontFamily: weightToFontFamily('700'),
+    color: semantic.labelOnColor,
   },
 });

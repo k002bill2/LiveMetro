@@ -13,8 +13,15 @@ import {
   Animated,
 } from 'react-native';
 import { Search, XCircle, SlidersHorizontal, ArrowUp, ArrowDown, Briefcase } from 'lucide-react-native';
-import { SPACING, RADIUS, TYPOGRAPHY } from '../../styles/modernTheme';
-import { useTheme, ThemeColors } from '../../services/theme';
+import {
+  SPACING,
+  RADIUS,
+  TYPOGRAPHY,
+  WANTED_TOKENS,
+  weightToFontFamily,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
+import { useTheme, ThemeColors, useSemanticTokens } from '../../services/theme';
 
 interface FavoritesSearchBarProps {
   searchQuery: string;
@@ -36,7 +43,8 @@ export const FavoritesSearchBar: React.FC<FavoritesSearchBarProps> = ({
   resultCount,
 }) => {
   const { colors } = useTheme();
-  const styles = createStyles(colors);
+  const semantic = useSemanticTokens();
+  const styles = createStyles(colors, semantic);
   const [showFilters, setShowFilters] = useState(false);
   const filterAnimation = React.useRef(new Animated.Value(0)).current;
 
@@ -101,14 +109,14 @@ export const FavoritesSearchBar: React.FC<FavoritesSearchBarProps> = ({
       {/* Search Input */}
       <View style={styles.searchContainer}>
         <Search
-          size={20}
-          color={colors.textTertiary}
+          size={18}
+          color={semantic.labelAlt}
           style={styles.searchIcon}
         />
         <TextInput
           style={styles.searchInput}
           placeholder="역 이름으로 검색"
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={semantic.labelAlt}
           value={searchQuery}
           onChangeText={onSearchChange}
           returnKeyType="search"
@@ -252,33 +260,32 @@ export const FavoritesSearchBar: React.FC<FavoritesSearchBarProps> = ({
   );
 };
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => StyleSheet.create({
+  // Design (15): borderless block, the input itself is the card.
   container: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
+    backgroundColor: 'transparent',
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    backgroundColor: colors.backgroundSecondary,
-    marginHorizontal: SPACING.lg,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.sm,
-    borderRadius: RADIUS.base,
+    height: 48,
+    paddingHorizontal: 14,
+    backgroundColor: semantic.bgBase,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    marginTop: WANTED_TOKENS.spacing.s2,
+    borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1,
-    borderColor: colors.borderMedium,
+    borderColor: semantic.lineNormal,
   },
   searchIcon: {
-    marginRight: SPACING.sm,
+    marginRight: WANTED_TOKENS.spacing.s2,
   },
   searchInput: {
     flex: 1,
-    fontSize: TYPOGRAPHY.fontSize.base,
-    color: colors.textPrimary,
-    paddingVertical: SPACING.xs,
+    fontSize: 15,
+    fontFamily: weightToFontFamily('500'),
+    color: semantic.labelNormal,
+    paddingVertical: 0,
   },
   clearButton: {
     marginLeft: SPACING.xs,

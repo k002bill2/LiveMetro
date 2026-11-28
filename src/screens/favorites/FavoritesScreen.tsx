@@ -533,7 +533,11 @@ export const FavoritesScreen: React.FC = () => {
         <View style={styles.headerActions}>
           {!hasNoFavorites && (
             <TouchableOpacity
-              style={[styles.editButton, isBulkDeleting && styles.editButtonDisabled]}
+              style={[
+                styles.editButton,
+                isEditMode && styles.editButtonDone,
+                isBulkDeleting && styles.editButtonDisabled,
+              ]}
               accessibilityLabel={isEditMode ? '편집 완료' : '편집'}
               accessibilityRole="button"
               accessibilityState={{ disabled: isBulkDeleting }}
@@ -541,7 +545,9 @@ export const FavoritesScreen: React.FC = () => {
               testID="favorites-edit-button"
               onPress={handleEditModeToggle}
             >
-              <Text style={styles.editButtonText}>{isEditMode ? '완료' : '편집'}</Text>
+              <Text style={[styles.editButtonText, isEditMode && styles.editButtonDoneText]}>
+                {isEditMode ? '완료' : '편집'}
+              </Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
@@ -551,7 +557,7 @@ export const FavoritesScreen: React.FC = () => {
             testID="favorites-add-button"
             onPress={() => setIsSearchModalVisible(true)}
           >
-            <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+            <Plus size={24} color={semantic.labelNeutral} strokeWidth={2} />
           </TouchableOpacity>
         </View>
       </View>
@@ -645,7 +651,7 @@ export const FavoritesScreen: React.FC = () => {
             accessibilityLabel={`선택한 ${selectedIds.size}개 즐겨찾기 삭제`}
             testID="favorites-bulk-delete-button"
           >
-            <Trash2 size={18} color="#FFFFFF" />
+            <Trash2 size={18} color={semantic.labelOnColor} />
             <Text style={styles.bulkDeleteText}>삭제 ({selectedIds.size})</Text>
           </TouchableOpacity>
         </View>
@@ -673,40 +679,49 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      paddingBottom: WANTED_TOKENS.spacing.s1,
+      paddingLeft: WANTED_TOKENS.spacing.s5,
+      paddingRight: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
       backgroundColor: 'transparent',
     },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: 0,
     },
+    // Design: 편집 = text button (accent, 44pt), 완료 = solid primary pill.
     editButton: {
-      paddingHorizontal: 16,
-      height: 36,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      height: 44,
+      minWidth: 44,
       borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.bgBase,
-      borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      backgroundColor: 'transparent',
       justifyContent: 'center',
       alignItems: 'center',
+    },
+    editButtonDone: {
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.primaryNormal,
+      marginRight: WANTED_TOKENS.spacing.s3,
+    },
+    editButtonDoneText: {
+      color: semantic.labelOnColor,
     },
     editButtonDisabled: {
       opacity: 0.4,
     },
     editButtonText: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: semantic.labelNeutral,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 15,
+      lineHeight: 22,
+      color: semantic.primaryNormal,
+      fontFamily: weightToFontFamily('700'),
     },
     addButton: {
-      width: 36,
-      height: 36,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.primaryNormal,
+      width: 44,
+      height: 44,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      backgroundColor: 'transparent',
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -717,7 +732,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexGrow: 1,
     },
     listContainer: {
-      padding: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     editActionBar: {
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
@@ -732,15 +749,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
       gap: WANTED_TOKENS.spacing.s2,
       height: 48,
-      borderRadius: WANTED_TOKENS.radius.r5,
-      backgroundColor: '#FF3B30',
+      borderRadius: WANTED_TOKENS.radius.r6,
+      backgroundColor: semantic.statusNegative,
     },
     bulkDeleteButtonDisabled: {
       opacity: 0.4,
     },
     bulkDeleteText: {
       fontSize: WANTED_TOKENS.type.label1.size,
-      color: '#FFFFFF',
+      color: semantic.labelOnColor,
       fontFamily: weightToFontFamily('700'),
     },
     favoriteItemContainer: {
