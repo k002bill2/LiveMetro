@@ -487,7 +487,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: semantic.bgBase,
+      // Design .lm page background (gray page, white cards).
+      backgroundColor: semantic.bgSubtlePage,
     },
     header: {
       flexDirection: 'row',
@@ -495,7 +496,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: WANTED_TOKENS.spacing.s2,
       paddingVertical: WANTED_TOKENS.spacing.s2,
       minHeight: 60,
-      backgroundColor: semantic.bgBase,
+      backgroundColor: semantic.bgSubtlePage,
     },
     headerButton: {
       width: 44,
