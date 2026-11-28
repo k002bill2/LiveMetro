@@ -6,10 +6,10 @@
  * Composition (left → right):
  *   [train leg] → [transfer arrow] → [train leg] [walk pill] [train leg]
  *
- * - Train legs render as line-coloured blocks with the line label and
- *   per-leg minutes. Width scales with the leg's relative weight so a
+ * - Train legs render as 28pt line-coloured pill bars with the line label
+ *   and per-leg minutes centred inside ("2 ・ 18분", artboard 17). Width scales with the leg's relative weight so a
  *   user can read journey balance at a glance without inspecting numbers.
- * - Walk legs render as a neutral grey pill with a footprints glyph.
+ * - Walk legs render as a bare footprints glyph + minutes (no background).
  * - Transfer markers render as a small chevron-style arrow between legs.
  *
  * Purely presentational. Caller maps domain Route data into the
@@ -21,7 +21,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { ArrowRight, Footprints } from 'lucide-react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { getLineShortLabel, type LineId } from './LineBadge';
@@ -90,7 +90,7 @@ const JourneyStripImpl: React.FC<JourneyStripProps> = ({
           return (
             <ArrowRight
               key={`transfer-${i}`}
-              size={12}
+              size={14}
               color={semantic.labelAlt}
               strokeWidth={2}
             />
@@ -98,17 +98,9 @@ const JourneyStripImpl: React.FC<JourneyStripProps> = ({
         }
         if (leg.type === 'walk') {
           return (
-            <View
-              key={`walk-${i}`}
-              style={[
-                styles.walkPill,
-                { backgroundColor: 'rgba(112,115,124,0.10)' },
-              ]}
-            >
-              <Footprints size={11} color={semantic.labelNeutral} />
-              <Text
-                style={[styles.walkText, { color: semantic.labelNeutral }]}
-              >
+            <View key={`walk-${i}`} style={styles.walk}>
+              <Footprints size={14} color={semantic.labelAlt} />
+              <Text style={[styles.walkText, { color: semantic.labelAlt }]}>
                 {truncateMinutes(leg.minutes)}
               </Text>
             </View>
@@ -124,8 +116,21 @@ const JourneyStripImpl: React.FC<JourneyStripProps> = ({
               { backgroundColor: lineColor, flex, minWidth: 36 },
             ]}
           >
-            <Text style={styles.trainLabel}>{labelFor(leg)}</Text>
-            <Text style={styles.trainMinutes}>{truncateMinutes(leg.minutes)}분</Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.trainText, { color: semantic.labelOnColor }]}
+            >
+              {labelFor(leg)}
+            </Text>
+            <View
+              style={[styles.trainDot, { backgroundColor: semantic.labelOnColor }]}
+            />
+            <Text
+              numberOfLines={1}
+              style={[styles.trainText, { color: semantic.labelOnColor }]}
+            >
+              {truncateMinutes(leg.minutes)}분
+            </Text>
           </View>
         );
       })}
@@ -136,41 +141,40 @@ const JourneyStripImpl: React.FC<JourneyStripProps> = ({
 export const JourneyStrip = memo(JourneyStripImpl);
 JourneyStrip.displayName = 'JourneyStrip';
 
+const BAR_HEIGHT = 28;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    height: 24,
+    gap: WANTED_TOKENS.spacing.s1,
+    height: BAR_HEIGHT,
   },
   trainLeg: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    height: 24,
-    borderRadius: 6,
+    justifyContent: 'center',
+    gap: WANTED_TOKENS.spacing.s1,
+    paddingHorizontal: WANTED_TOKENS.spacing.s2,
+    height: BAR_HEIGHT,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    overflow: 'hidden',
   },
-  trainLabel: {
-    fontSize: 12,
-    color: '#FFFFFF',
-    fontFamily: weightToFontFamily('800'),
+  trainText: {
+    ...typeStyle('caption2', '700'),
   },
-  trainMinutes: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-    fontFamily: weightToFontFamily('700'),
+  trainDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    marginHorizontal: 2,
   },
-  walkPill: {
+  walk: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    height: 24,
-    borderRadius: 6,
+    gap: 2,
   },
   walkText: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption2'),
   },
 });
