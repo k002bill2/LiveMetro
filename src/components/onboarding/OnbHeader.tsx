@@ -53,9 +53,9 @@ export const OnbHeader: React.FC<OnbHeaderProps> = ({
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="뒤로 가기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            style={styles.iconButton}
           >
-            <ChevronLeft size={26} color={semantic.labelNeutral} strokeWidth={2} />
+            <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -67,14 +67,10 @@ export const OnbHeader: React.FC<OnbHeaderProps> = ({
       >
         {dots.map((step) => {
           const isActive = step <= currentStep;
-          const dotStyle: ViewStyle = {
-            width: step === currentStep ? 22 : 8,
-            height: 8,
-            borderRadius: WANTED_TOKENS.radius.pill,
-            backgroundColor: isActive ? semantic.primaryNormal : semantic.lineSubtle,
-            marginHorizontal: 3,
+          const segmentStyle: ViewStyle = {
+            backgroundColor: isActive ? semantic.primaryNormal : semantic.lineNormal,
           };
-          return <View key={step} style={dotStyle} />;
+          return <View key={step} style={[styles.segment, segmentStyle]} />;
         })}
       </View>
 
@@ -85,12 +81,12 @@ export const OnbHeader: React.FC<OnbHeaderProps> = ({
             onPress={onSkip}
             accessibilityRole="button"
             accessibilityLabel="건너뛰기"
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            style={styles.textButton}
           >
             <Text
               style={[
                 styles.skipLabel,
-                { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
+                { color: semantic.labelAlt, fontFamily: weightToFontFamily('700') },
               ]}
             >
               건너뛰기
@@ -113,27 +109,45 @@ export const OnbHeader: React.FC<OnbHeaderProps> = ({
 };
 
 const styles = StyleSheet.create({
+  // Design .hx: padding 8 · gap 8 · min-height 60, 44pt icon/text buttons.
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: WANTED_TOKENS.spacing.s2,
-    paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingBottom: WANTED_TOKENS.spacing.s2,
-    height: 48,
+    padding: WANTED_TOKENS.spacing.s2,
+    gap: WANTED_TOKENS.spacing.s2,
+    minHeight: 60,
   },
   side: {
-    minWidth: 56,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
   sideRight: {
     alignItems: 'flex-end',
   },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textButton: {
+    height: 44,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
+    justifyContent: 'center',
+  },
+  // Design .prog: equal-width 4px segments, 4px gap.
   gauge: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+  },
+  segment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
   counter: {
     fontSize: WANTED_TOKENS.type.caption1.size,
@@ -142,9 +156,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   skipLabel: {
-    fontSize: WANTED_TOKENS.type.label2.size,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
     letterSpacing: 0.2,
   },
 });

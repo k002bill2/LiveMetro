@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { TimePickerCard } from '@/components/settings/TimePickerCard';
@@ -65,7 +65,7 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <SafeAreaView
-      style={[styles.safe, { backgroundColor: semantic.bgBase }]}
+      style={[styles.safe, { backgroundColor: semantic.bgSubtlePage }]}
       testID="commute-time"
     >
       <OnbHeader
@@ -84,7 +84,7 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
         <Text
           style={[
             styles.title,
-            { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
+            { color: semantic.labelStrong },
           ]}
           testID="commute-time-title"
         >
@@ -93,7 +93,7 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
         <Text
           style={[
             styles.subtitle,
-            { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') },
+            { color: semantic.labelAlt },
           ]}
         >
           {'평소 출퇴근 시간을 선택해주세요.\n언제든 설정에서 바꿀 수 있어요.'}
@@ -122,10 +122,7 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
           testID="commute-time-cta"
           style={[
             styles.primary,
-            {
-              backgroundColor: semantic.primaryNormal,
-              shadowColor: semantic.primaryNormal,
-            },
+            { backgroundColor: semantic.primaryNormal },
           ]}
           onPress={handleNext}
           accessibilityRole="button"
@@ -134,7 +131,7 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
           <Text
             style={[
               styles.primaryLabel,
-              { color: semantic.labelOnColor, fontFamily: weightToFontFamily('800') },
+              { color: semantic.labelOnColor },
             ]}
           >
             다음 단계
@@ -149,28 +146,22 @@ export const CommuteTimeScreen: React.FC<Props> = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s3,
     paddingBottom: WANTED_TOKENS.spacing.s8,
   },
   eyebrow: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.55,
+    ...typeStyle('caption2', '700'),
   },
   title: {
     marginTop: 6,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.6,
-    fontWeight: '800',
+    ...typeStyle('title2'),
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
+    marginTop: 6,
+    fontSize: 15,
+    lineHeight: 24,
+    fontFamily: weightToFontFamily('500'),
   },
   // TimePickerCard already provides its own outer card padding/style; we
   // just give it a vertical breathing room inside the screen body.
@@ -178,24 +169,20 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s2,
     marginHorizontal: -WANTED_TOKENS.spacing.s4,
   },
+  // Design refresh (artboard 11): wb-btn--lg — 48h, r12, flat (no glow).
   primary: {
     flexDirection: 'row',
-    height: 56,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: WANTED_TOKENS.spacing.s6,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 6,
   },
   primaryLabel: {
     fontSize: 16,
-    letterSpacing: -0.16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    letterSpacing: 0.1,
+    fontFamily: weightToFontFamily('700'),
   },
 });
 
