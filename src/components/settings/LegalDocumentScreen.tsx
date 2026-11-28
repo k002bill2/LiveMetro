@@ -2,7 +2,7 @@
  * LegalDocumentScreen — shared long-form legal document layout.
  * Wanted handoff: settings-detail-2.jsx `LegalScreen` (lines 607-712).
  *
- * Layout: meta card (file-text tile + version eyebrow + last-updated +
+ * Layout: meta card (file-text tile + version title + last-updated +
  * intro) → table of contents (tap scrolls to the section) → numbered
  * sections ("제 N 조" eyebrow + title + bullet paragraphs) → contact
  * footer card highlighting privacy@livemetro.kr.
@@ -17,7 +17,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, FileText } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 /** One numbered article ("제 N 조") of a legal document. */
 export interface LegalSection {
@@ -71,15 +71,15 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={true}
       >
-        {/* Meta card — version eyebrow + last updated + intro */}
+        {/* Meta card — version title + last updated + intro */}
         <View style={styles.metaCard} testID="legal-meta-card">
           <View style={styles.metaHeader}>
             <View style={styles.metaIconTile}>
-              <FileText size={20} color={semantic.primaryNormal} strokeWidth={2} />
+              <FileText size={16} color={semantic.accentText} strokeWidth={2} />
             </View>
             <View style={styles.metaHeaderText}>
-              <Text style={styles.metaEyebrow}>버전 {version}</Text>
-              <Text style={styles.metaTitle}>최종 개정 {lastUpdated}</Text>
+              <Text style={styles.metaTitle}>버전 {version}</Text>
+              <Text style={styles.metaSub}>최종 개정 {lastUpdated}</Text>
             </View>
           </View>
           <Text style={styles.metaIntro}>{intro}</Text>
@@ -94,10 +94,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
           {sections.map((section, index) => (
             <TouchableOpacity
               key={section.num}
-              style={[
-                styles.tocRow,
-                index === sections.length - 1 && styles.tocRowLast,
-              ]}
+              style={[styles.tocRow, index > 0 && styles.tocRowDivider]}
               onPress={() => handleTocPress(index)}
               accessibilityRole="button"
               accessibilityLabel={`${section.title} 섹션으로 이동`}
@@ -109,7 +106,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
               <Text style={styles.tocTitle} numberOfLines={1}>
                 {section.title}
               </Text>
-              <ChevronRight size={14} color={semantic.labelAlt} />
+              <ChevronRight size={16} color={semantic.labelAlt} />
             </TouchableOpacity>
           ))}
         </View>
@@ -149,91 +146,49 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
 
 LegalDocumentScreen.displayName = 'LegalDocumentScreen';
 
-const INTRO_FONT_SIZE = 12;
-const BULLET_FONT_SIZE = 13;
-const FOOTER_FONT_SIZE = 12;
-const SECTION_TITLE_FONT_SIZE = 17;
-
+/* Design artboards 37/38: .card.p meta → .gl 목차 + .card rows(.ix 24px)
+ * → .art sections(28/20, gap 8; 15/26 bullets) → .note footer. */
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: semantic.bgSubtlePage,
-    },
-    scrollView: {
-      flex: 1,
-    },
-    content: {
-      paddingBottom: WANTED_TOKENS.spacing.s6 + WANTED_TOKENS.spacing.s2,
-    },
-    /* Meta card */
+    container: { flex: 1, backgroundColor: semantic.bgSubtlePage },
+    scrollView: { flex: 1 },
+    content: { paddingBottom: WANTED_TOKENS.spacing.s8 },
+    /* Meta card — design .card.p */
     metaCard: {
-      marginTop: WANTED_TOKENS.spacing.s1,
+      marginTop: WANTED_TOKENS.spacing.s2,
       marginHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4 + 2,
+      padding: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s3,
       borderRadius: WANTED_TOKENS.radius.r8,
       backgroundColor: semantic.bgBase,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
-    metaHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: WANTED_TOKENS.spacing.s3,
-    },
+    metaHeader: { flexDirection: 'row', alignItems: 'center', gap: WANTED_TOKENS.spacing.s3 },
+    /* design .ico.b — 36px tile, r10, primary-bg */
     metaIconTile: {
-      width: 40,
-      height: 40,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
       backgroundColor: semantic.primaryBg,
       justifyContent: 'center',
       alignItems: 'center',
-      marginRight: WANTED_TOKENS.spacing.s3,
     },
-    metaHeaderText: {
-      flex: 1,
-    },
-    metaEyebrow: {
-      fontSize: WANTED_TOKENS.type.caption2.size,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption2.size * 0.04,
-      textTransform: 'uppercase',
-    },
-    metaTitle: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelStrong,
-      marginTop: 3,
-    },
-    metaIntro: {
-      fontSize: INTRO_FONT_SIZE,
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelNeutral,
-      lineHeight: Math.round(INTRO_FONT_SIZE * 1.55),
-    },
-    /* Group label (목차 eyebrow) */
+    metaHeaderText: { flex: 1, minWidth: 0, gap: 2 },
+    metaTitle: { fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
+    metaSub: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    metaIntro: { fontSize: 14, lineHeight: 22, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
+    /* Group label (목차) — design .gl */
     groupLabelRow: {
       flexDirection: 'row',
-      alignItems: 'baseline',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s6,
       paddingBottom: WANTED_TOKENS.spacing.s2,
-      paddingHorizontal: WANTED_TOKENS.spacing.s6,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
-    groupLabel: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
-    },
-    groupLabelHint: {
-      fontSize: WANTED_TOKENS.type.caption2.size,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelAlt,
-    },
+    groupLabel: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('700'), color: semantic.labelAlt },
+    groupLabelHint: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     /* Table of contents */
     tocCard: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
@@ -246,102 +201,55 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     tocRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s3,
+      minHeight: 48,
+      paddingVertical: 10,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
     },
-    tocRowLast: {
-      borderBottomWidth: 0,
-    },
+    tocRowDivider: { borderTopWidth: 1, borderTopColor: semantic.lineSubtle },
+    /* design .ix — 24px, r8 */
     tocBadge: {
-      width: 28,
-      height: 28,
+      width: 24,
+      height: 24,
       borderRadius: WANTED_TOKENS.radius.r4,
       backgroundColor: semantic.bgSubtle,
       justifyContent: 'center',
       alignItems: 'center',
-      marginRight: WANTED_TOKENS.spacing.s3,
     },
     tocBadgeText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 12,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
       fontVariant: ['tabular-nums'],
     },
-    tocTitle: {
-      flex: 1,
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelStrong,
-      marginRight: WANTED_TOKENS.spacing.s2,
-    },
-    /* Body sections */
-    section: {
-      paddingTop: WANTED_TOKENS.spacing.s6,
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    },
-    sectionEyebrow: {
-      fontSize: WANTED_TOKENS.type.caption2.size,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.primaryNormal,
-      letterSpacing: WANTED_TOKENS.type.caption2.size * 0.04,
-      textTransform: 'uppercase',
-    },
-    sectionTitle: {
-      fontSize: SECTION_TITLE_FONT_SIZE,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelStrong,
-      marginTop: WANTED_TOKENS.spacing.s1,
-      letterSpacing: SECTION_TITLE_FONT_SIZE * -0.015,
-      lineHeight: Math.round(SECTION_TITLE_FONT_SIZE * 1.3),
-    },
-    sectionBody: {
-      marginTop: WANTED_TOKENS.spacing.s3,
-    },
-    bulletRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      marginBottom: WANTED_TOKENS.spacing.s2 + 2,
-    },
+    tocTitle: { flex: 1, fontSize: 14, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
+    /* Body sections — design .art */
+    section: { paddingTop: 28, paddingHorizontal: WANTED_TOKENS.spacing.s5, gap: WANTED_TOKENS.spacing.s2 },
+    /* design .eb — 12/16/700, --accent-text */
+    sectionEyebrow: { ...typeStyle('caption2', '700'), color: semantic.accentText },
+    sectionTitle: { ...typeStyle('headline1', '700'), color: semantic.labelStrong },
+    sectionBody: { marginTop: WANTED_TOKENS.spacing.s1, gap: WANTED_TOKENS.spacing.s2 },
+    bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: WANTED_TOKENS.spacing.s2 },
     bulletDot: {
-      marginTop: 7,
+      // Centers the 4px dot on the first 26px text line.
+      marginTop: 11,
       width: 4,
       height: 4,
       borderRadius: WANTED_TOKENS.radius.pill,
-      // Handoff: rgba(112,115,124,0.45) — labelDisabled is the closest
-      // semantic token (0.40 alpha, theme-reactive).
-      backgroundColor: semantic.labelDisabled,
-      marginRight: WANTED_TOKENS.spacing.s2 + 2,
+      backgroundColor: semantic.labelNeutral,
     },
-    bulletText: {
-      flex: 1,
-      fontSize: BULLET_FONT_SIZE,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelNeutral,
-      lineHeight: Math.round(BULLET_FONT_SIZE * 1.65),
-    },
-    /* Contact footer */
+    bulletText: { flex: 1, fontSize: 15, lineHeight: 26, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
+    /* Contact footer — design .note */
     footerCard: {
-      marginTop: WANTED_TOKENS.spacing.s6 + WANTED_TOKENS.spacing.s2,
+      marginTop: WANTED_TOKENS.spacing.s8,
       marginHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingVertical: WANTED_TOKENS.spacing.s3 + 2,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: 14,
       borderRadius: WANTED_TOKENS.radius.r6,
-      backgroundColor: semantic.bgBase,
-      borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgSubtle,
     },
-    footerText: {
-      fontSize: FOOTER_FONT_SIZE,
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelAlt,
-      lineHeight: Math.round(FOOTER_FONT_SIZE * 1.55),
-    },
-    footerEmail: {
-      color: semantic.primaryNormal,
-      fontFamily: weightToFontFamily('700'),
-    },
+    footerText: { fontSize: 13, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    footerEmail: { color: semantic.accentText, fontFamily: weightToFontFamily('700') },
   });
 
 export default LegalDocumentScreen;
