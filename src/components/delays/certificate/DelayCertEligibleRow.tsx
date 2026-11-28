@@ -1,9 +1,9 @@
 /**
  * DelayCertEligibleRow — 발급 가능 탭 이력 row.
  *
- * Wanted handoff (settings-detail-2.jsx 96-150행): 날짜 컬럼(MM.DD + 요일) +
- * LineBadge + 역명 13/700 + "HH:MM 탑승 · 사유" 11.5 + 우측 지연 분 20/800.
- * 만료=회색 + opacity 0.55 + "발급 기한 만료", 발급됨 배지, "발급" pill.
+ * 디자인 리프레시(아트보드 32): 날짜 컬럼(MM.DD 강조 + 요일 캡션) +
+ * LineBadge + 역명 + "HH:MM 탑승 · 사유" + 우측 지연 분.
+ * 만료=회색 + opacity 0.55 + "발급 기한 만료", 발급됨 배지, "발급" outline 버튼.
  */
 
 import React, { memo, useCallback, useMemo } from 'react';
@@ -14,7 +14,7 @@ import { DelayHistoryEntry } from '@/models/delayCertificate';
 import { LineBadge } from '@/components/design/LineBadge';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { WEEKDAY_SHORT, formatEntrySub, formatMonthDay, isEntryExpired, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 interface DelayCertEligibleRowProps {
   entry: DelayHistoryEntry;
@@ -108,21 +108,26 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
-      paddingVertical: 14,
+      paddingVertical: WANTED_TOKENS.spacing.s4,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       marginHorizontal: WANTED_TOKENS.spacing.s5,
       backgroundColor: semantic.bgBase,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderLeftColor: semantic.lineSubtle,
+      borderRightColor: semantic.lineSubtle,
       borderBottomWidth: 1,
       borderBottomColor: semantic.lineSubtle,
     },
     rowFirst: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
       borderTopLeftRadius: WANTED_TOKENS.radius.r8,
       borderTopRightRadius: WANTED_TOKENS.radius.r8,
     },
     rowLastRadius: {
       borderBottomLeftRadius: WANTED_TOKENS.radius.r8,
       borderBottomRightRadius: WANTED_TOKENS.radius.r8,
-      borderBottomWidth: 0,
     },
     rowExpired: {
       opacity: 0.55,
@@ -130,21 +135,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     dateCol: {
       width: 44,
       flexShrink: 0,
-      alignItems: 'center',
+      alignItems: 'flex-start',
     },
     dateColMonthDay: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelAlt,
+      ...typeStyle('caption1', '700'),
+      color: semantic.labelStrong,
     },
     dateColWeekday: {
-      fontSize: 18,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelStrong,
+      ...typeStyle('caption2', '500'),
+      color: semantic.labelAlt,
       marginTop: 2,
-      letterSpacing: -0.36,
     },
     rowBody: {
       flex: 1,
@@ -156,70 +156,57 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 6,
     },
     rowStation: {
-      fontSize: 13,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
       flexShrink: 1,
     },
     rowSub: {
-      fontSize: 12,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
       marginTop: 3,
     },
     rowRight: {
       flexShrink: 0,
       alignItems: 'flex-end',
+      gap: WANTED_TOKENS.spacing.s1,
     },
     rowDelayLine: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: 2,
+      gap: 1,
     },
     rowDelayValue: {
-      fontSize: 20,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      letterSpacing: -0.4,
+      ...typeStyle('label2', '800'),
     },
     rowDelayUnit: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('label2', '800'),
     },
     rowExpiredLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
-      marginTop: 2,
     },
     rowIssuedBadge: {
-      marginTop: WANTED_TOKENS.spacing.s1,
-      paddingHorizontal: 10,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      minHeight: 32,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r4,
       backgroundColor: semantic.bgSubtle,
     },
     rowIssuedBadgeText: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption2', '700'),
       color: semantic.labelAlt,
     },
     rowIssuePill: {
-      marginTop: WANTED_TOKENS.spacing.s1,
-      paddingHorizontal: 10,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.primaryBg,
+      minHeight: 32,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r4,
+      borderWidth: 1,
+      borderColor: semantic.primaryNormal,
+      backgroundColor: semantic.bgBase,
     },
     rowIssuePillText: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption1', '700'),
       color: semantic.primaryNormal,
     },
   });

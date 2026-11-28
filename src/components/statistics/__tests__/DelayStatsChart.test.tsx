@@ -7,6 +7,10 @@ import { render } from '@testing-library/react-native';
 import DelayStatsChart from '../DelayStatsChart';
 import type { ChartDataPoint } from '@/services/statistics/statisticsService';
 
+jest.mock('@/services/theme', () => ({
+  useSemanticTokens: jest.fn(() => jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light),
+}));
+
 describe('DelayStatsChart', () => {
   it('renders empty state when no data', () => {
     const { getByText } = render(<DelayStatsChart data={[]} />);
