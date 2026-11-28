@@ -2,7 +2,7 @@
  * SignupStep1Screen — Android SMS User Consent 자동 입력 (#378).
  */
 import React from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
 import { SignupStep1Screen } from '@/screens/auth/SignupStep1Screen';
 import type { SmsUserConsentHandlers } from '@/services/auth/smsUserConsent';
@@ -122,7 +122,119 @@ const cellValues = (utils: ReturnType<typeof render>): string =>
   [0, 1, 2, 3, 4, 5].map((i) => utils.getByTestId(`otp-cell-${i}`).props.value as string).join('');
 
 describe('SignupStep1Screen SMS User Consent (#378)', () => {
-  it('does not start before the OTP phase, starts on entering it (Android)', async () => {
+  const prepareRequest = (utils: ReturnType<typeof render>): void => {
+    fireEvent.press(utils.getByTestId('carrier-skt'));
+    fireEvent.changeText(utils.getByTestId('name-input'), '홍길동');
+    fireEvent.changeText(utils.getByTestId('phone-input'), '01012345678');
+    fireEvent.changeText(utils.getByTestId('birth-input'), '900101');
+  };
+
+  const deferred = <T,>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (error: Error) => void } => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+
+  it('starts before sending while the first request is unresolved, without restarting on success', async () => {
+    const request = deferred<string>();
+    mockRequestPhoneVerification.mockReturnValue(request.promise);
+    const utils = render(<SignupStep1Screen />);
+    prepareRequest(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockRequestPhoneVerification).toHaveBeenCalledTimes(1);
+    expect(mockStart.mock.invocationCallOrder[0]).toBeLessThan(mockRequestPhoneVerification.mock.invocationCallOrder[0] ?? 0);
+    await act(async () => { request.resolve('vid-1'); });
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an SMS received before the request resolves and fills the OTP phase', async () => {
+    const request = deferred<string>();
+    mockRequestPhoneVerification.mockReturnValue(request.promise);
+    const utils = render(<SignupStep1Screen />);
+    prepareRequest(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    expect(mockHandlers).not.toBeNull();
+    act(() => { mockHandlers?.onMessage('인증번호 654321'); });
+    await act(async () => { request.resolve('vid-1'); });
+    expect(cellValues(utils)).toBe('654321');
+    expect(mockConfirmPhoneCode).not.toHaveBeenCalled();
+  });
+
+  it('stops listening when the request fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    try {
+      const request = deferred<string>();
+      mockRequestPhoneVerification.mockReturnValue(request.promise);
+      const utils = render(<SignupStep1Screen />);
+      prepareRequest(utils);
+      await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+      expect(mockStart).toHaveBeenCalledTimes(1);
+      await act(async () => { request.reject(new Error('request failed')); });
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(utils.queryByTestId('otp-row')).toBeNull();
+    } finally { alert.mockRestore(); }
+  });
+
+  it('cancels listening on back while a request is pending and ignores its late result', async () => {
+    const request = deferred<string>();
+    mockRequestPhoneVerification.mockReturnValue(request.promise);
+    const utils = render(<SignupStep1Screen />);
+    prepareRequest(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    const oldHandlers = mockHandlers;
+    act(() => { fireEvent.press(utils.getByTestId('signup-header-back')); });
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    act(() => { oldHandlers?.onMessage('인증번호 654321'); });
+    await act(async () => { request.resolve('vid-old'); });
+    expect(utils.queryByTestId('otp-row')).toBeNull();
+  });
+
+  it('stops on unmount while sending and ignores a late request resolution', async () => {
+    const request = deferred<string>();
+    mockRequestPhoneVerification.mockReturnValue(request.promise);
+    const utils = render(<SignupStep1Screen />);
+    prepareRequest(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    utils.unmount();
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    await act(async () => { request.resolve('vid-old'); });
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores SMS while code verification is in progress', async () => {
+    const confirmation = deferred<void>();
+    mockConfirmPhoneCode.mockReturnValue(confirmation.promise);
+    const utils = render(<SignupStep1Screen />);
+    await enterOtpPhase(utils);
+    fireEvent.changeText(utils.getByTestId('otp-cell-0'), '123456');
+    await act(async () => { fireEvent.press(utils.getByTestId('verify-button')); });
+    expect(mockConfirmPhoneCode).toHaveBeenCalledTimes(1);
+    act(() => { mockHandlers?.onMessage('인증번호 654321'); });
+    expect(cellValues(utils)).toBe('123456');
+    await act(async () => { confirmation.resolve(); });
+    expect(cellValues(utils)).toBe('123456');
+  });
+
+  it('restarts before sending a resend and retains an early resend code', async () => {
+    jest.useFakeTimers();
+    try {
+      const utils = render(<SignupStep1Screen />);
+      await enterOtpPhase(utils);
+      act(() => { jest.advanceTimersByTime(170_000); });
+      const request = deferred<string>();
+      mockRequestPhoneVerification.mockReturnValue(request.promise);
+      await act(async () => { fireEvent.press(utils.getByTestId('resend-button')); });
+      expect(mockStart.mock.invocationCallOrder[1]).toBeLessThan(mockRequestPhoneVerification.mock.invocationCallOrder[1] ?? 0);
+      act(() => { mockHandlers?.onMessage('인증번호 482913'); });
+      await act(async () => { request.resolve('vid-2'); });
+      expect(cellValues(utils)).toBe('482913');
+      expect(mockStart).toHaveBeenCalledTimes(2);
+    } finally { jest.useRealTimers(); }
+  });
+
+  it('does not start while idle, starts once for an OTP request (Android)', async () => {
     const utils = render(<SignupStep1Screen />);
     expect(mockStart).not.toHaveBeenCalled();
     await enterOtpPhase(utils);

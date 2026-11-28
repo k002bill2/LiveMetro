@@ -14,6 +14,19 @@ jest.mock('expo-modules-core', () => ({
 }));
 
 describe('extractOtpCode', () => {
+  it.each([
+    ['이전 123456 새 인증번호 654321', '654321'],
+    ['261129 인증번호 654321', '654321'],
+    ['482913 is your verification code', '482913'],
+    ['123456 CODE 654321', '654321'],
+    ['123456 인증 번호 654321', '654321'],
+    ['123456 코드 654321', '654321'],
+    ['123456 blah 654321', '123456'],
+    ['123456 code far away 654321', '123456'],
+    ['123456 code 654321 code 987654', '654321'],
+  ])('selects the nearest keyword candidate in %s', (message, expected) => {
+    expect(extractOtpCode(message)).toBe(expected);
+  });
   it('extracts the code from a Korean bracketed message', () => {
     expect(extractOtpCode('[Web발신] [LiveMetro] 인증번호 [123456]를 입력해주세요')).toBe('123456');
   });
