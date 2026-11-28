@@ -292,7 +292,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             {recommendationText ? (
               <View
                 testID={testID ? `${testID}-recommendation` : undefined}
-                style={[styles.recoBanner, { backgroundColor: `${semantic.statusPositive}1A` }]}
+                style={[styles.recoBanner, { backgroundColor: semantic.positiveBg }]}
               >
                 <Text style={styles.recoEmoji}>✨</Text>
                 <Text style={[styles.recoText, { color: semantic.labelNeutral }]}>

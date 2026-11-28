@@ -232,7 +232,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     modalOverlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: semantic.sheetBackdrop,
       justifyContent: 'flex-end',
     },
     modalContent: {

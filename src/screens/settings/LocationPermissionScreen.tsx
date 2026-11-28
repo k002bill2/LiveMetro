@@ -324,6 +324,12 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const statusColor = getStatusColor();
+  const statusTint =
+    statusColor === semantic.statusPositive
+      ? semantic.positiveBg
+      : statusColor === semantic.statusNegative
+        ? semantic.negativeBg
+        : semantic.cautionaryBg;
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
@@ -331,12 +337,12 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
         {/* Status hero card — design .card.p (padding 20, gap 16) */}
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            <View style={[styles.heroIconCircle, { backgroundColor: statusColor + '20' }]}>
+            <View style={[styles.heroIconCircle, { backgroundColor: statusTint }]}>
               <MapPin size={24} color={statusColor} strokeWidth={2.2} />
             </View>
             <View style={styles.heroTextColumn}>
               <View style={styles.heroPillRow}>
-                <View style={[styles.heroPill, { backgroundColor: statusColor + '20' }]}>
+                <View style={[styles.heroPill, { backgroundColor: statusTint }]}>
                   <Text style={[styles.heroPillText, { color: statusColor }]}>
                     {getStatusPillText()}
                   </Text>

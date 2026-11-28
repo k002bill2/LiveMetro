@@ -173,9 +173,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'flex-end',
     },
     backdrop: {
-      // Modal scrim — matches TrainSelectSheet (no semantic token exists).
+      // Modal scrim — matches TrainSelectSheet (semantic.sheetBackdrop).
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: semantic.sheetBackdrop,
     },
     sheet: {
       backgroundColor: semantic.bgBase,
