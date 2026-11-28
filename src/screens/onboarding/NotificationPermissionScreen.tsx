@@ -60,6 +60,8 @@ interface ToggleSpec {
   // Wanted handoff: each toggle has a colored 36×36 icon container.
   // Tints encode notification semantics (blue=routine, red=delay, amber=user-report).
   accentFg: string;
+  /** Lighter foreground for dark tiles (light-palette 700 tones read muddy). */
+  accentFgDark: string;
   accentBg: string;
   recommended?: boolean;
   defaultOn: boolean;
@@ -77,6 +79,7 @@ const TOGGLES: readonly ToggleSpec[] = [
     icon: Clock,
     // primary tone — semantic primaryNormal/primaryBg are applied at render
     accentFg: WANTED_TOKENS.blue[500],
+    accentFgDark: WANTED_TOKENS.blue[400],
     accentBg: 'rgba(0,102,255,0.12)',
     defaultOn: true,
   },
@@ -86,6 +89,7 @@ const TOGGLES: readonly ToggleSpec[] = [
     hint: '5분 이상 지연 시 즉시',
     icon: AlertTriangle,
     accentFg: WANTED_TOKENS.status.red500,
+    accentFgDark: WANTED_TOKENS.status.red500,
     accentBg: 'rgba(255,66,66,0.10)',
     recommended: true,
     defaultOn: true,
@@ -96,6 +100,7 @@ const TOGGLES: readonly ToggleSpec[] = [
     hint: '검증된 제보 도착 시',
     icon: Megaphone,
     accentFg: WANTED_TOKENS.status.amber700,
+    accentFgDark: WANTED_TOKENS.status.yellow500,
     accentBg: 'rgba(255,180,0,0.16)',
     defaultOn: false,
   },
@@ -263,7 +268,13 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
                 >
                   <ToggleIcon
                     size={18}
-                    color={isPrimaryTone ? semantic.primaryNormal : t.accentFg}
+                    color={
+                      isPrimaryTone
+                        ? semantic.primaryNormal
+                        : isDark
+                          ? t.accentFgDark
+                          : t.accentFg
+                    }
                     strokeWidth={2.2}
                   />
                 </View>

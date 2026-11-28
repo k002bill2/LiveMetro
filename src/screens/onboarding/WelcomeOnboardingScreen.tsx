@@ -86,12 +86,14 @@ const VALUE_PROPS: readonly ValueProp[] = [
 const toneColors = (
   tone: ValueTone,
   semantic: ReturnType<typeof useSemanticTokens>,
+  isDark: boolean,
 ): { bg: string; fg: string } => {
+  const { status } = WANTED_TOKENS;
   switch (tone) {
     case 'violet':
-      return { bg: 'rgba(151,71,255,0.12)', fg: WANTED_TOKENS.status.violet700 };
+      return { bg: 'rgba(151,71,255,0.12)', fg: isDark ? status.violet500 : status.violet700 };
     case 'warn':
-      return { bg: 'rgba(255,180,0,0.16)', fg: WANTED_TOKENS.status.amber700 };
+      return { bg: 'rgba(255,180,0,0.16)', fg: isDark ? status.yellow500 : status.amber700 };
     default:
       return { bg: semantic.primaryBg, fg: semantic.primaryNormal };
   }
@@ -147,7 +149,7 @@ export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
         >
           {VALUE_PROPS.map((p, index) => {
             const Icon = p.icon;
-            const tone = toneColors(p.tone, semantic);
+            const tone = toneColors(p.tone, semantic, isDark);
             return (
               <View
                 key={p.id}
