@@ -347,7 +347,7 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
               accessibilityLabel={`${station.name}역 편집`}
               testID="favorite-edit-pencil"
             >
-              <Pencil size={20} color={semantic.labelNeutral} />
+              <Pencil size={20} color={semantic.primaryNormal} />
             </TouchableOpacity>
           )}
         </View>

@@ -30,6 +30,9 @@ jest.mock('@/services/theme', () => ({
 }));
 
 jest.mock('@/styles/modernTheme', () => ({
+  // Real tokens (WANTED_TOKENS / weightToFontFamily) — the form now styles
+  // from semantic tokens; the legacy overrides below stay for other readers.
+  ...jest.requireActual('@/styles/modernTheme'),
   SPACING: { xs: 4, sm: 8, md: 12, lg: 16 },
   RADIUS: { sm: 4, md: 8, lg: 12, base: 8, full: 9999 },
   TYPOGRAPHY: {
