@@ -165,7 +165,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: 6,
     },
     lineName: {
-      ...typeStyle('label2'),
+      ...typeStyle('caption2'),
       color: semantic.labelNeutral,
     },
     barContainer: {
@@ -182,7 +182,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     percentage: {
       width: 40,
-      ...typeStyle('label1', '800'),
+      ...typeStyle('caption1', '800'),
       color: semantic.labelStrong,
       textAlign: 'right',
       fontVariant: ['tabular-nums'],

@@ -431,7 +431,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     distributionValue: {
       width: 80,
-      ...typeStyle('label2', '700'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
       textAlign: 'right',
       fontVariant: ['tabular-nums'],

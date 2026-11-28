@@ -184,7 +184,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     barValue: {
       ...typeStyle('caption2', '700'),
-      color: semantic.labelOnColor,
+      // Status fills are mode-invariant; a constant dark label keeps
+      // 4.5:1+ on green/yellow/red (white fell to ~1.8:1 on yellow).
+      color: WANTED_TOKENS.neutral[900],
       fontVariant: ['tabular-nums'],
     },
     xAxis: {
