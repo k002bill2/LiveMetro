@@ -413,29 +413,31 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.groupLabelText}>세부 설정</Text>
         </View>
         <View style={styles.card}>
-          <SettingToggle
-            icon={Crosshair}
-            label="정확한 위치 사용"
-            subtitle="비활성 시 약 1km 범위로 처리"
-            value={permissionState.precise}
-            onValueChange={handlePreciseToggle}
-            disabled={isLoading}
-          />
-          <SettingToggle
-            icon={Zap}
-            label="자동 주변 역 검색"
-            subtitle="앱 실행 시 자동 감지"
-            value={nearbyAutoSearch}
-            onValueChange={handleNearbyAutoSearchToggle}
-          />
-          <SettingToggle
-            icon={RotateCw}
-            label="백그라운드 새로고침"
-            subtitle="배터리 사용량 증가"
-            value={backgroundGranted}
-            onValueChange={handleBackgroundToggle}
-            disabled={requestingBackground || isLoading}
-          />
+          <View style={styles.clipLastDivider}>
+            <SettingToggle
+              icon={Crosshair}
+              label="정확한 위치 사용"
+              subtitle="비활성 시 약 1km 범위로 처리"
+              value={permissionState.precise}
+              onValueChange={handlePreciseToggle}
+              disabled={isLoading}
+            />
+            <SettingToggle
+              icon={Zap}
+              label="자동 주변 역 검색"
+              subtitle="앱 실행 시 자동 감지"
+              value={nearbyAutoSearch}
+              onValueChange={handleNearbyAutoSearchToggle}
+            />
+            <SettingToggle
+              icon={RotateCw}
+              label="백그라운드 새로고침"
+              subtitle="배터리 사용량 증가"
+              value={backgroundGranted}
+              onValueChange={handleBackgroundToggle}
+              disabled={requestingBackground || isLoading}
+            />
+          </View>
         </View>
 
         {/* Privacy link — design .note */}
@@ -590,6 +592,11 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
     paddingVertical: 14,
+  },
+  // SettingToggle draws a bottom divider on every row; pull the last one
+  // under the card's clipped edge so it doesn't double the card border.
+  clipLastDivider: {
+    marginBottom: -1,
   },
   rowDivider: {
     borderTopWidth: 1,

@@ -157,7 +157,7 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
             value={autoSwitchEnabled}
             onValueChange={handleToggleAutoSwitch}
           />
-          <Text style={styles.cardFooter}>
+          <Text style={[styles.cardFooter, styles.cardFooterAfterToggle]}>
             {autoSwitchEnabled
               ? ko
                 ? '서울 일출 · 일몰 기준으로 자동 전환돼요.'
@@ -177,46 +177,47 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
             {ko ? currentAccent.labelKo : currentAccent.labelEn}
           </Text>
         </View>
-        <View style={styles.card}>
-          <View style={styles.cardBlock}>
-            <AccentColorSwatches
-              selectedId={accentColorId}
-              onSelect={handleSelectAccent}
-            />
-          </View>
-          <Text style={styles.cardFooter}>
-            {ko
-              ? '버튼, 링크, 활성 탭 등 주요 액션에 사용되는 색상이에요.'
-              : 'Used for buttons, links, active tabs, and other key actions.'}
-          </Text>
+        {/* AccentColorSwatches(설정 A 레인)가 자체 카드를 그리므로 외곽 카드 없이 배치 */}
+        <View style={styles.swatchWrap}>
+          <AccentColorSwatches
+            selectedId={accentColorId}
+            onSelect={handleSelectAccent}
+          />
         </View>
+        <Text style={styles.sectionCaption}>
+          {ko
+            ? '버튼, 링크, 활성 탭 등 주요 액션에 사용되는 색상이에요.'
+            : 'Used for buttons, links, active tabs, and other key actions.'}
+        </Text>
 
         {/* 접근성 빠른 설정 — AccessibilityContext 실연동 */}
         <View style={styles.groupLabel}>
           <Text style={styles.groupLabelText}>{ko ? '접근성' : 'Accessibility'}</Text>
         </View>
         <View style={styles.card}>
-          <SettingToggle
-            icon={Contrast}
-            label={ko ? '고대비 모드' : 'High Contrast'}
-            subtitle={ko ? '텍스트와 배경 대비 강화' : 'Stronger text/background contrast'}
-            value={settings.highContrastEnabled}
-            onValueChange={handleToggleHighContrast}
-          />
-          <SettingToggle
-            icon={Type}
-            label={ko ? '굵은 글씨' : 'Bold Text'}
-            subtitle={ko ? '모든 텍스트를 굵게' : 'Bolder text everywhere'}
-            value={settings.boldTextEnabled}
-            onValueChange={handleToggleBoldText}
-          />
-          <SettingToggle
-            icon={Aperture}
-            label={ko ? '모션 줄이기' : 'Reduce Motion'}
-            subtitle={ko ? '화면 전환 애니메이션 비활성화' : 'Disable transition animations'}
-            value={settings.reduceMotionEnabled}
-            onValueChange={handleToggleReduceMotion}
-          />
+          <View style={styles.clipLastDivider}>
+            <SettingToggle
+              icon={Contrast}
+              label={ko ? '고대비 모드' : 'High Contrast'}
+              subtitle={ko ? '텍스트와 배경 대비 강화' : 'Stronger text/background contrast'}
+              value={settings.highContrastEnabled}
+              onValueChange={handleToggleHighContrast}
+            />
+            <SettingToggle
+              icon={Type}
+              label={ko ? '굵은 글씨' : 'Bold Text'}
+              subtitle={ko ? '모든 텍스트를 굵게' : 'Bolder text everywhere'}
+              value={settings.boldTextEnabled}
+              onValueChange={handleToggleBoldText}
+            />
+            <SettingToggle
+              icon={Aperture}
+              label={ko ? '모션 줄이기' : 'Reduce Motion'}
+              subtitle={ko ? '화면 전환 애니메이션 비활성화' : 'Disable transition animations'}
+              value={settings.reduceMotionEnabled}
+              onValueChange={handleToggleReduceMotion}
+            />
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -285,8 +286,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineSubtle,
       overflow: 'hidden',
     },
-    cardBlock: {
-      padding: WANTED_TOKENS.spacing.s4,
+    swatchWrap: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+    },
+    sectionCaption: {
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s2,
+      fontSize: 12,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+    },
+    // SettingToggle draws a bottom divider on every row; pull the last one
+    // under the card's clipped edge so it doesn't double the card border.
+    clipLastDivider: {
+      marginBottom: -1,
+    },
+    cardFooterAfterToggle: {
+      borderTopWidth: 0,
     },
     cardFooter: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
