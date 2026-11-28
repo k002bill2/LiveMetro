@@ -10,13 +10,16 @@
 | 3 | Pill 테마 인지형 + optional `shape: 'pill'\|'rect'`(rect=높이 24·r6) | 완료 | 150f4d02, a1e3e0c1(라이트 primary 대비 보정) |
 | 4 | FavoriteRow `selected`/`leading`/`trailing`/`minutesSize` + 편집 모드 연필을 카드 안으로 | 완료 | dc6968a9 |
 | 5 | JourneyStrip 28pt 노선색 막대·막대 안 라벨·화살표 | 부분 | 6fcdb47d |
-| 6 | LegalDocumentScreen 37·38 (제안본 검토 후 적용) | 완료 | 1bf0a03a |
+| 6 | LegalDocumentScreen 37·38 (제안본 검토 후 적용) | 완료 | 1bf0a03a, adc7b114(푸터 대비 보정) |
 | 7 | GuidanceStepRow `variant='prediction'` + 예측 화면 연결 | 완료 | 4e183623 |
-| 8 | 알파 파생값·하드 스크림 → 새 토큰 | 완료(금지 경로 대상 없음) | 2df96255, 43cd7bc0 |
+| 8 | 알파 파생값·하드 스크림 → 새 토큰 | 완료(금지 경로 대상 없음, 일부 남김 — 아래) | 2df96255, 43cd7bc0, b001684a |
 | 9 | jest lucide 매핑 `require.resolve` | 완료(재현됨) | 93f783f2 |
 
 커밋 목록(오래된 순 아님):
 ```
+adc7b114 fix(settings): Legal 푸터 이메일 라이트 대비 4.5:1 유지
+b001684a style(tokens): GuidanceStepRow 완료 상태 green700 → positiveText
+106b629b docs(dr-common2): REPORT·PROGRESS 최종화
 43cd7bc0 style(tokens): FavoriteRow 곧 도착 하드 색 → statusPositive/positiveText
 a1e3e0c1 fix(design): Pill primary 라이트 글자색 대비 4.5:1 유지
 dc6968a9 style(favorites): 15·16 즐겨찾기 목록·편집 디자인 리프레시
@@ -28,6 +31,7 @@ e6602a14 docs(dr-common2): REPORT 초안·PROGRESS
 150f4d02 style(design): Pill 테마 인지형 + optional shape='rect'
 da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배경 #0F1115
 93f783f2 fix(test): lucide moduleNameMapper를 require.resolve로 (중첩 worktree에서 깨짐 재현)
+(+ 이 REPORT 최종 커밋)
 ```
 
 ### 항목별 메모
@@ -36,7 +40,7 @@ da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배�
 - **5 JourneyStrip**: 탑승 구간 28pt pill 막대(호선색, 안쪽 「호선 · 분」 labelOnColor caption2/700), 도보 구간은 회색 배경 제거·발자국 14pt+분, 화살표 14 labelAlt. 하드 `#FFFFFF`·rgba 제거. **부분 사유**: 양 끝 도보 아이콘·분은 호출부(`RouteCard.tsx:59`, `AlternativeRouteCard.tsx:21`의 `routeToLegs`)가 walk 구간을 만들지 않아 표시 안 됨(새 데이터 금지·쓰기 경로 밖). 01(홈)·02(예측)는 PNG 대조 결과 JourneyStrip이 아닌 다른 요소(홈=구간 진행 막대, 예측=구간 리스트)이고 코드상 JourneyStrip 사용처는 RouteCard·AlternativeRouteCard 둘뿐 → 01·02는 이 아톰 대상 아님. 가운뎃점은 텍스트 대신 3pt 원형 View(기존 텍스트 단언 보존).
 - **6 Legal**: 제안본 대비 변경 — 아이콘·「제 N 조」·푸터 이메일 색 `primaryNormal`→`accentText`(디자인 `--accent-text`), eyebrow/제목 `typeStyle` 토큰화, 하단 여백 64→32(디자인), 푸터 Mail 아이콘 제외(Privacy/Terms 화면 테스트의 lucide mock에 Mail 없음 — 쓰기 경로 밖). testID·접근성·onPress·onLayout·scrollTo·한글 문구 줄 전후 비교 동일.
 - **7 GuidanceStepRow**: `variant?: 'guidance'|'prediction'`(기본 guidance=현재 모습). prediction=40px 원형 bgSubtle 아이콘, 제목 15/22/700, 부제 13/18 labelAlt, 행 구분선 lineSubtle, 오른쪽 분 값 16/800 + 「분」. `WeeklyPredictionScreen`이 이미 GuidanceStepRow 사용 → variant 전달 + 카드 내부 패딩만 조정. 오른쪽 분 값은 부제에 이미 있는 `durationMinutes`를 같은 반올림으로 보여주는 것(새 데이터 아님, BRIEF 7이 요구). 0분 스텝은 숨김.
-- **8 토큰 교체**: 시트 스크림 `rgba(0,0,0,0.5)`→`semantic.sheetBackdrop` (DestinationFilterSheet·StationRebaseSheet·TrainSelectSheet·SettingPicker·VibrationPicker), `statusPositive+1A`→`positiveBg`(SelectableTrainCard), `green+1A`→`positiveBg`(TrainSelectionScreen LIVE 배지), AlertsScreen `tintOf()` 앞에 negative/cautionary/positive Bg 매핑(그 외 색은 기존 tintOf 유지), DelayNotificationScreen 틴트 상수→`negativeBg`/`cautionaryBg`(두 테마 값 동일), LocationPermissionScreen `statusColor+'20'`→상태별 Bg, FavoriteRow 곧 도착 `#00A84D/#008F30`→`statusPositive/positiveText`.
+- **8 토큰 교체**: 시트 스크림 `rgba(0,0,0,0.5)`→`semantic.sheetBackdrop` (DestinationFilterSheet·StationRebaseSheet·TrainSelectSheet·SettingPicker·VibrationPicker), `statusPositive+1A`→`positiveBg`(SelectableTrainCard), `green+1A`→`positiveBg`(TrainSelectionScreen LIVE 배지), AlertsScreen `tintOf()` 앞에 negative/cautionary/positive Bg 매핑(그 외 색은 기존 tintOf 유지), DelayNotificationScreen 틴트 상수→`negativeBg`/`cautionaryBg`(두 테마 값 동일), LocationPermissionScreen `statusColor+'20'`→상태별 Bg, FavoriteRow 곧 도착 `#00A84D/#008F30`→`statusPositive/positiveText`, GuidanceStepRow 완료 상태 `green700`(노드·레일·메타)→`positiveText`(b001684a).
 
 ## 9번 재현 증거
 이 worktree에 `node_modules` 없음(`ls node_modules` → No such file). 수정 전 `npx jest src/styles src/components/design` → `Could not locate module lucide-react-native mapped as: …/worktrees/dr-common2/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js`, **Test Suites: 5 failed, 3 passed**. 수정 후 같은 명령 **8 passed / 86 tests passed**. `node -e "require.resolve('lucide-react-native')"` → `…/LiveMetro/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js`(Node "require" 조건 = 기존에 고정했던 CJS 경로와 동일 파일). 일반 체크아웃(CI)에서도 같은 파일로 해석(추정 — CI 실행은 안 함).
@@ -65,7 +69,16 @@ da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배�
 | darkHC | violetText | #D2C2FF | rgba(151,71,255,0.20) on #000000 | 11.05 | 12.90 |
 | darkHC | accentText | #A3C8FF | primaryBg rgba(111,168,255,0.24) on #000000 | 8.63 | 12.26 |
 
-- 미달 1건: 라이트 `accentText` on `primaryBg` 4.29 → Pill primary는 라이트에서 `primaryPress` 사용(위 3번 메모). `accentText`를 텍스트로 쓰는 다른 곳(Legal)은 bgBase/page 위라 4.83:1(page #F7F8FA 위 약 4.5).
+- 추가 행(accentText의 다른 배경):
+| 세트 | 텍스트 | 배경 | 대비 |
+|---|---|---|---|
+| light | accentText #0066FF | page #F7F8FA | 4.55 |
+| light | accentText #0066FF | bgSubtle over #FFFFFF | 4.39 |
+| light | accentText #0066FF | bgSubtle over page | 4.14 |
+| light | primaryPress #0044BB | bgSubtle over page | 7.07 |
+| dark | accentText #6FA8FF | page #0F1115 | 7.85 |
+| dark | accentText #6FA8FF | bgSubtle over bgBase / page | 6.00 / 6.83 |
+- 미달 처리: 라이트 `accentText`는 `primaryBg`(4.29)·`bgSubtle`(4.14~4.39) 위에서 4.5 미달 → Pill primary(a1e3e0c1)와 Legal 푸터 이메일(adc7b114)은 라이트(고대비 포함)에서 `primaryPress`, 다크는 `accentText`. Legal의 「제 N 조」 eyebrow는 bgBase(4.83)·page(4.55) 위라 그대로.
 - 고대비 세트는 모두 6.3:1 이상.
 
 ## 영향 화면 목록 (공통 아톰·토큰 변경이 닿는 곳)
@@ -76,6 +89,30 @@ da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배�
 - **GuidanceStepRow**: 길안내(기본 variant, 불변), 주간 예측(prediction variant).
 - **sheetBackdrop**: 길안내 3개 시트, 설정 피커 2종(값 동일 → 외형 불변).
 
+## 1차 레인 「공통 변경 요청」 대조
+| 레인 | 요청 | 처리 |
+|---|---|---|
+| shell-home 1 | 다크 bgSubtlePage → #0F1115 | 반영 da22f2e5 |
+| shell-home 2 | pos/warn/accent 텍스트 토큰 | 반영 da22f2e5 |
+| shell-home 3 | Pill 테마 인지형 | 반영 150f4d02·a1e3e0c1 |
+| shell-home 4 | GuidanceStepRow 예측 variant | 반영 4e183623 |
+| shell-home 5 | SectionHeader/MLHeroCard 변경 참고 | 정보 공유(요청 아님) — 조치 없음 |
+| station-guidance 1 | positiveText/positiveBg; 05 중립 pill·04 statusPositive+1A 근사 | 토큰 반영 da22f2e5, 04 SelectableTrainCard·TrainSelectionScreen 2df96255, 05 GuidanceStepRow 완료색 b001684a. 05 「중립 pill」(RouteGuidanceScreen/GuidanceNowCard 등)의 tone 변경은 색 값 교체가 아니라 톤 선택 변경이라 보류 — 해당 화면 레인 후속 |
+| station-guidance 2 | accentText·다크 page | 반영 da22f2e5 |
+| station-guidance 3 | 15·13·32px 타입 토큰 부재 | 보류 — BRIEF 범위 밖(새 토큰 금지) |
+| station-guidance 4 | jest lucide require.resolve | 반영 93f783f2 |
+| fav-route-map-alerts 1·2 | FavoriteRow·JourneyStrip | 반영 dc6968a9·6fcdb47d(5는 부분) |
+| fav-route-map-alerts 3 | RootNavigator SubwayMap 헤더 | 보류 — `src/navigation/**` 수정 금지(BRIEF diff 비어 있어야 함) |
+| fav-route-map-alerts 4·5 | 다크 page·틴트 토큰·AlertsScreen tintOf | 반영 da22f2e5·2df96255 |
+| settings-a 1 | negative/cautionary Bg·warn/neg Text·accentText·backdrop | 반영 da22f2e5, 사용처 2df96255(DelayNotification 틴트·피커 backdrop) |
+| settings-a 2 | 15·13px 타입 토큰 | 보류 — 새 토큰 금지 |
+| settings-a 3 | Pill 출근/퇴근 rect(24·r6) | 반영 150f4d02 — 디자인 `.wb-badge` `height:24px;border-radius:6px` 확인(27 HTML). 6은 토큰 r2(4)·r4(8)와 등거리라 디자인 원값 유지. **CommuteSettingsScreen/CommuteAlertRow에 `shape="rect"` 연결은 쓰기 경로 밖 → 설정 A 후속** |
+| settings-a 4·5 | 레인 내부 후속 | 이 레인 대상 아님 |
+| settings-b 1 | LegalDocumentScreen 37·38 | 반영 1bf0a03a·adc7b114 |
+
+## 다크 page 이음매 점검
+`grep -rn 14191E src App.tsx app.json` → `src/styles/modernTheme.ts`의 `WANTED_TOKENS.cool[900]` 팔레트 정의 1건뿐, `cool[900]` 사용처 0건. 하드코딩된 다크 루트/내비게이션 배경 없음(테스트 mock `HomeScreen.test.tsx:406`의 #14191E는 mock 값이라 무관).
+
 ## 디자인에만 있는 요소(미구현)
 - 15: 행별 `⋯` 더보기, 카드 내 알림 끄기/삭제 버튼(현재 스와이프). 16: 「잡고 끌어 순서 변경 · 연필을 눌러 세부 편집」 안내 문구(새 카피).
 - 17: 양 끝 도보 구간(호출부 데이터 없음).
@@ -84,13 +121,13 @@ da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배�
 
 ## 금지 경로라 바꾸지 않은 8번 대상
 - 스캔(`git diff 0f233ca..HEAD -- src` 알파 접미·rgba 패턴) 결과 금지 경로(auth·onboarding·delays·feedback·statistics) 안의 대상 **없음**. 해당 경로의 Pill 사용처는 아톰 변경으로 자동 반영.
-- 남긴 것(색 값 교체가 아니거나 짝 토큰 없음): `TrainArrivalCard.tsx:125` 호선색+'20'(호선 틴트), `MarkdownViewer.tsx:183`·`DelayNotificationScreen.tsx:737` `rgba(0,102,255,0.10)`(primary 10% — primaryBg와 값 다름), `DelayNotificationScreen.tsx:93` amber700 글자(모듈 상수라 테마 분기 불가 — 화면 리팩터링 필요), `GuidanceStepRow` green700(7번 서브에이전트 파일과 충돌 회피).
+- 남긴 것(색 값 교체가 아니거나 짝 토큰 없음): `TrainArrivalCard.tsx:125` 호선색+'20'(호선 틴트), `MarkdownViewer.tsx:183`·`DelayNotificationScreen.tsx:737` `rgba(0,102,255,0.10)`(primary 10% — primaryBg와 값 다름), `DelayNotificationScreen.tsx:93` amber700 글자(모듈 상수라 테마 분기 불가 — 화면 리팩터링 필요), (GuidanceStepRow green700은 b001684a에서 교체 완료.)
 
 ## 게이트 (이 worktree, HEAD 기준 fresh)
-- `npx tsc --noEmit -p .` → EXIT=0 (logs/tsc-final.log)
-- `npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 26파일>` → EXIT=0 (logs/eslint-final.log)
+- `npx tsc --noEmit -p .` → EXIT=0 (logs/tsc-final2.log, 마지막 코드 커밋 adc7b114 이후)
+- `npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 26파일>` → EXIT=0 (logs/eslint-final2.log)
 - `npm run --silent lint:typography` → EXIT=0
-- 전체 `npx jest --watchman=false --silent --maxWorkers=2` → EXIT=0, `Test Suites: 1 skipped, 380 passed, 380 of 381 total` / `Tests:       25 skipped, 6925 passed, 6950 total` (logs/jest-full.log)
+- 전체 `npx jest --watchman=false --silent --maxWorkers=2` → EXIT=0, `Test Suites: 1 skipped, 380 passed, 380 of 381 total` / `Tests:       25 skipped, 6925 passed, 6950 total` (logs/jest-full2.log)
 - `git diff design/refresh-20261129 -- src/services src/hooks src/models src/navigation App.tsx` → 비어 있음
 
 ## 서브에이전트
@@ -110,7 +147,7 @@ da22f2e5 style(tokens): 디자인 .lm semantic 토큰 추가 + 다크 page 배�
 
 검증: 위 게이트 5종을 HEAD에서 fresh 실행(결과 위). 실기기·웹 렌더 대조·CI 실행·Codex 리뷰는 미실행.
 위험·영향 범위: 다크 페이지 배경이 전 화면에서 #14191E→#0F1115로 더 어두워짐. Pill 색이 다크에서 디자인 텍스트 토큰으로 바뀜(금지 경로 화면 포함). 즐겨찾기 편집 모드 연필 위치·테두리, 경로 카드 막대 모양, 예측 화면 구간 행, 법률 문서 화면 레이아웃 변경. 로직·카피 불변이 의도이며, 틀렸다면 해당 화면의 외형만 영향.
-되돌리는 법: `git revert 93f783f2^..HEAD`(레인 전체) 또는 항목별 커밋 revert(위 표). jest.config만 되돌리려면 `git revert 93f783f2`.
+되돌리는 법: `git revert --no-edit 93f783f2^..HEAD`(레인 전체; 또는 `git reset --hard 3a248c40`로 브랜치를 기준점으로 — 파괴적이므로 Jarvis 판단) 또는 항목별 커밋 revert(위 표). jest.config만 되돌리려면 `git revert 93f783f2`.
 사용 스킬: 없음(Skill 미호출) — 45분 상한 안에서 BRIEF 지시와 repo 규칙(.claude/rules) 직접 적용, 검증은 verification-before-completion 원칙(fresh 실행 증거)대로 수동 수행.
 테스트: modernTheme.test(토큰 값·다크 page·HC 키 완전성), atoms.test(Pill 토큰 색·rect·라이트 primary 대비, ThemeProvider 래핑), FavoriteRow.test(+3), JourneyStrip.test(+1), GuidanceStepRow.test(+3), DraggableFavoriteItem.test 스텁 갱신. red→green: 9번은 수정 전 5 suites FAIL → 수정 후 PASS. 나머지는 신규 단언 추가 후 PASS(별도 red 기록 없음).
 기존 실패: 없음(9번 lucide 매핑은 이 worktree에서만 재현되던 환경 문제로 수정함).
