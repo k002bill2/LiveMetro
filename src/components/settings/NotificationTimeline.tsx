@@ -46,7 +46,7 @@ interface NotificationTimelineProps {
 const MORNING_WINDOW_H = 2;
 const EVENING_WINDOW_H = 3;
 
-const TRACK_HEIGHT = 48;
+const TRACK_HEIGHT = 36;
 const HATCH_TILE = 6;
 
 /** "HH:MM" → decimal hours (e.g. "08:30" → 8.5). 0 on parse failure. */
@@ -136,17 +136,6 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
       <Text style={styles.eyebrow}>24시간 알림</Text>
       <Text style={styles.title}>평일 알림 활성 시간</Text>
 
-      {/* Commute labels anchored above their window start — only for commutes
-          that are actually set, so the bar never labels a phantom window. */}
-      <View style={styles.labelRow}>
-        {morningActive && (
-          <Text style={[styles.label, { left: pct(morningStart) }]}>출근</Text>
-        )}
-        {eveningActive && (
-          <Text style={[styles.label, { left: pct(eveningStart) }]}>퇴근</Text>
-        )}
-      </View>
-
       <View style={styles.track} testID="timeline-track" onLayout={handleTrackLayout}>
         {/* General active (light) band */}
         {generalBand.width > 0 && (
@@ -158,24 +147,35 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
             ]}
           />
         )}
-        {/* Commute solid blocks — only when the commute is usable */}
+        {/* Commute solid blocks — only when the commute is usable, so the bar
+            never labels a phantom window. Label sits inside the block (시안 29). */}
         {morningActive && (
           <View
             style={[
               styles.band,
               styles.bandSolid,
+              styles.bandLabeled,
               { left: pct(morningStart), width: pct(morningEnd - morningStart) },
             ]}
-          />
+          >
+            <Text style={styles.label} numberOfLines={1}>
+              출근
+            </Text>
+          </View>
         )}
         {eveningActive && (
           <View
             style={[
               styles.band,
               styles.bandSolid,
+              styles.bandLabeled,
               { left: pct(eveningStart), width: pct(eveningEnd - eveningStart) },
             ]}
-          />
+          >
+            <Text style={styles.label} numberOfLines={1}>
+              퇴근
+            </Text>
+          </View>
         )}
         {/* Quiet hours diagonal-hatch overlay (drawn last so it sits on top).
             Pixel coordinates from the measured track width — see trackWidth. */}
@@ -198,7 +198,7 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
                   y1={HATCH_TILE}
                   x2={HATCH_TILE}
                   y2={0}
-                  stroke={semantic.labelAlt}
+                  stroke={semantic.lineNormal}
                   strokeWidth={1}
                 />
               </Pattern>
@@ -210,7 +210,7 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
                   y={0}
                   width={px(b.width)}
                   height={TRACK_HEIGHT}
-                  fill="rgba(112,115,124,0.12)"
+                  fill={semantic.lineNormal}
                 />
                 <Rect
                   x={px(b.left)}
@@ -264,12 +264,12 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
                     y1={HATCH_TILE}
                     x2={HATCH_TILE}
                     y2={0}
-                    stroke={semantic.labelAlt}
+                    stroke={semantic.lineNormal}
                     strokeWidth={1}
                   />
                 </Pattern>
               </Defs>
-              <Rect x={0} y={0} width={10} height={10} fill="rgba(112,115,124,0.12)" />
+              <Rect x={0} y={0} width={10} height={10} fill={semantic.lineNormal} />
               <Rect x={0} y={0} width={10} height={10} fill={`url(#${hatchId}-legend)`} />
             </Svg>
             <Text style={styles.legendText}>방해 금지</Text>
@@ -282,54 +282,52 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
 
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
+    // 시안 29: .card.p (padding 20, radius 16), 섹션 간 gap 16
     card: {
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r10,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       padding: WANTED_TOKENS.spacing.s5,
       marginHorizontal: WANTED_TOKENS.spacing.s4,
-      marginTop: WANTED_TOKENS.spacing.s4,
+      marginTop: WANTED_TOKENS.spacing.s2,
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     eyebrow: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      lineHeight: WANTED_TOKENS.type.caption1.lh,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 12,
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
     },
     title: {
-      fontSize: WANTED_TOKENS.type.headline1.size,
-      lineHeight: WANTED_TOKENS.type.headline1.lh,
+      fontSize: 18,
+      lineHeight: 26,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      marginTop: WANTED_TOKENS.spacing.s1,
-    },
-    labelRow: {
-      position: 'relative',
-      height: 16,
-      marginTop: WANTED_TOKENS.spacing.s4,
+      marginTop: 2,
     },
     label: {
-      position: 'absolute',
-      fontSize: 12,
+      fontSize: 11,
       fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryHover,
-      paddingLeft: 4,
+      color: semantic.labelOnColor,
     },
     track: {
       position: 'relative',
       height: TRACK_HEIGHT,
-      borderRadius: WANTED_TOKENS.radius.r6,
-      backgroundColor: semantic.bgSubtle,
+      marginTop: WANTED_TOKENS.spacing.s4,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      backgroundColor: semantic.lineNormal,
       overflow: 'hidden',
     },
     band: {
       position: 'absolute',
       top: 0,
       bottom: 0,
+    },
+    bandLabeled: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      overflow: 'hidden',
     },
     hatchOverlay: {
       position: 'absolute',
@@ -345,11 +343,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     tickRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      marginTop: WANTED_TOKENS.spacing.s2,
+      marginTop: 6,
     },
     tick: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 11,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
     legendRow: {
@@ -360,19 +358,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     legendItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginRight: WANTED_TOKENS.spacing.s4,
+      marginRight: 14,
       marginTop: WANTED_TOKENS.spacing.s1,
     },
     legendSwatch: {
       width: 10,
       height: 10,
       borderRadius: 3,
-      marginRight: 6,
+      marginRight: WANTED_TOKENS.spacing.s1,
     },
     legendText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNeutral,
+      fontSize: 12,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelAlt,
     },
   });
 

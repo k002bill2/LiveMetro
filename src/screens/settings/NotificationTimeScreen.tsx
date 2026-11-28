@@ -409,6 +409,10 @@ export const NotificationTimeScreen: React.FC<Props> = ({ navigation }) => {
             onValueChange={handleToggleWeekendsSilent}
             disabled={saving}
           />
+          {/* 시안 29: 방해 금지 카드 하단 회색 푸터(.ft) */}
+          <Text style={styles.footerText}>
+            방해 금지 시간에는 긴급 지연 알림도 무음으로 와요.
+          </Text>
         </SettingSection>
 
         {/* 길안내 하차 임박 알림 */}
@@ -453,10 +457,6 @@ export const NotificationTimeScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           )}
         </SettingSection>
-
-        <Text style={styles.footerText}>
-          방해 금지 시간에는 긴급 지연 알림도 무음으로 와요.
-        </Text>
       </ScrollView>
       <ToastComponent />
     </SafeAreaView>
@@ -467,7 +467,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: semantic.bgBase,
+      backgroundColor: semantic.bgSubtlePage,
     },
     content: {
       flex: 1,
@@ -476,8 +476,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s6,
     },
     headerSave: {
-      color: WANTED_TOKENS.blue[500],
-      fontSize: 17,
+      color: semantic.primaryNormal,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       paddingRight: 4,
     },
@@ -533,12 +533,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelOnColor,
     },
     footerText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      lineHeight: Math.round(WANTED_TOKENS.type.caption1.size * 1.5),
+      fontSize: 12,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      marginTop: WANTED_TOKENS.spacing.s3,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      backgroundColor: semantic.bgSubtle,
     },
   });
 
