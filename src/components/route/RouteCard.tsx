@@ -251,7 +251,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     tagsRow: {
       flexDirection: 'row',
-      gap: 6,
+      gap: WANTED_TOKENS.spacing.s2,
       flexWrap: 'wrap',
     },
     tag: {
@@ -284,12 +284,12 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     etaSubMeta: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginLeft: 6,
+      marginLeft: WANTED_TOKENS.spacing.s1,
       flexShrink: 1,
     },
     etaSubText: {
       fontSize: WANTED_TOKENS.type.caption1.size,
-      lineHeight: 18,
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -313,7 +313,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     inlineLegText: {
       fontSize: WANTED_TOKENS.type.caption1.size,
-      lineHeight: 18,
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
       flex: 1,

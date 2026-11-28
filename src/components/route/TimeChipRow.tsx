@@ -112,7 +112,7 @@ const createStyles = (_semantic: WantedSemanticTheme): ReturnType<typeof StyleSh
     chip: {
       minHeight: 36,
       justifyContent: 'center',
-      paddingHorizontal: 14,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
     },

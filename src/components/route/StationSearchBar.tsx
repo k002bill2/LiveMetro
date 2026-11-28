@@ -101,11 +101,10 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       width: 12,
       height: 12,
       borderRadius: 6,
-      marginHorizontal: 6,
+      marginHorizontal: WANTED_TOKENS.spacing.s1,
     },
     ring: {
       borderWidth: 3,
-      backgroundColor: 'transparent',
     },
     field: {
       flex: 1,
@@ -116,7 +115,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     endpointLabel: {
       fontSize: WANTED_TOKENS.type.caption1.size,
-      lineHeight: 18,
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
