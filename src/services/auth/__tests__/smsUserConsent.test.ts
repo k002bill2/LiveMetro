@@ -39,6 +39,16 @@ describe('extractOtpCode', () => {
     expect(extractOtpCode('발신 15881234567 고객센터. 인증번호 654321 입니다')).toBe('654321');
   });
 
+  it.each([
+    ['123456 barcode 654321', '123456'],
+    ['123456 encode 654321', '123456'],
+    ['123456 https://example.com/code/654321', '123456'],
+    ['123456 Code 654321', '654321'],
+    ['123456 CODE 654321', '654321'],
+  ])('applies keyword word boundary and ignores URLs: %s', (message, expected) => {
+    expect(extractOtpCode(message)).toBe(expected);
+  });
+
   it('returns null when there is no 6-digit code', () => {
     expect(extractOtpCode('[LiveMetro] 가입을 환영합니다 1234')).toBeNull();
   });

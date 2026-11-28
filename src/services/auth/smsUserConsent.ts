@@ -44,8 +44,10 @@ const readString = (event: unknown, key: string): string | null => {
 
 /** 숫자 경계가 있는 후보 중 인증 키워드와 가장 가까운 코드(동률이면 뒤 후보). */
 export const extractOtpCode = (message: string, length = 6): string | null => {
-  const candidates = [...message.matchAll(new RegExp(`(?<!\\d)\\d{${length}}(?!\\d)`, 'g'))];
-  const keywords = [...message.matchAll(/인증\s*번호|code|코드/gi)];
+  // URL 은 같은 길이의 공백으로 가려 인덱스를 보존한 채 키워드·후보 탐색에서 제외한다.
+  const text = message.replace(/https?:\/\/\S+/g, (url) => ' '.repeat(url.length));
+  const candidates = [...text.matchAll(new RegExp(`(?<!\\d)\\d{${length}}(?!\\d)`, 'g'))];
+  const keywords = [...text.matchAll(/인증\s*번호|\bcode\b|코드/gi)];
   let selected: string | null = candidates[0]?.[0] ?? null;
   let nearest = Infinity;
   let selectedAfter = false;
