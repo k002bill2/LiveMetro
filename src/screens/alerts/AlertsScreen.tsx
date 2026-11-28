@@ -337,7 +337,13 @@ export const AlertsScreen: React.FC = () => {
                   backgroundColor:
                     iconColor === semantic.primaryNormal
                       ? semantic.primaryBg
-                      : tintOf(iconColor, semantic.bgSubtle),
+                      : iconColor === semantic.statusNegative
+                        ? semantic.negativeBg
+                        : iconColor === semantic.statusCautionary
+                          ? semantic.cautionaryBg
+                          : iconColor === semantic.statusPositive
+                            ? semantic.positiveBg
+                            : tintOf(iconColor, semantic.bgSubtle),
                 },
               ]}
             >

@@ -34,7 +34,10 @@ module.exports = {
     // lucide-react-native 1.x adds package.json "exports" whose RN entry is an
     // untransformed ESM .mjs; pin Jest to the CJS build (what 0.x resolved via
     // "main"). Metro still bundles the .mjs via the "react-native" main field.
-    '^lucide-react-native$': '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
+    // Resolved via Node (the "require" export condition → dist/cjs) rather than a
+    // fixed <rootDir>/node_modules path, so nested worktrees that inherit a parent
+    // checkout's node_modules resolve it too.
+    '^lucide-react-native$': require.resolve('lucide-react-native'),
   },
 
   // Test patterns - exclude setup and mock files.

@@ -30,4 +30,16 @@ describe('JourneyStrip', () => {
     );
     expect(getByText('7')).toBeTruthy();
   });
+
+  it('renders the line label and minutes inside a 28pt pill bar (artboard 17)', () => {
+    const { getByText } = render(
+      <JourneyStrip legs={[{ type: 'train', lineId: '2', minutes: 18 }]} />
+    );
+    const minutes = getByText('18분');
+    expect(getByText('2')).toBeTruthy();
+    const bar = minutes.parent?.parent;
+    const flat = Object.assign({}, ...[bar?.props.style].flat(Infinity).filter(Boolean));
+    expect(flat.height).toBe(28);
+    expect(flat.borderRadius).toBe(9999);
+  });
 });

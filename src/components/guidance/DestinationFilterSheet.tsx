@@ -166,9 +166,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'flex-end',
     },
     backdrop: {
-      // Modal scrim — matches SettingPicker/VibrationPicker (no semantic token exists).
+      // Modal scrim — matches SettingPicker/VibrationPicker (semantic.sheetBackdrop).
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: semantic.sheetBackdrop,
     },
     sheet: {
       backgroundColor: semantic.bgBase,

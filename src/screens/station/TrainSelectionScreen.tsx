@@ -325,7 +325,7 @@ const TrainSelectionScreen: React.FC = () => {
             </Text>
             <View
               testID="train-selection-live"
-              style={[styles.liveBadge, { backgroundColor: `${green}1A` }]}
+              style={[styles.liveBadge, { backgroundColor: semantic.positiveBg }]}
               accessibilityRole="text"
               accessibilityLabel="실시간"
             >

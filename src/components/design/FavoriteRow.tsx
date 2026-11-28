@@ -11,7 +11,7 @@
  * Phase 3B groundwork: ready to drop into FavoritesScreen / HomeScreen /
  * StationDetailScreen lists once their owning components are migrated.
  */
-import React, { memo } from 'react';
+import React, { memo, type ReactNode } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { GripVertical, Briefcase } from 'lucide-react-native';
@@ -66,6 +66,17 @@ interface FavoriteRowProps {
   onPress?: () => void;
   /** Optional long-press for edit/reorder mode. */
   onLongPress?: () => void;
+  /**
+   * Edit-mode selection (artboard 16): when true the card border switches to
+   * primaryNormal at 2px (padding compensated so the layout does not shift).
+   */
+  selected?: boolean;
+  /** Slot rendered inside the card before the grip / line badges. */
+  leading?: ReactNode;
+  /** Slot rendered inside the card after the minutes column (e.g. ✎ button). */
+  trailing?: ReactNode;
+  /** Minutes value size: 'md' = 22 (list, default), 'sm' = 18 (edit mode). */
+  minutesSize?: 'md' | 'sm';
   style?: ViewStyle;
   testID?: string;
 }
@@ -83,6 +94,10 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
   showDragHandle = false,
   onPress,
   onLongPress,
+  selected = false,
+  leading,
+  trailing,
+  minutesSize = 'md',
   style,
   testID,
 }) => {
@@ -104,14 +119,17 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
       }
       style={({ pressed }) => [
         styles.row,
+        selected && styles.rowSelected,
         {
           backgroundColor: semantic.bgBase,
-          borderColor: semantic.lineSubtle,
+          borderColor: selected ? semantic.primaryNormal : semantic.lineSubtle,
           opacity: pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
+      {leading}
+
       {showDragHandle && (
         <GripVertical
           size={16}
@@ -173,20 +191,28 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
             {connectionLost ? '연결 안 됨' : '정보 없음'}
           </Text>
         ) : (
-          <Text style={[styles.minutes, { color: semantic.primaryNormal }]}>
+          <Text
+            style={[
+              styles.minutes,
+              minutesSize === 'sm' && styles.minutesSm,
+              { color: semantic.primaryNormal },
+            ]}
+          >
             {nextMinutes}
             <Text style={styles.minutesUnit}>분</Text>
           </Text>
         )}
         {imminent && nextMinutes !== null && (
           <View style={styles.imminentWrap}>
-            <View style={[styles.imminentDot, { backgroundColor: '#00A84D' }]} />
-            <Text style={[styles.imminentText, { color: '#008F30' }]}>
+            <View style={[styles.imminentDot, { backgroundColor: semantic.statusPositive }]} />
+            <Text style={[styles.imminentText, { color: semantic.positiveText }]}>
               곧 도착
             </Text>
           </View>
         )}
       </View>
+
+      {trailing}
     </Pressable>
   );
 };
@@ -204,6 +230,14 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     borderRadius: 16,
     borderWidth: 1,
+  },
+  rowSelected: {
+    // Design .sel = 1px border + 1px inset ring → 2px; trim padding by 1 so
+    // the selected card keeps the same outer size as its neighbours.
+    borderWidth: 2,
+    paddingVertical: 13,
+    paddingLeft: 15,
+    paddingRight: 15,
   },
   badgeStack: {
     flexDirection: 'column',
@@ -257,6 +291,9 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('800'),
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
+  },
+  minutesSm: {
+    fontSize: 18,
   },
   minutesUnit: {
     fontSize: 13,

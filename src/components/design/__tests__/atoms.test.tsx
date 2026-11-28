@@ -14,6 +14,12 @@ import { CongestionDots } from '../CongestionDots';
 import { CongestionMeter } from '../CongestionMeter';
 import { CONG_TONE, congFromPct } from '../congestion';
 import { SUBWAY_LINE_COLORS } from '@/utils/colorUtils';
+import { ThemeProvider } from '@/services/theme';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
+
+const withTheme = (node: React.ReactElement): React.ReactElement => (
+  <ThemeProvider>{node}</ThemeProvider>
+);
 
 describe('design atoms — Phase 1 foundation', () => {
   describe('congFromPct', () => {
@@ -82,15 +88,40 @@ describe('design atoms — Phase 1 foundation', () => {
 
   describe('Pill', () => {
     it('renders string children with tone styling', () => {
-      const { getByText } = render(<Pill tone="primary">검증됨</Pill>);
+      const { getByText } = render(withTheme(<Pill tone="primary">검증됨</Pill>));
       expect(getByText('검증됨')).toBeTruthy();
+    });
+
+    it('resolves tone colors from the semantic token set (light default)', () => {
+      const { getByText, getByTestId } = render(
+        withTheme(<Pill tone="pos" testID="pill-pos">정시</Pill>),
+      );
+      expect(getByText('정시')).toHaveStyle({ color: WANTED_TOKENS.light.positiveText });
+      expect(getByTestId('pill-pos')).toHaveStyle({
+        backgroundColor: WANTED_TOKENS.light.positiveBg,
+        borderRadius: 9999,
+      });
+    });
+
+    it('keeps primary text >= 4.5:1 in light (pressed blue, not accentText)', () => {
+      const { getByText } = render(withTheme(<Pill tone="primary">검증됨</Pill>));
+      expect(getByText('검증됨')).toHaveStyle({ color: WANTED_TOKENS.light.primaryPress });
+    });
+
+    it('supports the rect shape (24pt tall, r6)', () => {
+      const { getByTestId } = render(
+        withTheme(<Pill tone="primary" shape="rect" testID="pill-rect">출근</Pill>),
+      );
+      expect(getByTestId('pill-rect')).toHaveStyle({ height: 24, borderRadius: 6 });
     });
 
     it('accepts composed Text children for icon+label use cases', () => {
       const { getByText } = render(
-        <Pill tone="pos" size="sm" testID="pill-soon">
-          <Text>곧 도착</Text>
-        </Pill>,
+        withTheme(
+          <Pill tone="pos" size="sm" testID="pill-soon">
+            <Text>곧 도착</Text>
+          </Pill>,
+        ),
       );
       expect(getByText('곧 도착')).toBeTruthy();
     });

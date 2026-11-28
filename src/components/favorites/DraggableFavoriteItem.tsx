@@ -321,6 +321,21 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
               connectionLost={error !== null && error !== undefined}
               showDragHandle
               onPress={isSelectMode ? onSelectToggle ?? onPress : onPress}
+              selected={isEditing}
+              minutesSize={isSelectMode ? 'sm' : 'md'}
+              trailing={
+                isSelectMode ? (
+                  <TouchableOpacity
+                    style={[styles.editPencil, styles.editPencilInCard]}
+                    onPress={onEditPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${station.name}역 편집`}
+                    testID="favorite-edit-pencil"
+                  >
+                    <Pencil size={20} color={semantic.primaryNormal} />
+                  </TouchableOpacity>
+                ) : undefined
+              }
             />
             {drag && (
               <TouchableOpacity
@@ -339,17 +354,6 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
               />
             )}
           </View>
-          {isSelectMode && (
-            <TouchableOpacity
-              style={styles.editPencil}
-              onPress={onEditPress}
-              accessibilityRole="button"
-              accessibilityLabel={`${station.name}역 편집`}
-              testID="favorite-edit-pencil"
-            >
-              <Pencil size={20} color={semantic.primaryNormal} />
-            </TouchableOpacity>
-          )}
         </View>
       </Swipeable>
 
@@ -404,6 +408,11 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  editPencilInCard: {
+    // Inside the card (artboard 16) the 44pt hit area would double the
+    // card's 16px right padding; pull it back so the icon sits on the edge.
+    marginRight: -10,
   },
   dragHandleArea: {
     // Invisible touch overlay sized to FavoriteRow's left padding (16) +

@@ -40,11 +40,13 @@ jest.mock('@/components/design', () => {
       stationName,
       nextMinutes,
       connectionLost,
+      trailing,
     }: {
       onPress?: () => void;
       stationName?: string;
       nextMinutes?: number | null;
       connectionLost?: boolean;
+      trailing?: unknown;
     }) =>
       ReactModule.createElement(
         TouchableOpacity,
@@ -60,6 +62,7 @@ jest.mock('@/components/design', () => {
           { testID: 'favorite-row-minutes' },
           nextMinutes === null ? 'null' : String(nextMinutes),
         ),
+        trailing,
       ),
   };
 });
