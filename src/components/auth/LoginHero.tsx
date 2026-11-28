@@ -8,7 +8,7 @@ import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { TrainFront } from 'lucide-react-native';
+import { TramFront } from 'lucide-react-native';
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 interface LoginHeroProps {
@@ -69,7 +69,7 @@ const LoginHeroImpl: React.FC<LoginHeroProps> = ({ testID }) => {
       </Svg>
       <View style={styles.wordmarkContainer}>
         <View style={[styles.brandBadge, { backgroundColor: semantic.primaryNormal }]}>
-          <TrainFront size={24} color="#FFFFFF" strokeWidth={2} />
+          <TramFront size={24} color="#FFFFFF" strokeWidth={2} />
         </View>
         <View>
           <Text style={[styles.wordmarkText, { color: semantic.labelStrong }]}>LiveMetro</Text>

@@ -39,6 +39,7 @@ export const DirectionToggle: React.FC<DirectionToggleProps> = ({ options, value
             accessibilityLabel={option}
             accessibilityState={{ selected: isSelected }}
             style={[styles.segment, isSelected && styles.segmentSelected]}
+            hitSlop={{ top: 4, bottom: 4 }}
             onPress={() => onChange(option)}
           >
             <Text style={[styles.segmentText, isSelected && styles.segmentTextSelected]}>

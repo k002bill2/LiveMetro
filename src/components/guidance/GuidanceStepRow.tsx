@@ -163,7 +163,8 @@ const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
           : semantic.bgBase;
   const iconColor =
     status === 'upcoming' && !isDest ? semantic.labelAlt : semantic.bgBase;
-  const railTopColor = status === 'done' ? semantic.positiveText : semantic.lineNormal;
+  const railTopColor =
+    status === 'done' || status === 'active' ? semantic.positiveText : semantic.lineNormal;
   const railBotColor = status === 'done' ? semantic.positiveText : semantic.lineNormal;
 
   return (
