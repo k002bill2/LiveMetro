@@ -61,9 +61,10 @@ const snapToThresholdStep = (value: number): number =>
   );
 
 // wanted-tokens.css --red-500 — WANTED_TOKENS에 red 스케일이 없어 로컬 상수.
-// 아이콘 틴트(neg-bg)는 WANTED_TOKENS에 없어 반투명 상수로 둔다(라이트/다크 공용).
-const NEG_TINT_BG = 'rgba(255,66,66,0.10)';
-const WARN_TINT_BG = 'rgba(255,180,0,0.16)';
+// 아이콘 틴트(neg-bg/warn-bg)는 semantic 토큰이 없어 status 토큰에 알파(8자리 hex)를 붙여 만든다
+// (라이트/다크 공용, 10%·16%).
+const NEG_TINT_BG = `${WANTED_TOKENS.status.red500}1A`;
+const WARN_TINT_BG = `${WANTED_TOKENS.status.yellow500}29`;
 
 interface AlertSourceRowSpec {
   readonly key: keyof AlertSourcePreferences;
