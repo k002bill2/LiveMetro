@@ -37,7 +37,7 @@ export const StationSearchBar: React.FC<Props> = ({
         accessibilityRole="button"
         accessibilityLabel="출발역 선택"
       >
-        <View style={[styles.dot, { backgroundColor: semantic.labelAlt }]} />
+        <View style={[styles.dot, styles.ring, { borderColor: semantic.labelStrong }]} />
         <Text
           style={[styles.field, !fromStation && { color: semantic.labelAlt }]}
           numberOfLines={1}
@@ -66,13 +66,12 @@ export const StationSearchBar: React.FC<Props> = ({
         <Text style={styles.endpointLabel}>도착</Text>
         <Pressable
           onPress={onSwap}
-          hitSlop={8}
           style={styles.swap}
           testID="search-bar-swap"
           accessibilityRole="button"
           accessibilityLabel="출발역과 도착역 바꾸기"
         >
-          <ArrowUpDown size={16} color={semantic.labelAlt} strokeWidth={1.7} />
+          <ArrowUpDown size={20} color={semantic.labelStrong} strokeWidth={1.8} />
         </Pressable>
       </Pressable>
     </View>
@@ -85,44 +84,50 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
   StyleSheet.create({
     card: {
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r4,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      overflow: 'hidden',
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s1,
       gap: WANTED_TOKENS.spacing.s3,
     },
     dot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      marginHorizontal: 6,
+    },
+    ring: {
+      borderWidth: 3,
+      backgroundColor: 'transparent',
     },
     field: {
       flex: 1,
-      fontSize: WANTED_TOKENS.type.body1.size,
-      lineHeight: WANTED_TOKENS.type.body1.lh,
-      fontFamily: weightToFontFamily('500'),
+      fontSize: WANTED_TOKENS.type.body2.size,
+      lineHeight: WANTED_TOKENS.type.body2.lh,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     endpointLabel: {
       fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('500'),
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
-      marginRight: WANTED_TOKENS.spacing.s2,
     },
     swap: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 44,
+      height: 44,
+      marginRight: -WANTED_TOKENS.spacing.s2,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: semantic.bgSubtle,
     },
     divider: {
       height: 1,
-      marginVertical: 2,
     },
   });

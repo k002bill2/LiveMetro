@@ -349,26 +349,28 @@ RoutesTabScreen.displayName = 'RoutesTabScreen';
 const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleSheet.create> =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: semantic.bgSubtlePage },
-    content: { padding: WANTED_TOKENS.spacing.s4 },
+    content: { paddingHorizontal: WANTED_TOKENS.spacing.s5, paddingVertical: WANTED_TOKENS.spacing.s4 },
     contentWithCta: { paddingBottom: 96 },
     ctaBar: {
       position: 'absolute',
       left: 0,
       right: 0,
       bottom: 0,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s3,
       paddingBottom: WANTED_TOKENS.spacing.s5,
       borderTopWidth: 1,
     },
     ctaButton: {
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      minHeight: 48,
+      justifyContent: 'center',
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r6,
       alignItems: 'center',
     },
     ctaText: {
-      color: '#FFFFFF',
-      fontSize: WANTED_TOKENS.type.body1.size,
+      color: semantic.labelOnColor,
+      fontSize: WANTED_TOKENS.type.body2.size,
       fontFamily: weightToFontFamily('700'),
     },
     title: {

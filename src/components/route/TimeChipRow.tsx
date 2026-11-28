@@ -30,10 +30,10 @@ export const TimeChipRow: React.FC<Props> = ({ mode, time, onChangeMode, onChang
   const styles = useMemo(() => createStyles(semantic), [semantic]);
   const chipStyles = useMemo(
     () => ({
-      active: { backgroundColor: semantic.primaryNormal, borderColor: semantic.primaryNormal },
+      active: { backgroundColor: semantic.labelStrong, borderColor: semantic.labelStrong },
       inactive: { backgroundColor: semantic.bgBase, borderColor: semantic.lineNormal },
-      activeText: { color: semantic.labelOnColor },
-      inactiveText: { color: semantic.labelStrong },
+      activeText: { color: semantic.bgBase },
+      inactiveText: { color: semantic.labelNormal },
       activeFont: { fontFamily: weightToFontFamily('700') },
     }),
     [semantic]
@@ -56,6 +56,7 @@ export const TimeChipRow: React.FC<Props> = ({ mode, time, onChangeMode, onChang
       <Pressable
         onPress={(): void => handleChipPress(chipMode)}
         testID={testID}
+        hitSlop={{ top: 4, bottom: 4 }}
         style={[styles.chip, active ? chipStyles.active : chipStyles.inactive]}
         accessibilityRole="button"
         accessibilityState={{ selected: active }}
@@ -109,13 +110,14 @@ const createStyles = (_semantic: WantedSemanticTheme): ReturnType<typeof StyleSh
       paddingVertical: WANTED_TOKENS.spacing.s3,
     },
     chip: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      minHeight: 36,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
     },
     chipText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontFamily: weightToFontFamily('500'),
+      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontFamily: weightToFontFamily('600'),
     },
   });
