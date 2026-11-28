@@ -94,7 +94,7 @@ const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
 
   const nodeBg =
     status === 'done'
-      ? semantic.statusPositive
+      ? WANTED_TOKENS.status.green700
       : status === 'active'
         ? semantic.primaryNormal
         : isDest
@@ -102,8 +102,8 @@ const GuidanceStepRowImpl: React.FC<GuidanceStepRowProps> = ({
           : semantic.bgBase;
   const iconColor =
     status === 'upcoming' && !isDest ? semantic.labelAlt : semantic.bgBase;
-  const railTopColor = status === 'upcoming' ? semantic.lineNormal : semantic.primaryNormal;
-  const railBotColor = status === 'done' ? semantic.primaryNormal : semantic.lineNormal;
+  const railTopColor = status === 'done' ? WANTED_TOKENS.status.green700 : semantic.lineNormal;
+  const railBotColor = status === 'done' ? WANTED_TOKENS.status.green700 : semantic.lineNormal;
 
   return (
     <View
@@ -158,8 +158,8 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
   StyleSheet.create({
     row: {
       flexDirection: 'row',
-      gap: 12,
-      minHeight: 58,
+      gap: WANTED_TOKENS.spacing.s3,
+      minHeight: 70,
     },
     railColumn: {
       width: 28,
@@ -168,16 +168,14 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     railTop: {
       position: 'absolute',
       top: 0,
-      bottom: '50%',
-      width: 3,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      height: 1,
+      width: 2,
     },
     railBottom: {
       position: 'absolute',
-      top: '50%',
+      top: 1,
       bottom: 0,
-      width: 3,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      width: 2,
     },
     node: {
       width: 28,
@@ -186,21 +184,22 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 1,
+      zIndex: 1,
     },
     nodeOutline: {
       borderWidth: 2,
       borderColor: semantic.lineNormal,
     },
     nodeActiveGlow: {
-      shadowColor: semantic.primaryNormal,
-      shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.35,
-      shadowRadius: 6,
-      elevation: 4,
+      borderWidth: 4,
+      borderColor: semantic.primaryBg,
+      width: 36,
+      height: 36,
+      marginTop: -3,
     },
     content: {
       flex: 1,
-      paddingBottom: 14,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     contentLast: {
       paddingBottom: 0,
@@ -208,22 +207,24 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     titleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
+      gap: 6,
+      minHeight: 28,
     },
     title: {
       flexShrink: 1,
-      fontSize: 14.5,
-      fontFamily: weightToFontFamily('800'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      letterSpacing: -0.15,
     },
     titleDone: {
-      color: semantic.labelAlt,
+      color: semantic.labelStrong,
     },
     meta: {
       marginLeft: 'auto',
       fontSize: 12,
-      fontFamily: weightToFontFamily('800'),
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('700'),
     },
     metaActive: {
       color: semantic.primaryNormal,
@@ -232,8 +233,9 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       color: WANTED_TOKENS.status.green700,
     },
     sub: {
-      fontSize: 12.5,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
     },
