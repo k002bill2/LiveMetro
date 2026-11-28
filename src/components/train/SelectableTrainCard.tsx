@@ -19,7 +19,7 @@
 import React, { memo, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { Check, Info, Star } from 'lucide-react-native';
+import { Info, Star } from 'lucide-react-native';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
@@ -294,7 +294,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                 testID={testID ? `${testID}-recommendation` : undefined}
                 style={[styles.recoBanner, { backgroundColor: `${semantic.statusPositive}1A` }]}
               >
-                <Check size={16} color={semantic.statusPositive} strokeWidth={2.2} />
+                <Text style={styles.recoEmoji}>✨</Text>
                 <Text style={[styles.recoText, { color: semantic.labelNeutral }]}>
                   {recommendationText}
                 </Text>
@@ -419,6 +419,9 @@ const styles = StyleSheet.create({
   },
   barNumStrong: {
     fontFamily: weightToFontFamily('800'),
+  },
+  recoEmoji: {
+    fontSize: 12,
   },
   recoBanner: {
     marginTop: WANTED_TOKENS.spacing.s3,

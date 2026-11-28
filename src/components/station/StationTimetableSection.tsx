@@ -438,8 +438,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   tabText: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
+    fontSize: WANTED_TOKENS.type.caption1.size,
+    lineHeight: WANTED_TOKENS.type.caption1.lh,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
