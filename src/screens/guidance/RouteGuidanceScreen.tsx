@@ -17,7 +17,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useGuidanceProgress } from '@/hooks/useGuidanceProgress';
 import { useGuidanceBackgroundPermissionPrompt } from '@/hooks/useGuidanceBackgroundPermissionPrompt';
@@ -1057,17 +1057,16 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     nowCardWrap: {
-      marginBottom: WANTED_TOKENS.spacing.s4,
+      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     bgPermWrap: {
       marginBottom: WANTED_TOKENS.spacing.s4,
     },
     sectionLabel: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('800'),
-      color: semantic.labelAlt,
-      letterSpacing: 0.36,
-      marginBottom: WANTED_TOKENS.spacing.s2,
+      ...typeStyle('headline1', '700'),
+      color: semantic.labelStrong,
+      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingBottom: WANTED_TOKENS.spacing.s4,
     },
   });
 

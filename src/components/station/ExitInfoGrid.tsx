@@ -1,9 +1,9 @@
 /**
  * ExitInfoGrid — full-width exit landmark rows (Wanted Design System).
  *
- * White card with subtle border, then one block row per exit. Each row keeps
- * the exit-number badge on `blue-50` + `blue-700` text and comma-joined
- * landmark names beside it.
+ * White card with subtle border, exits laid out in a 2-column grid. Each cell
+ * keeps the exit-number badge on `primaryBg` + `primaryNormal` text and
+ * comma-joined landmark names beside it.
  */
 import React, { memo, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -48,16 +48,16 @@ const ExitInfoGridImpl: React.FC<ExitInfoGridProps> = ({ exits, max, testID }) =
 
   const badgeStyle: ViewStyle = {
     ...styles.badge,
-    backgroundColor: WANTED_TOKENS.blue[50],
+    backgroundColor: semantic.primaryBg,
   };
 
   const badgeText: TextStyle = {
-    ...typeStyle('label2', '800'),
-    color: WANTED_TOKENS.blue[700],
+    ...typeStyle('caption1', '800'),
+    color: semantic.primaryNormal,
   };
 
   const landmarkText: TextStyle = {
-    ...typeStyle('body2', '600'),
+    ...typeStyle('caption1', '600'),
     color: semantic.labelNeutral,
     flexShrink: 1,
     flex: 1,
@@ -72,7 +72,7 @@ const ExitInfoGridImpl: React.FC<ExitInfoGridProps> = ({ exits, max, testID }) =
             <View
               key={exit.exitNumber}
               testID={testID ? `${testID}-exit-${exit.exitNumber}` : undefined}
-              style={[styles.exitBlock, { backgroundColor: semantic.bgSubtle }]}
+              style={styles.exitBlock}
             >
               <View style={badgeStyle}>
                 <Text style={badgeText}>{exit.exitNumber}</Text>
@@ -102,21 +102,22 @@ const styles = StyleSheet.create({
   emptyText: {
     ...typeStyle('body2'),
   },
+  // 2열 그리드 — 열 간격은 space-between 으로 확보(columnGap 과 % 폭을 함께 쓰면 합이 100% 초과).
   list: {
-    gap: WANTED_TOKENS.spacing.s2,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: WANTED_TOKENS.spacing.s3,
   },
   exitBlock: {
-    width: '100%',
+    width: '48%',
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: WANTED_TOKENS.spacing.s3,
-    paddingVertical: WANTED_TOKENS.spacing.s3,
-    paddingHorizontal: WANTED_TOKENS.spacing.s3,
-    borderRadius: WANTED_TOKENS.radius.r4,
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
   },
   badge: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: WANTED_TOKENS.radius.r4,
     alignItems: 'center',
     justifyContent: 'center',

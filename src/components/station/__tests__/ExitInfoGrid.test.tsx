@@ -40,14 +40,14 @@ describe('ExitInfoGrid', () => {
     expect(getByText('뉴욕제과')).toBeTruthy();
   });
 
-  it('renders each exit as a full-width row block', () => {
+  it('renders each exit as a half-width row cell (2-column grid)', () => {
     const { getByTestId } = render(<ExitInfoGrid exits={exits} testID="exit-grid" />);
     const firstExitStyle = StyleSheet.flatten(getByTestId('exit-grid-exit-1').props.style);
     const secondExitStyle = StyleSheet.flatten(getByTestId('exit-grid-exit-6').props.style);
 
-    expect(firstExitStyle.width).toBe('100%');
+    expect(firstExitStyle.width).toBe('48%');
     expect(firstExitStyle.flexDirection).toBe('row');
-    expect(secondExitStyle.width).toBe('100%');
+    expect(secondExitStyle.width).toBe('48%');
   });
 
   it('renders empty state when no exits provided', () => {
