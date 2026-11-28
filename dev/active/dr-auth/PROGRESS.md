@@ -8,4 +8,6 @@
 - [x] 09 회원가입 3/3 완료 (SignupStep3Screen) — 서브에이전트 C (5c60c034 cherry-pick)
 - [x] 게이트: tsc / eslint / jest / lint:typography (모두 EXIT=0)
 - [x] diff 가드: git diff 3a248c40 -- src/services src/hooks src/models src/navigation 비어 있음
+- [x] EmailLoginScreen 같은 시각 언어 정렬 (303fd04b)
+- [x] 최종 재게이트 (tsc/eslint/jest 153/typography EXIT=0, 가드 비어 있음)
 - [x] REPORT 최종화
