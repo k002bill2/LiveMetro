@@ -1,0 +1,50 @@
+{
+  "pkg": "livemetro-design",
+  "globalName": "LiveMetro",
+  "shape": "package",
+  "buildCmd": "node .design-sync/build-web.mjs",
+  "entry": "./.ds-sync/web-dist/index.js",
+  "cssEntry": "styles.css",
+  "provider": {
+    "component": "ThemeProvider"
+  },
+  "componentSrcMap": {
+    "ThemeProvider": null
+  },
+  "overrides": {
+    "CommunityDelayCard": {
+      "cardMode": "column"
+    },
+    "CommuteRouteCard": {
+      "cardMode": "column"
+    },
+    "CommuteRouteCardPlaceholder": {
+      "cardMode": "column"
+    },
+    "FavoriteRow": {
+      "cardMode": "column"
+    },
+    "HomeTopBar": {
+      "cardMode": "column"
+    },
+    "JourneyStrip": {
+      "cardMode": "column"
+    },
+    "MLHeroCard": {
+      "cardMode": "column"
+    },
+    "MLHeroCardPlaceholder": {
+      "cardMode": "column"
+    },
+    "NearbyStationCard": {
+      "cardMode": "column"
+    },
+    "QuickActionsGrid": {
+      "cardMode": "column"
+    },
+    "SectionHeader": {
+      "cardMode": "column"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}
