@@ -18,7 +18,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { AlertTriangle, BellOff, BellRing, Mail, Megaphone, Smartphone, Train, Vibrate, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useAuth } from '@/services/auth/AuthContext';
 
@@ -231,14 +231,14 @@ export const SoundSettingsScreen: React.FC = () => {
                   style={[styles.alertModeCard, selected ? styles.alertModeCardSelected : styles.alertModeCardUnselected]}
                 >
                   <mode.Icon
-                    size={22}
-                    color={selected ? '#FFFFFF' : semantic.labelAlt}
-                    strokeWidth={2.2}
+                    size={24}
+                    color={selected ? semantic.primaryNormal : semantic.labelNeutral}
+                    strokeWidth={2}
                   />
-                  <Text style={[styles.alertModeLabel, selected ? styles.alertModeTextSelected : styles.alertModeLabelUnselected]}>
+                  <Text style={styles.alertModeLabel}>
                     {mode.label}
                   </Text>
-                  <Text style={[styles.alertModeSubtitle, selected ? styles.alertModeTextSelected : styles.alertModeSubtitleUnselected]}>
+                  <Text style={styles.alertModeSubtitle}>
                     {mode.subtitle}
                   </Text>
                 </TouchableOpacity>
@@ -309,6 +309,8 @@ export const SoundSettingsScreen: React.FC = () => {
             onValueChange={(v) => handleTogglePerEvent('communityReport', v)}
             disabled={saving}
           />
+          {/* Footer note sits at the bottom of the per-event card (design). */}
+          <Text style={styles.footer}>개별 이벤트마다 소리를 끄거나 켤 수 있어요.</Text>
         </SettingSection>
 
         {/* 6) Email channel — the only real delivery channel toggle here */}
@@ -323,8 +325,6 @@ export const SoundSettingsScreen: React.FC = () => {
           />
         </SettingSection>
 
-        {/* 7) Footer */}
-        <Text style={styles.footer}>개별 이벤트마다 소리를 끄거나 켤 수 있어요.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -334,7 +334,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: semantic.bgBase,
+      // Quiet page shade so the white SettingSection cards stand out (design --page).
+      backgroundColor: semantic.bgSubtlePage,
     },
     content: {
       flex: 1,
@@ -342,58 +343,54 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     alertModeGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
-      gap: 8,
+      padding: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s2,
     },
     alertModeCard: {
-      width: '47%',
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r6,
-      borderWidth: 1.5,
+      flexGrow: 1,
+      flexBasis: '45%',
+      minHeight: 44,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      backgroundColor: semantic.bgBase,
       alignItems: 'flex-start',
-      gap: 6,
+      gap: WANTED_TOKENS.spacing.s1,
     },
+    // Selected = design's 1px border + 1px inset ring → 2px primary border.
+    // Padding drops by 1px so the card size does not jump between states.
     alertModeCardSelected: {
-      backgroundColor: WANTED_TOKENS.blue[500],
-      borderColor: WANTED_TOKENS.blue[500],
+      borderWidth: 2,
+      borderColor: semantic.primaryNormal,
+      padding: 13,
     },
     alertModeCardUnselected: {
-      backgroundColor: semantic.bgBase,
+      borderWidth: 1,
       borderColor: semantic.lineSubtle,
+      padding: 14,
     },
     alertModeLabel: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('800'),
-      letterSpacing: -0.14,
-    },
-    alertModeSubtitle: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
-    },
-    alertModeTextSelected: {
-      color: '#FFFFFF',
-    },
-    alertModeLabelUnselected: {
-      color: semantic.labelStrong,
-    },
-    alertModeSubtitleUnselected: {
-      color: semantic.labelAlt,
-    },
-    volumeValue: {
-      fontSize: 14,
+      fontSize: 15,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
-    footer: {
+    alertModeSubtitle: {
+      ...typeStyle('caption2', '500'),
+      color: semantic.labelAlt,
+    },
+    volumeValue: {
       fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelAlt,
+    },
+    footer: {
+      fontSize: 12,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      textAlign: 'center',
+      backgroundColor: semantic.bgSubtle,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      paddingBottom: WANTED_TOKENS.spacing.s6,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
     },
   });
 

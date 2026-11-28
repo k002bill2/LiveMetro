@@ -19,7 +19,6 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, BellRing, Clock, MapPin, PlusCircle, Route as RouteIcon, Sparkles, TrainFront } from 'lucide-react-native';
 import { Pill } from '@/components/design/Pill';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -268,22 +267,17 @@ const RouteCard: React.FC<RouteCardProps> = ({
           <View style={[styles.routeBody, dimmed && { opacity: 0.45 }]}>
             {/* 출발 row */}
             <View style={styles.routeBodyRow}>
-              <View style={[styles.routeDot, { backgroundColor: semantic.labelStrong }]} />
+              <View style={[styles.routeDot, { backgroundColor: isMorning ? semantic.labelStrong : semantic.primaryNormal }]} />
               <Text style={styles.routeStationText}>{route.departureStation.stationName}</Text>
               <View style={{ flex: 1 }} />
               <Text style={styles.routeRoleText}>출발</Text>
-            </View>
-            <View style={styles.routeConnector}>
-              <View style={styles.routeConnectorDot} />
-              <View style={styles.routeConnectorDot} />
-              <View style={styles.routeConnectorDot} />
             </View>
             {/* 환승 row — read-only summary. Transfer changes are made
                 in the EditCommuteRoute editor (header "편집" link), so
                 the prior "환승 추가" CTA + StationSearchModal flow was
                 removed as a redundant entry point. */}
-            <View style={styles.routeBodyRow}>
-              <View style={[styles.routeDot, { backgroundColor: WANTED_TOKENS.status.green500 }]} />
+            <View style={[styles.routeBodyRow, styles.routeBodyRowMid]}>
+              <View style={[styles.routeDot, styles.routeTransferMarker]} />
               <Text style={styles.routeMidText} numberOfLines={1}>
                 {transferCount === 0
                   ? '직행 · 환승 없음'
@@ -291,14 +285,9 @@ const RouteCard: React.FC<RouteCardProps> = ({
               </Text>
               <View style={{ flex: 1 }} />
             </View>
-            <View style={styles.routeConnector}>
-              <View style={styles.routeConnectorDot} />
-              <View style={styles.routeConnectorDot} />
-              <View style={styles.routeConnectorDot} />
-            </View>
             {/* 도착 row */}
-            <View style={styles.routeBodyRow}>
-              <View style={[styles.routeDot, { backgroundColor: WANTED_TOKENS.blue[500] }]} />
+            <View style={[styles.routeBodyRow, styles.routeBodyRowDivided]}>
+              <View style={[styles.routeDot, { backgroundColor: isMorning ? semantic.primaryNormal : semantic.labelStrong }]} />
               <Text style={styles.routeStationText}>{route.arrivalStation.stationName}</Text>
               <View style={{ flex: 1 }} />
               <Text style={styles.routeRoleText}>도착</Text>
@@ -307,7 +296,7 @@ const RouteCard: React.FC<RouteCardProps> = ({
 
           {/* Footer — clock + departure (+ arrival ETA for morning) */}
           <View style={[styles.routeFooterRow, dimmed && { opacity: 0.45 }]}>
-            <Clock size={13} color={semantic.labelAlt} strokeWidth={2} />
+            <Clock size={14} color={semantic.labelAlt} strokeWidth={2} />
             <Text style={styles.routeFooterText}>{route.departureTime} 출발</Text>
             {arrivalTime ? (
               <Text style={styles.routeFooterTextSubtle}> · 도착 ~{arrivalTime}</Text>
@@ -825,30 +814,25 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Hero ETA gradient card — ETA = ML baseline ?? shared graph-search ride
             (useCommuteRouteSummary, parity with Home/WeeklyPrediction) ?? placeholder */}
-        <LinearGradient
-          colors={['#0066FF', '#2C7BFF']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
+        <View style={styles.heroCard}>
           <View style={styles.heroEyebrow}>
-            <TrainFront size={14} color="#fff" strokeWidth={2.4} />
+            <TrainFront size={14} color={semantic.primaryNormal} strokeWidth={2.2} />
             <Text style={styles.heroEyebrowText}>
               {heroIsPlaceholder ? '예측 준비 중' : '오늘 출근 예측'}
             </Text>
           </View>
           <View style={styles.heroEtaRow}>
-            <Text style={styles.heroEtaValue} testID="commute-hero-eta-minutes">{heroEtaMinutes}</Text>
-            <Text style={styles.heroEtaUnit}>분</Text>
-            <View style={styles.heroEtaPill}>
-              <Text style={styles.heroEtaPillText}>±{heroConfidenceMinutes}분</Text>
+            <View style={styles.heroEtaValueGroup}>
+              <Text style={styles.heroEtaValue} testID="commute-hero-eta-minutes">{heroEtaMinutes}</Text>
+              <Text style={styles.heroEtaUnit}>분</Text>
             </View>
+            <Text style={styles.heroEtaConfidence}>±{heroConfidenceMinutes}분</Text>
           </View>
           {morningRoute ? (
             <>
               <View style={styles.heroRouteRow}>
                 <Text style={styles.heroRouteText}>{morningRoute.departureStation.stationName}</Text>
-                <ArrowRight size={14} color="#fff" strokeWidth={2} />
+                <ArrowRight size={16} color={semantic.labelAlt} strokeWidth={2} />
                 <Text style={styles.heroRouteText}>{morningRoute.arrivalStation.stationName}</Text>
               </View>
               <Text style={styles.heroDetailText}>
@@ -859,7 +843,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </>
           ) : null}
-        </LinearGradient>
+        </View>
 
         {/* 1. Master switch */}
         <SettingSection title="출퇴근 알림">
@@ -924,8 +908,10 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
           />
         ) : null}
 
-        {/* 5. Day picker — 출근하는 요일 */}
-        <SettingSection title="출근하는 요일">
+        {/* 5. Day picker — 출근하는 요일. Chips sit directly on the page (no
+            card chrome) per design; header mirrors SettingSection's title. */}
+        <View style={styles.daysSection}>
+          <Text style={styles.daysSectionTitle}>출근하는 요일</Text>
           <View style={styles.daysRow}>
             {DAY_LABELS.map((label, i) => {
               const on = activeDays[i] ?? false;
@@ -940,18 +926,23 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
                   style={[
                     styles.dayPill,
                     on
-                      ? { backgroundColor: WANTED_TOKENS.blue[500], borderColor: WANTED_TOKENS.blue[500] }
+                      ? { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }
                       : { backgroundColor: semantic.bgBase, borderColor: semantic.lineNormal },
                   ]}
                 >
-                  <Text style={[styles.dayPillText, { color: on ? '#fff' : semantic.labelAlt }]}>
+                  <Text
+                    style={[
+                      on ? styles.dayPillTextOn : styles.dayPillText,
+                      { color: on ? semantic.primaryNormal : semantic.labelNormal },
+                    ]}
+                  >
                     {label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </SettingSection>
+        </View>
 
         {/* 4. Smart features */}
         <SettingSection title="스마트 기능">
@@ -1008,7 +999,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
       // Vertical padding only — horizontal inset is delegated to each
       // child (heroCard.marginHorizontal + SettingSection.sectionContent.
-      // marginHorizontal) so all sections sit at the same 16px inset.
+      // marginHorizontal) so all sections sit at the same 20px inset.
       paddingVertical: WANTED_TOKENS.spacing.s4,
     },
     loadingContainer: {
@@ -1047,7 +1038,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     routeDivider: {
       height: 1,
       backgroundColor: semantic.lineSubtle,
-      marginHorizontal: 16,
     },
     routeHeader: {
       flexDirection: 'row',
@@ -1135,105 +1125,113 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginLeft: WANTED_TOKENS.spacing.s2,
       flex: 1,
     },
+    // Design 27: plain white card (bgBase + lineSubtle hairline), not the
+    // former blue gradient. Inset matches SettingSection cards (s4).
     heroCard: {
-      borderRadius: 20,
-      paddingVertical: 18,
-      paddingHorizontal: 20,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      marginBottom: WANTED_TOKENS.spacing.s4,
-      // iOS shadow fast-path: shadow가 LinearGradient에 직접 걸리면 투명 알파에서
-      // 매 프레임 경로를 역산해 "cannot calculate shadow efficiently" advice를 띄운다.
-      // 불투명 배경색을 주면 그 직사각형에서 그림자를 캐싱한다. 위 gradient(#0066FF→#2C7BFF,
-      // 완전 불투명)가 이 색을 가려 시각적 변화는 없다 — gradient의 시작 stop과 일치.
-      backgroundColor: '#0066FF',
-      shadowColor: WANTED_TOKENS.blue[500],
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.2,
-      shadowRadius: 24,
-      elevation: 6,
+      backgroundColor: semantic.bgBase,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      padding: WANTED_TOKENS.spacing.s5,
+      gap: 6,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginBottom: WANTED_TOKENS.spacing.s5,
     },
     heroEyebrow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      opacity: 0.85,
+      gap: 6,
     },
     heroEyebrowText: {
       fontSize: 12,
-      fontFamily: weightToFontFamily('800'),
-      color: '#fff',
-      letterSpacing: 0.44,
-      textTransform: 'uppercase',
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.primaryNormal,
     },
     heroEtaRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: 8,
-      marginTop: 10,
+      gap: 6,
+    },
+    heroEtaValueGroup: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 2,
     },
     heroEtaValue: {
-      fontSize: 38,
+      fontSize: 44,
+      lineHeight: 48,
       fontFamily: weightToFontFamily('800'),
-      letterSpacing: -0.95,
-      color: '#fff',
+      letterSpacing: -0.88,
+      color: semantic.labelStrong,
     },
     heroEtaUnit: {
-      fontSize: 16,
+      fontSize: 17,
       fontFamily: weightToFontFamily('700'),
-      color: '#fff',
+      color: semantic.labelStrong,
     },
-    heroEtaPill: {
-      marginLeft: 'auto',
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 9999,
-      backgroundColor: 'rgba(255,255,255,0.18)',
-    },
-    heroEtaPillText: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
-      color: '#fff',
+    heroEtaConfidence: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
     },
     heroRouteRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      marginTop: 14,
+      gap: 6,
     },
     heroRouteText: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('600'),
-      color: '#fff',
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelStrong,
     },
     heroDetailText: {
-      marginTop: 4,
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
-      color: '#fff',
-      opacity: 0.85,
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
+    },
+    // Mirrors SettingSection's section/title spacing so this card-less
+    // section lines up with its siblings.
+    daysSection: {
+      marginBottom: WANTED_TOKENS.spacing.s5,
+    },
+    daysSectionTitle: {
+      marginBottom: WANTED_TOKENS.spacing.s2,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelAlt,
     },
     daysRow: {
       flexDirection: 'row',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       gap: 6,
     },
     dayPill: {
       flex: 1,
       height: 44,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
     dayPillText: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('800'),
+      fontSize: 13,
+      fontFamily: weightToFontFamily('600'),
+    },
+    dayPillTextOn: {
+      fontSize: 13,
+      fontFamily: weightToFontFamily('700'),
     },
     smartFooter: {
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      paddingBottom: WANTED_TOKENS.spacing.s3,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      backgroundColor: semantic.bgSubtle,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
       fontSize: 12,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -1244,18 +1242,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       gap: 8,
       paddingHorizontal: 16,
-      paddingTop: 14,
-      paddingBottom: 10,
+      paddingTop: 16,
+      paddingBottom: 12,
     },
     routeWeekdayText: {
       fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelStrong,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
     },
     routeEditLink: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
-      color: WANTED_TOKENS.blue[500],
+      color: semantic.primaryNormal,
     },
     // Morning "편집": padding grows the real touch target to ~40×36pt
     // (+8 hitSlop) while negative margins (absorbed by routeHeaderRow's
@@ -1278,23 +1277,41 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginLeft: -8,
       marginRight: 4,
     },
+    // Design 27 .rt3: hairline-bordered 3-row stack, rows divided by
+    // lineSubtle, transfer row tinted bgSubtle.
     routeBody: {
-      backgroundColor: semantic.bgSubtlePage,
-      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      borderRadius: WANTED_TOKENS.radius.r6,
       marginHorizontal: 16,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
+      overflow: 'hidden',
     },
     routeBodyRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      minHeight: 24,
+      minHeight: 44,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+    },
+    routeBodyRowDivided: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+    },
+    routeBodyRowMid: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgSubtle,
     },
     routeDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    routeTransferMarker: {
+      borderRadius: 2,
+      backgroundColor: semantic.statusCautionary,
+      transform: [{ rotate: '45deg' }],
     },
     routeStationText: {
       fontSize: 15,
@@ -1304,6 +1321,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     routeMidText: {
       fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
@@ -1312,37 +1330,22 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
-    routeConnector: {
-      // Replaces RN's flaky `borderStyle: 'dashed'` (iOS often renders
-      // it as solid). Stack three small dots vertically next to the
-      // station bullet (left edge, ~3px in to align under dot center).
-      marginLeft: 3,
-      paddingVertical: 2,
-      gap: 2,
-      alignItems: 'flex-start',
-    },
-    routeConnectorDot: {
-      width: 2,
-      height: 2,
-      borderRadius: 1,
-      backgroundColor: 'rgba(112,115,124,0.40)',
-    },
     routeFooterRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 14,
+      paddingTop: 12,
+      paddingBottom: 16,
     },
     routeFooterText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNeutral,
+      color: semantic.labelStrong,
     },
     routeFooterTextSubtle: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 13,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     emptyCta: {
