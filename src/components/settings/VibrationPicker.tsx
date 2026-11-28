@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
 import { ChevronRight, X, Check } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 import { VibrationPatternId } from '@/models/user';
 import { VibrationOption, soundService } from '@/services/sound/soundService';
@@ -104,19 +104,29 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <SafeAreaView>
+              <View
+                style={styles.grabberRow}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <View style={styles.grabber} />
+              </View>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{label}</Text>
                 <TouchableOpacity
                   onPress={() => setModalVisible(false)}
                   style={styles.closeButton}
                 >
-                  <X size={24} color={semantic.labelStrong} />
+                  <X size={22} color={semantic.labelNeutral} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={styles.optionsList}>
-                {options.map((option) => (
-                  <View key={option.id} style={styles.optionRow}>
+                {options.map((option, index) => (
+                  <View
+                    key={option.id}
+                    style={[styles.optionRow, index > 0 && styles.optionRowDivider]}
+                  >
                     <TouchableOpacity
                       style={styles.optionItem}
                       onPress={() => handleSelect(option.id)}
@@ -135,7 +145,7 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
                     <View style={styles.optionTrailing}>
                       <View style={styles.checkSlot}>
                         {value === option.id && (
-                          <Check size={24} color={WANTED_TOKENS.blue[500]} />
+                          <Check size={22} color={semantic.primaryNormal} />
                         )}
                       </View>
                       <TouchableOpacity
@@ -145,7 +155,10 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel={`${option.label} 진동 미리보기`}
                       >
-                        <VibrationPatternGlyph patternId={option.id} />
+                        <VibrationPatternGlyph
+                          patternId={option.id}
+                          selected={value === option.id}
+                        />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -223,71 +236,92 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'flex-end',
     },
     modalContent: {
-      backgroundColor: semantic.bgBase,
-      borderTopLeftRadius: WANTED_TOKENS.radius.r10,
-      borderTopRightRadius: WANTED_TOKENS.radius.r10,
+      backgroundColor: semantic.bgElevated,
+      borderTopLeftRadius: WANTED_TOKENS.radius.r12,
+      borderTopRightRadius: WANTED_TOKENS.radius.r12,
+      paddingBottom: WANTED_TOKENS.spacing.s6,
       maxHeight: '80%',
+    },
+    // Decorative drag handle (visual only — no drag-to-dismiss behaviour).
+    grabberRow: {
+      alignItems: 'center',
+      paddingTop: 10,
+      paddingBottom: 2,
+    },
+    grabber: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: semantic.lineNormal,
     },
     modalHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
+      paddingLeft: WANTED_TOKENS.spacing.s5,
+      paddingRight: WANTED_TOKENS.spacing.s2,
     },
     modalTitle: {
-      fontSize: 16,
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('headline1', '700'),
       color: semantic.labelStrong,
     },
     closeButton: {
-      padding: WANTED_TOKENS.spacing.s2,
+      width: 44,
+      height: 44,
+      borderRadius: WANTED_TOKENS.radius.r5,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     optionsList: {
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
     optionRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+    },
+    optionRowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
     optionItem: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingLeft: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
+      paddingLeft: WANTED_TOKENS.spacing.s5,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
     },
     optionContent: {
       flex: 1,
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     optionLabel: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     optionDescription: {
       fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 4,
+      marginTop: 2,
     },
     optionTrailing: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: WANTED_TOKENS.spacing.s2,
-      paddingRight: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s3,
+      paddingRight: WANTED_TOKENS.spacing.s5,
     },
     checkSlot: {
-      width: 24,
+      width: 22,
       alignItems: 'center',
     },
     glyphButton: {
-      minWidth: 44,
+      minWidth: 56,
       minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
