@@ -10,7 +10,7 @@
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
-import { useSemanticTokens } from '@/services/theme';
+import { useSemanticTokens, useTheme } from '@/services/theme';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { Pill } from './Pill';
 import { truncateMinutes } from '@/utils/dateUtils';
@@ -60,6 +60,23 @@ const formatDelta = (delta: number | undefined): { label: string; isFaster: bool
   };
 };
 
+/**
+ * Theme-aware text colors for the in-card Pills. Pill backgrounds are fixed
+ * tints, so each foreground is picked per theme to keep >= 4.5:1 for the 12pt
+ * labels (measured: tag 7.3/6.2, faster 10.4/6.0, neutral 10.4/12.2).
+ */
+const usePillInk = (): { tagBg: string; tagFg: string; fasterFg: string; fasterIcon: string; neutralFg: string } => {
+  const semantic = useSemanticTokens();
+  const { isDark } = useTheme();
+  return {
+    tagBg: semantic.primaryBg,
+    tagFg: isDark ? WANTED_TOKENS.blue[300] : WANTED_TOKENS.blue[700],
+    fasterFg: isDark ? WANTED_TOKENS.status.green500 : semantic.labelNeutral,
+    fasterIcon: isDark ? WANTED_TOKENS.status.green500 : WANTED_TOKENS.status.green700,
+    neutralFg: semantic.labelNeutral,
+  };
+};
+
 const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   origin,
   destination,
@@ -94,6 +111,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   })();
 
   const semantic = useSemanticTokens();
+  const ink = usePillInk();
   const surface = {
     backgroundColor: semantic.bgBase,
     borderColor: semantic.lineSubtle,
@@ -107,9 +125,9 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       accessibilityLabel={`ML 출퇴근 예측 ${displayMinutes}분`}
       style={({ pressed }) => [styles.card, surface, { opacity: pressed ? 0.9 : 1 }, style]}
     >
-      <Pill tone="primary" size="md">
-        <Sparkles size={12} color={semantic.primaryNormal} strokeWidth={2.4} />
-        <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>ML 출퇴근 예측</Text>
+      <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
+        <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
+        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
       </Pill>
 
       <View style={styles.summary}>
@@ -130,17 +148,15 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
           {delta && (
             <Pill tone={delta.isFaster ? 'pos' : 'neutral'} size="md" style={styles.deltaPill}>
               {delta.isFaster ? (
-                <TrendingDown size={12} color={WANTED_TOKENS.status.green700} strokeWidth={2.4} />
+                <TrendingDown size={12} color={ink.fasterIcon} strokeWidth={2.4} />
               ) : (
-                <TrendingUp size={12} color={WANTED_TOKENS.light.labelNeutral} strokeWidth={2.4} />
+                <TrendingUp size={12} color={ink.neutralFg} strokeWidth={2.4} />
               )}
               <Text
                 style={[
                   styles.deltaText,
                   {
-                    color: delta.isFaster
-                      ? WANTED_TOKENS.status.green700
-                      : WANTED_TOKENS.light.labelNeutral,
+                    color: delta.isFaster ? ink.fasterFg : ink.neutralFg,
                   },
                 ]}
               >
@@ -173,6 +189,7 @@ const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
   testID,
 }) => {
   const semantic = useSemanticTokens();
+  const ink = usePillInk();
   return (
     <Pressable
       testID={testID ?? 'ml-hero-card-placeholder'}
@@ -185,9 +202,9 @@ const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
         style,
       ]}
     >
-      <Pill tone="primary" size="md">
-        <Sparkles size={12} color={semantic.primaryNormal} strokeWidth={2.4} />
-        <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>ML 출퇴근 예측</Text>
+      <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
+        <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
+        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
       </Pill>
 
       <View style={styles.summary}>
