@@ -672,7 +672,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     /* Browse list */
     // FlatList는 최상위 스크롤러여야 해서(중첩 VirtualizedList 금지) 행들을
     // 감싸는 카드 View를 둘 수 없다. 카드 테두리를 첫 행(상단)/행(좌우)/
-    // ListFooter(하단)로 쪼개 각각 자기 몫을 그린다.
+    // 마지막 행(하단)으로 쪼개 각각 자기 몫을 그린다.
     browseRowInCard: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
       backgroundColor: semantic.bgBase,
@@ -687,15 +687,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopLeftRadius: WANTED_TOKENS.radius.r8,
       borderTopRightRadius: WANTED_TOKENS.radius.r8,
     },
+    // 하단 모서리는 마지막 행(browseRowLast)이 그린다. footer는 여백만.
     browseCardBottom: {
-      marginHorizontal: WANTED_TOKENS.spacing.s5,
       height: WANTED_TOKENS.spacing.s1,
-      backgroundColor: semantic.bgBase,
-      borderBottomLeftRadius: WANTED_TOKENS.radius.r8,
-      borderBottomRightRadius: WANTED_TOKENS.radius.r8,
-      borderWidth: 1,
-      borderTopWidth: 0,
-      borderColor: semantic.lineSubtle,
     },
     /* 목록 위 그룹 라벨 — 디자인 .gl h2 */
     browseHeader: {
@@ -720,7 +714,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderBottomColor: semantic.lineSubtle,
     },
     browseRowLast: {
-      borderBottomWidth: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: semantic.lineSubtle,
+      borderBottomLeftRadius: WANTED_TOKENS.radius.r8,
+      borderBottomRightRadius: WANTED_TOKENS.radius.r8,
     },
     browseRowSelected: {
       backgroundColor: semantic.primaryBg,
