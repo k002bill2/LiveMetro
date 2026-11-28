@@ -30,7 +30,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, Check, Search, Star } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
@@ -478,9 +478,7 @@ const styles = StyleSheet.create({
     ...typeStyle('title2'),
   },
   subtitle: {
-    fontSize: 15,
-    lineHeight: 24,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('body2'),
   },
   searchRow: {
     marginTop: WANTED_TOKENS.spacing.s4,
@@ -494,8 +492,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('body2'),
   },
   sectionRow: {
     marginTop: WANTED_TOKENS.spacing.s6,
@@ -505,14 +502,10 @@ const styles = StyleSheet.create({
     paddingBottom: WANTED_TOKENS.spacing.s2,
   },
   sectionLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   sectionCount: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   list: {
     gap: WANTED_TOKENS.spacing.s2,
@@ -561,9 +554,7 @@ const styles = StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s1,
   },
   rowReason: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption1', '500'),
     marginLeft: WANTED_TOKENS.spacing.s1,
   },
   checkbox: {
