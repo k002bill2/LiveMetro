@@ -24,7 +24,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AlertCircle, Moon } from 'lucide-react-native';
 
 import { AppStackParamList } from '../../navigation/types';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 // TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
@@ -531,32 +531,6 @@ const StationDetailScreen: React.FC = () => {
           </View>
         ) : (
           <>
-            {/* 탑승 열차 선택 화면 진입 — 도착 카드가 있을 때만 노출. */}
-            <TouchableOpacity
-              testID="station-detail-train-select"
-              onPress={handleOpenTrainSelect}
-              style={[styles.trainSelectButton, { backgroundColor: semantic.primaryNormal }]}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel="탑승 열차 선택"
-              accessibilityHint="탑승할 열차를 선택하면 칸별 혼잡도와 도착 시간을 안내합니다"
-            >
-              <Text style={styles.trainSelectText}>탑승 열차 선택</Text>
-            </TouchableOpacity>
-            {/* 실시간 열차 위치 — 노선 전체 타임라인 화면 진입. */}
-            <TouchableOpacity
-              testID="station-detail-train-position"
-              onPress={handleOpenTrainPosition}
-              style={[styles.trainPositionButton, { borderColor: semantic.primaryNormal }]}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel="실시간 열차 위치 보기"
-              accessibilityHint="노선 전체에서 운행 중인 열차의 현재 위치를 보여줍니다"
-            >
-              <Text style={[styles.trainPositionText, { color: semantic.primaryNormal }]}>
-                열차 위치 보기
-              </Text>
-            </TouchableOpacity>
             {arrivalViews.map((arrival, idx) => (
               <ArrivalCard
                 key={arrival.id}
@@ -577,6 +551,32 @@ const StationDetailScreen: React.FC = () => {
                 testID={`station-detail-arrival-${idx}`}
               />
             ))}
+            {/* 탑승 열차 선택 화면 진입 — 도착 카드가 있을 때만 노출. */}
+            <TouchableOpacity
+              testID="station-detail-train-select"
+              onPress={handleOpenTrainSelect}
+              style={[styles.trainSelectButton, { backgroundColor: semantic.primaryNormal }]}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel="탑승 열차 선택"
+              accessibilityHint="탑승할 열차를 선택하면 칸별 혼잡도와 도착 시간을 안내합니다"
+            >
+              <Text style={[styles.trainSelectText, { color: semantic.labelOnColor }]}>탑승 열차 선택</Text>
+            </TouchableOpacity>
+            {/* 실시간 열차 위치 — 노선 전체 타임라인 화면 진입. */}
+            <TouchableOpacity
+              testID="station-detail-train-position"
+              onPress={handleOpenTrainPosition}
+              style={[styles.trainPositionButton, { borderColor: semantic.primaryNormal }]}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel="실시간 열차 위치 보기"
+              accessibilityHint="노선 전체에서 운행 중인 열차의 현재 위치를 보여줍니다"
+            >
+              <Text style={[styles.trainPositionText, { color: semantic.primaryNormal }]}>
+                열차 위치 보기
+              </Text>
+            </TouchableOpacity>
           </>
         )}
       </View>
@@ -621,33 +621,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
     gap: WANTED_TOKENS.spacing.s2,
   },
+  // 디자인 wb-btn--lg: height 48 · radius 12 · 16px 700.
   trainSelectButton: {
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    minHeight: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s6,
     borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: WANTED_TOKENS.spacing.s1,
+    marginTop: WANTED_TOKENS.spacing.s1,
   },
   trainSelectText: {
-    color: '#FFFFFF',
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('body2', '700'),
   },
   trainPositionButton: {
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    minHeight: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s6,
     borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: WANTED_TOKENS.spacing.s1,
   },
   trainPositionText: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('body2', '700'),
   },
   statePanel: {
     alignItems: 'center',
@@ -676,19 +671,16 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   sectionHeaderWrap: {
-    paddingTop: WANTED_TOKENS.spacing.s6,
+    paddingTop: WANTED_TOKENS.spacing.s8,
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingBottom: WANTED_TOKENS.spacing.s3,
   },
   sectionHeader: {
-    fontSize: WANTED_TOKENS.type.heading2.size,
-    lineHeight: WANTED_TOKENS.type.heading2.lh,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('headline1', '700'),
   },
   exitWrap: {
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
   },
 });
 
