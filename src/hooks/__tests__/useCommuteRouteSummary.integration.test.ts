@@ -39,6 +39,7 @@ describe('useCommuteRouteSummary — integration (no service mocks)', () => {
     expect(legs[0]?.lineId).toBe('7');
     expect(legs[0]?.toStationName).toBe('강남구청');
     expect(legs[1]?.fromStationName).toBe('강남구청');
+    expect(legs[1]?.lineId).toBe('bundang');
     expect(legs.reduce((n, l) => n + l.stationCount, 0)).toBe(result.current.stationCount);
   });
 

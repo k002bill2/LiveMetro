@@ -106,8 +106,24 @@ describe('RouteTimeline', () => {
     expect(getByText('09:00')).toBeTruthy();
   });
 
+  it('renders a graph-slug leg with Korean line label and badge (산곡→선릉 실경로)', () => {
+    const { getByTestId } = wrap(
+      <RouteTimeline
+        origin="산곡"
+        destination="선릉"
+        legs={[
+          { lineId: '7', fromStationName: '산곡', toStationName: '강남구청', stationCount: 30, minutes: 70 },
+          { lineId: 'bundang', fromStationName: '강남구청', toStationName: '선릉', stationCount: 2, minutes: 4 },
+        ]}
+      />,
+    );
+    expect(getByTestId('route-timeline-leg-1')).toHaveTextContent(/수인분당선 ・ 2개 역/);
+    expect(getByTestId('route-timeline-leg-1')).toHaveTextContent(/분당/);
+    expect(getByTestId('route-timeline-leg-1')).not.toHaveTextContent(/bundang/);
+  });
+
   it('labels graph slugs in Korean (#361)', () => {
     expect(routeLineLabel('2')).toBe('2호선');
-    expect(routeLineLabel('bundang')).not.toBe('bundang');
+    expect(routeLineLabel('bundang')).toBe('수인분당선');
   });
 });

@@ -231,7 +231,10 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
 
   const stats = showStats ? (
     <View testID="ml-hero-stats" style={[styles.stats, { borderTopColor: semantic.lineSubtle }]}>
-      <StatCell value={`${route?.transferCount ?? 0}회`} label="환승" />
+      <StatCell
+        value={route?.transferCount !== undefined ? `${route.transferCount}회` : '—'}
+        label="환승"
+      />
       <StatCell
         value={route?.stationCount !== undefined ? `${route.stationCount}개 역` : '—'}
         label="이동"

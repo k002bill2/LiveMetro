@@ -55,7 +55,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
 
   return (
     <View testID={testID ?? 'route-summary'} style={styles.container}>
-      <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`출근 경로: ${routeA11y}`}>
+      <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
         <View style={styles.endpoint}>
           <View style={[styles.node, styles.nodeOrigin, { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }]}>
             <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
