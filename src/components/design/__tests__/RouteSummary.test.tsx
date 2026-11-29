@@ -5,6 +5,7 @@
  * model does not have (per-station times, walk minutes).
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { RouteSummary } from '../RouteSummary';
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
@@ -91,6 +92,17 @@ describe('RouteTimeline', () => {
     expect(getByTestId('route-timeline-transfer-0')).toHaveTextContent(/교대 환승/);
     expect(getByTestId('route-timeline-transfer-1')).toHaveTextContent(/양재 환승/);
     expect(queryByTestId('route-timeline-transfer-2')).toBeNull();
+  });
+
+  it('draws a flexible line-coloured rail per leg (r3: rail was 0pt tall)', () => {
+    const { getByTestId } = renderTimeline();
+    const { getSubwayLineColor } = jest.requireActual('@/utils/colorUtils');
+    LEGS.forEach((leg, i) => {
+      const style = StyleSheet.flatten(getByTestId(`route-timeline-rail-${i}`).props.style);
+      expect(style.backgroundColor).toBe(getSubwayLineColor(leg.lineId));
+      expect(style.flex).toBe(1);
+      expect(style.width).toBe(4);
+    });
   });
 
   it('omits per-station times and walk minutes the route model does not have', () => {

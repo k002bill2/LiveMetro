@@ -303,8 +303,8 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
           onPress={onPressEditRoute}
           accessibilityRole="link"
           accessibilityLabel="경로 변경"
-          hitSlop={8}
-          style={styles.editLink}
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          style={subtext ? styles.editLinkInline : styles.editLink}
         >
           <Text style={[styles.editText, { color: semantic.accentText }]}>경로 변경</Text>
           <ChevronRight size={12} color={semantic.accentText} strokeWidth={2.4} />
@@ -436,6 +436,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 44,
     marginBottom: -WANTED_TOKENS.spacing.s4,
+  },
+  // Same line as the subtext (24pt = label1 line height), right edge: pull the
+  // link up over that line and give back the row gap so the route area sits
+  // 12pt below it. Touch area (44pt) comes from hitSlop; no layout height added.
+  editLinkInline: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 24,
+    marginTop: -(WANTED_TOKENS.spacing.s4 + 24),
+    marginBottom: -WANTED_TOKENS.spacing.s1,
   },
   editText: {
     ...typeStyle('caption1', '700'),

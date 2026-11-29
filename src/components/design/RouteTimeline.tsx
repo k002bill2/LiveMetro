@@ -62,7 +62,9 @@ const RouteTimelineImpl: React.FC<RouteTimelineProps> = ({
     <View testID={testID ?? 'route-timeline'} style={styles.list}>
       <View style={[styles.row, styles.stationRow]}>
         <View style={styles.axis}>
+          <View style={styles.stub} />
           <View style={[styles.dot, { borderColor: semantic.labelStrong, backgroundColor: semantic.bgBase }]} />
+          {legs.length > 0 ? <View style={[styles.stub, { backgroundColor: getSubwayLineColor(legs[0]!.lineId) }]} /> : <View style={styles.stub} />}
         </View>
         <Text style={[nameStyle, styles.grow]} numberOfLines={1}>{origin}</Text>
         {departureTime ? <Text style={timeStyle}>{departureTime}</Text> : null}
@@ -74,7 +76,10 @@ const RouteTimelineImpl: React.FC<RouteTimelineProps> = ({
           <React.Fragment key={`${leg.lineId}-${i}`}>
             <View style={[styles.row, styles.legRow]} testID={`route-timeline-leg-${i}`}>
               <View style={styles.axis}>
-                <View style={[styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }]} />
+                <View
+                  testID={`route-timeline-rail-${i}`}
+                  style={[styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }]}
+                />
               </View>
               <View style={[styles.legLabel, styles.grow]}>
                 <LineBadge line={leg.lineId} size={22} />
@@ -87,7 +92,9 @@ const RouteTimelineImpl: React.FC<RouteTimelineProps> = ({
             {!isLast && (
               <View style={[styles.row, styles.stationRow]} testID={`route-timeline-transfer-${i}`}>
                 <View style={styles.axis}>
+                  <View style={[styles.stub, { backgroundColor: getSubwayLineColor(leg.lineId) }]} />
                   <View style={[styles.dot, { borderColor: semantic.labelAlt, backgroundColor: semantic.bgBase }]} />
+                  <View style={[styles.stub, { backgroundColor: getSubwayLineColor(legs[i + 1]!.lineId) }]} />
                 </View>
                 <Text style={[nameStyle, styles.grow]} numberOfLines={1}>
                   {leg.toStationName}
@@ -101,7 +108,9 @@ const RouteTimelineImpl: React.FC<RouteTimelineProps> = ({
 
       <View style={[styles.row, styles.stationRow]}>
         <View style={styles.axis}>
+          {legs.length > 0 ? <View style={[styles.stub, { backgroundColor: getSubwayLineColor(legs[legs.length - 1]!.lineId) }]} /> : <View style={styles.stub} />}
           <View style={[styles.dot, styles.dotEnd, { backgroundColor: semantic.primaryNormal }]} />
+          <View style={styles.stub} />
         </View>
         <Text style={[nameStyle, styles.grow]} numberOfLines={1}>{destination}</Text>
         {arrivalTime ? (
@@ -137,6 +146,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Rail segment above/below a station dot (design .vbar 4px, line colour).
+  stub: {
+    width: 4,
+    flex: 1,
+  },
   grow: {
     flex: 1,
     minWidth: 0,
@@ -150,10 +164,11 @@ const styles = StyleSheet.create({
   dotEnd: {
     borderWidth: 0,
   },
+  // Column axis: height is the main axis, so grow with flex (alignSelf
+  // 'stretch' only affects width and left the rail 0pt tall).
   rail: {
     width: 4,
-    alignSelf: 'stretch',
-    borderRadius: 2,
+    flex: 1,
   },
   legLabel: {
     flexDirection: 'row',

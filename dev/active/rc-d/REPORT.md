@@ -90,3 +90,13 @@
 - 위험·영향 범위: 홈 히어로+경로 요약 ready 상태에서 카드의 「이 경로로 길안내 시작」 CTA가 사라짐(히어로 footer 「길안내 시작」이 같은 핸들러로 대체). 링크 위치(marginBottom 음수)는 시각 확인 필요.
 - 되돌리는 법: 이 r2 커밋 `git revert <SHA>`.
 - 사용 스킬: 없음 — 소규모 직접 구현(TDD 순서는 테스트와 병행).
+
+## r3 — 시뮬레이터 대조 갭 2건
+
+- 갭1 타임라인 레일: 원인 = `RouteTimeline` 레일이 `alignSelf:'stretch'`(열 방향 axis에서는 너비만 늘림)라 높이 0pt. `flex:1`(너비 4)로 교체, 역 행(출발·환승·도착)에 위/아래 stub(4px, 인접 구간 노선색)을 추가해 노드 사이를 연속 선으로 연결. testID `route-timeline-rail-<i>`. 도보 점선 행은 도보 데이터가 모델에 없어 미표시(기존 방침).
+- 갭2 부제 간격·경로 변경 링크: 부제가 있을 때 링크를 부제와 같은 줄 오른쪽 끝으로 끌어올림(height 24, marginTop -(16+24), marginBottom -4 → 부제 아래 12pt 뒤 요약 행). hitSlop {10,8}로 44pt 터치. 부제 없을 때는 기존 스타일 유지. 라벨·role·testID·핸들러 불변.
+- 변경 파일: MLHeroCard.tsx, RouteTimeline.tsx, __tests__/RouteSummary.test.tsx(레일 style 단언 추가).
+- 검증: tsc EXIT=0, eslint EXIT=0, lint-typography EXIT=0, `jest src/screens/home src/components/design src/hooks --watchman=false` 58 suites pass EXIT=0. 시뮬레이터 재캡처는 미검증(Jarvis 몫).
+- 위험·영향 범위: 홈 ML 히어로 레이아웃(링크 음수 마진은 subtext 24pt 줄높이 가정), RouteTimeline 사용처(RouteSummary 펼침).
+- 되돌리는 법: 이 커밋 `git revert <SHA>`.
+- 사용 스킬: 없음 — 순수 스타일 2건.
