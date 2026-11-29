@@ -30,12 +30,12 @@ import {
   ScanFace,
   Fingerprint,
   HelpCircle,
-  Shield,
   ShieldCheck,
   Info,
   LogOut,
-  FileCheck,
-  MessageSquare,
+  FileText,
+  MessageCircle,
+  Send,
   Wrench,
   Trash2,
   Activity,
@@ -592,7 +592,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </Text>
           <View style={styles.settingGroup}>
             <SettingItem
-              Icon={MessageSquare}
+              Icon={MessageCircle}
               title={language === 'ko' ? '실시간 제보' : 'Live Reports'}
               subtitle={language === 'ko' ? '승객들의 실시간 지연 제보' : 'Real-time delay reports from passengers'}
               // Push the root-stack DelayFeed (native back button) instead of
@@ -604,7 +604,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               }
             />
             <SettingItem
-              Icon={FileCheck}
+              Icon={FileText}
               title={language === 'ko' ? '지연증명서' : 'Delay Certificate'}
               subtitle={language === 'ko' ? '지연 이력 및 증명서 발급' : 'Delay history and certificate issuance'}
               onPress={() => rootNavigation.navigate('DelayCertificate')}
@@ -636,7 +636,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               onPress={() => navigation.navigate('LocationPermission')}
             />
             <SettingItem
-              Icon={Shield}
+              Icon={ShieldCheck}
               title={t.settings.privacyPolicy}
               subtitle={language === 'ko' ? '데이터 사용 및 권한 관리' : 'Data usage and permissions'}
               onPress={() => navigation.navigate('PrivacyPolicy')}
@@ -722,7 +722,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               onPress={() => navigation.navigate('Help')}
             />
             <SettingItem
-              Icon={MessageSquare}
+              Icon={Send}
               title={t.settings.feedback}
               subtitle={t.settings.feedbackDesc}
               onPress={() => navigation.navigate('Feedback')}

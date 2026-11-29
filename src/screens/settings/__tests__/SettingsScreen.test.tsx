@@ -40,6 +40,9 @@ jest.mock('lucide-react-native', () => ({
   LogOut: 'LogOut',
   FileCheck: 'FileCheck',
   MessageSquare: 'MessageSquare',
+  MessageCircle: 'MessageCircle',
+  FileText: 'FileText',
+  Send: 'Send',
   Wrench: 'Wrench',
   Trash2: 'Trash2',
   Activity: 'Activity',
@@ -376,6 +379,18 @@ describe('SettingsScreen', () => {
 
     expect(getByText('한국어')).toBeTruthy();
     expect(getByText('시스템 설정 따름')).toBeTruthy();
+  });
+
+  // QA r2 17: 26 HTML .ico — 실시간 제보 i-msg(둥근 말풍선), 지연증명서 i-file(줄 있는 문서),
+  // 의견 보내기 i-send, 개인정보 i-shield(체크 있는 방패).
+  it('uses the 26 design icons for 제보·증명서·의견·개인정보 rows', () => {
+    const { UNSAFE_queryAllByType } = render(<SettingsScreen {...defaultProps} />);
+    expect(UNSAFE_queryAllByType('MessageCircle' as never)).toHaveLength(1);
+    expect(UNSAFE_queryAllByType('FileText' as never)).toHaveLength(1);
+    expect(UNSAFE_queryAllByType('Send' as never)).toHaveLength(1);
+    expect(UNSAFE_queryAllByType('MessageSquare' as never)).toHaveLength(0);
+    expect(UNSAFE_queryAllByType('FileCheck' as never)).toHaveLength(0);
+    expect(UNSAFE_queryAllByType('Shield' as never)).toHaveLength(0);
   });
 
   it('renders version info', () => {
