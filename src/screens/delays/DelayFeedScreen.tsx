@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Modal } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageSquare, Megaphone } from 'lucide-react-native';
 
@@ -57,7 +58,7 @@ export const DelayFeedScreen: React.FC = () => {
     <TouchableOpacity
       style={styles.addButton}
       accessibilityRole="button"
-      accessibilityLabel="제보 작성"
+      accessibilityLabel="제보하기"
       testID="delay-feed-add-button"
       onPress={openReportModal}
     >
@@ -220,6 +221,8 @@ export const DelayFeedScreen: React.FC = () => {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowReportModal(false)}
       >
+        {/* pageSheet 뒤 배경은 항상 검정 → 라이트 모드에서도 시계는 밝은 글자 */}
+        <StatusBar style="light" />
         <DelayReportForm
           onSubmitSuccess={() => setShowReportModal(false)}
           onCancel={() => setShowReportModal(false)}

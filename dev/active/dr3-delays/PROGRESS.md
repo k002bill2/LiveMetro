@@ -1,0 +1,4 @@
+- [x] R5·9 hangul-word+NBSP
+- [x] 11 Modal StatusBar
+- [x] 12 라벨 제보하기
+- [x] 게이트 4종 EXIT=0

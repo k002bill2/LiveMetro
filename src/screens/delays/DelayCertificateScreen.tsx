@@ -403,8 +403,8 @@ export const DelayCertificateScreen: React.FC = () => {
             </View>
             <View style={styles.infoRowBody}>
               <Text style={styles.infoRowLabel}>공식 증빙 안내</Text>
-              <Text style={styles.infoRowSub}>
-                공식 지연증명서는 운영기관(또타지하철) 앱에서 발급 · 본 기록은
+              <Text style={styles.infoRowSub} lineBreakStrategyIOS="hangul-word">
+                공식 지연증명서는 운영기관(또타지하철) 앱에서 발급{'\xA0'}· 본 기록은
                 참고용이에요
               </Text>
             </View>
@@ -433,8 +433,12 @@ export const DelayCertificateScreen: React.FC = () => {
           </View>
 
           {/* 시안 하단 노트 — 실제 데이터 출처에 맞춘 honest copy */}
-          <Text style={styles.dataSourceNote} testID="data-source-note">
-            지연 기록은 서울교통공사 · 코레일 등 운영기관 실시간 데이터를 기반으로
+          <Text
+            style={styles.dataSourceNote}
+            testID="data-source-note"
+            lineBreakStrategyIOS="hangul-word"
+          >
+            지연 기록은 서울교통공사{'\xA0'}· 코레일 등 운영기관 실시간 데이터를 기반으로
             자동 감지돼요.
           </Text>
         </View>
