@@ -499,14 +499,20 @@ const StationDetailScreen: React.FC = () => {
         {trainsLoading ? (
           <View style={styles.statePanel} testID="station-detail-loading">
             <ActivityIndicator size="large" color={semantic.primaryNormal} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               열차 정보를 불러오는 중...
             </Text>
           </View>
         ) : trainsError ? (
           <View style={styles.statePanel} testID="station-detail-error">
             <AlertCircle size={48} color={WANTED_TOKENS.status.red500} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               {trainsError}
             </Text>
             <Text
@@ -521,7 +527,10 @@ const StationDetailScreen: React.FC = () => {
         ) : arrivalViews.length === 0 ? (
           <View style={styles.statePanel} testID="station-detail-empty">
             <Moon size={48} color={semantic.labelAlt} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               현재 운행 중인 열차가 없습니다
             </Text>
             <Text style={[styles.stateSub, { color: semantic.labelAlt }]}>
