@@ -55,7 +55,8 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
   const handleHelpPress = useCallback((): void => {
-    navigation.navigate('Help');
+    // pop:true — Help가 이미 스택에 있으면 그 화면으로 돌아가고(왕복 시 누적 방지), 없으면 새로 연다.
+    navigation.navigate('Help', undefined, { pop: true });
   }, [navigation]);
 
   const scrollRef = useRef<ScrollView>(null);
