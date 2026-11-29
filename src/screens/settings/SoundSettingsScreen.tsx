@@ -19,7 +19,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
-import { AlertTriangle, BellOff, BellRing, Mail, Megaphone, Smartphone, Train, Vibrate, Volume2, type LucideIcon } from 'lucide-react-native';
+import { AlertTriangle, BellOff, BellRing, Mail, Megaphone, Train, Vibrate, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useAuth } from '@/services/auth/AuthContext';
 
 import SettingSection from '@/components/settings/SettingSection';
@@ -49,7 +49,7 @@ interface AlertMode {
 const ALERT_MODES: readonly AlertMode[] = [
   { id: 'soundAndVibration', label: '소리 + 진동', subtitle: '모든 채널', Icon: BellRing,    sound: true,  vibration: true  },
   { id: 'soundOnly',         label: '소리만',     subtitle: '진동 없음', Icon: Volume2,      sound: true,  vibration: false },
-  { id: 'vibrationOnly',     label: '진동만',     subtitle: '무음',     Icon: Smartphone,    sound: false, vibration: true  },
+  { id: 'vibrationOnly',     label: '진동만',     subtitle: '무음',     Icon: Vibrate,       sound: false, vibration: true  },
   { id: 'silent',            label: '무음',       subtitle: '배지만',   Icon: BellOff,       sound: false, vibration: false },
 ];
 
