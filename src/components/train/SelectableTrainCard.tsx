@@ -185,7 +185,13 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             </View>
           </View>
           <Text style={subtitleStyle} numberOfLines={1}>
-            {delayMinutes > 0 ? `지연 ${delayMinutes}분` : '정시 운행'}
+            {/* 04: status derived from the same hasEta/imminent judgement as the
+                right-hand countdown (no new threshold). Delay keeps priority. */}
+            {delayMinutes > 0
+              ? `지연 ${delayMinutes}분`
+              : hasEta && showImminentOnly
+                ? '곧 도착'
+                : '운행 중'}
             {selected && hasCongestion ? ` · ${carCount}량` : ''}
             {selected && congestionLabel ? ` · ${congestionLabel}` : ''}
           </Text>

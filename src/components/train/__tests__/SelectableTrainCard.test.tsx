@@ -46,19 +46,21 @@ describe('SelectableTrainCard', () => {
   });
 
   it('shows a "곧 도착" pill when the train is imminent (0 remaining)', () => {
-    const { getByText, queryByText } = render(
+    const { getAllByText, queryByText } = render(
       <SelectableTrainCard {...baseProps} minutes={0} seconds={0} />
     );
-    expect(getByText('곧 도착')).toBeTruthy();
+    // pill + 04 status line (same imminent judgement)
+    expect(getAllByText('곧 도착')).toHaveLength(2);
     expect(queryByText('47초')).toBeNull();
   });
 
   // 코드리뷰 #8: arrivalTime null(운행중, ETA 미상)은 "곧 도착"이 아니라 "운행 중".
   it('shows "운행 중" instead of "곧 도착" when no ETA is known (hasEta=false)', () => {
-    const { getByText, queryByText } = render(
+    const { getAllByText, queryByText } = render(
       <SelectableTrainCard {...baseProps} hasEta={false} />
     );
-    expect(getByText('운행 중')).toBeTruthy();
+    // pill + 04 status line (same hasEta judgement)
+    expect(getAllByText('운행 중')).toHaveLength(2);
     expect(queryByText('곧 도착')).toBeNull();
     expect(queryByText('47초')).toBeNull();
   });
@@ -94,13 +96,13 @@ describe('SelectableTrainCard', () => {
     expect(queryByText('급행')).toBeNull();
   });
 
-  it('shows a delay subtitle when delayed and 정시 운행 otherwise', () => {
+  it('shows a delay subtitle when delayed and 운행 중 otherwise', () => {
     const { getByText, rerender } = render(
       <SelectableTrainCard {...baseProps} delayMinutes={3} />
     );
     expect(getByText('지연 3분')).toBeTruthy();
     rerender(<SelectableTrainCard {...baseProps} delayMinutes={0} />);
-    expect(getByText('정시 운행')).toBeTruthy();
+    expect(getByText('운행 중')).toBeTruthy();
   });
 
   describe('congestion section (selected only)', () => {
