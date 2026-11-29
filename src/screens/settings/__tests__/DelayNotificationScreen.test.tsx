@@ -151,6 +151,13 @@ describe('DelayNotificationScreen', () => {
       expect(getByText('경의중앙선')).toBeTruthy();
     });
 
+    // QA r2 14: 28 칩 원형 배지 = LineBadge 짧은 라벨 「분당」(「수인분당」 아님).
+    it('labels the 수인분당선 badge 「분당」 like LineBadge', () => {
+      const { getByText, queryByText } = render(<DelayNotificationScreen />);
+      expect(getByText('분당')).toBeTruthy();
+      expect(queryByText('수인분당')).toBeNull();
+    });
+
     it('shows 전체 노선 hint when no lines are filtered', () => {
       const { getByText } = render(<DelayNotificationScreen />);
       expect(getByText('전체 노선')).toBeTruthy();

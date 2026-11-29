@@ -30,12 +30,12 @@ import {
   ScanFace,
   Fingerprint,
   HelpCircle,
-  Shield,
   ShieldCheck,
   Info,
   LogOut,
-  FileCheck,
-  MessageSquare,
+  FileText,
+  MessageCircle,
+  Send,
   Wrench,
   Trash2,
   Activity,
@@ -86,6 +86,10 @@ const getAvatarInitial = (name?: string | null): string => {
 // Storage keys
 /** 디자인 리프레시(26 설정) 아이콘 칸 36×36 — OTA 행 들여쓰기도 이 값을 공유한다 (#418). */
 const ICON_CONTAINER_SIZE = 36;
+
+// 앱 정보 행 「v…」과 하단 캡션 「LiveMetro …」이 같은 값을 쓰도록 한 곳에 둔다
+// (QA r2 W2). 실제 앱 버전(app.json) 연동은 디자인 범위 밖 별건 — 값은 그대로.
+const DISPLAY_APP_VERSION = '1.0.0';
 
 const AUTO_LOGIN_ENABLED_KEY = '@livemetro_auto_login_enabled';
 const AUTO_LOGIN_EMAIL_KEY = 'livemetro_auto_login_email';
@@ -592,7 +596,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </Text>
           <View style={styles.settingGroup}>
             <SettingItem
-              Icon={MessageSquare}
+              Icon={MessageCircle}
               title={language === 'ko' ? '실시간 제보' : 'Live Reports'}
               subtitle={language === 'ko' ? '승객들의 실시간 지연 제보' : 'Real-time delay reports from passengers'}
               // Push the root-stack DelayFeed (native back button) instead of
@@ -604,7 +608,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               }
             />
             <SettingItem
-              Icon={FileCheck}
+              Icon={FileText}
               title={language === 'ko' ? '지연증명서' : 'Delay Certificate'}
               subtitle={language === 'ko' ? '지연 이력 및 증명서 발급' : 'Delay history and certificate issuance'}
               onPress={() => rootNavigation.navigate('DelayCertificate')}
@@ -636,7 +640,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               onPress={() => navigation.navigate('LocationPermission')}
             />
             <SettingItem
-              Icon={Shield}
+              Icon={ShieldCheck}
               title={t.settings.privacyPolicy}
               subtitle={language === 'ko' ? '데이터 사용 및 권한 관리' : 'Data usage and permissions'}
               onPress={() => navigation.navigate('PrivacyPolicy')}
@@ -722,7 +726,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               onPress={() => navigation.navigate('Help')}
             />
             <SettingItem
-              Icon={MessageSquare}
+              Icon={Send}
               title={t.settings.feedback}
               subtitle={t.settings.feedbackDesc}
               onPress={() => navigation.navigate('Feedback')}
@@ -748,7 +752,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               Icon={Info}
               title={t.settings.appInfo}
               // 26 .val: 「v1.0.0」. chevron은 onPress가 no-op이라 넣지 않음(이동 착시 방지).
-              value="v1.0.0"
+              value={`v${DISPLAY_APP_VERSION}`}
               onPress={() => {}}
               showChevron={false}
             />
@@ -778,7 +782,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* 26 하단 캡션 .cap — 버전 표기(장식 텍스트, 동작 없음). */}
         <Text style={styles.versionCaption} testID="settings-version-caption">
-          LiveMetro 1.0.0
+          LiveMetro {DISPLAY_APP_VERSION}
         </Text>
 
         {/* Dev Tools — visible only in __DEV__ builds. Reset onboarding +

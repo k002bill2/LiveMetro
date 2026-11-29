@@ -24,6 +24,7 @@ import { getSubwayLineColor } from '@/utils/colorUtils';
 import type { AlertSourcePreferences } from '@/models/user';
 import SettingSection from '@/components/settings/SettingSection';
 import SettingToggle from '@/components/settings/SettingToggle';
+import { getLineShortLabel } from '@/components/design/LineBadge';
 
 // Includes numbered subway lines + major Seoul metro lines that the Wanted
 // design references (신분당/경의중앙/공항철도/수인분당). LINE_LABELS aliases
@@ -42,7 +43,8 @@ const LINE_BADGE_LABELS: Record<string, string> = {
   '신분당선': '신분당',
   '경의중앙선': '경의중앙',
   '공항철도': '공항',
-  '수인분당선': '수인분당',
+  // 디자인 짧은 라벨 「분당」 — LineBadge 라벨 소스 재사용(QA r2 14).
+  '수인분당선': getLineShortLabel('수인분당선') ?? '분당',
 };
 
 const DEFAULT_ALERT_SOURCES: AlertSourcePreferences = {

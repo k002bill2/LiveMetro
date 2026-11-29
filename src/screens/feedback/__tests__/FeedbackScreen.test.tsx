@@ -85,6 +85,14 @@ describe('FeedbackScreen', () => {
     expect(getByTestId(`feedback-category-${FeedbackCategory.OTHER}`)).toBeTruthy();
   });
 
+  // QA r2 19: 22 HTML 분류 부제 구분자는 「・」(U+30FB) — 「·」(U+00B7) 아님.
+  it('renders category subtitles with the design separator 「・」', () => {
+    const { getByText } = render(<FeedbackScreen />);
+    expect(getByText('오작동・오류')).toBeTruthy();
+    expect(getByText('잘못된 시간・역 정보')).toBeTruthy();
+    expect(getByText('문의・칭찬')).toBeTruthy();
+  });
+
   it('renders all 6 tag chips', () => {
     const { getByText } = render(<FeedbackScreen />);
     expect(getByText('예측이 정확해요')).toBeTruthy();

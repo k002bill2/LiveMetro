@@ -96,7 +96,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
               <Text style={styles.metaSub}>최종 개정 {lastUpdated}</Text>
             </View>
           </View>
-          <Text style={styles.metaIntro}>{intro}</Text>
+          <Text style={styles.metaIntro} lineBreakStrategyIOS="hangul-word">{intro}</Text>
         </View>
 
         {/* Table of contents */}
@@ -134,12 +134,20 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
             testID={`legal-section-${index}`}
           >
             <Text style={styles.sectionEyebrow}>{section.num}</Text>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text
+              style={styles.sectionTitle}
+              lineBreakStrategyIOS="hangul-word"
+              testID="legal-section-title"
+            >
+              {section.title}
+            </Text>
             <View style={styles.sectionBody}>
               {section.body.map((paragraph) => (
                 <View key={paragraph} style={styles.bulletRow}>
                   <View style={styles.bulletDot} />
-                  <Text style={styles.bulletText}>{paragraph}</Text>
+                  <Text style={styles.bulletText} lineBreakStrategyIOS="hangul-word">
+                    {paragraph}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -164,7 +172,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
           >
             <Mail size={16} color={semantic.labelAlt} strokeWidth={2} />
           </View>
-          <Text style={styles.footerText}>
+          <Text style={styles.footerText} lineBreakStrategyIOS="hangul-word">
             관련 문의는 <Text style={styles.footerEmail}>{CONTACT_EMAIL}</Text>{' '}
             또는 <Text style={styles.footerLink}>{HELP_LINK_LABEL}</Text>을 통해 보내주세요.
           </Text>

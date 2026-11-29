@@ -812,7 +812,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
             (useCommuteRouteSummary, parity with Home/WeeklyPrediction) ?? placeholder */}
         <View style={styles.heroCard}>
           <View style={styles.heroEyebrow}>
-            <TrainFront size={14} color={semantic.primaryNormal} strokeWidth={2.2} />
+            <TrainFront size={14} color={semantic.labelAlt} strokeWidth={2} />
             <Text style={styles.heroEyebrowText}>
               {heroIsPlaceholder ? '예측 준비 중' : '오늘 출근 예측'}
             </Text>
@@ -1149,7 +1149,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontSize: 12,
       lineHeight: 16,
       fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryNormal,
+      // 27 .cap — label-alt(.acc보다 CSS 뒤라 우선). 아이콘도 같은 색.
+      color: semantic.labelAlt,
     },
     heroEtaRow: {
       flexDirection: 'row',

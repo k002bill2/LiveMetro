@@ -41,6 +41,8 @@ jest.mock('@/services/theme/themeContext', () => ({
 
 // Subway line color util — return a fixed color for any line ID
 jest.mock('@/utils/colorUtils', () => ({
+  // LineBadge(getLineShortLabel 소스)가 모듈 로드 시 SUBWAY_LINE_COLORS를 읽는다.
+  ...jest.requireActual('@/utils/colorUtils'),
   getSubwayLineColor: jest.fn(() => '#0066FF'),
   getLineTextColor: jest.fn(() => '#FFFFFF'),
 }));
@@ -343,6 +345,24 @@ describe('OnboardingStationPickerScreen', () => {
       expect(queryByText('선릉')).toBeNull();
       expect(getByText('2호선 · 총 1개역')).toBeTruthy();
       expect(getByText('강남')).toBeTruthy();
+    });
+  });
+
+  // QA r2 14: 노선 탭·목록 머리 표시만 디자인 짧은 라벨 「분당」(LineBadge와 같은 소스).
+  // 선택 결과의 lineName 데이터는 그대로 「수인분당」이어야 한다(저장 값 불변).
+  describe('수인분당선 display label', () => {
+    it('shows 「분당」 on the line tab and browse header', () => {
+      const navigation = buildNavigation();
+      const { getByText, queryByText, getByLabelText } = render(
+        <OnboardingStationPickerScreen
+          navigation={navigation as never}
+          route={buildRoute('transfer') as never}
+        />,
+      );
+      expect(queryByText('수인분당')).toBeNull();
+      fireEvent.press(getByText('분당'));
+      expect(getByLabelText('분당 선택')).toBeTruthy();
+      expect(getByText(/^분당 · 총/)).toBeTruthy();
     });
   });
 
