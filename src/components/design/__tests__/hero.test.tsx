@@ -57,8 +57,8 @@ describe('MLHeroCard', () => {
     expect(queryByText(/평소/)).toBeNull();
   });
 
-  it('renders confidence subtext when confidence is provided', () => {
-    const { getByText } = wrap(
+  it('renders confidence in the tag row, apart from the arrival subtext (artboard 01)', () => {
+    const { getByText, getByTestId } = wrap(
       <MLHeroCard
         predictedMinutes={28}
         confidence={0.87}
@@ -66,14 +66,20 @@ describe('MLHeroCard', () => {
         departureTime="8:32"
       />,
     );
-    expect(getByText('8:32 출발 시 9:00 도착 · 신뢰도 87%')).toBeTruthy();
+    expect(getByText('8:32 출발 시 9:00 도착')).toBeTruthy();
+    expect(getByTestId('ml-hero-confidence')).toHaveTextContent('신뢰도 87%');
+  });
+
+  it('omits the confidence label when confidence is not provided', () => {
+    const { queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} arrivalTime="9:00" />);
+    expect(queryByTestId('ml-hero-confidence')).toBeNull();
   });
 
   it('says "도착 예정" (never "지금 출발하면") when no departure is known', () => {
     const { getByText, queryByText } = wrap(
       <MLHeroCard predictedMinutes={28} confidence={0.87} arrivalTime="9:00" />,
     );
-    expect(getByText('9:00 도착 예정 · 신뢰도 87%')).toBeTruthy();
+    expect(getByText('9:00 도착 예정')).toBeTruthy();
     expect(queryByText(/지금 출발하면/)).toBeNull();
   });
 
