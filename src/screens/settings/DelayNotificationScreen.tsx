@@ -565,7 +565,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     groupLabelHintAccent: {
       fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryNormal,
+      color: semantic.labelAlt,
     },
     groupCard: {
       backgroundColor: semantic.bgBase,
