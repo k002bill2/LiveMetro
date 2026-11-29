@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-import { Switch } from 'react-native';
+import { Switch, View, StyleSheet } from 'react-native';
 import { SettingToggle } from '../SettingToggle';
 
 // Phase 45 — component now consumes useTheme().isDark to pick the
@@ -69,5 +69,34 @@ describe('SettingToggle', () => {
       <SettingToggle label="알림" value={true} onValueChange={mockOnValueChange} />,
     );
     expect(UNSAFE_getByType(Switch).props.value).toBe(true);
+  });
+
+  // 30 이벤트별: iconTint가 아이콘 타일 배경·글리프 색을 바꾼다(생략 시 중립).
+  it('applies iconTint to the icon tile and glyph', () => {
+    const Icon = jest.fn((_props: { color?: string }) => null);
+    const { UNSAFE_getAllByType } = render(
+      <SettingToggle
+        label="지연 발생"
+        value={false}
+        onValueChange={mockOnValueChange}
+        icon={Icon as never}
+        iconTint={{ bg: 'tint-bg', fg: 'tint-fg' }}
+      />,
+    );
+    expect(Icon.mock.calls[0][0].color).toBe('tint-fg');
+    const tinted = UNSAFE_getAllByType(View).filter(
+      (v) => StyleSheet.flatten(v.props.style)?.backgroundColor === 'tint-bg',
+    );
+    expect(tinted).toHaveLength(1);
+  });
+
+  it('keeps the neutral icon tile when iconTint is omitted', () => {
+    const Icon = jest.fn((_props: { color?: string }) => null);
+    render(
+      <SettingToggle label="열차 도착" value={false} onValueChange={mockOnValueChange} icon={Icon as never} />,
+    );
+    expect(Icon.mock.calls[0][0].color).toBe(
+      jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light.labelStrong,
+    );
   });
 });

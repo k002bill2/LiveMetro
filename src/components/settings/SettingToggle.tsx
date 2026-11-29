@@ -19,6 +19,8 @@ interface SettingToggleProps {
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
   icon?: LucideIcon;
+  /** 아이콘 타일 틴트(배경·글리프 색). 생략 시 기존 중립(bgSubtle·labelStrong). */
+  iconTint?: { bg: string; fg: string };
   testID?: string;
 }
 
@@ -29,6 +31,7 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
   onValueChange,
   disabled = false,
   icon: IconComponent,
+  iconTint,
   testID,
 }) => {
   const semantic = useSemanticTokens();
@@ -38,8 +41,8 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
     <View style={[styles.container, disabled && styles.containerDisabled]}>
       <View style={styles.leftContent}>
         {IconComponent && (
-          <View style={styles.iconContainer}>
-            <IconComponent size={16} color={semantic.labelStrong} strokeWidth={2} />
+          <View style={[styles.iconContainer, iconTint && { backgroundColor: iconTint.bg }]}>
+            <IconComponent size={16} color={iconTint?.fg ?? semantic.labelStrong} strokeWidth={2} />
           </View>
         )}
         <View style={styles.textContainer}>

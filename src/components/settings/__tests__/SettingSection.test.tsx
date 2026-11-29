@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import { SettingSection } from '../SettingSection';
 
 jest.mock('@/services/theme', () => ({
@@ -64,5 +64,28 @@ describe('SettingSection', () => {
     );
     expect(getByText('볼륨')).toBeTruthy();
     expect(getByTestId('trailing-pct')).toHaveTextContent('70%');
+  });
+
+  // 30 알림 방식: bare면 바깥 카드(테두리·배경) 없이 자식만 놓는다.
+  const cardViews = (views: Array<{ props: { style?: unknown } }>): number =>
+    views.filter((v) => StyleSheet.flatten(v.props.style as never)?.borderWidth === 1).length;
+
+  it('wraps children in a bordered card by default', () => {
+    const { UNSAFE_getAllByType } = render(
+      <SettingSection title="알림 방식">
+        <Text>Content</Text>
+      </SettingSection>,
+    );
+    expect(cardViews(UNSAFE_getAllByType(View))).toBe(1);
+  });
+
+  it('renders children without the outer card when bare', () => {
+    const { UNSAFE_getAllByType, getByText } = render(
+      <SettingSection title="알림 방식" bare>
+        <Text>Content</Text>
+      </SettingSection>,
+    );
+    expect(getByText('Content')).toBeTruthy();
+    expect(cardViews(UNSAFE_getAllByType(View))).toBe(0);
   });
 });
