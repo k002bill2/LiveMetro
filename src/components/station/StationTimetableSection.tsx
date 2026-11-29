@@ -18,7 +18,7 @@
  */
 
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useSemanticTokens } from '@/services/theme';
+import { useSemanticTokens, useTheme } from '@/services/theme';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -78,6 +78,7 @@ const detectInitialDayType = (now: Date = new Date()): Exclude<DayTypeOverride, 
 
 export const StationTimetableSection: React.FC<StationTimetableSectionProps> = memo(
   ({ stationName, lineId, direction, enabled, testID }) => {
+    const { isDark } = useTheme();
     const semantic = useSemanticTokens();
 
     // 사용자가 선택한 dayType. 초기값은 오늘 요일 자동 감지 결과 — useState
@@ -210,6 +211,15 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
             </Text>
           )}
         </View>
+        {/* Design 03: 첫/막차 is the title's subtitle (13/18 500 labelAlt). */}
+        {!(loading && schedules.length === 0) && !error && firstLabel && lastLabel ? (
+          <Text
+            style={[styles.firstLastText, { color: semantic.labelAlt }]}
+            accessibilityLabel={`첫차 ${firstLabel}, 막차 ${lastLabel}`}
+          >
+            {`첫차 ${firstLabel} ・ 막차 ${lastLabel}`}
+          </Text>
+        ) : null}
 
         {/* dayType 3-segment tab — 이미지 디자인의 평일/토요일/일요일·공휴일 */}
         <View
@@ -224,6 +234,8 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
                 style={[
                   styles.tabPill,
                   isSelected && [styles.tabPillSelected, { backgroundColor: semantic.bgBase }],
+                  // 다크: bgBase ≈ 트랙(bgSubtle) → 선택 탭에 lineNormal 테두리(DirectionSegment와 동일).
+                  { borderColor: isDark && isSelected ? semantic.lineNormal : 'transparent' },
                 ]}
                 onPress={() => handleSelectDayType(key)}
                 accessibilityRole="tab"
@@ -260,12 +272,6 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
           </Text>
         ) : firstLabel && lastLabel ? (
           <>
-            <Text
-              style={[styles.firstLastText, { color: semantic.labelAlt }]}
-              accessibilityLabel={`첫차 ${firstLabel}, 막차 ${lastLabel}`}
-            >
-              {`첫차 ${firstLabel} ・ 막차 ${lastLabel}`}
-            </Text>
             <DestinationChipRow
               destinations={destinations}
               selected={selectedDestination}
@@ -279,69 +285,72 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
               currentTime={nowDate}
               testID={testID ? `${testID}-grid` : undefined}
             />
-            {/* F3.C polish: 전체 시간표 toggle. 토글이 의미를 가지려면 총
-                hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함 — 그렇지
-                않으면 toggle 누르나 안 누르나 grid 동일이라 거짓 affordance.
-                (Gemini #142 followup) */}
-            {filteredSchedules.length > 0 && uniqueHourCount > COLLAPSED_HOUR_GROUPS && (
-              <Pressable
-                onPress={handleToggleExpand}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isExpanded }}
-                accessibilityLabel={isExpanded ? '시간표 접기' : '전체 시간표 보기'}
-                testID={testID ? `${testID}-toggle` : undefined}
-                style={({ pressed }) => [
-                  styles.toggleRow,
-                  pressed && styles.toggleRowPressed,
-                ]}
-              >
-                <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
-                  {isExpanded ? '접기' : '전체 시간표 보기'}
-                </Text>
-                {isExpanded ? (
-                  <ChevronUp size={14} color={semantic.primaryNormal} />
-                ) : (
-                  <ChevronDown size={14} color={semantic.primaryNormal} />
-                )}
-              </Pressable>
-            )}
-            {/* F3.B polish: grid chip 분류(파랑=다음 출발, strikethrough=지난
-                열차)를 사용자에게 명시. browse mode(isViewingToday=false)는
-                past/next 분류가 disable이라 legend도 무관 → 숨김. 빈 schedules
-                는 grid 자체가 null이라 legend만 떠 있으면 어색 → 숨김. */}
-            {isViewingToday && filteredSchedules.length > 0 && (
-              <View
-                style={styles.legendRow}
-                accessibilityRole="text"
-                accessibilityLabel="다음 출발은 파란색, 지난 열차는 취소선으로 표시"
-                testID={testID ? `${testID}-legend` : undefined}
-              >
+            {/* Design 03: grid footer row — legend left, 전체 시간표 toggle right. */}
+            <View style={styles.footerRow}>
+              {/* F3.B polish: grid chip 분류(파랑=다음 출발, strikethrough=지난
+                  열차)를 사용자에게 명시. browse mode(isViewingToday=false)는
+                  past/next 분류가 disable이라 legend도 무관 → 숨김. 빈 schedules
+                  는 grid 자체가 null이라 legend만 떠 있으면 어색 → 숨김. */}
+              {isViewingToday && filteredSchedules.length > 0 && (
                 <View
-                  style={[
-                    styles.legendSwatchNext,
-                    { backgroundColor: semantic.primaryNormal },
-                  ]}
-                />
-                <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
-                  다음 출발
-                </Text>
-                <View
-                  style={[styles.legendDot, { backgroundColor: semantic.labelAlt }]}
-                />
-                <Text
-                  style={[
-                    styles.legendStrike,
-                    styles.legendLabel,
-                    { color: semantic.labelAlt },
+                  style={styles.legendRow}
+                  accessibilityRole="text"
+                  accessibilityLabel="다음 출발은 파란색, 지난 열차는 취소선으로 표시"
+                  testID={testID ? `${testID}-legend` : undefined}
+                >
+                  <View
+                    style={[
+                      styles.legendSwatchNext,
+                      { backgroundColor: semantic.primaryNormal },
+                    ]}
+                  />
+                  <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
+                    다음 출발
+                  </Text>
+                  <View
+                    style={[styles.legendDot, { backgroundColor: semantic.labelAlt }]}
+                  />
+                  <Text
+                    style={[
+                      styles.legendStrike,
+                      styles.legendLabel,
+                      { color: semantic.labelAlt },
+                    ]}
+                  >
+                    00
+                  </Text>
+                  <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
+                    지난 열차
+                  </Text>
+                </View>
+              )}
+              {/* F3.C polish: 전체 시간표 toggle. 토글이 의미를 가지려면 총
+                  hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함 — 그렇지
+                  않으면 toggle 누르나 안 누르나 grid 동일이라 거짓 affordance.
+                  (Gemini #142 followup) */}
+              {filteredSchedules.length > 0 && uniqueHourCount > COLLAPSED_HOUR_GROUPS && (
+                <Pressable
+                  onPress={handleToggleExpand}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isExpanded }}
+                  accessibilityLabel={isExpanded ? '시간표 접기' : '전체 시간표 보기'}
+                  testID={testID ? `${testID}-toggle` : undefined}
+                  style={({ pressed }) => [
+                    styles.toggleRow,
+                    pressed && styles.toggleRowPressed,
                   ]}
                 >
-                  00
-                </Text>
-                <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
-                  지난 열차
-                </Text>
-              </View>
-            )}
+                  <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
+                    {isExpanded ? '접기' : '전체 시간표 보기'}
+                  </Text>
+                  {isExpanded ? (
+                    <ChevronUp size={14} color={semantic.primaryNormal} />
+                  ) : (
+                    <ChevronDown size={14} color={semantic.primaryNormal} />
+                  )}
+                </Pressable>
+              )}
+            </View>
           </>
         ) : (
           <Text
@@ -425,6 +434,7 @@ const styles = StyleSheet.create({
     paddingVertical: WANTED_TOKENS.spacing.s2,
     paddingHorizontal: WANTED_TOKENS.spacing.s3,
     borderRadius: 8,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -462,12 +472,19 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('500'),
   },
   // F3.C: 전체 시간표 토글 CTA — 색상은 primary로 강조 + chevron icon.
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: WANTED_TOKENS.spacing.s2,
+  },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingVertical: WANTED_TOKENS.spacing.s2,
-    alignSelf: 'flex-start',
+    marginLeft: 'auto',
   },
   toggleRowPressed: {
     opacity: 0.7,
