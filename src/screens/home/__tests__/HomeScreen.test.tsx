@@ -993,6 +993,36 @@ describe('HomeScreen', () => {
       });
     });
 
+    it('nearby station card shows transfer line badges (dr2 01 A3)', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      const transferStation = {
+        ...mockStation('nearby-1', '서울역'),
+        lineId: '1',
+        transfers: ['4'],
+        distance: 150,
+        bearing: 90,
+      };
+      mockUseNearbyStations.mockReturnValue({
+        nearbyStations: [transferStation],
+        loading: false,
+        error: null,
+        closestStation: transferStation,
+        lastUpdated: new Date(),
+        refresh: mockRefreshNearby,
+        getStationsByCategory: { 'very-close': [], 'close': [], 'nearby': [], 'far': [] },
+        isAtStation: false,
+        getFormattedStations: [],
+        hasLocation: true,
+        isEstimated: false,
+        searchRadius: 2000,
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(getByTestId('line-badge-4')).toBeTruthy();
+      });
+    });
+
     it('does not label the nearby section as estimated when the fix is precise', async () => {
       mockLocationRequest.mockResolvedValue({ status: 'granted' });
       mockUseNearbyStations.mockReturnValue({

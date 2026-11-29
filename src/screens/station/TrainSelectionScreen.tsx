@@ -40,6 +40,7 @@ import { notificationService } from '@/services/notification/notificationService
 import type { Train } from '@/models/train';
 import { directionToDisplay } from '@/models/route';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import { getLocalStationsByLine } from '@/services/data/stationsDataService';
 
 type TrainSelectionRouteProp = RouteProp<AppStackParamList, 'TrainSelection'>;
 type TrainSelectionNavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -76,7 +77,18 @@ const TrainSelectionScreen: React.FC = () => {
   // lineLabel rule so non-numeric ids never render as "bundang호선". Station
   // code omitted: stationId's domain (cd vs slug) varies by entry path.
   const normalizedHeroLine = normalizeSeoulLineId(lineId);
-  const heroLineMeta = /^[1-9]$/.test(normalizedHeroLine) ? `${normalizedHeroLine}호선` : null;
+  const heroLineLabel = /^[1-9]$/.test(normalizedHeroLine) ? `${normalizedHeroLine}호선` : null;
+  // Station code from the bundled local station data (same lookup as
+  // StationDetail's header meta — by line, so transfer stations don't pick
+  // another line's row). No network; absent → line label only.
+  const heroStationCode = useMemo(
+    () =>
+      getLocalStationsByLine(normalizedHeroLine).find((s) => s.name === stationName)
+        ?.stationCode ?? null,
+    [normalizedHeroLine, stationName],
+  );
+  const heroLineMeta =
+    [heroLineLabel, heroStationCode].filter((v): v is string => Boolean(v)).join(' ・ ') || null;
 
   const [direction, setDirection] = useState<'up' | 'down'>('up');
   const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
@@ -343,7 +355,7 @@ const TrainSelectionScreen: React.FC = () => {
               accessibilityLabel="실시간"
             >
               <View style={[styles.liveDot, { backgroundColor: semantic.statusPositive }]} />
-              <Text style={[styles.liveText, { color: semantic.statusPositive }]}>실시간</Text>
+              <Text style={[styles.liveText, { color: semantic.positiveText }]}>실시간</Text>
             </View>
           </View>
           {/* TODO(혼잡도): 실시간 칸별 혼잡도 복원 시 "탑승할 열차를 선택하면 칸별

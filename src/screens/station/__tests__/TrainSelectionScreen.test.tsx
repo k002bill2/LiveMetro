@@ -146,7 +146,7 @@ describe('TrainSelectionScreen', () => {
     const { getByText, getByTestId } = render(<TrainSelectionScreen />);
     expect(getByText('강남')).toBeTruthy();
     expect(getByTestId('train-selection-live')).toBeTruthy();
-    expect(getByTestId('train-selection-hero-meta')).toHaveTextContent('2호선');
+    expect(getByTestId('train-selection-hero-meta')).toHaveTextContent('2호선 ・ 222');
     expect(getByText('탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요')).toBeTruthy();
   });
 
