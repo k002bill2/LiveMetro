@@ -1,0 +1,7 @@
+{
+  "name": "sms-user-consent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android SMS User Consent API (local Expo module, #378)",
+  "main": "src/index.ts"
+}

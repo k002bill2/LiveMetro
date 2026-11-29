@@ -1,0 +1,3 @@
+# 루트 .gitignore 의 'android/'(prebuild 산출물용)가 이 모듈 소스까지 가리므로 다시 포함한다.
+!android/
+android/build/
