@@ -9,9 +9,9 @@
 |---|---|---|---|---|
 | 1 | MLHeroCard delta 문구 + footer | 완료 | 2079e7ad | 「평소보다 -N분/+N분」→「평소보다 N분 빠름/느림」(디자인 01). 0분 「평소와 비슷」 유지, 계산(truncateMinutes·부호) 불변. `footer?: ReactNode` 추가 — 카드 안, lineSubtle 1px 구분선(borderTop) + paddingTop s4 아래 렌더. footer가 없으면 기존 Pressable 구조 그대로. footer가 있으면 카드 표면을 View(`ml-hero-card-surface`)로 옮기고 본문 Pressable(`ml-hero-card`)과 footer를 형제로 둔다 → footer 버튼이 카드의 접근성 요소(button)에 묻히지 않고, 눌러도 카드 onPress가 안 불린다 |
 | 2 | HomeScreen 히어로 버튼 → footer | 완료 | b33a3675 | `home-hero-actions` View를 MLHeroCard `footer`로 이동. 핸들러(`handleOpenPrediction`·`startCommuteGuidance`)·testID·조건부(`startCommuteGuidance &&`, effectiveHero일 때만) 그대로. heroActions의 marginTop s3 제거(구분선+padding이 대신함) |
-| 3 | transferLabel 「분당」 | 완료 | ceea4a5e | `'수인분당선': '분당'`. 같은 `LINE_NAMES`를 쓰는 `SubwayMapScreen.tsx:99` 노선명 표시도 「분당」이 된다(표시만, 전체 jest 통과) |
+| 3 | transferLabel 「분당」 | 완료 | ceea4a5e | `'수인분당선': '분당'`. 같은 `LINE_NAMES`를 쓰는 `SubwayMapScreen.tsx:99` `line.name`도 「분당」이 된다. 확인한 소비처(전부 표시): `SubwayMapScreen.tsx:215`(칩 accessibilityLabel)·`:225`(칩 라벨)·`:241`(「… 역 목록」 제목)·`:354`(LineFavoritePicker `lineLabel`). 즐겨찾기 매칭·저장은 lineId·station.name만 씀(`lineFavoriteResolver.ts:26-32` findStationCdByNameAndLine) → 기능 불변. 노선도 디자인 24도 「분당」 표기(`artifact/24-…light.html`) |
 | 4 | i18n 문구 | 완료 | 46dd9d76 | 아래 표 |
-| 5 | 다크 bgBase | 완료 | a9924381 | `semantic.dark.bgBase` #1B1C1E → #14191E, bgElevated #1B1C1E 유지. DirectionSegment·StationTimetableSection 요일 탭의 다크 임시 테두리 제거(근거 아래) |
+| 5 | 다크 bgBase | 완료 | a9924381 | `semantic.dark.bgBase` #1B1C1E → #14191E, bgElevated #1B1C1E 유지. DirectionSegment·StationTimetableSection 요일 탭의 다크 임시 테두리 제거(근거 아래). StationTimetableSection은 BRIEF 5에 이름이 적힌 파일이라 같은 임시 테두리를 함께 수정 |
 
 ### 4. i18n 변경 (키·구조 불변)
 | 키 | 이전 | 이후 |
@@ -56,6 +56,12 @@
 | `npx jest --watchman=false --silent --maxWorkers=2` (전체) | EXIT=0 — Suites 384 passed/1 skipped, Tests 7022 passed/25 skipped, 0 failed (`gate-jest-full.log`; 기준 7016 + 신규 6) |
 | 각 커밋 husky pre-commit(tsc) | 통과 |
 
+## lane-reports 요청 중 미처리 (사유)
+- dr2-home 신규 키 제안 `home.heroPredictionDetail`·`home.heroStartGuidance` — 미처리. BRIEF 4가 「이미 있는 키가 없으면 그대로 둔다」로 정함(하드코딩 유지).
+- dr2-home 신규 키 제안 `common.back`(AlertsScreen 「뒤로」) — 미처리. BRIEF 할 일에 없음(범위 밖).
+- dr2-settings 29 「일반」 구간 semantic 별칭 — 미처리. BRIEF 「제외」 목록.
+- dr2-list — i18n·공통 요청 「없음」(lane-reports/dr2-list.md 46-50행).
+
 ## i18n 변경 요청 / 공통 변경 요청
 없음 (이 레인이 처리 주체).
 
@@ -66,7 +72,7 @@
 - 네이티브 재캡처는 하지 않음(시뮬레이터 금지) — 병합 후 Jarvis QA에서 01(카드 안 버튼)·03 다크(세그먼트·요일 탭) 확인 필요.
 
 검증: 위 게이트 4종 + 전체 jest를 fresh 실행(전부 EXIT=0), 항목별 red→green 확인. 시뮬레이터/실기기 렌더·Codex 리뷰는 하지 않음(레인 규칙상 금지/Jarvis 담당).
-위험·영향 범위: 다크 bgBase는 전역 토큰이라 다크 모드에서 bgBase를 쓰는 모든 카드·화면 배경이 #1B1C1E→#14191E(약간 더 어둡고 차가움)로 바뀜. 세그먼트 선택 칸 구분이 실기기에서 부족하면 03·요일 탭이 다시 안 보일 수 있음. MLHeroCard는 footer 사용 시 구조가 View+Pressable로 바뀜(홈 화면만 사용). SubwayMapScreen 노선명 「수인분당」→「분당」.
+위험·영향 범위: 다크 bgBase는 전역 토큰이라 다크 모드에서 bgBase를 쓰는 모든 카드·화면 배경이 #1B1C1E→#14191E(약간 더 어둡고 차가움)로 바뀜. 세그먼트 선택 칸 구분이 실기기에서 부족하면 03·요일 탭이 다시 안 보일 수 있음. MLHeroCard는 footer 사용 시 구조가 View+Pressable로 바뀜(홈 화면만 사용). SubwayMapScreen 노선 칩·목록 제목·환승 노선 라벨 「수인분당」→「분당」(표시만, 디자인 24와 일치).
 되돌리는 법: 항목별 `git revert` — a9924381(다크 bgBase·테두리), 46dd9d76(i18n), ceea4a5e(분당), b33a3675(홈 footer 이동), 2079e7ad(MLHeroCard; b33a3675를 먼저 revert).
 
 사용 스킬:
