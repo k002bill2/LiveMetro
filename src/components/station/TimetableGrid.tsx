@@ -193,12 +193,32 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
 
     if (visibleGroups.length === 0) return null;
 
+    // 디자인: 현재 시(hour) 행은 primary-bg 배경 + accent 시 라벨. 오늘
+    // 시간표일 때만 — browse 모드에선 "현재"가 무의미. operating-day 변환은
+    // anchor 계산과 동일(h<4 → h+24).
+    const nowOpHour = nowH < 4 ? nowH + 24 : nowH;
+    const isCurrentHour = (hour: string): boolean => {
+      if (!isViewingToday) return false;
+      const h = parseInt(hour, 10);
+      if (Number.isNaN(h)) return false;
+      return (h < 4 ? h + 24 : h) === nowOpHour;
+    };
+
     return (
       <View style={styles.container} testID={testID}>
         {visibleGroups.map(({ hour, chips }) => (
-          <View key={hour} style={styles.row}>
+          <View
+            key={hour}
+            style={[
+              styles.row,
+              isCurrentHour(hour) && [styles.rowCurrent, { backgroundColor: semantic.primaryBg }],
+            ]}
+          >
             <Text
-              style={[styles.hourLabel, { color: semantic.labelStrong }]}
+              style={[
+                styles.hourLabel,
+                { color: isCurrentHour(hour) ? semantic.accentText : semantic.labelStrong },
+              ]}
               accessibilityLabel={`${hour}시`}
             >
               {hour}
@@ -266,6 +286,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: WANTED_TOKENS.spacing.s3,
+  },
+  rowCurrent: {
+    marginHorizontal: -WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: WANTED_TOKENS.spacing.s2,
+    paddingVertical: WANTED_TOKENS.spacing.s1,
+    borderRadius: WANTED_TOKENS.radius.r4,
   },
   hourLabel: {
     fontSize: WANTED_TOKENS.type.label1.size,

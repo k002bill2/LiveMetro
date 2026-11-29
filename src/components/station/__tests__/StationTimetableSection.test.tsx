@@ -390,7 +390,7 @@ describe('StationTimetableSection', () => {
 
       const { getByText } = render(<StationTimetableSection {...defaultProps} />);
       // "HH:MM:SS" → "HH:MM" trimSeconds 변환 검증
-      expect(getByText('05:31 첫차 · 00:21 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 00:21')).toBeTruthy();
     });
 
     it('shows loading message while initial fetch in progress (no cached data)', () => {
@@ -599,11 +599,11 @@ describe('StationTimetableSection', () => {
       );
 
       // 전체: 첫차 05:31(잠실 A1), 막차 07:00(서울대 B2)
-      expect(getByText('05:31 첫차 · 07:00 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 07:00')).toBeTruthy();
 
       // 잠실만: 첫차 05:31, 막차 06:00
       fireEvent.press(getByTestId('t-destinations-chip-잠실'));
-      expect(getByText('05:31 첫차 · 06:00 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 06:00')).toBeTruthy();
     });
   });
 });

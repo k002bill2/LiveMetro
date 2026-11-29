@@ -17,7 +17,7 @@
  * 비활성 화면 폴링 회피 (memory: [비활성 화면 폴링 게이팅]).
  */
 
-import { ChevronDown, ChevronUp, Clock } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -194,7 +194,6 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     return (
       <View style={styles.container} testID={testID}>
         <View style={styles.headerRow}>
-          <Clock size={18} color={semantic.labelStrong} />
           <Text
             style={[styles.title, { color: semantic.labelStrong }]}
             accessibilityRole="header"
@@ -262,10 +261,10 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
         ) : firstLabel && lastLabel ? (
           <>
             <Text
-              style={[styles.subText, { color: semantic.labelNeutral }]}
+              style={[styles.firstLastText, { color: semantic.labelAlt }]}
               accessibilityLabel={`첫차 ${firstLabel}, 막차 ${lastLabel}`}
             >
-              {`${firstLabel} 첫차 · ${lastLabel} 막차`}
+              {`첫차 ${firstLabel} ・ 막차 ${lastLabel}`}
             </Text>
             <DestinationChipRow
               destinations={destinations}
@@ -446,6 +445,13 @@ const styles = StyleSheet.create({
   subText: {
     fontSize: WANTED_TOKENS.type.body2.size,
     lineHeight: WANTED_TOKENS.type.body2.lh,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
+  },
+  // 디자인: 시간표 부제 「첫차 HH:MM ・ 막차 HH:MM」 13/18 500 label-alt.
+  firstLastText: {
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
