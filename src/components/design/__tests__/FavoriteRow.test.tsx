@@ -224,4 +224,35 @@ describe('FavoriteRow', () => {
       expect(StyleSheet.flatten(sm.getByText(/^7/).props.style).fontSize).toBe(18);
     });
   });
+
+  describe('name row wrapping (QA r2 R1)', () => {
+    const flat = (style: StyleProp<ViewStyle>) => StyleSheet.flatten(style) ?? {};
+
+    it('lets the name row wrap and never shrinks the station name to "·"', () => {
+      const { getByText, getByTestId } = wrap(
+        <FavoriteRow
+          lines={['2', 'bd']}
+          stationName="선릉"
+          isCommute
+          nextMinutes={3}
+          leading={<Text>chk</Text>}
+          trailing={<Text>edit</Text>}
+          minutesSize="sm"
+        />,
+      );
+      const nameStyle = flat(getByText('선릉').props.style);
+      expect(nameStyle.flexShrink).toBeUndefined();
+      expect(flat(getByTestId('favorite-row-name').props.style).flexWrap).toBe('wrap');
+      expect(getByText('출퇴근')).toBeTruthy();
+      expect(getByTestId('favorite-row-badges')).toBeTruthy();
+    });
+
+    it('keeps a long name plus two badges (nickname) visible', () => {
+      const { getByText } = wrap(
+        <FavoriteRow lines={['2', 'bd']} stationName="서울대입구역앞" nickname="회사" nextMinutes={5} />,
+      );
+      expect(getByText('서울대입구역앞')).toBeTruthy();
+      expect(getByText('회사')).toBeTruthy();
+    });
+  });
 });

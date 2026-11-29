@@ -29,5 +29,9 @@ export const buildStackHeaderOptions = (
   },
   // Icon-only back button (7.x replacement for headerBackTitleVisible:false).
   headerBackButtonDisplayMode: 'minimal',
+  // native-stack 7.21 has no headerBackAccessibilityLabel option; the iOS back
+  // button's VoiceOver label comes from the back title (otherwise the route
+  // name, e.g. "Main"). 'minimal' keeps the title visually hidden.
+  headerBackTitle: '뒤로',
   headerTintColor: semantic.labelNeutral,
 });
