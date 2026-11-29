@@ -14,6 +14,12 @@ import {
 jest.mock('lucide-react-native', () => ({
   FileText: 'FileText',
   ChevronRight: 'ChevronRight',
+  Mail: 'Mail',
+}));
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
 }));
 
 jest.mock('@/services/theme', () => ({
@@ -144,6 +150,28 @@ describe('LegalDocumentScreen', () => {
       expect(getByText('privacy@livemetro.kr')).toHaveTextContent(
         'privacy@livemetro.kr',
       );
+    });
+  });
+
+  describe('Help link (37/38)', () => {
+    it('navigates to the existing Help route when the 앱 내 도움말 link is pressed', () => {
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+
+      fireEvent.press(getByTestId('legal-help-link'));
+
+      expect(mockNavigate).toHaveBeenCalledWith('Help');
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('exposes the link with a link role, label and a 44pt minimum height', () => {
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+      const link = getByTestId('legal-help-link');
+
+      expect(link.props.accessibilityRole).toBe('link');
+      expect(link.props.accessibilityLabel).toBe(
+        '관련 문의는 privacy@livemetro.kr 또는 앱 내 도움말을 통해 보내주세요.',
+      );
+      expect(link).toHaveStyle({ minHeight: 44 });
     });
   });
 

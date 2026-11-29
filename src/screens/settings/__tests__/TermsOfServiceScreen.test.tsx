@@ -11,6 +11,12 @@ import { TERMS_SECTIONS } from '../legalContent';
 jest.mock('lucide-react-native', () => ({
   FileText: 'FileText',
   ChevronRight: 'ChevronRight',
+  Mail: 'Mail',
+}));
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
 }));
 
 jest.mock('@/services/theme', () => ({
