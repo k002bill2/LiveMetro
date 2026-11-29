@@ -14,11 +14,15 @@
 | 6 | 26 설정 | 완료 | 0ad6adc8 | 프로필 부제 `numberOfLines={1}`·`ellipsizeMode="tail"`(부모 `profileInfo` flex:1 확인) |
 | 7 | 22 의견 보내기 | 완료 | 9d2669b9 | 분류 카드 = 36×36 r5 아이콘 타일 + 텍스트 행. lucide 선택: 버그=`Bug`, 제안=`Sparkles`, 정보 오류=`Database`, 기타=`MessageCircle`. 틴트 버그=negativeBg/negativeText, 제안=primaryBg/accentText, 정보=cautionaryBg/cautionaryText, 기타=bgSubtle/labelNeutral. 타일은 스크린리더에서 숨김(라벨은 카드 버튼의 기존 accessibilityLabel) |
 
-## 게이트 (최종, 이 worktree, 로그 `dev/active/dr-fix3b/logs/gate-*.log`)
+## 게이트 (최종 fresh 재실행, 로그 `dev/active/dr-fix3b/logs/gate-*.log`)
 - `npx tsc --noEmit -p . ; echo EXIT=$?` → **EXIT=0**
-- `npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 16파일> ; echo EXIT=$?` → **EXIT=0** (1차 EXIT=1: 내 테스트의 `Array<T>` 경고 1건 → 1fb18722로 수정 후 재실행)
-- `npx jest <settings 6개 화면 테스트> src/components/settings src/screens/feedback --watchman=false --maxWorkers=2 ; echo EXIT=$?` → **EXIT=0**, 24 suites / 352 tests passed
+- `npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 17파일> ; echo EXIT=$?` → **EXIT=0** (중간 1회 EXIT=1: 내 테스트의 `Array<T>` 경고 1건 → 1fb18722로 수정)
+- `npx jest <settings 6개 화면 테스트> src/components/settings src/screens/feedback --watchman=false --maxWorkers=2 ; echo EXIT=$?` → **EXIT=0**, 25 suites / 353 tests passed
 - `npm run --silent lint:typography ; echo EXIT=$?` → **EXIT=0**
+
+## 커밋 주의
+- 79006a52(항목 2) 단독 시점은 tsc 실패(테스트 타입 오류) — cd7da7f1에서 수정. 항목 2는 **79006a52 + cd7da7f1 + 1fb18722 세 커밋 묶음**으로만 cherry-pick/revert.
+- 항목 1 테스트는 마지막 커밋(HeaderSaveLabel.test.tsx)에 추가.
 
 ## 디자인에만 있는 요소(미구현)
 - 22: 상세 입력 안 「스크린샷 첨부」 칩(기능 없음).
@@ -31,10 +35,12 @@
 - 화면 렌더(웹 390px 라이트/다크)는 이 레인에서 보지 않았다 — 다음 QA 회차에서 27·29 저장 여백, 30 그리드 정렬, 34 4열 간격, 22 타일 확인 필요.
 - 1번 헤더 우측 여백: 네이티브 스택이 headerRight에 자체 여백을 주는 플랫폼(iOS)에서는 16이 더해져 기준(20)보다 넓어질 수 있음(추정, 미측정).
 
-테스트: 새 optional prop 단언 추가 — SettingSection `bare` 2건, SettingToggle `iconTint` 2건, AccentColorSwatches `footer` 1건, FeedbackScreen 틴트 1건. RED→GREEN: `bare` 분기를 지운 상태에서 `npx jest src/components/settings/__tests__/SettingSection.test.tsx` → EXIT=1(✕ renders children without the outer card when bare), 복원 후 EXIT=0(7 passed). FeedbackScreen 테스트는 lucide mock에 새 아이콘 이름 4개만 추가(기존 단언 불변).
+테스트: HeaderSaveLabel 1건(15px·primaryNormal·우측 16) + 새 optional prop 단언 추가 — SettingSection `bare` 2건, SettingToggle `iconTint` 2건, AccentColorSwatches `footer` 1건, FeedbackScreen 틴트 1건. RED→GREEN: `bare` 분기를 지운 상태에서 `npx jest src/components/settings/__tests__/SettingSection.test.tsx` → EXIT=1(✕ renders children without the outer card when bare), 복원 후 EXIT=0(7 passed). FeedbackScreen 테스트는 lucide mock에 새 아이콘 이름 4개만 추가(기존 단언 불변).
 기존 실패: 없음.
-사용 스킬: 없음 — 시간 예산(45분) 안에서 브리프·COMMON 규칙과 기존 테스트 패턴을 직접 따름(test-driven-development는 RED→GREEN 수동 확인으로 대체).
+사용 스킬:
+- superpowers:verification-before-completion → 최종 보고 전 게이트 4종을 fresh 재실행해 EXIT 값 재확인, 다크 대조 누락을 보완
+- test-driven-development: 미로드 — 순수 스타일 변경이라 새 prop에 대해 테스트 추가 + SettingSection bare RED→GREEN만 수동 확인(사유: 판단, 시간 아님)
 
-검증: 위 4개 게이트 EXIT=0(fresh 실행). 기준 PNG 22·30·34와 현재 shots를 Read로 대조. 실행 안 함: 앱 렌더(웹·iOS·Android) 육안 확인, 다크 PNG 대조(토큰만 썼으므로 자동 추종 — 추정).
+검증: 위 게이트 4종 EXIT=0(fresh). 기준 PNG 22·30·34 라이트/다크, 28 라이트를 Read로 대조: 다크 틴트 토큰(negativeText #FF8080·cautionaryText #FFC233·accentText #6FA8FF, bg는 반투명 틴트)이 다크 기준 PNG 타일 글리프 색 계열과 일치, 34 다크 기준도 푸터가 bgSubtle 회색 띠라 같은 `cardFooter` 스타일. 28 기준의 「5분 이상 지연」은 굵은 회색 → 700 유지가 맞음. 실행 안 함: 앱 렌더(웹·iOS·Android) 육안 확인.
 위험·영향 범위: `SettingSection`·`SettingToggle`·`AccentColorSwatches`는 공유 settings 컴포넌트지만 새 prop은 optional이고 기본값=기존 모습. 단 AccentColorSwatches 4열·카드 구조 변경은 기본 동작 변경(사용처는 ThemeSettings 1곳뿐 — grep 확인). 헤더 저장 라벨이 잘못되면 27·29 헤더 표시만 영향(핸들러 불변).
-되돌리는 법: `git revert 57fc9a30^..1fb18722`(9커밋, 미푸시) 또는 항목별 커밋 SHA 단건 revert.
+되돌리는 법: 레인 전체는 `git revert --no-edit e4f330a9..HEAD`(미푸시, 또는 브랜치를 버리면 됨). 항목별: 1=57fc9a30(+테스트 커밋), 2=79006a52+cd7da7f1+1fb18722 묶음, 3=711271ca, 4=4555b86f, 5=7d04d7dc, 6=0ad6adc8, 7=9d2669b9.
