@@ -2,8 +2,8 @@
  * Language Settings Screen
  * Configure app language (Korean / English)
  *
- * Wanted handoff (settings-detail-2) — 플래그 + 이름/원어 2줄 + 우측 라디오
- * 서클 row 패턴. 디자인의 8개국어 목록 중 앱이 실제 지원하는 한국어/영어만
+ * Wanted handoff (settings-detail-2) — 언어 코드 칩(KO/EN) + 이름/원어 2줄 + 우측
+ * 라디오 서클 row 패턴. 디자인의 8개국어 목록 중 앱이 실제 지원하는 한국어/영어만
  * 노출 (시스템 언어 따르기 · 역명 병기 · 제보 자동 번역은 미지원으로 생략).
  */
 
@@ -21,7 +21,8 @@ type Props = NativeStackScreenProps<SettingsStackParamList, 'LanguageSettings'>;
 
 interface LanguageOptionData {
   id: Language;
-  flag: string;
+  /** 언어 코드 칩 표기 (디자인 33 .lc: 36×36 r10 12/800) */
+  code: string;
   /** 해당 언어 표기 (디자인: name 15/700) */
   name: string;
   /** 현재 언어 기준 보조 표기 (디자인: native 11.5/600) */
@@ -29,8 +30,8 @@ interface LanguageOptionData {
 }
 
 const LANGUAGE_OPTIONS: readonly LanguageOptionData[] = [
-  { id: 'ko', flag: '🇰🇷', name: '한국어', native: 'Korean' },
-  { id: 'en', flag: '🇺🇸', name: 'English', native: '영어' },
+  { id: 'ko', code: 'KO', name: '한국어', native: 'Korean' },
+  { id: 'en', code: 'EN', name: 'English', native: '영어' },
 ];
 
 export const LanguageSettingsScreen: React.FC<Props> = ({ navigation }) => {
@@ -54,6 +55,12 @@ export const LanguageSettingsScreen: React.FC<Props> = ({ navigation }) => {
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         <View style={styles.groupLabel}>
           <Text style={styles.groupLabelText}>{t.languageSettings.title}</Text>
+          {/* 디자인 33 .gl .hint — 실제 노출 언어 수(LANGUAGE_OPTIONS) */}
+          <Text style={styles.groupLabelHint} testID="language-count-hint">
+            {language === 'ko'
+              ? `${LANGUAGE_OPTIONS.length}개 언어`
+              : `${LANGUAGE_OPTIONS.length} languages`}
+          </Text>
         </View>
         <View style={styles.card}>
           {LANGUAGE_OPTIONS.map((option, index) => {
@@ -73,7 +80,7 @@ export const LanguageSettingsScreen: React.FC<Props> = ({ navigation }) => {
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
                 >
-                  <Text style={styles.codeChipText}>{option.flag}</Text>
+                  <Text style={styles.codeChipText}>{option.code}</Text>
                 </View>
                 <View style={styles.labelColumn}>
                   <Text style={styles.name}>{option.name}</Text>
@@ -109,6 +116,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s8,
     },
     groupLabel: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: WANTED_TOKENS.spacing.s2,
       paddingTop: WANTED_TOKENS.spacing.s2,
       paddingBottom: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
@@ -117,6 +128,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
+      color: semantic.labelAlt,
+    },
+    groupLabelHint: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     card: {
@@ -148,8 +165,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     codeChipText: {
-      fontSize: 18,
-      lineHeight: 22,
+      fontSize: 12,
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('800'),
+      color: semantic.labelNeutral,
     },
     labelColumn: {
       flex: 1,
