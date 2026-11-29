@@ -16,8 +16,9 @@ import type { TrainScheduleItem, UseTrainScheduleResult } from '@/hooks/useTrain
 import { StationTimetableSection } from '../StationTimetableSection';
 
 // useTheme - 다른 station 테스트와 동일 패턴 (memory: [useTheme 두 경로 mock])
+const mockIsDark = { value: false };
 jest.mock('@/services/theme/themeContext', () => ({
-  useTheme: () => ({ isDark: false }),
+  useTheme: () => ({ isDark: mockIsDark.value }),
 }));
 
 // useTrainSchedule mock — 기본은 빈 결과. 각 it에서 mockReturnValue로 override.
@@ -326,6 +327,18 @@ describe('StationTimetableSection', () => {
       expect(getByTestId('t-tab-weekday')).toBeTruthy();
       expect(getByTestId('t-tab-saturday')).toBeTruthy();
       expect(getByTestId('t-tab-holiday')).toBeTruthy();
+    });
+
+    it('draws no temporary border on the dark selected tab (dark bgBase now contrasts with the track)', () => {
+      mockIsDark.value = true;
+      try {
+        const { getAllByRole } = render(<StationTimetableSection {...defaultProps} />);
+        const selected = getAllByRole('tab').find((tab) => tab.props.accessibilityState?.selected === true);
+        expect(selected).toBeDefined();
+        expect(selected).not.toHaveStyle({ borderWidth: 1 });
+      } finally {
+        mockIsDark.value = false;
+      }
     });
 
     it('marks exactly one tab as selected via accessibilityState', () => {
