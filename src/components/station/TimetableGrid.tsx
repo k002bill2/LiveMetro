@@ -205,13 +205,17 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
     };
 
     return (
-      <View style={styles.container} testID={testID}>
-        {visibleGroups.map(({ hour, chips }) => (
+      <View
+        style={[styles.container, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}
+        testID={testID}
+      >
+        {visibleGroups.map(({ hour, chips }, rowIdx) => (
           <View
             key={hour}
             style={[
               styles.row,
-              isCurrentHour(hour) && [styles.rowCurrent, { backgroundColor: semantic.primaryBg }],
+              rowIdx > 0 && [styles.rowDivider, { borderTopColor: semantic.lineSubtle }],
+              isCurrentHour(hour) && { backgroundColor: semantic.primaryBg },
             ]}
           >
             <Text
@@ -231,7 +235,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
                   ? semantic.primaryNormal
                   : 'transparent';
                 const chipColor = isNext
-                  ? '#FFFFFF'
+                  ? semantic.labelOnColor
                   : isPast
                     ? semantic.labelAlt
                     : semantic.labelNeutral;
@@ -278,20 +282,22 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
 TimetableGrid.displayName = 'TimetableGrid';
 
 const styles = StyleSheet.create({
+  // Design 03: grid sits in one card (bg-base, line-subtle, r16) with
+  // hairline-divided hour rows; the current-hour row fills edge to edge.
   container: {
-    paddingVertical: WANTED_TOKENS.spacing.s2,
-    gap: WANTED_TOKENS.spacing.s3,
+    borderWidth: 1,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    paddingVertical: WANTED_TOKENS.spacing.s3,
   },
-  rowCurrent: {
-    marginHorizontal: -WANTED_TOKENS.spacing.s2,
-    paddingHorizontal: WANTED_TOKENS.spacing.s2,
-    paddingVertical: WANTED_TOKENS.spacing.s1,
-    borderRadius: WANTED_TOKENS.radius.r4,
+  rowDivider: {
+    borderTopWidth: 1,
   },
   hourLabel: {
     fontSize: WANTED_TOKENS.type.label1.size,
