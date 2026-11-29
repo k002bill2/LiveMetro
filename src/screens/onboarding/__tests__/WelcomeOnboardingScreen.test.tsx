@@ -19,7 +19,7 @@ jest.mock('lucide-react-native', () => ({
   MapPin: 'MapPin',
   ShieldCheck: 'ShieldCheck',
   Sparkles: 'Sparkles',
-  TrainFront: 'TrainFront',
+  TramFront: 'TramFront',
 }));
 
 // WelcomeHero uses react-native-svg for the abstract weave graphic; the
