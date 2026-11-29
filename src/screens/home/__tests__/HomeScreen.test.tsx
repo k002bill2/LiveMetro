@@ -741,6 +741,8 @@ describe('HomeScreen', () => {
         () => expect(getByTestId('home-hero-actions')).toBeTruthy(),
         { timeout: 5000 },
       );
+      // dr2-common: the button row lives inside the hero card (footer slot).
+      expect(getByTestId('ml-hero-footer')).toContainElement(getByTestId('home-hero-actions'));
 
       fireEvent.press(getByTestId('home-hero-prediction-detail'));
       expect(mockNavigate).toHaveBeenCalledWith('WeeklyPrediction');

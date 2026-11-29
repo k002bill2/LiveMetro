@@ -421,42 +421,43 @@ export const HomeScreen: React.FC = () => {
             departureTime={effectiveHero.departureTime}
             confidence={effectiveHero.confidence}
             onPress={handleOpenPrediction}
+            footer={
+              /* Design (01): hero footer inside the card, under its divider —
+                 「예측 상세 보기」(assistive) + 「길안내 시작」(solid), flex 1 /
+                 gap 8. Both reuse existing handlers (WeeklyPrediction
+                 navigation, startCommuteGuidance); the guidance button hides
+                 when the commute can't resolve a route, same gate as
+                 CommuteRouteCard's CTA. */
+              <View style={styles.heroActions} testID="home-hero-actions">
+                <Pressable
+                  onPress={handleOpenPrediction}
+                  style={[styles.heroButton, styles.heroButtonAssistive]}
+                  accessibilityRole="button"
+                  accessibilityLabel="예측 상세 보기"
+                  testID="home-hero-prediction-detail"
+                >
+                  <Text style={[styles.heroButtonText, { color: semantic.labelNormal }]} numberOfLines={1}>
+                    예측 상세 보기
+                  </Text>
+                </Pressable>
+                {startCommuteGuidance && (
+                  <Pressable
+                    onPress={startCommuteGuidance}
+                    style={[styles.heroButton, styles.heroButtonSolid]}
+                    accessibilityRole="button"
+                    accessibilityLabel="길안내 시작"
+                    testID="home-hero-start-guidance"
+                  >
+                    <Text style={[styles.heroButtonText, { color: semantic.labelOnColor }]} numberOfLines={1}>
+                      길안내 시작
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            }
           />
         ) : (
           <MLHeroCardPlaceholder onPress={handleOpenCommuteSettings} />
-        )}
-        {/* Design (01): hero footer — 「예측 상세 보기」(assistive) +
-            「길안내 시작」(solid), flex 1 / gap 8. Both reuse existing
-            handlers (WeeklyPrediction navigation, startCommuteGuidance);
-            the guidance button hides when the commute can't resolve a route,
-            same gate as CommuteRouteCard's CTA. */}
-        {effectiveHero && (
-          <View style={styles.heroActions} testID="home-hero-actions">
-            <Pressable
-              onPress={handleOpenPrediction}
-              style={[styles.heroButton, styles.heroButtonAssistive]}
-              accessibilityRole="button"
-              accessibilityLabel="예측 상세 보기"
-              testID="home-hero-prediction-detail"
-            >
-              <Text style={[styles.heroButtonText, { color: semantic.labelNormal }]} numberOfLines={1}>
-                예측 상세 보기
-              </Text>
-            </Pressable>
-            {startCommuteGuidance && (
-              <Pressable
-                onPress={startCommuteGuidance}
-                style={[styles.heroButton, styles.heroButtonSolid]}
-                accessibilityRole="button"
-                accessibilityLabel="길안내 시작"
-                testID="home-hero-start-guidance"
-              >
-                <Text style={[styles.heroButtonText, { color: semantic.labelOnColor }]} numberOfLines={1}>
-                  길안내 시작
-                </Text>
-              </Pressable>
-            )}
-          </View>
         )}
       </View>
 
@@ -706,7 +707,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     heroActions: {
       flexDirection: 'row',
       gap: WANTED_TOKENS.spacing.s2,
-      marginTop: WANTED_TOKENS.spacing.s3,
     },
     // Design wb-btn--lg: 48h, r12, 16/700, padding 0 12.
     heroButton: {
