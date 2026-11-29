@@ -16,12 +16,12 @@ import { selectCommuteRoute } from '@/services/route/selectCommuteRoute';
 import { STATIONS } from '@/utils/subwayMapData';
 
 jest.mock('lucide-react-native', () => ({
+  ArrowLeftRight: 'ArrowLeftRight',
   ArrowRight: 'ArrowRight',
   Building2: 'Building2',
   ChevronLeft: 'ChevronLeft',
   ChevronRight: 'ChevronRight',
   Home: 'Home',
-  Repeat: 'Repeat',
   Search: 'Search',
   Zap: 'Zap',
 }));

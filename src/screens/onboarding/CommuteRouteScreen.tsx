@@ -41,9 +41,11 @@ import {
 // core RN SafeAreaView는 Android no-op — 헤더가 상태바에 깔림 (WelcomeOnboardingScreen 참조)
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  ArrowLeftRight,
   ArrowRight,
+  Building2,
   ChevronRight,
-  Repeat,
+  Home,
   Search,
 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -887,16 +889,17 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
     label: string,
     placeholder: string,
     disabled: boolean,
-    // Design refresh (artboard 11): departure = strong-label dot, arrival =
-    // primary dot. The asymmetry frames origin (neutral) → destination (accent).
+    // Design refresh (artboard 12): departure = neutral home tile, arrival =
+    // primary building tile. The asymmetry frames origin (neutral) → destination (accent).
     accent: 'neutral' | 'primary' = 'neutral',
   ): React.ReactElement => {
     const handlePress = (): void => {
       if (disabled) return;
       openStationPicker(type);
     };
-    const dotColor =
-      accent === 'primary' ? semantic.primaryNormal : semantic.labelStrong;
+    const TileIcon = accent === 'primary' ? Building2 : Home;
+    const tileBg = accent === 'primary' ? semantic.primaryBg : semantic.bgSubtle;
+    const tileFg = accent === 'primary' ? semantic.accentText : semantic.labelNeutral;
     return (
       <TouchableOpacity
         testID={`station-row-${type}`}
@@ -910,7 +913,13 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
         accessibilityRole="button"
         accessibilityLabel={`${label} 선택`}
       >
-        <View style={[styles.stationDot, { backgroundColor: dotColor }]} />
+        <View
+          style={[styles.slotTile, { backgroundColor: tileBg }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <TileIcon size={16} color={tileFg} strokeWidth={2} />
+        </View>
         <View style={styles.stationBody}>
           <Text style={styles.stationLabel}>{label}</Text>
           {station ? (
@@ -918,21 +927,25 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
               <Text style={styles.stationValue} numberOfLines={1}>
                 {station.stationName}
               </Text>
-              {/* Wanted handoff (image 13): a station with multiple lines
-                  shows ALL lines as badges. NAME_TO_LINES gives us the
-                  full set from STATIONS data; fall back to the single
-                  StationSelection.lineId when the station is missing
-                  from the map. */}
-              {(NAME_TO_LINES.get(station.stationName) ?? [station.lineId]).map(
-                (lineId) => (
-                  <LineBadge key={lineId} line={lineId} size={14} />
-                ),
-              )}
             </View>
           ) : (
             <Text style={styles.stationPlaceholder}>{placeholder}</Text>
           )}
         </View>
+        {/* Wanted handoff (image 13): a station with multiple lines shows
+            ALL lines as badges. NAME_TO_LINES gives us the full set from
+            STATIONS data; fall back to the single StationSelection.lineId
+            when the station is missing from the map. Design refresh
+            (artboard 12): badges sit in the row's right-side column. */}
+        {station ? (
+          <View style={styles.stationBadges}>
+            {(NAME_TO_LINES.get(station.stationName) ?? [station.lineId]).map(
+              (lineId) => (
+                <LineBadge key={lineId} line={lineId} size={14} />
+              ),
+            )}
+          </View>
+        ) : null}
         <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
       </TouchableOpacity>
     );
@@ -984,8 +997,12 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
             'neutral',
           )}
           <View style={[styles.transferGateOuter, styles.rowDivider]}>
-            <View style={styles.transferIconWrap}>
-              <Repeat size={16} color={semantic.labelAlt} strokeWidth={2.2} />
+            <View
+              style={[styles.slotTile, { backgroundColor: semantic.cautionaryBg }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ArrowLeftRight size={16} color={semantic.cautionaryText} strokeWidth={2} />
             </View>
             <View
               style={[
@@ -1066,8 +1083,14 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
         ) : null}
       </ScrollView>
 
-      {/* Bottom CTA + footer summary */}
+      {/* Bottom bar — design .bar: route summary above the CTA, hairline top border */}
       <View style={styles.bottomBar}>
+        {isValid && departureStation && arrivalStation ? (
+          <Text style={styles.footerSummary} testID="commute-footer">
+            {departureStation.stationName} → {arrivalStation.stationName} ·{' '}
+            {selectedOption?.isDirect ? (fastestSummary ?? '직행') : selectedOption?.label}
+          </Text>
+        ) : null}
         <TouchableOpacity
           testID="commute-next"
           style={[
@@ -1094,12 +1117,6 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
             strokeWidth={2.4}
           />
         </TouchableOpacity>
-        {isValid && departureStation && arrivalStation ? (
-          <Text style={styles.footerSummary} testID="commute-footer">
-            {departureStation.stationName} → {arrivalStation.stationName} ·{' '}
-            {selectedOption?.isDirect ? (fastestSummary ?? '직행') : selectedOption?.label}
-          </Text>
-        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -1152,12 +1169,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     stationRowDisabled: {
       opacity: 0.5,
     },
-    // 12pt dot + 6pt side margins = 24pt lead column (design row marker).
-    stationDot: {
-      width: 12,
-      height: 12,
+    // Design .ico.rd — 36pt round icon tile leading each slot row.
+    slotTile: {
+      width: 36,
+      height: 36,
       borderRadius: WANTED_TOKENS.radius.pill,
-      marginHorizontal: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stationBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
     },
     /* Transfer gate — kept as a regular card row (feature retained). */
     transferGateOuter: {
@@ -1167,11 +1190,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: WANTED_TOKENS.spacing.s3,
       minHeight: 56,
       gap: WANTED_TOKENS.spacing.s3,
-    },
-    transferIconWrap: {
-      width: 24,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     transferGateBox: {
       flex: 1,
@@ -1262,12 +1280,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
 
-    /* Bottom CTA — design .cta (16/20/24) + wb-btn--lg (48h, r12, flat) */
+    /* Bottom bar — design .bar (12/20/20, base surface, 1px lineSubtle
+       top border) + wb-btn--lg (48h, r12, flat) */
     bottomBar: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingTop: WANTED_TOKENS.spacing.s4,
-      paddingBottom: WANTED_TOKENS.spacing.s6,
-      backgroundColor: semantic.bgSubtlePage,
+      paddingTop: WANTED_TOKENS.spacing.s3,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.bgBase,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
       gap: WANTED_TOKENS.spacing.s2,
     },
     primary: {
