@@ -747,7 +747,8 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <SettingItem
               Icon={Info}
               title={t.settings.appInfo}
-              value={`${t.settings.version} 1.0.0`}
+              // 26 .val: 「v1.0.0」. chevron은 onPress가 no-op이라 넣지 않음(이동 착시 방지).
+              value="v1.0.0"
               onPress={() => {}}
               showChevron={false}
             />
@@ -774,6 +775,11 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             />
           </View>
         </View>
+
+        {/* 26 하단 캡션 .cap — 버전 표기(장식 텍스트, 동작 없음). */}
+        <Text style={styles.versionCaption} testID="settings-version-caption">
+          LiveMetro 1.0.0
+        </Text>
 
         {/* Dev Tools — visible only in __DEV__ builds. Reset onboarding +
             celebration flags so the next launch re-runs the post-auth
@@ -1036,6 +1042,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
       marginHorizontal: WANTED_TOKENS.spacing.s4,
       marginBottom: WANTED_TOKENS.spacing.s2,
+    },
+    versionCaption: {
+      // 26 .cap: 12/600 labelAlt, 가운데, padding 24 20.
+      ...typeStyle('caption2', '600'),
+      color: semantic.labelAlt,
+      textAlign: 'center',
+      paddingVertical: WANTED_TOKENS.spacing.s6,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     devButton: {
       flexDirection: 'row',
