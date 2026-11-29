@@ -159,8 +159,22 @@ describe('LegalDocumentScreen', () => {
 
       fireEvent.press(getByTestId('legal-help-link'));
 
-      expect(mockNavigate).toHaveBeenCalledWith('Help');
+      // pop:true — Help가 이미 스택에 있으면 새로 쌓지 않고 그 화면으로 돌아간다.
+      expect(mockNavigate).toHaveBeenCalledWith('Help', undefined, { pop: true });
       expect(mockNavigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not push another Help route when Help is already in the stack (pop: true)', () => {
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+
+      fireEvent.press(getByTestId('legal-help-link'));
+      fireEvent.press(getByTestId('legal-help-link'));
+
+      // 모든 호출이 pop 옵션을 달고 있어야 왕복해도 스택이 누적되지 않는다.
+      expect(mockNavigate).toHaveBeenCalledTimes(2);
+      mockNavigate.mock.calls.forEach((call) => {
+        expect(call).toEqual(['Help', undefined, { pop: true }]);
+      });
     });
 
     it('exposes the link with a link role, label and a 44pt minimum height', () => {
