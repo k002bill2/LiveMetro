@@ -210,7 +210,7 @@ const StatisticsDashboardScreen: React.FC = () => {
           )}
   
           {/* Delay by Day Chart */}
-          <Text style={styles.sectionTitle}>요일별 지연</Text>
+          <Text style={styles.sectionTitle}>요일별 평균 지연</Text>
           <View style={styles.chartSection}>
             <DelayStatsChart data={delayByDayData} />
           </View>
