@@ -16,10 +16,10 @@
 - [x] A7 · 03 StationDetailHeader 중앙 제목 제거 (agent S) — 완료
 - [x] A8 · 03 영문명·역코드 메타(로컬 번들 데이터만) (agent S) — 완료
 - [x] A9 · 03 방향 세그먼트 「상행 ・ 도봉산」 형식 (agent S) — 완료
-- [x] A10 · 03 StationTimetableSection + TimetableGrid 카드 구조·범례 (agent S) — 부분: 카드·첫/막차·현재 시 행 완료, BLOCKED: 머리 행·다음 출발 1개(동작 단언 고정)·범례 재배치 — 시간·규칙
+- [x] A10 · 03 StationTimetableSection + TimetableGrid 카드 구조·범례 (agent S + main) — 부분: 카드·부제·현재 시 행·범례/토글 한 행·다크 탭 완료, BLOCKED: 머리 행·범례를 카드 안으로(TimetableGrid 구조 변경)·다음 출발 1개(동작 단언 고정) — 시간·규칙
 - [x] A11 · 03/04 다크 방향 세그먼트 대비 (agent S) — 완료
 - [x] A12 · 03 ArrivalCard 「OO 방면」 제목 + 「곧 도착」 배지 (agent S) — 완료
-- [x] A13 · 04 TrainSelection 역명 옆 메타·LIVE 헤더 오른쪽 (agent T) — 부분: 노선 메타·LIVE 이동 완료, BLOCKED: 역코드 소스 불명확 — 확인 필요
+- [x] A13 · 04 TrainSelection 역명 옆 메타·LIVE 헤더 오른쪽 (agent T + main) — 완료(역코드 로컬 데이터, 실시간 배지 우측)
 - [x] A14 · 04 SelectableTrainCard 상태 줄 「곧 도착/운행 중」 (agent T) — 부분: 곧 도착/운행 중 반영, BLOCKED: 디자인 임계값에 새 상수 필요 — 확인 필요
 - [x] A15 · 05 GuidanceHeader ETA 24시간제·「N분 남음」 한 줄 (agent P) — 완료
 - [x] A16 · 25 AlertsScreen 뒤로+대제목+「모두 읽음」 한 행 (agent P) — 완료
