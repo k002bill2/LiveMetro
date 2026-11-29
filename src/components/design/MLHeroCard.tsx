@@ -9,12 +9,13 @@
  */
 import React, { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
+import { ArrowRight, ChevronRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { useSemanticTokens, useTheme } from '@/services/theme';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { Pill } from './Pill';
 import { JourneyStrip, type JourneyStripLeg } from './JourneyStrip';
 import { RouteSummary } from './RouteSummary';
+import { RouteDirect } from './RouteDirect';
 import type { RouteDisplayLeg } from './RouteTimeline';
 import { truncateMinutes } from '@/utils/dateUtils';
 
@@ -53,6 +54,12 @@ interface MLHeroCardProps {
    * separate touch/accessibility targets. Absent → card renders as before.
    */
   footer?: ReactNode;
+  /**
+   * 「경로 변경 ›」 link shown above the route area (the home card is hidden
+   * while the hero shows the route, so this keeps the entry point). Absent →
+   * no link.
+   */
+  onPressEditRoute?: () => void;
   /**
    * Optional route facts. With legs: 환승 0회 → JourneyStrip, 환승 1회+ →
    * D안 요약 행 + 펼치기. With any of transfer/station/fare: 통계 3칸.
@@ -114,6 +121,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   confidence,
   onPress,
   footer,
+  onPressEditRoute,
   route,
   style,
   testID,
@@ -123,7 +131,8 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   const transferCount = route?.transferCount;
   const showTransferSummary =
     !!origin && !!destination && (transferCount ?? 0) >= 1 && legs.length >= 2;
-  const showStrip = !showTransferSummary && legs.length > 0;
+  const showDirect = !showTransferSummary && !!origin && !!destination && legs.length === 1;
+  const showStrip = !showTransferSummary && !showDirect && legs.length > 0;
   const showStats =
     route !== undefined &&
     (route.transferCount !== undefined ||
@@ -134,7 +143,9 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   const confidencePct = typeof confidence === 'number' ? Math.round(confidence * 100) : null;
   // The D안 summary row already names both endpoints — drop the text line then.
   const routeLabel =
-    origin && destination && !showTransferSummary ? `${origin} → ${destination}` : null;
+    origin && destination && !showTransferSummary && !showDirect
+      ? `${origin} → ${destination}`
+      : null;
 
   const subtext = (() => {
     const parts: string[] = [];
@@ -225,6 +236,14 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       legs={legs}
       transferCount={transferCount ?? legs.length - 1}
     />
+  ) : showDirect ? (
+    <RouteDirect
+      origin={origin as string}
+      destination={destination as string}
+      departureTime={departureTime}
+      arrivalTime={arrivalTime}
+      leg={legs[0] as RouteDisplayLeg}
+    />
   ) : showStrip ? (
     <JourneyStrip testID="ml-hero-journey-strip" legs={toStripLegs(legs)} />
   ) : null;
@@ -278,6 +297,19 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       >
         {content}
       </Pressable>
+      {routeArea && onPressEditRoute ? (
+        <Pressable
+          testID="ml-hero-edit-route"
+          onPress={onPressEditRoute}
+          accessibilityRole="link"
+          accessibilityLabel="경로 변경"
+          hitSlop={8}
+          style={styles.editLink}
+        >
+          <Text style={[styles.editText, { color: semantic.accentText }]}>경로 변경</Text>
+          <ChevronRight size={12} color={semantic.accentText} strokeWidth={2.4} />
+        </Pressable>
+      ) : null}
       {routeArea}
       {stats}
       {footer ? (
@@ -396,6 +428,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderTopWidth: 1,
     paddingTop: 14,
+  },
+  // 「경로 변경 ›」 — right-aligned, 44pt touch height, small accent text.
+  editLink: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginBottom: -WANTED_TOKENS.spacing.s4,
+  },
+  editText: {
+    ...typeStyle('caption1', '700'),
   },
   statCell: {
     flex: 1,

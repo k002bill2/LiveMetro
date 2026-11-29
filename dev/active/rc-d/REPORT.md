@@ -71,3 +71,22 @@
 검증: tsc·eslint·lint-typography·jest(home/design/hooks) 전부 EXIT=0(최종 커밋 기준 fresh). D-dark·D-expanded-dark PNG를 직접 보고 토큰 대응(primaryBg/primaryNormal/accentText/bgSubtle) 확인. **미검증**: iOS/Android 실제 렌더(시뮬레이터 금지), 픽셀 대조, Codex 리뷰(브리프 미요청).
 위험·영향 범위: 홈 ML 히어로 카드 레이아웃(예측이 있고 경로가 계산될 때만 경로 영역·통계 표시). 잘못되면 히어로 카드의 높이·배치가 깨지거나 환승 줄 토글이 동작하지 않음. WeeklyPrediction은 훅 반환에 필드가 하나 늘어날 뿐 표시 불변. 데이터·네비게이션·저장 경로 변경 없음.
 되돌리는 법: `git revert 81910020 becb8486 89b5f6b3 eea941e6` (또는 HomeScreen의 `route=` 한 줄 제거로 히어로만 예전 모습).
+
+
+## r2 (BRIEF-r2: 확인 필요 ①② 반영)
+
+| 항목 | 상태 |
+|---|---|
+| ① 히어로가 경로를 보여줄 때(예측 + 요약 ready + legs ≥ 1) 홈 `CommuteRouteCard` 미렌더, 그 외엔 기존대로 렌더 | 완료 |
+| ① 히어로 「경로 변경 ›」 링크(`MLHeroCard.onPressEditRoute` → 기존 `handleOpenCommuteSettings`, role link, 라벨 「경로 변경」, 44pt, accentText) | 완료 |
+| ② 환승 0회 → 디자인 01 노드형 `RouteDirect`(출발 원형+역명+시각 / 노선 배지+N호선+환승 없음 / k개 역 ・ m분 / 도착 원형+역명+시각). 도보 분은 데이터 없어 생략. 「출발 → 도착」 텍스트 줄 제거 | 완료 |
+| `JourneyStrip` 파일 | 유지(RouteCard 등 다른 화면 사용). 히어로에선 origin/destination 없는 단일 구간일 때만 폴백 |
+
+- 선택: ★ 카드 숨김 조건에 `legs.length > 0` 포함 — legs 없으면 히어로에 경로 영역·링크가 없어 「경로 변경」 진입점이 사라지기 때문.
+- 변경 파일: components/design/{RouteDirect.tsx(신규),MLHeroCard.tsx,index.ts}, screens/home/HomeScreen.tsx, 테스트 hero.test.tsx·HomeScreen.test.tsx.
+- 게이트: tsc EXIT=0 / eslint(ESLINT=0) / lint-typography EXIT=0 / jest src/screens/home src/components/design src/hooks → 58 suites, 1049 passed, EXIT=0.
+- 테스트: 노드형 행 렌더·JourneyStrip 미렌더·폴백·링크 핸들러(hero), 히어로+legs 시 카드 숨김 + 링크→CommuteSettings(HomeScreen). 시각 검증(시뮬레이터)은 금지라 미수행.
+- 검증: 위 명령 실행. 미검증: 실기기/시뮬레이터 렌더.
+- 위험·영향 범위: 홈 히어로+경로 요약 ready 상태에서 카드의 「이 경로로 길안내 시작」 CTA가 사라짐(히어로 footer 「길안내 시작」이 같은 핸들러로 대체). 링크 위치(marginBottom 음수)는 시각 확인 필요.
+- 되돌리는 법: 이 r2 커밋 `git revert <SHA>`.
+- 사용 스킬: 없음 — 소규모 직접 구현(TDD 순서는 테스트와 병행).

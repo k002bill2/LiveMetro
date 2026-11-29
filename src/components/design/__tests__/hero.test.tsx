@@ -143,13 +143,38 @@ describe('MLHeroCard', () => {
       fareKrw: 1900,
     };
 
-    it('renders JourneyStrip (not the D summary) for a 0-transfer route', () => {
-      const { getByTestId, queryByTestId, getByText } = wrap(
+    it('renders the node-style row (not JourneyStrip) for a 0-transfer route', () => {
+      const { getByTestId, queryByTestId, queryByText, getAllByText, getByText } = wrap(
         <MLHeroCard origin="홍대입구" destination="강남" predictedMinutes={28} route={direct} />,
       );
-      expect(getByTestId('ml-hero-journey-strip')).toBeTruthy();
+      expect(getByTestId('route-direct')).toBeTruthy();
+      expect(getAllByText('홍대입구').length).toBeGreaterThan(0);
+      expect(getByText('2호선')).toBeTruthy();
+      expect(getByText('환승 없음')).toBeTruthy();
+      expect(getByText('8개 역 ・ 18분')).toBeTruthy();
+      expect(queryByTestId('ml-hero-journey-strip')).toBeNull();
       expect(queryByTestId('route-summary')).toBeNull();
-      expect(getByText('홍대입구 → 강남')).toBeTruthy();
+      expect(queryByText('홍대입구 → 강남')).toBeNull();
+    });
+
+    it('falls back to JourneyStrip for a direct route without endpoint names', () => {
+      const { getByTestId, queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} route={direct} />);
+      expect(getByTestId('ml-hero-journey-strip')).toBeTruthy();
+      expect(queryByTestId('route-direct')).toBeNull();
+    });
+
+    it('「경로 변경」 link calls onPressEditRoute only when a route area renders', () => {
+      const onEdit = jest.fn();
+      const { getByTestId, queryByTestId, rerender } = wrap(
+        <MLHeroCard origin="홍대입구" destination="강남" predictedMinutes={28} route={direct} onPressEditRoute={onEdit} />,
+      );
+      const link = getByTestId('ml-hero-edit-route');
+      expect(link.props.accessibilityRole).toBe('link');
+      expect(link.props.accessibilityLabel).toBe('경로 변경');
+      fireEvent.press(link);
+      expect(onEdit).toHaveBeenCalledTimes(1);
+      rerender(<ThemeProvider><MLHeroCard predictedMinutes={28} onPressEditRoute={onEdit} /></ThemeProvider>);
+      expect(queryByTestId('ml-hero-edit-route')).toBeNull();
     });
 
     it('renders the D summary + transfer bar for a route with transfers', () => {

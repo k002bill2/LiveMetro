@@ -421,6 +421,7 @@ export const HomeScreen: React.FC = () => {
             departureTime={effectiveHero.departureTime}
             confidence={effectiveHero.confidence}
             route={routeSummary.ready ? routeSummary : undefined}
+            onPressEditRoute={handleOpenCommuteSettings}
             onPress={handleOpenPrediction}
             footer={
               /* Design (01): hero footer inside the card, under its divider —
@@ -470,6 +471,8 @@ export const HomeScreen: React.FC = () => {
           hero/route summary hasn't resolved. The placeholder occupies the
           slot only when no endpoints are known (no registered commute, and
           the dev sample is suppressed once a commute exists). */}
+      {/* Hero already shows the route (D안) + 「경로 변경」 → hide the duplicate card. */}
+      {effectiveHero && routeSummary.ready && (routeSummary.legs?.length ?? 0) > 0 ? null : (
       <View style={styles.routeCardWrap}>
         {commuteStationNames.origin && commuteStationNames.destination ? (
           <CommuteRouteCard
@@ -494,6 +497,7 @@ export const HomeScreen: React.FC = () => {
           />
         )}
       </View>
+      )}
 
       {/* 4. Quick actions */}
       <View style={styles.quickActionsWrap}>

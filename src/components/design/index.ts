@@ -22,6 +22,7 @@ export type { CongestionLevel } from './congestion';
 export { MLHeroCard, MLHeroCardPlaceholder } from './MLHeroCard';
 export type { MLHeroRoute } from './MLHeroCard';
 export { RouteSummary } from './RouteSummary';
+export { RouteDirect } from './RouteDirect';
 export { RouteTimeline } from './RouteTimeline';
 export type { RouteDisplayLeg } from './RouteTimeline';
 export { HomeTopBar } from './HomeTopBar';
