@@ -45,6 +45,11 @@ interface Props {
   recommended?: boolean;
   /** Currently selected sort tab — drives the badge on the recommended card. */
   activeSortTab?: RouteSortTab;
+  /**
+   * True when this card is the route "길안내 시작" will use (expanded card,
+   * else the first sorted route). Visual only — artboard 17 primary border.
+   */
+  selected?: boolean;
 }
 
 /**
@@ -131,7 +136,7 @@ function singleLegSummary(route: Route): { lineId: string; from: string; to: str
   };
 }
 
-export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, recommended, activeSortTab }) => {
+export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, recommended, activeSortTab, selected }) => {
   const semantic = useSemanticTokens();
   const styles = createStyles(semantic);
 
@@ -155,15 +160,15 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
       onPress={onToggleExpand}
       style={[
         styles.card,
-        expanded && {
+        (expanded || selected) && {
           borderColor: semantic.primaryNormal,
           borderWidth: 2,
         },
       ]}
       testID="route-card"
       accessibilityRole="button"
-      accessibilityLabel={`${route.totalMinutes}분 경로`}
-      accessibilityState={{ expanded }}
+      accessibilityLabel={`${Math.round(route.totalMinutes)}분 경로`}
+      accessibilityState={{ expanded, selected: !!selected }}
     >
       {tags.length > 0 && (
         <View style={styles.tagsRow}>
