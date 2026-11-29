@@ -9,7 +9,7 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 
 import { SettingsStackParamList } from './types';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { buildStackHeaderOptions } from '@/navigation/headerOptions';
 
 // Import screens
 import SettingsScreen from '@/screens/settings/SettingsScreen';
@@ -39,24 +39,13 @@ export const SettingsNavigator: React.FC = () => {
 
   return (
     <SettingsStack.Navigator
+      // Shared with the root stack: page-colour bar (bgSubtlePage), no
+      // hairline, 600 title. `headerBackTitle: ''` let iOS fall back to the
+      // previous route's name ("SettingsHome"), so the helper keeps the
+      // icon-only back button (headerBackButtonDisplayMode: 'minimal').
       screenOptions={{
+        ...buildStackHeaderOptions(semantic),
         headerShown: true,
-        headerStyle: {
-          backgroundColor: semantic.bgBase,
-        },
-        headerTitleAlign: 'center',
-        headerTitleStyle: {
-          fontSize: WANTED_TOKENS.type.headline2.size,
-          fontWeight: '700',
-          fontFamily: weightToFontFamily('700'),
-          color: semantic.labelStrong,
-        },
-        // `headerBackTitle: ''` let iOS fall back to the previous route's
-        // name ("SettingsHome") or a wide empty pill; hiding the title gives
-        // the icon-only circular back button RootNavigator screens use
-        // (7.x: `headerBackTitleVisible: false` → `headerBackButtonDisplayMode: 'minimal'`).
-        headerBackButtonDisplayMode: 'minimal',
-        headerTintColor: semantic.labelStrong,
       }}
     >
       <SettingsStack.Screen
@@ -67,7 +56,8 @@ export const SettingsNavigator: React.FC = () => {
       <SettingsStack.Screen
         name="EditProfile"
         component={EditProfileScreen}
-        options={{ title: '회원정보 수정' }}
+        // EditProfile paints its page bgBase — match the bar so no seam shows.
+        options={{ title: '회원정보 수정', headerStyle: { backgroundColor: semantic.bgBase } }}
       />
       <SettingsStack.Screen
         name="CommuteSettings"

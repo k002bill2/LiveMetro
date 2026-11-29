@@ -45,6 +45,7 @@ import { RoutesTabScreen } from '../screens/route/RoutesTabScreen';
 import { WeeklyPredictionScreen } from '../screens/prediction';
 import type { RouteSearchInitialParams } from './types';
 import { ROOT_STACK_ID } from './types';
+import { buildStackHeaderOptions } from '@/navigation/headerOptions';
 
 // DEBUG: Set to true to always show onboarding screen during development
 const DEBUG_FORCE_ONBOARDING = __DEV__ && false;
@@ -247,6 +248,8 @@ const MainTabNavigator: React.FC = () => {
 // Inner navigator component that uses onboarding context
 const RootNavigatorContent: React.FC = () => {
   const { user, loading } = useAuth();
+  // Called before the early returns below (hook order invariant).
+  const semantic = useSemanticTokens();
   const {
     hasCompletedOnboarding,
     hasSeenSignupCelebration,
@@ -321,7 +324,10 @@ const RootNavigatorContent: React.FC = () => {
   return (
     <Stack.Navigator
       id={ROOT_STACK_ID}
-      screenOptions={{ headerShown: false, headerBackButtonDisplayMode: 'minimal' }}
+      // Pushed screens that show the native header (04·24·32 …) share the
+      // Settings stack look: page-colour bar, no hairline, 600 title,
+      // labelNeutral chevron — instead of the system font / iOS blue default.
+      screenOptions={{ ...buildStackHeaderOptions(semantic), headerShown: false }}
     >
       <Stack.Screen name="Main" component={MainTabNavigator} />
       <Stack.Screen
@@ -354,6 +360,8 @@ const RootNavigatorContent: React.FC = () => {
         options={{
           headerShown: true,
           title: '실시간 열차 위치',
+          // Screen paints bgBase — match the bar so no seam shows.
+          headerStyle: { backgroundColor: semantic.bgBase },
         }}
       />
       <Stack.Screen
@@ -415,13 +423,17 @@ const RootNavigatorContent: React.FC = () => {
         options={{
           headerShown: true,
           title: '내 위치 노선도',
+          // Screen paints bgBase — match the bar so no seam shows.
+          headerStyle: { backgroundColor: semantic.bgBase },
         }}
       />
       <Stack.Screen
         name="Alerts"
         component={AlertsScreen}
+        // Native header off: AlertsScreen draws its own back + large-title
+        // row (design 25) — the native "알림" bar duplicated that title.
         options={{
-          headerShown: true,
+          headerShown: false,
           title: '알림',
         }}
       />
