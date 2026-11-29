@@ -146,6 +146,22 @@ describe('GuidanceStepRow', () => {
     expect(queryByTestId('guidance-step-minutes-board-0')).toBeNull();
   });
 
+  it('prediction variant fills the board icon circle with the line colour (design 02)', () => {
+    const { getByTestId } = render(
+      <GuidanceStepRow step={board} status="upcoming" isFirst isLast={false} variant="prediction" />
+    );
+    const { SUBWAY_LINE_COLORS } = jest.requireActual('@/utils/colorUtils');
+    expect(getByTestId('guidance-step-icon-board-0')).toHaveStyle({
+      backgroundColor: SUBWAY_LINE_COLORS['2'],
+    });
+    const ride0 = render(
+      <GuidanceStepRow step={ride} status="upcoming" isFirst={false} isLast={false} variant="prediction" />
+    );
+    expect(ride0.getByTestId('guidance-step-icon-ride-1')).not.toHaveStyle({
+      backgroundColor: SUBWAY_LINE_COLORS['2'],
+    });
+  });
+
   it('default variant renders no minutes column', () => {
     const { queryByTestId } = render(
       <GuidanceStepRow step={ride} status="upcoming" isFirst={false} isLast={false} />
