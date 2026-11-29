@@ -16,7 +16,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Map as MapIcon, MapPin, Megaphone, Search, TrainFront } from 'lucide-react-native';
 import * as Location from 'expo-location';
@@ -421,6 +421,40 @@ export const HomeScreen: React.FC = () => {
             departureTime={effectiveHero.departureTime}
             confidence={effectiveHero.confidence}
             onPress={handleOpenPrediction}
+            footer={
+              /* Design (01): hero footer inside the card, under its divider —
+                 「예측 상세 보기」(assistive) + 「길안내 시작」(solid), flex 1 /
+                 gap 8. Both reuse existing handlers (WeeklyPrediction
+                 navigation, startCommuteGuidance); the guidance button hides
+                 when the commute can't resolve a route, same gate as
+                 CommuteRouteCard's CTA. */
+              <View style={styles.heroActions} testID="home-hero-actions">
+                <Pressable
+                  onPress={handleOpenPrediction}
+                  style={[styles.heroButton, styles.heroButtonAssistive]}
+                  accessibilityRole="button"
+                  accessibilityLabel="예측 상세 보기"
+                  testID="home-hero-prediction-detail"
+                >
+                  <Text style={[styles.heroButtonText, { color: semantic.labelNormal }]} numberOfLines={1}>
+                    예측 상세 보기
+                  </Text>
+                </Pressable>
+                {startCommuteGuidance && (
+                  <Pressable
+                    onPress={startCommuteGuidance}
+                    style={[styles.heroButton, styles.heroButtonSolid]}
+                    accessibilityRole="button"
+                    accessibilityLabel="길안내 시작"
+                    testID="home-hero-start-guidance"
+                  >
+                    <Text style={[styles.heroButtonText, { color: semantic.labelOnColor }]} numberOfLines={1}>
+                      길안내 시작
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            }
           />
         ) : (
           <MLHeroCardPlaceholder onPress={handleOpenCommuteSettings} />
@@ -495,8 +529,12 @@ export const HomeScreen: React.FC = () => {
               (location-services skill BP#5). */}
           {locationActive && nearbyClosestStation && !nearbyIsEstimated && (
             <View style={styles.locationBadgeWrap}>
+              {/* Design (01): 6×6 status-positive dot before the label, gap 6. */}
               <Pill tone="pos" size="sm">
-                {`${nearbyClosestStation.name} ${t.home.nearbySuffix}`}
+                <View style={styles.locationDot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                <Text style={styles.locationBadgeText}>
+                  {`${nearbyClosestStation.name} ${t.home.nearbySuffix}`}
+                </Text>
               </Pill>
             </View>
           )}
@@ -543,7 +581,7 @@ export const HomeScreen: React.FC = () => {
               return (
                 <NearbyStationCard
                   key={station.id}
-                  lineIds={[station.lineId as LineId]}
+                  lineIds={[station.lineId, ...(station.transfers ?? [])] as LineId[]}
                   stationName={station.name}
                   distanceM={distanceM}
                   walkMin={Math.max(
@@ -665,6 +703,43 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     heroWrap: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingBottom: WANTED_TOKENS.spacing.s4,
+    },
+    heroActions: {
+      flexDirection: 'row',
+      gap: WANTED_TOKENS.spacing.s2,
+    },
+    // Design wb-btn--lg: 48h, r12, 16/700, padding 0 12.
+    heroButton: {
+      flex: 1,
+      height: 48,
+      borderRadius: WANTED_TOKENS.radius.r6,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroButtonAssistive: {
+      backgroundColor: semantic.bgSubtle,
+    },
+    heroButtonSolid: {
+      backgroundColor: semantic.primaryNormal,
+    },
+    heroButtonText: {
+      fontSize: 16,
+      lineHeight: 22,
+      fontFamily: weightToFontFamily('700'),
+    },
+    locationDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      marginRight: 2,
+      backgroundColor: semantic.statusPositive,
+    },
+    locationBadgeText: {
+      fontSize: 12,
+      lineHeight: 14,
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.positiveText,
     },
     routeCardWrap: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,

@@ -16,8 +16,9 @@ import type { TrainScheduleItem, UseTrainScheduleResult } from '@/hooks/useTrain
 import { StationTimetableSection } from '../StationTimetableSection';
 
 // useTheme - 다른 station 테스트와 동일 패턴 (memory: [useTheme 두 경로 mock])
+const mockIsDark = { value: false };
 jest.mock('@/services/theme/themeContext', () => ({
-  useTheme: () => ({ isDark: false }),
+  useTheme: () => ({ isDark: mockIsDark.value }),
 }));
 
 // useTrainSchedule mock — 기본은 빈 결과. 각 it에서 mockReturnValue로 override.
@@ -328,6 +329,18 @@ describe('StationTimetableSection', () => {
       expect(getByTestId('t-tab-holiday')).toBeTruthy();
     });
 
+    it('draws no temporary border on the dark selected tab (dark bgBase now contrasts with the track)', () => {
+      mockIsDark.value = true;
+      try {
+        const { getAllByRole } = render(<StationTimetableSection {...defaultProps} />);
+        const selected = getAllByRole('tab').find((tab) => tab.props.accessibilityState?.selected === true);
+        expect(selected).toBeDefined();
+        expect(selected).not.toHaveStyle({ borderWidth: 1 });
+      } finally {
+        mockIsDark.value = false;
+      }
+    });
+
     it('marks exactly one tab as selected via accessibilityState', () => {
       const { getAllByRole } = render(<StationTimetableSection {...defaultProps} />);
       const tabs = getAllByRole('tab');
@@ -390,7 +403,7 @@ describe('StationTimetableSection', () => {
 
       const { getByText } = render(<StationTimetableSection {...defaultProps} />);
       // "HH:MM:SS" → "HH:MM" trimSeconds 변환 검증
-      expect(getByText('05:31 첫차 · 00:21 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 00:21')).toBeTruthy();
     });
 
     it('shows loading message while initial fetch in progress (no cached data)', () => {
@@ -599,11 +612,60 @@ describe('StationTimetableSection', () => {
       );
 
       // 전체: 첫차 05:31(잠실 A1), 막차 07:00(서울대 B2)
-      expect(getByText('05:31 첫차 · 07:00 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 07:00')).toBeTruthy();
 
       // 잠실만: 첫차 05:31, 막차 06:00
       fireEvent.press(getByTestId('t-destinations-chip-잠실'));
-      expect(getByText('05:31 첫차 · 06:00 막차')).toBeTruthy();
+      expect(getByText('첫차 05:31 ・ 막차 06:00')).toBeTruthy();
+    });
+  });
+
+  // dr3 15: design 03 card head row (배지 + 방면 + 현재) and bottom row inside the card.
+  describe('Card head and bottom rows (dr3 15)', () => {
+    const twoDest = [
+      makeScheduleItem({ trainNumber: 'A', arrivalTime: '05:31:00', destinationName: '잠실' }),
+      makeScheduleItem({ trainNumber: 'B', arrivalTime: '06:31:00', destinationName: '성수' }),
+    ];
+
+    it('names the single destination as 「OO 방면」 in the card head', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: true }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('잠실 방면')).toBeTruthy();
+    });
+
+    it('falls back to the line direction label when several destinations are unfiltered', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: twoDest, isViewingToday: true }),
+      );
+      const { getByText, queryByText } = render(
+        <StationTimetableSection {...defaultProps} lineId="7" direction="up" testID="tt" />,
+      );
+      expect(getByText('상행')).toBeTruthy();
+      expect(queryByText('잠실 방면')).toBeNull();
+    });
+
+    it('shows 현재 HH:MM exactly once, inside the card head, when the grid is visible', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: true }),
+      );
+      const { getAllByText, getByTestId } = render(
+        <StationTimetableSection {...defaultProps} testID="tt" />,
+      );
+      expect(getAllByText(/^현재 \d{2}:\d{2}$/)).toHaveLength(1);
+      expect(getByTestId('tt-card-head')).toBeTruthy();
+    });
+
+    it('renders no bottom row when legend and toggle are both hidden', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: false }),
+      );
+      const { queryByTestId, queryByText } = render(
+        <StationTimetableSection {...defaultProps} testID="tt" />,
+      );
+      expect(queryByTestId('tt-legend')).toBeNull();
+      expect(queryByText('전체 시간표 보기')).toBeNull();
     });
   });
 });

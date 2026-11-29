@@ -67,8 +67,10 @@ describe('design atoms — Phase 1 foundation', () => {
       // Wanted handoff.
       const { getByText: getSb } = render(<LineBadge line="신분당선" size={20} />);
       expect(getSb('신분당')).toBeTruthy();
+      // dr2-shell: design copy uses one short label 「분당」 for 수인분당선
+      // (was 「분당」/「수인분당」 mixed across Home/Favorites).
       const { getByText: getSuin } = render(<LineBadge line="수인분당선" size={24} />);
-      expect(getSuin('수인분당')).toBeTruthy();
+      expect(getSuin('분당')).toBeTruthy();
     });
 
     it('renders curated alias for less-common Seoul Metro lines', () => {

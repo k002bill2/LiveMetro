@@ -7,7 +7,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, FlatList, type ListRenderItem, RefreshControl, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertCircle, AlertTriangle, BarChart3, Bell, Clock, Plus, Star, TrainFront, Trash2, X } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { AlertCircle, AlertTriangle, BarChart3, Bell, ChevronLeft, Clock, Plus, Star, TrainFront, Trash2, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTranslation } from '@/services/i18n';
@@ -78,6 +79,10 @@ const matchesFilter = (
 };
 
 export const AlertsScreen: React.FC = () => {
+  const navigation = useNavigation();
+  const handleBack = useCallback((): void => {
+    navigation.goBack();
+  }, [navigation]);
   const t = useTranslation();
   const semantic = useSemanticTokens();
   // Memoize styles so notification updates don't recreate the StyleSheet
@@ -110,7 +115,7 @@ export const AlertsScreen: React.FC = () => {
       { id: 'all', label: '전체' },
       {
         id: 'unread',
-        label: unreadCount > 0 ? `읽지않음 ${unreadCount}` : '읽지않음',
+        label: unreadCount > 0 ? `읽지 않음 ${unreadCount}` : '읽지 않음',
       },
       { id: 'arrival', label: '도착' },
       { id: 'delay', label: '지연' },
@@ -392,9 +397,43 @@ export const AlertsScreen: React.FC = () => {
     [semantic, styles, handleNotificationPress, handleDelete, getNotificationColor]
   );
 
+  /** Design 25 header row (back + 「알림」 title), shared by the loading,
+   *  error and main branches (dr3 R3). The stack header is hidden for this
+   *  screen (dr2-shell), so every branch needs this in-screen back that calls
+   *  the existing navigation.goBack. Only the main branch passes actions. */
+  const renderHeader = (actions?: React.ReactNode): React.ReactElement => (
+    <View style={styles.header}>
+      <TouchableOpacity
+        onPress={handleBack}
+        style={styles.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="뒤로"
+        testID="alerts-back"
+      >
+        <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
+      </TouchableOpacity>
+      <View style={styles.headerTitleWrap}>
+        <Text
+          style={styles.headerTitle}
+          accessibilityRole="header"
+          testID="alerts-header-title"
+        >
+          {t.alerts.title}
+        </Text>
+        {unreadCount > 0 && (
+          <Text style={styles.headerSubtitle}>
+            {t.alerts.unreadCountText(unreadCount)}
+          </Text>
+        )}
+      </View>
+      {actions}
+    </View>
+  );
+
   if (loading && notifications.length === 0) {
     return (
-      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
+        {renderHeader()}
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={semantic.labelStrong} />
           <Text style={styles.loadingText}>알림 로딩중</Text>
@@ -405,7 +444,8 @@ export const AlertsScreen: React.FC = () => {
 
   if (error && notifications.length === 0) {
     return (
-      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
+        {renderHeader()}
         <View style={styles.errorContainer}>
           <AlertCircle size={48} color={semantic.labelAlt} />
           <Text style={styles.errorTitle}>{error}</Text>
@@ -418,23 +458,11 @@ export const AlertsScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
-      {/* Header — Phase 4 redesign: 28px Korean title, no English subtitle */}
-      <View style={styles.header}>
-        <View style={styles.headerTitleWrap}>
-          <Text
-            style={styles.headerTitle}
-            accessibilityRole="header"
-            testID="alerts-header-title"
-          >
-            {t.alerts.title}
-          </Text>
-          {unreadCount > 0 && (
-            <Text style={styles.headerSubtitle}>
-              {t.alerts.unreadCountText(unreadCount)}
-            </Text>
-          )}
-        </View>
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
+      {/* Header — design 25: back + 28px 「알림」 title + 「모두 읽음」 in one row.
+          The stack header is hidden for this screen (dr2-shell), so the back
+          affordance lives here and calls the existing navigation.goBack. */}
+      {renderHeader(
         <View style={styles.headerActions}>
           {__DEV__ && (
             <TouchableOpacity
@@ -465,7 +493,7 @@ export const AlertsScreen: React.FC = () => {
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      )}
 
       {/* Filter Chips — Phase 41 (AL2): bundle's `전체 / 읽지않음 N
           / 도착 / 지연 / 정보` row. Selected chip uses labelStrong bg
@@ -553,6 +581,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingRight: WANTED_TOKENS.spacing.s2,
       paddingTop: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s2,
+    },
+    backButton: {
+      width: 44,
+      height: 44,
+      marginLeft: -12,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     headerTitleWrap: {
       flex: 1,

@@ -43,6 +43,10 @@ export interface TimetableGridProps {
    * tick의 결과)을 보장.
    */
   readonly currentTime?: Date;
+  /** Design 03: card head row (노선 배지 + 방면 + 현재 시각) rendered inside the card, above the hour rows. */
+  readonly header?: React.ReactNode;
+  /** Design 03: card bottom row (범례 + 전체 시간표 보기) rendered inside the card, below the hour rows. */
+  readonly footer?: React.ReactNode;
   /** 외부 셀렉터 / 테스트용 */
   readonly testID?: string;
 }
@@ -141,7 +145,7 @@ export const groupSchedulesByHour = (
 };
 
 export const TimetableGrid: React.FC<TimetableGridProps> = memo(
-  ({ schedules, isViewingToday, maxHourGroups, currentTime, testID }) => {
+  ({ schedules, isViewingToday, maxHourGroups, currentTime, header, footer, testID }) => {
     const semantic = useSemanticTokens();
 
     // Anchor 시각: prop 우선, fallback은 `new Date()`. prop 경유면 deps 발현으로
@@ -193,12 +197,37 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
 
     if (visibleGroups.length === 0) return null;
 
+    // 디자인: 현재 시(hour) 행은 primary-bg 배경 + accent 시 라벨. 오늘
+    // 시간표일 때만 — browse 모드에선 "현재"가 무의미. operating-day 변환은
+    // anchor 계산과 동일(h<4 → h+24).
+    const nowOpHour = nowH < 4 ? nowH + 24 : nowH;
+    const isCurrentHour = (hour: string): boolean => {
+      if (!isViewingToday) return false;
+      const h = parseInt(hour, 10);
+      if (Number.isNaN(h)) return false;
+      return (h < 4 ? h + 24 : h) === nowOpHour;
+    };
+
     return (
-      <View style={styles.container} testID={testID}>
-        {visibleGroups.map(({ hour, chips }) => (
-          <View key={hour} style={styles.row}>
+      <View
+        style={[styles.container, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}
+        testID={testID}
+      >
+        {header}
+        {visibleGroups.map(({ hour, chips }, rowIdx) => (
+          <View
+            key={hour}
+            style={[
+              styles.row,
+              (rowIdx > 0 || header != null) && [styles.rowDivider, { borderTopColor: semantic.lineSubtle }],
+              isCurrentHour(hour) && { backgroundColor: semantic.primaryBg },
+            ]}
+          >
             <Text
-              style={[styles.hourLabel, { color: semantic.labelStrong }]}
+              style={[
+                styles.hourLabel,
+                { color: isCurrentHour(hour) ? semantic.accentText : semantic.labelStrong },
+              ]}
               accessibilityLabel={`${hour}시`}
             >
               {hour}
@@ -211,7 +240,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
                   ? semantic.primaryNormal
                   : 'transparent';
                 const chipColor = isNext
-                  ? '#FFFFFF'
+                  ? semantic.labelOnColor
                   : isPast
                     ? semantic.labelAlt
                     : semantic.labelNeutral;
@@ -250,6 +279,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
             </View>
           </View>
         ))}
+        {footer}
       </View>
     );
   },
@@ -258,14 +288,22 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
 TimetableGrid.displayName = 'TimetableGrid';
 
 const styles = StyleSheet.create({
+  // Design 03: grid sits in one card (bg-base, line-subtle, r16) with
+  // hairline-divided hour rows; the current-hour row fills edge to edge.
   container: {
-    paddingVertical: WANTED_TOKENS.spacing.s2,
-    gap: WANTED_TOKENS.spacing.s3,
+    borderWidth: 1,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    paddingVertical: WANTED_TOKENS.spacing.s3,
+  },
+  rowDivider: {
+    borderTopWidth: 1,
   },
   hourLabel: {
     fontSize: WANTED_TOKENS.type.label1.size,

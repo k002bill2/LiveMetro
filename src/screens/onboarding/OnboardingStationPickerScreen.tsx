@@ -36,6 +36,7 @@ import type {
   PickedStationPayload,
 } from '@/navigation/types';
 import type { StationSelection } from '@/models/commute';
+import { getLineShortLabel } from '@/components/design/LineBadge';
 
 // Picker serves two stacks (onboarding + settings/edit). Branch on
 // route.name to pick which screen receives the merged-param handoff.
@@ -55,6 +56,13 @@ const LINE_NAMES_BROWSE: Record<string, string> = {
   '신분당선': '신분당',
   '경의선': '경의중앙',
   '수인분당선': '수인분당',
+};
+
+// 노선 탭·목록 머리 표시용 라벨. LINE_NAMES_BROWSE는 선택 결과 lineName(저장 값)
+// 으로도 쓰이므로 그대로 두고, 표시만 디자인 짧은 라벨(LineBadge 소스)로 바꾼다.
+const LINE_TAB_LABELS: Record<string, string> = {
+  ...LINE_NAMES_BROWSE,
+  '수인분당선': getLineShortLabel('수인분당선') ?? '분당',
 };
 
 interface SlotMeta {
@@ -414,7 +422,7 @@ export const OnboardingStationPickerScreen: React.FC<Props> = ({
                   accessible
                   accessibilityRole="button"
                   accessibilityState={{ selected: isActive }}
-                  accessibilityLabel={`${LINE_NAMES_BROWSE[lid]} 선택`}
+                  accessibilityLabel={`${LINE_TAB_LABELS[lid]} 선택`}
                   hitSlop={CHIP_HIT_SLOP}
                 >
                   <View style={[styles.lineTabDot, { backgroundColor: lineColor }]} />
@@ -424,7 +432,7 @@ export const OnboardingStationPickerScreen: React.FC<Props> = ({
                       isActive && styles.lineTabTextActive,
                     ]}
                   >
-                    {LINE_NAMES_BROWSE[lid]}
+                    {LINE_TAB_LABELS[lid]}
                   </Text>
                 </TouchableOpacity>
               );
@@ -437,7 +445,7 @@ export const OnboardingStationPickerScreen: React.FC<Props> = ({
         {browseMode ? (
           <View style={styles.browseHeader}>
             <Text style={styles.browseHeaderText}>
-              {LINE_NAMES_BROWSE[selectedLineId] ?? selectedLineId} · 총{' '}
+              {LINE_TAB_LABELS[selectedLineId] ?? selectedLineId} · 총{' '}
               {browseStations.length}개역
             </Text>
           </View>

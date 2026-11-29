@@ -86,9 +86,16 @@ export const HomeFavoriteRow: React.FC<HomeFavoriteRowProps> = memo(
     const imminent =
       isFirst && totalSecondsLeft !== null && totalSecondsLeft > 0 && totalSecondsLeft <= 90;
 
+    // Own line + first distinct transfer line (artboard 01 「2 / 신분당」),
+    // same pairing the Favorites tab shows. Display only.
+    const lines: LineId[] = [station.lineId, ...(station.transfers ?? [])]
+      .filter((l, i, all) => all.indexOf(l) === i)
+      .slice(0, 2);
+
     return (
       <FavoriteRow
-        lines={[station.lineId as LineId]}
+        lines={lines}
+        lineBadgeLayout="stack"
         stationName={station.name}
         nickname={alias ?? null}
         destinationLabel={destLabel}

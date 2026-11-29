@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import { Search, Map, Megaphone, FileText } from 'lucide-react-native';
+import { Pressable, Text } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { MLHeroCard } from '../MLHeroCard';
 import { HomeTopBar } from '../HomeTopBar';
@@ -42,14 +43,19 @@ describe('MLHeroCard', () => {
     expect(queryByText('75.7999999999997')).toBeNull();
   });
 
-  it('shows -3분 trend pill when delta is negative', () => {
+  it('shows "N분 빠름" trend pill when delta is negative (artboard 01)', () => {
     const { getByText } = wrap(<MLHeroCard predictedMinutes={28} deltaMinutes={-3} />);
-    expect(getByText('평소보다 -3분')).toBeTruthy();
+    expect(getByText('평소보다 3분 빠름')).toBeTruthy();
   });
 
-  it('shows +2분 trend pill when delta is positive', () => {
+  it('shows "N분 느림" trend pill when delta is positive', () => {
     const { getByText } = wrap(<MLHeroCard predictedMinutes={32} deltaMinutes={2} />);
-    expect(getByText('평소보다 +2분')).toBeTruthy();
+    expect(getByText('평소보다 2분 느림')).toBeTruthy();
+  });
+
+  it('keeps the "평소와 비슷" label when delta is 0', () => {
+    const { getByText } = wrap(<MLHeroCard predictedMinutes={28} deltaMinutes={0} />);
+    expect(getByText('평소와 비슷')).toBeTruthy();
   });
 
   it('omits trend pill when delta is undefined', () => {
@@ -57,8 +63,8 @@ describe('MLHeroCard', () => {
     expect(queryByText(/평소/)).toBeNull();
   });
 
-  it('renders confidence subtext when confidence is provided', () => {
-    const { getByText } = wrap(
+  it('renders confidence in the tag row, apart from the arrival subtext (artboard 01)', () => {
+    const { getByText, getByTestId } = wrap(
       <MLHeroCard
         predictedMinutes={28}
         confidence={0.87}
@@ -66,15 +72,51 @@ describe('MLHeroCard', () => {
         departureTime="8:32"
       />,
     );
-    expect(getByText('8:32 출발 시 9:00 도착 · 신뢰도 87%')).toBeTruthy();
+    expect(getByText('8:32 출발 시 9:00 도착')).toBeTruthy();
+    expect(getByTestId('ml-hero-confidence')).toHaveTextContent('신뢰도 87%');
+  });
+
+  it('omits the confidence label when confidence is not provided', () => {
+    const { queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} arrivalTime="9:00" />);
+    expect(queryByTestId('ml-hero-confidence')).toBeNull();
   });
 
   it('says "도착 예정" (never "지금 출발하면") when no departure is known', () => {
     const { getByText, queryByText } = wrap(
       <MLHeroCard predictedMinutes={28} confidence={0.87} arrivalTime="9:00" />,
     );
-    expect(getByText('9:00 도착 예정 · 신뢰도 87%')).toBeTruthy();
+    expect(getByText('9:00 도착 예정')).toBeTruthy();
     expect(queryByText(/지금 출발하면/)).toBeNull();
+  });
+
+  it('renders the footer inside the card below a divider (artboard 01)', () => {
+    const { getByTestId } = wrap(
+      <MLHeroCard predictedMinutes={28} footer={<Text testID="hero-footer-child">버튼</Text>} />,
+    );
+    const footer = getByTestId('ml-hero-footer');
+    expect(footer).toContainElement(getByTestId('hero-footer-child'));
+    expect(getByTestId('ml-hero-card-surface')).toContainElement(footer);
+    expect(footer).toHaveStyle({ borderTopWidth: 1 });
+  });
+
+  it('keeps footer buttons pressable on their own, without firing the card onPress', () => {
+    const onCard = jest.fn();
+    const onFooter = jest.fn();
+    const { getByTestId } = wrap(
+      <MLHeroCard
+        predictedMinutes={28}
+        onPress={onCard}
+        footer={<Pressable testID="hero-footer-btn" accessibilityRole="button" accessibilityLabel="x" onPress={onFooter} />}
+      />,
+    );
+    fireEvent.press(getByTestId('hero-footer-btn'));
+    expect(onFooter).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it('renders no footer container when the footer prop is absent', () => {
+    const { queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} />);
+    expect(queryByTestId('ml-hero-footer')).toBeNull();
   });
 
   it('fires onPress when tapped', () => {

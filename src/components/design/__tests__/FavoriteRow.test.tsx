@@ -142,6 +142,48 @@ describe('FavoriteRow', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  describe('badge layout (dr2-shell: 15 가로 / 01 홈 세로)', () => {
+    const flat = (node: { props: { style: unknown } }) =>
+      StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+
+    it('lays line badges out in a row at 24pt by default (artboard 15)', () => {
+      const { getByTestId } = wrap(
+        <FavoriteRow lines={['2', 'sb']} stationName="강남" nextMinutes={2} />,
+      );
+      const badges = flat(getByTestId('favorite-row-badges'));
+      expect(badges.flexDirection).toBe('row');
+      expect(badges.gap).toBe(4);
+      expect(flat(getByTestId('line-badge-2')).height).toBe(24);
+    });
+
+    it("lineBadgeLayout='stack' stacks 22pt badges in a fixed 44pt column (artboard 01)", () => {
+      const { getByTestId } = wrap(
+        <FavoriteRow lines={['2', 'sb']} stationName="강남" nextMinutes={2} lineBadgeLayout="stack" />,
+      );
+      const badges = flat(getByTestId('favorite-row-badges'));
+      expect(badges.flexDirection).toBe('column');
+      expect(badges.width).toBe(44);
+      expect(flat(getByTestId('line-badge-2')).height).toBe(22);
+    });
+
+    it('renders the nickname badge after the station name', () => {
+      const { toJSON } = wrap(
+        <FavoriteRow lines={['2']} stationName="강남" nickname="회사" nextMinutes={2} />,
+      );
+      const tree = JSON.stringify(toJSON());
+      expect(tree.indexOf('"강남"')).toBeGreaterThan(-1);
+      expect(tree.indexOf('"강남"')).toBeLessThan(tree.indexOf('"회사"'));
+    });
+
+    it('renders the commute badge after the station name', () => {
+      const { toJSON } = wrap(
+        <FavoriteRow lines={['2']} stationName="강남" isCommute nextMinutes={2} />,
+      );
+      const tree = JSON.stringify(toJSON());
+      expect(tree.indexOf('"강남"')).toBeLessThan(tree.indexOf('"출퇴근"'));
+    });
+  });
+
   describe('edit-mode props (artboard 16)', () => {
     const rowStyle = (node: { props: { style: unknown } }) =>
       StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
@@ -180,6 +222,37 @@ describe('FavoriteRow', () => {
         <FavoriteRow lines={['2']} stationName="강남" nextMinutes={7} minutesSize="sm" />,
       );
       expect(StyleSheet.flatten(sm.getByText(/^7/).props.style).fontSize).toBe(18);
+    });
+  });
+
+  describe('name row wrapping (QA r2 R1)', () => {
+    const flat = (style: StyleProp<ViewStyle>) => StyleSheet.flatten(style) ?? {};
+
+    it('lets the name row wrap and never shrinks the station name to "·"', () => {
+      const { getByText, getByTestId } = wrap(
+        <FavoriteRow
+          lines={['2', 'bd']}
+          stationName="선릉"
+          isCommute
+          nextMinutes={3}
+          leading={<Text>chk</Text>}
+          trailing={<Text>edit</Text>}
+          minutesSize="sm"
+        />,
+      );
+      const nameStyle = flat(getByText('선릉').props.style);
+      expect(nameStyle.flexShrink).toBeUndefined();
+      expect(flat(getByTestId('favorite-row-name').props.style).flexWrap).toBe('wrap');
+      expect(getByText('출퇴근')).toBeTruthy();
+      expect(getByTestId('favorite-row-badges')).toBeTruthy();
+    });
+
+    it('keeps a long name plus two badges (nickname) visible', () => {
+      const { getByText } = wrap(
+        <FavoriteRow lines={['2', 'bd']} stationName="서울대입구역앞" nickname="회사" nextMinutes={5} />,
+      );
+      expect(getByText('서울대입구역앞')).toBeTruthy();
+      expect(getByText('회사')).toBeTruthy();
     });
   });
 });

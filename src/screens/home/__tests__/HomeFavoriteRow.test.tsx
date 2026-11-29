@@ -30,15 +30,21 @@ jest.mock('@components/design', () => {
       imminent,
       destinationLabel,
       connectionLost,
+      lines,
+      lineBadgeLayout,
     }: {
       nextMinutes: number | null;
       imminent?: boolean;
       destinationLabel?: string;
       connectionLost?: boolean;
+      lines: string[];
+      lineBadgeLayout?: string;
     }) =>
       ReactModule.createElement(
         View,
         null,
+        ReactModule.createElement(Text, { testID: 'lines' }, lines.join(',')),
+        ReactModule.createElement(Text, { testID: 'layout' }, lineBadgeLayout ?? ''),
         ReactModule.createElement(Text, { testID: 'conn' }, String(Boolean(connectionLost))),
         ReactModule.createElement(
           Text,
@@ -76,6 +82,31 @@ const renderRow = (overrides: RowOverrides = {}) =>
 describe('HomeFavoriteRow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('transfer line badges (dr2-shell, artboard 01)', () => {
+    it('passes only its own line for a non-transfer station, stacked', () => {
+      useRealtimeTrains.mockReturnValue({ trains: [] });
+      const { getByTestId } = renderRow();
+      expect(getByTestId('lines')).toHaveTextContent('2');
+      expect(getByTestId('layout')).toHaveTextContent('stack');
+    });
+
+    it('appends the transfer line after its own line', () => {
+      useRealtimeTrains.mockReturnValue({ trains: [] });
+      const { getByTestId } = renderRow({
+        station: { ...station, transfers: ['수인분당선'] },
+      });
+      expect(getByTestId('lines')).toHaveTextContent('2,수인분당선');
+    });
+
+    it('drops a transfer equal to its own line and caps at two badges', () => {
+      useRealtimeTrains.mockReturnValue({ trains: [] });
+      const { getByTestId } = renderRow({
+        station: { ...station, transfers: ['2', '수인분당선', '9'] },
+      });
+      expect(getByTestId('lines')).toHaveTextContent('2,수인분당선');
+    });
   });
 
   describe('unknown ETA (null) is not "0분"', () => {

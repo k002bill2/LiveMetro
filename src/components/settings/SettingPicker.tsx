@@ -58,11 +58,14 @@ export const SettingPicker: React.FC<SettingPickerProps> = ({
           )}
           <View style={styles.textContainer}>
             <Text style={styles.label}>{label}</Text>
-            {selectedOption && (
-              <Text style={styles.selectedValue}>{selectedOption.label}</Text>
-            )}
           </View>
         </View>
+        {/* 시안 27 .val — 선택값은 행 우측(chevron 앞)에 정렬 */}
+        {selectedOption && (
+          <Text style={styles.selectedValue} numberOfLines={1}>
+            {selectedOption.label}
+          </Text>
+        )}
         <ChevronRight size={20} color={semantic.labelAlt} />
       </TouchableOpacity>
 
@@ -135,7 +138,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       width: 36,
       height: 36,
       backgroundColor: semantic.bgSubtle,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      // 시안 27 .ico: 36×36 radius 10 (SettingToggle과 동일)
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
@@ -148,11 +152,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
+    // 시안 27 .val 13/600 labelAlt
     selectedValue: {
       fontSize: 13,
-      fontFamily: weightToFontFamily('500'),
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
-      marginTop: 2,
+      marginRight: WANTED_TOKENS.spacing.s1,
+      textAlign: 'right',
     },
     modalOverlay: {
       flex: 1,

@@ -37,6 +37,18 @@ describe('SettingToggle', () => {
     expect(getByText('알림을 켜거나 끕니다')).toBeTruthy();
   });
 
+  it('subtitle uses hangul-word line breaking on iOS (no single-syllable wrap)', () => {
+    const { getByText } = render(
+      <SettingToggle
+        label="알림"
+        subtitle="출발 전 미리 알려드려요"
+        value={false}
+        onValueChange={mockOnValueChange}
+      />,
+    );
+    expect(getByText('출발 전 미리 알려드려요').props.lineBreakStrategyIOS).toBe('hangul-word');
+  });
+
   it('does not render subtitle when not provided', () => {
     const { queryByText } = render(
       <SettingToggle label="알림" value={false} onValueChange={mockOnValueChange} />,

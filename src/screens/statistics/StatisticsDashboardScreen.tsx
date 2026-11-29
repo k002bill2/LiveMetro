@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BarChart3 } from 'lucide-react-native';
 import { useAuth } from '@/services/auth/AuthContext';
 
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
@@ -96,7 +97,13 @@ const StatisticsDashboardScreen: React.FC = () => {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>📊</Text>
+          <View
+            style={styles.emptyIcon}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <BarChart3 size={48} color={semantic.labelAlt} strokeWidth={1.6} />
+          </View>
           <Text style={styles.emptyTitle}>통계 데이터가 없습니다</Text>
           <Text style={styles.emptyDescription}>
             출퇴근 기록이 쌓이면 통계를 확인할 수 있어요
@@ -186,7 +193,8 @@ const StatisticsDashboardScreen: React.FC = () => {
         </View>
 
         {/* Weekly On-Time Rate Chart — section title sits above the card */}
-        <Text style={styles.sectionTitle}>주간 정시율 추이</Text>
+        <Text style={[styles.sectionTitle, styles.sectionTitleWithHint]}>주간 정시율 추이</Text>
+        <Text style={styles.sectionHint}>최근 8주</Text>
         <View style={styles.chartSection}>
           <WeeklyStatsChart data={weeklyTrendData} />
         </View>
@@ -194,7 +202,7 @@ const StatisticsDashboardScreen: React.FC = () => {
         {/* Line Usage Pie Chart */}
         {lineUsageData.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>노선별 이용 현황</Text>
+            <Text style={styles.sectionTitle}>노선별 이용</Text>
             <View style={styles.chartSection}>
                 <LineUsagePieChart data={lineUsageData} />
               </View>
@@ -325,7 +333,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       padding: WANTED_TOKENS.spacing.s10,
     },
     emptyIcon: {
-      fontSize: 64,
       marginBottom: WANTED_TOKENS.spacing.s4,
     },
     emptyTitle: {
@@ -402,6 +409,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       ...typeStyle('headline1', '700'),
       color: semantic.labelStrong,
       paddingTop: 28,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
+    },
+    // 23: 제목 아래 hint(.rs 13/18 labelAlt) — 제목 아래 여백을 hint 뒤로 옮긴다.
+    sectionTitleWithHint: {
+      paddingBottom: WANTED_TOKENS.spacing.s1,
+    },
+    sectionHint: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
       paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     distributionContainer: {

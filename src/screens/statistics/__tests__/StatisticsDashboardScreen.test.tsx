@@ -126,14 +126,15 @@ describe('StatisticsDashboardScreen', () => {
     });
   });
 
-  it('shows emoji icon in empty state', async () => {
+  it('shows a decorative icon (not an emoji) in empty state', async () => {
     mockGetCommuteLogs.mockResolvedValue([]);
     mockCalculateSummary.mockResolvedValue(null);
 
-    const { getByText } = render(<StatisticsDashboardScreen />);
+    const { getByText, queryByText } = render(<StatisticsDashboardScreen />);
 
     await waitFor(() => {
       expect(getByText('통계 데이터가 없습니다')).toBeTruthy();
     });
+    expect(queryByText('📊')).toBeNull();
   });
 });

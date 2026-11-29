@@ -17,13 +17,15 @@
  * 비활성 화면 폴링 회피 (memory: [비활성 화면 폴링 게이팅]).
  */
 
-import { ChevronDown, ChevronUp, Clock } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTrainSchedule, getFirstTrain, getLastTrain, type DayTypeOverride } from '@/hooks/useTrainSchedule';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { LineBadge, type LineId } from '@/components/design';
+import { directionToDisplay } from '@/models/route';
 
 import { TimetableGrid } from './TimetableGrid';
 import { DestinationChipRow } from './DestinationChipRow';
@@ -191,26 +193,141 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
       };
     }, [filteredSchedules]);
 
+    // Design 03: the grid card is shown only in the data branch below.
+    const cardVisible =
+      !(loading && schedules.length === 0) && !error && firstLabel !== null && lastLabel !== null;
+
+    // Card head 방면 — only names a terminal the data actually implies: the
+    // selected destination chip, or the single destination in the list.
+    // Otherwise falls back to the line-level direction label (상행/하행,
+    // 내선순환/외선순환) so the head never asserts a terminal it can't back.
+    const headDestination =
+      selectedDestination ?? (destinations.length === 1 ? destinations[0] : null);
+    const headDirLabel = headDestination
+      ? `${headDestination} 방면`
+      : directionToDisplay(direction, lineId);
+
+    const renderNowLabel = (): React.ReactElement => (
+      <Text
+        style={[styles.nowLabel, { color: semantic.labelAlt }]}
+        accessibilityLabel={`현재 시각 ${nowLabel}`}
+        testID={testID ? `${testID}-now` : undefined}
+      >
+        현재 {nowLabel}
+      </Text>
+    );
+
+    const cardHead = (
+      <View style={styles.cardHead} testID={testID ? `${testID}-card-head` : undefined}>
+        <LineBadge line={lineId as LineId} size={20} />
+        <Text style={[styles.cardHeadDir, { color: semantic.labelStrong }]} numberOfLines={1}>
+          {headDirLabel}
+        </Text>
+        {isViewingToday && renderNowLabel()}
+      </View>
+    );
+
+    const showLegend = isViewingToday && filteredSchedules.length > 0;
+    const showToggle =
+      filteredSchedules.length > 0 && uniqueHourCount > COLLAPSED_HOUR_GROUPS;
+    // Design 03: legend + 전체 시간표 보기 sit in the card's bottom row
+    // (bg-subtle, top hairline). No row at all when both are hidden — an
+    // empty grey band would be noise.
+    const cardFooter =
+      showLegend || showToggle ? (
+        <View
+          style={[
+            styles.footerRow,
+            { backgroundColor: semantic.bgSubtle, borderTopColor: semantic.lineSubtle },
+          ]}
+        >
+          {/* F3.B polish: grid chip 분류(파랑=다음 출발, strikethrough=지난
+              열차)를 사용자에게 명시. browse mode(isViewingToday=false)는
+              past/next 분류가 disable이라 legend도 무관 → 숨김. 빈 schedules
+              는 grid 자체가 null이라 legend만 떠 있으면 어색 → 숨김. */}
+          {showLegend && (
+            <View
+              style={styles.legendRow}
+              accessibilityRole="text"
+              accessibilityLabel="다음 출발은 파란색, 지난 열차는 취소선으로 표시"
+              testID={testID ? `${testID}-legend` : undefined}
+            >
+              <View
+                style={[
+                  styles.legendSwatchNext,
+                  { backgroundColor: semantic.primaryNormal },
+                ]}
+              />
+              <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
+                다음 출발
+              </Text>
+              <View
+                style={[styles.legendDot, { backgroundColor: semantic.labelAlt }]}
+              />
+              <Text
+                style={[
+                  styles.legendStrike,
+                  styles.legendLabel,
+                  { color: semantic.labelAlt },
+                ]}
+              >
+                00
+              </Text>
+              <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
+                지난 열차
+              </Text>
+            </View>
+          )}
+          {/* F3.C polish: 전체 시간표 toggle. 토글이 의미를 가지려면 총
+              hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함 — 그렇지
+              않으면 toggle 누르나 안 누르나 grid 동일이라 거짓 affordance.
+              (Gemini #142 followup) */}
+          {showToggle && (
+            <Pressable
+              onPress={handleToggleExpand}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isExpanded }}
+              accessibilityLabel={isExpanded ? '시간표 접기' : '전체 시간표 보기'}
+              testID={testID ? `${testID}-toggle` : undefined}
+              style={({ pressed }) => [
+                styles.toggleRow,
+                pressed && styles.toggleRowPressed,
+              ]}
+            >
+              <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
+                {isExpanded ? '접기' : '전체 시간표 보기'}
+              </Text>
+              {isExpanded ? (
+                <ChevronUp size={14} color={semantic.primaryNormal} />
+              ) : (
+                <ChevronDown size={14} color={semantic.primaryNormal} />
+              )}
+            </Pressable>
+          )}
+        </View>
+      ) : null;
+
     return (
       <View style={styles.container} testID={testID}>
         <View style={styles.headerRow}>
-          <Clock size={18} color={semantic.labelStrong} />
           <Text
             style={[styles.title, { color: semantic.labelStrong }]}
             accessibilityRole="header"
           >
             시간표
           </Text>
-          {isViewingToday && (
-            <Text
-              style={[styles.nowLabel, { color: semantic.labelAlt }]}
-              accessibilityLabel={`현재 시각 ${nowLabel}`}
-              testID={testID ? `${testID}-now` : undefined}
-            >
-              현재 {nowLabel}
-            </Text>
-          )}
+          {/* 현재 시각 moves into the card head row when the card is shown (design 03). */}
+          {isViewingToday && !cardVisible && renderNowLabel()}
         </View>
+        {/* Design 03: 첫/막차 is the title's subtitle (13/18 500 labelAlt). */}
+        {!(loading && schedules.length === 0) && !error && firstLabel && lastLabel ? (
+          <Text
+            style={[styles.firstLastText, { color: semantic.labelAlt }]}
+            accessibilityLabel={`첫차 ${firstLabel}, 막차 ${lastLabel}`}
+          >
+            {`첫차 ${firstLabel} ・ 막차 ${lastLabel}`}
+          </Text>
+        ) : null}
 
         {/* dayType 3-segment tab — 이미지 디자인의 평일/토요일/일요일·공휴일 */}
         <View
@@ -261,12 +378,6 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
           </Text>
         ) : firstLabel && lastLabel ? (
           <>
-            <Text
-              style={[styles.subText, { color: semantic.labelNeutral }]}
-              accessibilityLabel={`첫차 ${firstLabel}, 막차 ${lastLabel}`}
-            >
-              {`${firstLabel} 첫차 · ${lastLabel} 막차`}
-            </Text>
             <DestinationChipRow
               destinations={destinations}
               selected={selectedDestination}
@@ -278,71 +389,10 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
               isViewingToday={isViewingToday}
               maxHourGroups={maxHourGroups}
               currentTime={nowDate}
+              header={cardHead}
+              footer={cardFooter}
               testID={testID ? `${testID}-grid` : undefined}
             />
-            {/* F3.C polish: 전체 시간표 toggle. 토글이 의미를 가지려면 총
-                hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함 — 그렇지
-                않으면 toggle 누르나 안 누르나 grid 동일이라 거짓 affordance.
-                (Gemini #142 followup) */}
-            {filteredSchedules.length > 0 && uniqueHourCount > COLLAPSED_HOUR_GROUPS && (
-              <Pressable
-                onPress={handleToggleExpand}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isExpanded }}
-                accessibilityLabel={isExpanded ? '시간표 접기' : '전체 시간표 보기'}
-                testID={testID ? `${testID}-toggle` : undefined}
-                style={({ pressed }) => [
-                  styles.toggleRow,
-                  pressed && styles.toggleRowPressed,
-                ]}
-              >
-                <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
-                  {isExpanded ? '접기' : '전체 시간표 보기'}
-                </Text>
-                {isExpanded ? (
-                  <ChevronUp size={14} color={semantic.primaryNormal} />
-                ) : (
-                  <ChevronDown size={14} color={semantic.primaryNormal} />
-                )}
-              </Pressable>
-            )}
-            {/* F3.B polish: grid chip 분류(파랑=다음 출발, strikethrough=지난
-                열차)를 사용자에게 명시. browse mode(isViewingToday=false)는
-                past/next 분류가 disable이라 legend도 무관 → 숨김. 빈 schedules
-                는 grid 자체가 null이라 legend만 떠 있으면 어색 → 숨김. */}
-            {isViewingToday && filteredSchedules.length > 0 && (
-              <View
-                style={styles.legendRow}
-                accessibilityRole="text"
-                accessibilityLabel="다음 출발은 파란색, 지난 열차는 취소선으로 표시"
-                testID={testID ? `${testID}-legend` : undefined}
-              >
-                <View
-                  style={[
-                    styles.legendSwatchNext,
-                    { backgroundColor: semantic.primaryNormal },
-                  ]}
-                />
-                <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
-                  다음 출발
-                </Text>
-                <View
-                  style={[styles.legendDot, { backgroundColor: semantic.labelAlt }]}
-                />
-                <Text
-                  style={[
-                    styles.legendStrike,
-                    styles.legendLabel,
-                    { color: semantic.labelAlt },
-                  ]}
-                >
-                  00
-                </Text>
-                <Text style={[styles.legendLabel, { color: semantic.labelAlt }]}>
-                  지난 열차
-                </Text>
-              </View>
-            )}
           </>
         ) : (
           <Text
@@ -379,12 +429,14 @@ const styles = StyleSheet.create({
   },
   // F3.A: 헤더 행의 우측 끝으로 timestamp 밀어내기. marginLeft: 'auto'는
   // flex-row 안에서 남은 공간 모두 좌측 여백으로 흡수해 자기 자신을 right-align.
+  // Design 03: 현재 HH:MM 12/16 600 label-alt, tabular digits.
   nowLabel: {
     marginLeft: 'auto',
-    fontSize: WANTED_TOKENS.type.caption1.size,
-    lineHeight: WANTED_TOKENS.type.caption1.lh,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
+    fontSize: WANTED_TOKENS.type.caption2.size,
+    lineHeight: WANTED_TOKENS.type.caption2.lh,
+    fontWeight: '600',
+    fontFamily: weightToFontFamily('600'),
+    fontVariant: ['tabular-nums'],
   },
   // F3.B: grid chip 분류 legend — 사용자가 파랑 chip / strikethrough chip의
   // 의미를 즉시 이해. 작은 swatch + 라벨 + dot separator + strikethrough 샘플.
@@ -394,10 +446,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: WANTED_TOKENS.spacing.s1,
   },
+  // Design 03 legend swatch 10×10 r3.
   legendSwatchNext: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 3,
   },
   legendDot: {
     width: 3,
@@ -449,6 +502,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
+  // 디자인: 시간표 부제 「첫차 HH:MM ・ 막차 HH:MM」 13/18 500 label-alt.
+  firstLastText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
+  },
   errorText: {
     fontSize: WANTED_TOKENS.type.caption1.size,
     lineHeight: WANTED_TOKENS.type.caption1.lh,
@@ -456,12 +516,41 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('500'),
   },
   // F3.C: 전체 시간표 토글 CTA — 색상은 primary로 강조 + chevron icon.
+  // Design 03 card bottom row: padding 2 8 2 16, top hairline, bg-subtle (inline).
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: WANTED_TOKENS.spacing.s2,
+    borderTopWidth: 1,
+    paddingTop: 2,
+    paddingBottom: 2,
+    paddingLeft: WANTED_TOKENS.spacing.s4,
+    paddingRight: WANTED_TOKENS.spacing.s2,
+  },
+  // Design 03 card head row: badge + 방면 (14/20 700) + 현재 (right), padding 12 16, gap 8.
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
+    paddingVertical: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+  },
+  cardHeadDir: {
+    flexShrink: 1,
+    fontSize: WANTED_TOKENS.type.caption1.size,
+    lineHeight: WANTED_TOKENS.type.caption1.lh,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
+  },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    minHeight: 44,
     paddingVertical: WANTED_TOKENS.spacing.s2,
-    alignSelf: 'flex-start',
+    marginLeft: 'auto',
   },
   toggleRowPressed: {
     opacity: 0.7,

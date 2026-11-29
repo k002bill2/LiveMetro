@@ -114,6 +114,20 @@ describe('LanguageSettingsScreen', () => {
     expect(getByText('언어 설정')).toBeTruthy();
   });
 
+  it('renders KO/EN code chips and the listed-language count hint', () => {
+    const { getByText, getByTestId } = render(
+      <LanguageSettingsScreen
+        navigation={mockNavigation as never}
+        route={createRoute() as never}
+      />
+    );
+
+    // 코드 칩은 장식(스크린리더 숨김)이라 숨김 요소 포함 조회.
+    expect(getByText('KO', { includeHiddenElements: true })).toBeTruthy();
+    expect(getByText('EN', { includeHiddenElements: true })).toBeTruthy();
+    expect(getByTestId('language-count-hint')).toHaveTextContent('2개 언어');
+  });
+
   it('shows info text in Korean when language is ko', () => {
     const { getByText } = render(
       <LanguageSettingsScreen

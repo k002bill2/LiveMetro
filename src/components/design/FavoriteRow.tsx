@@ -3,7 +3,9 @@
  * (main.jsx FavoritesScreen list rows).
  *
  * Composition:
- *   [grip] [LineBadge stack] [Pill nickname + 역명] [방향 · 혼잡도]   N분
+ *   [grip] [LineBadges] [역명 + Pill nickname] [방향 · 혼잡도]   N분
+ * LineBadges sit in a row (Favorites, artboard 15) or a fixed 44pt column
+ * (Home, artboard 01 — `lineBadgeLayout="stack"`).
  *
  * Purely presentational. The screen wires presses + favorite data; this
  * component owns no state.
@@ -22,8 +24,13 @@ import { Pill } from './Pill';
 import { CONG_TONE, type CongestionLevel } from './congestion';
 
 interface FavoriteRowProps {
-  /** Lines passing through this station (max 2 displayed in stack). */
+  /** Lines passing through this station (max 2 displayed). */
   lines: LineId[];
+  /**
+   * 'row' (default) = 24pt badges side by side, gap 4 (Favorites, artboard 15).
+   * 'stack' = 22pt badges stacked in a fixed 44pt column (Home, artboard 01).
+   */
+  lineBadgeLayout?: 'row' | 'stack';
   /** Station name (e.g. "강남"). */
   stationName: string;
   /** Optional user-defined alias ("회사", "집") shown as primary Pill. */
@@ -83,6 +90,7 @@ interface FavoriteRowProps {
 
 const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
   lines,
+  lineBadgeLayout = 'row',
   stationName,
   nickname,
   isCommute = false,
@@ -138,16 +146,25 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
         />
       )}
 
-      {/* Line badges — stack vertically when 2 lines, single inline when 1 */}
-      <View style={styles.badgeStack}>
+      {/* Line badges — row (artboard 15) or fixed-width column (artboard 01) */}
+      <View
+        testID="favorite-row-badges"
+        style={lineBadgeLayout === 'stack' ? styles.badgeStack : styles.badgeRow}
+      >
         {lines.slice(0, 2).map((l) => (
-          <LineBadge key={String(l)} line={l} size={22} />
+          <LineBadge key={String(l)} line={l} size={lineBadgeLayout === 'stack' ? 22 : 24} />
         ))}
       </View>
 
-      {/* Center: name + direction/congestion line */}
+      {/* Center: name (+ nickname / commute badge after it) + direction/congestion line */}
       <View style={styles.center}>
-        <View style={styles.nameRow}>
+        <View testID="favorite-row-name" style={styles.nameRow}>
+          <Text
+            style={[styles.stationName, { color: semantic.labelStrong }]}
+            numberOfLines={1}
+          >
+            {stationName}
+          </Text>
           {nickname ? (
             <Pill tone="primary" size="sm">
               {nickname}
@@ -162,9 +179,6 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
               </View>
             </Pill>
           ) : null}
-          <Text style={[styles.stationName, { color: semantic.labelStrong }]} numberOfLines={1}>
-            {stationName}
-          </Text>
         </View>
         <View style={styles.subRow}>
           {destinationLabel && (
@@ -239,10 +253,16 @@ const styles = StyleSheet.create({
     paddingLeft: 15,
     paddingRight: 15,
   },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   badgeStack: {
     flexDirection: 'column',
+    alignItems: 'flex-start',
     gap: 4,
-    minWidth: 22,
+    width: 44,
   },
   center: {
     flex: 1,
@@ -251,7 +271,9 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    flexWrap: 'wrap',
+    columnGap: 6,
+    rowGap: 2,
   },
   commutePill: {
     flexDirection: 'row',
@@ -263,6 +285,10 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   stationName: {
+    // No flexShrink: in the wrapping nameRow a shrinking name collapsed to
+    // "·" next to the pill (QA r2 R1). maxWidth keeps one long name on its
+    // own line, ellipsized, instead of overflowing the card.
+    maxWidth: '100%',
     fontSize: 16,
     lineHeight: 24,
     fontFamily: weightToFontFamily('700'),

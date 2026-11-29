@@ -7,6 +7,9 @@
  * sections ("제 N 조" eyebrow + title + bullet paragraphs) → contact
  * footer card highlighting privacy@livemetro.kr.
  *
+ * 37/38: the footer note leads with a decorative Mail icon and its
+ * 「앱 내 도움말」 link opens the existing Settings-stack `Help` route.
+ *
  * Deliberate delta vs handoff: the PDF download pill is omitted — the app
  * has no document-export capability yet, and a dead button would violate
  * the no-dead-control policy.
@@ -16,8 +19,13 @@ import React, { useCallback, useMemo, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronRight, FileText } from 'lucide-react-native';
+import { ChevronRight, FileText, Mail } from 'lucide-react-native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { SettingsStackParamList } from '@/navigation/types';
+
+const CONTACT_EMAIL = 'privacy@livemetro.kr';
+const HELP_LINK_LABEL = '앱 내 도움말';
 
 /** One numbered article ("제 N 조") of a legal document. */
 export interface LegalSection {
@@ -42,8 +50,14 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
   lastUpdated,
   version,
 }) => {
+  const navigation = useNavigation<NavigationProp<SettingsStackParamList>>();
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
+
+  const handleHelpPress = useCallback((): void => {
+    // pop:true — Help가 이미 스택에 있으면 그 화면으로 돌아가고(왕복 시 누적 방지), 없으면 새로 연다.
+    navigation.navigate('Help', undefined, { pop: true });
+  }, [navigation]);
 
   const scrollRef = useRef<ScrollView>(null);
   // y-offsets of each section container relative to the scroll content.
@@ -82,7 +96,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
               <Text style={styles.metaSub}>최종 개정 {lastUpdated}</Text>
             </View>
           </View>
-          <Text style={styles.metaIntro}>{intro}</Text>
+          <Text style={styles.metaIntro} lineBreakStrategyIOS="hangul-word">{intro}</Text>
         </View>
 
         {/* Table of contents */}
@@ -120,25 +134,49 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
             testID={`legal-section-${index}`}
           >
             <Text style={styles.sectionEyebrow}>{section.num}</Text>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Text
+              style={styles.sectionTitle}
+              lineBreakStrategyIOS="hangul-word"
+              testID="legal-section-title"
+            >
+              {section.title}
+            </Text>
             <View style={styles.sectionBody}>
               {section.body.map((paragraph) => (
                 <View key={paragraph} style={styles.bulletRow}>
                   <View style={styles.bulletDot} />
-                  <Text style={styles.bulletText}>{paragraph}</Text>
+                  <Text style={styles.bulletText} lineBreakStrategyIOS="hangul-word">
+                    {paragraph}
+                  </Text>
                 </View>
               ))}
             </View>
           </View>
         ))}
 
-        {/* Contact footer */}
-        <View style={styles.footerCard}>
-          <Text style={styles.footerText}>
-            관련 문의는 <Text style={styles.footerEmail}>privacy@livemetro.kr</Text>{' '}
-            또는 앱 내 도움말을 통해 보내주세요.
+        {/* Contact footer — design .note: Mail 16 + text, gap 8. The whole note is
+            the 44pt+ hit area for the 「앱 내 도움말」 link (existing Help route). */}
+        <TouchableOpacity
+          style={styles.footerCard}
+          onPress={handleHelpPress}
+          activeOpacity={0.7}
+          accessibilityRole="link"
+          accessibilityLabel={`관련 문의는 ${CONTACT_EMAIL} 또는 ${HELP_LINK_LABEL}을 통해 보내주세요.`}
+          accessibilityHint="도움말 화면으로 이동해요"
+          testID="legal-help-link"
+        >
+          <View
+            style={styles.footerIcon}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Mail size={16} color={semantic.labelAlt} strokeWidth={2} />
+          </View>
+          <Text style={styles.footerText} lineBreakStrategyIOS="hangul-word">
+            관련 문의는 <Text style={styles.footerEmail}>{CONTACT_EMAIL}</Text>{' '}
+            또는 <Text style={styles.footerLink}>{HELP_LINK_LABEL}</Text>을 통해 보내주세요.
           </Text>
-        </View>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -241,6 +279,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     bulletText: { flex: 1, fontSize: 15, lineHeight: 26, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
     /* Contact footer — design .note */
     footerCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: WANTED_TOKENS.spacing.s2,
+      minHeight: 44,
       marginTop: WANTED_TOKENS.spacing.s8,
       marginHorizontal: WANTED_TOKENS.spacing.s5,
       paddingVertical: WANTED_TOKENS.spacing.s3,
@@ -248,7 +290,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r6,
       backgroundColor: semantic.bgSubtle,
     },
-    footerText: { fontSize: 13, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    /* design .note .i — margin-top 2 aligns the 16px icon to the 20px line */
+    footerIcon: { marginTop: 2 },
+    footerText: { flex: 1, fontSize: 13, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     // Footer sits on the bgSubtle note: light accentText there is 4.14:1 (< 4.5),
     // so light sets (labelStrong #000) use primaryPress (7.07:1); dark keeps accentText.
     footerEmail: {
@@ -258,6 +302,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
           : semantic.accentText,
       fontFamily: weightToFontFamily('700'),
     },
+    /* design: <a style="text-decoration: underline"> inheriting the note color */
+    footerLink: { textDecorationLine: 'underline' },
   });
 
 export default LegalDocumentScreen;

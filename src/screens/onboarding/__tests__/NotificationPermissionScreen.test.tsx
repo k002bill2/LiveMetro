@@ -100,6 +100,13 @@ describe('NotificationPermissionScreen (step 3/4)', () => {
     expect(getByTestId('switch-communityAlert').props.value).toBe(false);
   });
 
+  it('shows the STEP eyebrow with the real onboarding position (4 of 5)', () => {
+    const { getByTestId } = render(
+      <NotificationPermissionScreen navigation={baseNavigation} route={baseRoute} />,
+    );
+    expect(getByTestId('notification-eyebrow').props.children).toBe('STEP 4 / 5');
+  });
+
   it('"알림 받기" requests permissions and navigates with the granted result', async () => {
     mockRequestPermissions.mockResolvedValue({ granted: true, status: 'granted' });
     const { getByTestId } = render(

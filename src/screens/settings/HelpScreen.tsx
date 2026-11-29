@@ -121,34 +121,40 @@ export const HelpScreen: React.FC = () => {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
-      {/* 검색 바 — 디자인 763-780행 */}
-      <View style={styles.searchContainer}>
-        <View style={styles.searchCard}>
-          <Search size={16} color={semantic.labelAlt} strokeWidth={2} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="궁금한 점을 검색해보세요"
-            placeholderTextColor={semantic.labelAlt}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-            accessibilityLabel="도움말 검색"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={handleClearSearch}
-              style={styles.clearButton}
-              accessibilityRole="button"
-              accessibilityLabel="검색어 지우기"
-              testID="help-search-clear"
-            >
-              <XCircle size={18} color={semantic.labelAlt} strokeWidth={2} />
-            </TouchableOpacity>
-          )}
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        // 검색창이 스크롤 안으로 들어와도 키보드가 열린 채 지우기 버튼이 한 번에 눌리도록 유지
+        keyboardShouldPersistTaps="handled"
+        testID="help-scroll"
+      >
+        {/* 검색 바 — 디자인 763-780행. 36: 고정 대신 스크롤 첫 요소로 함께 스크롤 */}
+        <View style={styles.searchContainer}>
+          <View style={styles.searchCard}>
+            <Search size={16} color={semantic.labelAlt} strokeWidth={2} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="궁금한 점을 검색해보세요"
+              placeholderTextColor={semantic.labelAlt}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              accessibilityLabel="도움말 검색"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={handleClearSearch}
+                style={styles.clearButton}
+                accessibilityRole="button"
+                accessibilityLabel="검색어 지우기"
+                testID="help-search-clear"
+              >
+                <XCircle size={18} color={semantic.labelAlt} strokeWidth={2} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* 빠른 문의 2-그리드 — 디자인 783-806행 */}
         <View style={styles.contactGrid}>
           {CONTACT_CHANNELS.map((channel) => (

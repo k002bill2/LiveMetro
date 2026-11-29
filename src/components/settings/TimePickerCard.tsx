@@ -299,7 +299,8 @@ export const TimePickerCard: React.FC<TimePickerCardProps> = ({
 
 const styles = StyleSheet.create({
   section: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    // 시안 27 카드 좌우 여백 20 (온보딩 CommuteTime도 같은 컴포넌트 — 의도)
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingTop: WANTED_TOKENS.spacing.s4,
   },
   title: {

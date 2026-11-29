@@ -3,6 +3,8 @@
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
 import { CommuteSettingsScreen } from '../CommuteSettingsScreen';
 import { useAuth } from '@/services/auth/AuthContext';
@@ -347,6 +349,17 @@ describe('CommuteSettingsScreen', () => {
       // sentinel post-Hero-ETA wiring.
       expect(getByText('예측 준비 중')).toBeTruthy();
     });
+  });
+
+  // QA r2 18: 27 HTML `.hx cap acc` — .cap(라벨 alt)이 CSS에서 .acc보다 뒤라 색은
+  // label-alt, 12/16, 인라인 700. 아이콘도 currentColor(같은 색) — 파랑 아님.
+  it('renders the hero eyebrow in labelAlt (27 .cap), not the primary blue', async () => {
+    const { getByText } = render(<CommuteSettingsScreen {...createProps()} />);
+    const eyebrow = await waitFor(() => getByText('예측 준비 중'));
+    const flat = StyleSheet.flatten(eyebrow.props.style);
+    expect(flat.color).toBe(WANTED_TOKENS.light.labelAlt);
+    expect(flat.fontSize).toBe(12);
+    expect(flat.lineHeight).toBe(16);
   });
 
   it('handles load error gracefully', async () => {

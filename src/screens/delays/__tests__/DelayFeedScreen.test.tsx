@@ -242,7 +242,7 @@ describe('DelayFeedScreen', () => {
       const { getByText, getByTestId } = render(<DelayFeedScreen />);
       expect(getByText('실시간 제보')).toBeTruthy();
       expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-        '지난 4시간 · 실시간 제보 0건',
+        '지난 4시간 ・ 실시간 제보 0건',
       );
     });
 
@@ -279,7 +279,7 @@ describe('DelayFeedScreen', () => {
     it('shows zero count in header subtitle when no reports', () => {
       const { getByTestId } = render(<DelayFeedScreen />);
       expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-        '지난 4시간 · 실시간 제보 0건',
+        '지난 4시간 ・ 실시간 제보 0건',
       );
     });
   });
@@ -322,7 +322,7 @@ describe('DelayFeedScreen', () => {
       });
       expect(getByText('열차 지연 발생')).toBeTruthy();
       expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-        '지난 4시간 · 실시간 제보 3건',
+        '지난 4시간 ・ 실시간 제보 3건',
       );
     });
 
@@ -410,7 +410,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 3건',
+          '지난 4시간 ・ 실시간 제보 3건',
         );
       });
     });
@@ -420,7 +420,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 3건',
+          '지난 4시간 ・ 실시간 제보 3건',
         );
       });
 
@@ -429,7 +429,7 @@ describe('DelayFeedScreen', () => {
       await waitFor(() => {
         // mockReports has 1 delay (report-1), 1 crowded (report-2), 1 accident (report-3).
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 1건',
+          '지난 4시간 ・ 실시간 제보 1건',
         );
       });
     });
@@ -439,7 +439,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 3건',
+          '지난 4시간 ・ 실시간 제보 3건',
         );
       });
 
@@ -447,7 +447,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 1건',
+          '지난 4시간 ・ 실시간 제보 1건',
         );
       });
     });
@@ -505,7 +505,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 3건',
+          '지난 4시간 ・ 실시간 제보 3건',
         );
       });
 
@@ -514,7 +514,7 @@ describe('DelayFeedScreen', () => {
       await waitFor(() => {
         // only line 2 reports (1 of 3) remain
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 1건',
+          '지난 4시간 ・ 실시간 제보 1건',
         );
       });
     });
@@ -706,6 +706,15 @@ describe('DelayFeedScreen', () => {
   });
 
   describe('Report Modal', () => {
+    it('「제보하기」 pill opens the report modal via the existing openReportModal handler', async () => {
+      const { getByText, queryByTestId } = render(<DelayFeedScreen />);
+      expect(queryByTestId('delay-report-form')).toBeNull();
+      fireEvent.press(getByText('제보하기'));
+      await waitFor(() => {
+        expect(queryByTestId('delay-report-form')).toBeTruthy();
+      });
+    });
+
     it('opens report modal when add button is pressed', async () => {
       const { UNSAFE_root } = render(<DelayFeedScreen />);
 
@@ -780,7 +789,7 @@ describe('DelayFeedScreen', () => {
 
       await waitFor(() => {
         expect(getByTestId('delay-feed-header-subtitle')).toHaveTextContent(
-          '지난 4시간 · 실시간 제보 3건',
+          '지난 4시간 ・ 실시간 제보 3건',
         );
       });
     });

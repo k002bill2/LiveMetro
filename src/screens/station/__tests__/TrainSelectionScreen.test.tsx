@@ -146,6 +146,7 @@ describe('TrainSelectionScreen', () => {
     const { getByText, getByTestId } = render(<TrainSelectionScreen />);
     expect(getByText('강남')).toBeTruthy();
     expect(getByTestId('train-selection-live')).toBeTruthy();
+    expect(getByTestId('train-selection-hero-meta')).toHaveTextContent('2호선 ・ 222');
     expect(getByText('탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요')).toBeTruthy();
   });
 
@@ -193,8 +194,8 @@ describe('TrainSelectionScreen', () => {
         ])
       );
       const { getByText } = render(<TrainSelectionScreen />);
-      expect(getByText('내선순환 · 성수')).toBeTruthy();
-      expect(getByText('외선순환 · 성수')).toBeTruthy();
+      expect(getByText('내선순환 ・ 성수')).toBeTruthy();
+      expect(getByText('외선순환 ・ 성수')).toBeTruthy();
     });
 
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
@@ -205,8 +206,8 @@ describe('TrainSelectionScreen', () => {
         ])
       );
       const { getByText } = render(<TrainSelectionScreen />);
-      expect(getByText('내선순환 · 잠실')).toBeTruthy();
-      expect(getByText('외선순환 · 서울대입구')).toBeTruthy();
+      expect(getByText('내선순환 ・ 잠실')).toBeTruthy();
+      expect(getByText('외선순환 ・ 서울대입구')).toBeTruthy();
     });
   });
 

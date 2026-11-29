@@ -64,6 +64,20 @@ describe('AccentColorSwatches', () => {
     });
   });
 
+  // 34: 선택 링 = bgBase 간격 + labelStrong 링 (순수 시각 단언).
+  it('rings the selected swatch with labelStrong over a bgBase gap', () => {
+    const { WANTED_TOKENS } = jest.requireActual('@/styles/modernTheme');
+    const { getByTestId } = render(
+      <AccentColorSwatches selectedId="pink" onSelect={mockOnSelect} />,
+    );
+
+    expect(getByTestId('accent-pink')).toHaveStyle({
+      borderColor: WANTED_TOKENS.light.labelStrong,
+      backgroundColor: WANTED_TOKENS.light.bgBase,
+    });
+    expect(getByTestId('accent-blue')).toHaveStyle({ borderColor: 'transparent' });
+  });
+
   it('calls onSelect with the tapped accent id', () => {
     const { getByTestId } = render(
       <AccentColorSwatches selectedId="blue" onSelect={mockOnSelect} />,

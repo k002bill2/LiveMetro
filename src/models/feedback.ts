@@ -23,10 +23,10 @@ export const FeedbackCategoryLabels: Record<FeedbackCategory, string> = {
 };
 
 export const FeedbackCategoryDescriptions: Record<FeedbackCategory, string> = {
-  [FeedbackCategory.BUG]: '오작동·오류',
+  [FeedbackCategory.BUG]: '오작동・오류',
   [FeedbackCategory.FEATURE]: '있었으면 하는 기능',
-  [FeedbackCategory.INFO_ERROR]: '잘못된 시간·역 정보',
-  [FeedbackCategory.OTHER]: '문의·칭찬',
+  [FeedbackCategory.INFO_ERROR]: '잘못된 시간・역 정보',
+  [FeedbackCategory.OTHER]: '문의・칭찬',
 };
 
 /**

@@ -46,7 +46,7 @@ import type { Station, Train } from '@/models/train';
 import { directionToDisplay } from '@/models/route';
 import type { LineId } from '@/components/design';
 import { mapCacheService, type CachedStation } from '@/services/map/mapCacheService';
-import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
+import { findStationCdByNameAndLine, getLocalStationsByLine } from '@/services/data/stationsDataService';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
 /**
@@ -100,6 +100,9 @@ interface ArrivalView {
 }
 
 const REFETCH_INTERVAL_MS = 30_000;
+
+/** 디자인 구분자 「 ・ 」 — 헤더 메타·방향 세그먼트 라벨 공용. */
+const META_SEPARATOR = ' ・ ';
 
 const trainToArrival = (train: Train, now: number): ArrivalView => {
   // null = ETA unknown — must not collapse to 0s, which ArrivalCard reads as "곧 도착".
@@ -332,13 +335,23 @@ const StationDetailScreen: React.FC = () => {
   // Cross-line station codes (e.g. "신분당 D07") aren't in CachedTransfer,
   // so this falls back to a 2-part `${nameEn} · ${stationCode}` form when
   // available.
+  //
+  // 1순위: 앱에 번들된 로컬 역 데이터(seoulStations.json — 영문명·fr_code).
+  // 노선별 목록에서 찾아야 환승역(강남 2호선/신분당)의 다른 노선 행이 섞이지
+  // 않는다. 로컬에 없으면 기존 mapCacheService 메타로 폴백.
+  const localStation = useMemo(
+    () =>
+      getLocalStationsByLine(normalizeStationDetailLineId(lineId)).find(
+        (s) => s.name === stationName,
+      ) ?? null,
+    [stationName, lineId],
+  );
   const headerSubtitle = useMemo<string | undefined>(() => {
-    if (!stationMeta) return undefined;
-    const nameEn = stationMeta.nameEn?.trim();
-    const code = stationMeta.id?.trim();
-    if (nameEn && code) return `${nameEn} · ${code}`;
+    const nameEn = (localStation?.nameEn ?? stationMeta?.nameEn)?.trim();
+    const code = (localStation?.stationCode ?? stationMeta?.id)?.trim();
+    if (nameEn && code) return `${nameEn}${META_SEPARATOR}${code}`;
     return nameEn || code || undefined;
-  }, [stationMeta]);
+  }, [localStation, stationMeta]);
 
   const headerLines = useMemo<readonly LineId[]>(() => {
     const ids = stationMeta?.lineIds;
@@ -352,14 +365,14 @@ const StationDetailScreen: React.FC = () => {
   const upLabel = useMemo(
     () =>
       `${trainsByDirection.up[0]?.directionLabel ?? directionToDisplay('up', lineId)}${
-        trainsByDirection.up[0] ? ` (${trainsByDirection.up[0].finalDestination})` : ''
+        trainsByDirection.up[0] ? `${META_SEPARATOR}${trainsByDirection.up[0].finalDestination}` : ''
       }`,
     [trainsByDirection.up, lineId]
   );
   const downLabel = useMemo(
     () =>
       `${trainsByDirection.down[0]?.directionLabel ?? directionToDisplay('down', lineId)}${
-        trainsByDirection.down[0] ? ` (${trainsByDirection.down[0].finalDestination})` : ''
+        trainsByDirection.down[0] ? `${META_SEPARATOR}${trainsByDirection.down[0].finalDestination}` : ''
       }`,
     [trainsByDirection.down, lineId]
   );
@@ -486,14 +499,20 @@ const StationDetailScreen: React.FC = () => {
         {trainsLoading ? (
           <View style={styles.statePanel} testID="station-detail-loading">
             <ActivityIndicator size="large" color={semantic.primaryNormal} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               열차 정보를 불러오는 중...
             </Text>
           </View>
         ) : trainsError ? (
           <View style={styles.statePanel} testID="station-detail-error">
             <AlertCircle size={48} color={WANTED_TOKENS.status.red500} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               {trainsError}
             </Text>
             <Text
@@ -508,7 +527,10 @@ const StationDetailScreen: React.FC = () => {
         ) : arrivalViews.length === 0 ? (
           <View style={styles.statePanel} testID="station-detail-empty">
             <Moon size={48} color={semantic.labelAlt} />
-            <Text style={[styles.stateText, { color: semantic.labelNeutral }]}>
+            <Text
+              style={[styles.stateText, { color: semantic.labelNeutral }]}
+              lineBreakStrategyIOS="hangul-word"
+            >
               현재 운행 중인 열차가 없습니다
             </Text>
             <Text style={[styles.stateSub, { color: semantic.labelAlt }]}>
@@ -558,10 +580,10 @@ const StationDetailScreen: React.FC = () => {
               style={[styles.trainSelectButton, { backgroundColor: semantic.primaryNormal }]}
               accessible
               accessibilityRole="button"
-              accessibilityLabel="탑승 열차 선택"
+              accessibilityLabel="탑승할 열차 선택"
               accessibilityHint="탑승할 열차를 선택하면 칸별 혼잡도와 도착 시간을 안내합니다"
             >
-              <Text style={[styles.trainSelectText, { color: semantic.labelOnColor }]}>탑승 열차 선택</Text>
+              <Text style={[styles.trainSelectText, { color: semantic.labelOnColor }]}>탑승할 열차 선택</Text>
             </TouchableOpacity>
             {/* 실시간 열차 위치 — 노선 전체 타임라인 화면 진입. */}
             <TouchableOpacity

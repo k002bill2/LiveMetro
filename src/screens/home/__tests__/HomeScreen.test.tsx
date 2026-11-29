@@ -715,6 +715,42 @@ describe('HomeScreen', () => {
       expect(startHandler).toHaveBeenCalledTimes(1);
     });
 
+    it('hero footer buttons reuse the existing prediction + guidance handlers (dr2 01)', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({
+        ready: true,
+        rideMinutes: 18,
+        transferCount: 0,
+        stationCount: 8,
+        fareKrw: 1450,
+      });
+      const startHandler = jest.fn();
+      mockUseStartCommuteGuidance.mockReturnValue(startHandler);
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('home-hero-actions')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+      // dr2-common: the button row lives inside the hero card (footer slot).
+      expect(getByTestId('ml-hero-footer')).toContainElement(getByTestId('home-hero-actions'));
+
+      fireEvent.press(getByTestId('home-hero-prediction-detail'));
+      expect(mockNavigate).toHaveBeenCalledWith('WeeklyPrediction');
+
+      fireEvent.press(getByTestId('home-hero-start-guidance'));
+      expect(startHandler).toHaveBeenCalledTimes(1);
+    });
+
     it('hides the 길안내 시작 CTA when no route resolves (handler null)', async () => {
       withMorningCommute();
       mockGetStation.mockImplementation((id: string) =>
@@ -956,6 +992,67 @@ describe('HomeScreen', () => {
       const { getByTestId } = render(<HomeScreen />);
       await waitFor(() => {
         expect(getByTestId('home-nearby-estimated-note')).toBeTruthy();
+      });
+    });
+
+    it('nearby station card shows transfer line badges (dr2 01 A3)', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      const transferStation = {
+        ...mockStation('nearby-1', '서울역'),
+        lineId: '1',
+        transfers: ['4'],
+        distance: 150,
+        bearing: 90,
+      };
+      mockUseNearbyStations.mockReturnValue({
+        nearbyStations: [transferStation],
+        loading: false,
+        error: null,
+        closestStation: transferStation,
+        lastUpdated: new Date(),
+        refresh: mockRefreshNearby,
+        getStationsByCategory: { 'very-close': [], 'close': [], 'nearby': [], 'far': [] },
+        isAtStation: false,
+        getFormattedStations: [],
+        hasLocation: true,
+        isEstimated: false,
+        searchRadius: 2000,
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(getByTestId('line-badge-4')).toBeTruthy();
+      });
+    });
+
+    it('renders a nearby station whose transfers field is missing (dr3 W1)', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      // Firestore fallback docs may omit `transfers`; the card must still render.
+      const { transfers: _omit, ...base } = mockStation('nearby-1', '서울역');
+      const noTransferStation = {
+        ...base,
+        lineId: '1',
+        distance: 150,
+        bearing: 90,
+      } as unknown as ReturnType<typeof mockStation>;
+      mockUseNearbyStations.mockReturnValue({
+        nearbyStations: [noTransferStation],
+        loading: false,
+        error: null,
+        closestStation: noTransferStation,
+        lastUpdated: new Date(),
+        refresh: mockRefreshNearby,
+        getStationsByCategory: { 'very-close': [], 'close': [], 'nearby': [], 'far': [] },
+        isAtStation: false,
+        getFormattedStations: [],
+        hasLocation: true,
+        isEstimated: false,
+        searchRadius: 2000,
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(getByTestId('line-badge-1')).toBeTruthy();
       });
     });
 

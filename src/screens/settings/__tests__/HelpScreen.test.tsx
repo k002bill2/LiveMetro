@@ -71,6 +71,15 @@ describe('HelpScreen', () => {
     expect(queryByPlaceholderText('궁금한 점을 검색해보세요')).not.toBeNull();
   });
 
+  // 36: 검색창은 고정 헤더가 아니라 스크롤 콘텐츠의 첫 요소(레이아웃 단언).
+  it('places the search bar inside the scroll content', () => {
+    const { getByTestId, getByPlaceholderText } = render(<HelpScreen />);
+
+    expect(getByTestId('help-scroll')).toContainElement(
+      getByPlaceholderText('궁금한 점을 검색해보세요')
+    );
+  });
+
   it('renders all FAQ questions including adopted design FAQ', () => {
     const { getByText } = render(<HelpScreen />);
 

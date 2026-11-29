@@ -9,6 +9,7 @@ jest.mock('lucide-react-native', () => ({
   AlertTriangle: 'AlertTriangle',
   Users: 'Users',
   Radio: 'Radio',
+  Zap: 'Zap',
   Ban: 'Ban',
   MoreHorizontal: 'MoreHorizontal',
   Send: 'Send',
@@ -138,7 +139,7 @@ describe('DelayReportForm', () => {
 
   it('renders station name input', () => {
     const { getByPlaceholderText } = render(<DelayReportForm />);
-    expect(getByPlaceholderText('예: 강남, 홍대입구')).toBeTruthy();
+    expect(getByPlaceholderText('역 이름을 입력하세요')).toBeTruthy();
   });
 
   it('renders description text area', () => {
@@ -150,7 +151,7 @@ describe('DelayReportForm', () => {
 
   it('shows character count for description', () => {
     const { getByText } = render(<DelayReportForm />);
-    expect(getByText('0/200')).toBeTruthy();
+    expect(getByText('선택 ・ 0/200')).toBeTruthy();
   });
 
   it('renders close button when onCancel is provided', () => {
@@ -223,7 +224,7 @@ describe('DelayReportForm', () => {
     const { getByTestId, getByPlaceholderText, queryByTestId, getByDisplayValue } = render(<DelayReportForm />);
 
     fireEvent.press(getByTestId('line-select-3'));
-    fireEvent.changeText(getByPlaceholderText('예: 강남, 홍대입구'), '수서');
+    fireEvent.changeText(getByPlaceholderText('역 이름을 입력하세요'), '수서');
 
     expect(getByTestId('station-recommend-수서')).toBeTruthy();
     expect(queryByTestId('station-recommend-홍대입구')).toBeNull();
@@ -246,7 +247,7 @@ describe('DelayReportForm', () => {
     const { getByTestId, getByPlaceholderText, getByText, queryByTestId } = render(<DelayReportForm />);
 
     fireEvent.press(getByTestId('line-select-3'));
-    fireEvent.changeText(getByPlaceholderText('예: 강남, 홍대입구'), '홍대');
+    fireEvent.changeText(getByPlaceholderText('역 이름을 입력하세요'), '홍대');
 
     expect(getByText('선택한 노선에서 일치하는 역이 없습니다')).toBeTruthy();
     expect(queryByTestId('station-recommend-홍대입구')).toBeNull();
@@ -300,7 +301,7 @@ describe('DelayReportForm', () => {
   it('hides direction segment when station is not on the selected line', () => {
     const { getByTestId, queryByTestId, getByPlaceholderText } = render(<DelayReportForm />);
     fireEvent.press(getByTestId('line-select-9'));
-    fireEvent.changeText(getByPlaceholderText('예: 강남, 홍대입구'), '강남'); // 강남은 9호선에 없음
+    fireEvent.changeText(getByPlaceholderText('역 이름을 입력하세요'), '강남'); // 강남은 9호선에 없음
     expect(queryByTestId('direction-toggle')).toBeNull();
   });
 
@@ -312,7 +313,7 @@ describe('DelayReportForm', () => {
       '예) 교대역 사이 신호장애로 5분째 정차 중입니다.',
     );
     fireEvent.changeText(descInput, '테스트');
-    expect(getByText('3/200')).toBeTruthy();
+    expect(getByText('선택 ・ 3/200')).toBeTruthy();
   });
 
   describe('Submission', () => {

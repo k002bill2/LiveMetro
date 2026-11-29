@@ -10,7 +10,7 @@
  *
  * Sections (top to bottom):
  *   1. Top bar — chevron-left back button + ML predict tag + settings icon
- *   2. Hero header — "오늘 출근, 약" lead-in
+ *   2. Hero header — "오늘 출근은 약" lead-in
  *   3. Big number card — 96px tabular-nums display + range bar + confidence
  *   4. Route summary — origin → destination row
  *   5. CTA button — schedule departure alert
@@ -23,7 +23,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/services/auth/AuthContext';
-import { Alert, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArrowRight, Bell, ChevronLeft, ChevronRight, Settings2, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -119,12 +119,13 @@ const buildWeeklyDays = (
 export const WeeklyPredictionScreen: React.FC = () => {
   const navigation = useNavigation();
   const semantic = useSemanticTokens();
-  // iOS clears the status bar / home indicator via contentInsetAdjustmentBehavior;
-  // Android has no equivalent and draws edge-to-edge (targetSdk 36), so the top
-  // bar and the last CTA need the safe-area insets added explicitly.
+  // The top safe-area inset is an opaque band on the container (both platforms)
+  // so scrolled content never shows through under the status bar — iOS
+  // contentInsetAdjustmentBehavior only offset the content, leaving the bar
+  // translucent. The ScrollView no longer overlaps the top inset, so iOS adds
+  // no extra top content inset; the last CTA still pads by insets.bottom.
   const insets = useSafeAreaInsets();
-  const androidInsetPadding =
-    Platform.OS === 'android' ? { paddingTop: 8 + insets.top } : null;
+  const topInsetPadding = { paddingTop: insets.top };
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
   // 출퇴근 경로 등록/변경 진입점. HomeScreen.handleOpenCommuteSettings와 동일
@@ -327,10 +328,10 @@ export const WeeklyPredictionScreen: React.FC = () => {
   const markerLeftPct = clampPct(((predictedMinutes - trackMin) / TRACK_SPAN_MIN) * 100);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, topInsetPadding]}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, androidInsetPadding]}
+        contentContainerStyle={styles.scrollContent}
         contentInsetAdjustmentBehavior="automatic"
         testID="commute-prediction-screen"
       >
@@ -371,7 +372,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
               <Text style={[styles.heroTagTime, { color: semantic.labelAlt }]}>오늘 {arrivalLabel} 도착</Text>
             )}
           </View>
-          <Text style={[styles.heroLead, { color: semantic.labelStrong }]}>오늘 출근, 약</Text>
+          <Text style={[styles.heroLead, { color: semantic.labelStrong }]}>오늘 출근은 약</Text>
         </View>
 
         {/* 3. Big number card */}
@@ -527,9 +528,6 @@ export const WeeklyPredictionScreen: React.FC = () => {
         {routeSteps.length > 0 && (
           <View style={styles.cardPad} testID="commute-prediction-route-timeline">
             <View style={[styles.surfaceCard, styles.routeTimelineCard, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}>
-              <Text style={[styles.routeTimelineLabel, { color: semantic.labelAlt }]}>
-                전체 경로
-              </Text>
               {routeSteps.map((step, i) => (
                 <GuidanceStepRow
                   key={step.id}
@@ -729,15 +727,6 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
     routeTimelineCard: {
       paddingVertical: 0,
       paddingHorizontal: 0,
-    },
-    routeTimelineLabel: {
-      fontSize: 12,
-      lineHeight: 16,
-      fontFamily: weightToFontFamily('700'),
-      letterSpacing: 0.36,
-      paddingTop: spacing.s3,
-      paddingHorizontal: spacing.s4,
-      marginBottom: spacing.s1,
     },
     hourlyUnavailableCard: {
       padding: spacing.s4,

@@ -1,0 +1,21 @@
+# PROGRESS — dr2-list
+
+- [x] 16a (A+) 편집 모드 제목 「즐겨찾기 편집」 — 7473394c
+- [x] 16b (A+) 편집 모드 grip+안내문 — 7473394c
+- [x] 16c (A) 편집 모드 「+」 숨김 — 7473394c
+- [x] 16d (A) 편집 카드 간격 8→12 — 7473394c
+- [x] 15 (A) 「⋯」 44×44 → openRight() — 7473394c
+- [x] 17a (A) 짝 없는 앞뒤 transfer 「→」 표시 단계 필터 — f2f4a62d
+- [x] 17b (A) 선택 환승 카드 구간별 상세 줄 — f2f4a62d
+- [x] 17c (A+) 「환승 최소」「빠른 길」 — f2f4a62d
+- [x] 18a (A) 「제보하기」 pill — 2d4b9550
+- [x] 18b (A+) 부제 구분자 「 ・ 」 — 2d4b9550
+- [x] 19a (A) 글자 수 hint 「선택 ・ n/200」 — 35c5b75d
+- [x] 19b (A) 신호장애 Radio→Zap — 35c5b75d
+- [x] 19c (A+) 「유형」·placeholder — 35c5b75d
+- [x] 32 (A) DelayCertificate infoRow 타이포 — b56469c0
+- [ ] 20 (A) ReportDetail 하단 — BLOCKED: 화면에 upvote 핸들러·댓글 수 필드가 없음(BRIEF 조건 「이미 화면에 있는 핸들러일 때만」 불충족) → 미착수
+- [x] 23 (A/A+) 통계 빈 상태 아이콘·섹션 제목·hint — 55e2391c, e3bb2a44(「요일별 평균 지연」 원복)
+- [x] 제외(Jarvis 결정) REPORT 기록
+- [x] 게이트 tsc/eslint/jest/typography — 전부 EXIT=0
+- [x] REPORT 최종화

@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { AlertCircle, Trash2, Bell, BellOff, CheckCircle2, Circle, Pencil } from 'lucide-react-native';
+import { AlertCircle, Trash2, Bell, BellOff, CheckCircle2, Circle, Pencil, MoreHorizontal } from 'lucide-react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { SPACING, RADIUS, TYPOGRAPHY, WantedSemanticTheme, weightToFontFamily } from '../../styles/modernTheme';
 import { useTheme, ThemeColors } from '../../services/theme';
@@ -105,6 +105,11 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
     swipeableRef.current?.close();
     onMuteToggle?.();
   }, [onMuteToggle]);
+
+  // Design 15: 「⋯」 exposes the same right-side swipe actions (mute/delete).
+  const handleMorePress = useCallback(() => {
+    swipeableRef.current?.openRight();
+  }, []);
 
   const handleDelete = useCallback(() => {
     swipeableRef.current?.close();
@@ -279,7 +284,13 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
   }
 
   return (
-    <View style={[styles.container, isActive && styles.containerDragActive]}>
+    <View
+      style={[
+        styles.container,
+        isSelectMode && styles.containerSelectMode,
+        isActive && styles.containerDragActive,
+      ]}
+    >
       <Swipeable
         ref={swipeableRef}
         renderRightActions={renderRightActions}
@@ -334,7 +345,17 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
                   >
                     <Pencil size={20} color={semantic.primaryNormal} />
                   </TouchableOpacity>
-                ) : undefined
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.editPencil, styles.editPencilInCard]}
+                    onPress={handleMorePress}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${station.name}역 더보기`}
+                    testID="favorite-more-button"
+                  >
+                    <MoreHorizontal size={20} color={semantic.labelAlt} />
+                  </TouchableOpacity>
+                )
               }
             />
             {drag && (
@@ -377,6 +398,10 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
   return StyleSheet.create({
   container: {
     marginBottom: SPACING.sm,
+  },
+  // Design 16: edit-mode cards are spaced 12 apart (8 in the normal list).
+  containerSelectMode: {
+    marginBottom: SPACING.md,
   },
   containerDragActive: {
     // Lift the card while it's being reordered. Both shadow and elevation

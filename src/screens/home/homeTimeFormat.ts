@@ -71,16 +71,14 @@ export const formatRelativeKorean = (ts?: Date, now: Date = new Date()): string 
   return `${diffDay}일 전`;
 };
 
-/** "2026.05.03 (수) · 오전 8:32" */
+/** "2026. 5. 3. (일) ・ 08:32" — design 01 date line (24-hour clock). */
 export const formatDateTimeLabel = (now: Date = new Date()): string => {
   const days = ['일', '월', '화', '수', '목', '금', '토'];
   const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
   const dow = days[now.getDay()];
-  const h = now.getHours();
+  const hh = String(now.getHours()).padStart(2, '0');
   const min = String(now.getMinutes()).padStart(2, '0');
-  const period = h < 12 ? '오전' : '오후';
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${yyyy}.${mm}.${dd} (${dow}) · ${period} ${h12}:${min}`;
+  return `${yyyy}. ${month}. ${day}. (${dow}) ・ ${hh}:${min}`;
 };
