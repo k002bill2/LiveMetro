@@ -1,0 +1,113 @@
+/**
+ * RouteSummary / RouteTimeline — 홈 히어로 D안(요약 + 펼치기).
+ * Pins: collapsed by default, toggle expands/collapses the timeline with
+ * accessibilityState, badge/transfer order, and omission of data the route
+ * model does not have (per-station times, walk minutes).
+ */
+import React from 'react';
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { RouteSummary } from '../RouteSummary';
+import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
+import { ThemeProvider } from '@/services/theme';
+
+const wrap = (node: React.ReactElement) => render(<ThemeProvider>{node}</ThemeProvider>);
+
+const LEGS = [
+  { lineId: '2', fromStationName: '홍대입구', toStationName: '교대', stationCount: 12, minutes: 24 },
+  { lineId: '3', fromStationName: '교대', toStationName: '양재', stationCount: 1, minutes: 2 },
+  { lineId: 'sinbundang', fromStationName: '양재', toStationName: '판교', stationCount: 3, minutes: 13 },
+] as const;
+
+const renderSummary = () =>
+  wrap(
+    <RouteSummary
+      origin="홍대입구"
+      destination="판교"
+      departureTime="08:05"
+      arrivalTime="09:00"
+      legs={LEGS}
+      transferCount={2}
+    />,
+  );
+
+describe('RouteSummary', () => {
+  it('renders the summary row and the transfer bar with transfer stations in order', () => {
+    const { getByText, getByTestId } = renderSummary();
+    expect(getByText('홍대입구')).toBeTruthy();
+    expect(getByText('판교')).toBeTruthy();
+    expect(getByText('08:05')).toBeTruthy();
+    expect(getByText('09:00')).toBeTruthy();
+    expect(getByTestId('route-summary-toggle')).toHaveTextContent(/환승 2회 ・ 교대, 양재/);
+  });
+
+  it('chains line badges in route order', () => {
+    const { getByTestId } = renderSummary();
+    const chain = within(getByTestId('route-summary-badges'));
+    expect(chain.getByTestId('route-summary-badge-0')).toHaveTextContent('2');
+    expect(chain.getByTestId('route-summary-badge-1')).toHaveTextContent('3');
+    expect(chain.getByTestId('route-summary-badge-2')).toBeTruthy();
+  });
+
+  it('is collapsed by default', () => {
+    const { getByTestId, queryByTestId, getByText } = renderSummary();
+    expect(queryByTestId('route-timeline')).toBeNull();
+    expect(getByTestId('route-summary-toggle').props.accessibilityState).toEqual({ expanded: false });
+    expect(getByText('경로 보기')).toBeTruthy();
+  });
+
+  it('expands on press and collapses on a second press', () => {
+    const { getByTestId, queryByTestId, getByText } = renderSummary();
+    const toggle = getByTestId('route-summary-toggle');
+    fireEvent.press(toggle);
+    expect(getByTestId('route-timeline')).toBeTruthy();
+    expect(getByTestId('route-summary-toggle').props.accessibilityState).toEqual({ expanded: true });
+    expect(getByText('접기')).toBeTruthy();
+    fireEvent.press(getByTestId('route-summary-toggle'));
+    expect(queryByTestId('route-timeline')).toBeNull();
+    expect(getByTestId('route-summary-toggle').props.accessibilityState).toEqual({ expanded: false });
+  });
+
+  it('labels the toggle as a button with the transfer count', () => {
+    const { getByTestId } = renderSummary();
+    const toggle = getByTestId('route-summary-toggle');
+    expect(toggle.props.accessibilityRole).toBe('button');
+    expect(toggle.props.accessibilityLabel).toBe('경로 보기, 환승 2회');
+  });
+});
+
+describe('RouteTimeline', () => {
+  const renderTimeline = (times: { departureTime?: string; arrivalTime?: string } = {}) =>
+    wrap(<RouteTimeline origin="홍대입구" destination="판교" legs={LEGS} {...times} />);
+
+  it('renders each leg with line label, station count and minutes', () => {
+    const { getByTestId } = renderTimeline();
+    expect(getByTestId('route-timeline-leg-0')).toHaveTextContent(/2호선 ・ 12개 역/);
+    expect(getByTestId('route-timeline-leg-0')).toHaveTextContent(/24분/);
+    expect(getByTestId('route-timeline-leg-1')).toHaveTextContent(/3호선 ・ 1개 역/);
+  });
+
+  it('renders transfer stations between legs in order', () => {
+    const { getByTestId, queryByTestId } = renderTimeline();
+    expect(getByTestId('route-timeline-transfer-0')).toHaveTextContent(/교대 환승/);
+    expect(getByTestId('route-timeline-transfer-1')).toHaveTextContent(/양재 환승/);
+    expect(queryByTestId('route-timeline-transfer-2')).toBeNull();
+  });
+
+  it('omits per-station times and walk minutes the route model does not have', () => {
+    const { queryByText, getByTestId } = renderTimeline();
+    expect(queryByText(/도보/)).toBeNull();
+    expect(getByTestId('route-timeline-transfer-0')).not.toHaveTextContent(/\d{2}:\d{2}/);
+    expect(queryByText(/\d{2}:\d{2}/)).toBeNull();
+  });
+
+  it('shows departure/arrival times only when provided', () => {
+    const { getByText } = renderTimeline({ departureTime: '08:05', arrivalTime: '09:00' });
+    expect(getByText('08:05')).toBeTruthy();
+    expect(getByText('09:00')).toBeTruthy();
+  });
+
+  it('labels graph slugs in Korean (#361)', () => {
+    expect(routeLineLabel('2')).toBe('2호선');
+    expect(routeLineLabel('bundang')).not.toBe('bundang');
+  });
+});
