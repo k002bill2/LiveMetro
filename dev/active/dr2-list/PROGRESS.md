@@ -14,8 +14,8 @@
 - [x] 19b (A) 신호장애 Radio→Zap — 35c5b75d
 - [x] 19c (A+) 「유형」·placeholder — 35c5b75d
 - [x] 32 (A) DelayCertificate infoRow 타이포 — b56469c0
-- [x] 20 (A) ReportDetail 하단 — BLOCKED: 화면에 upvote 핸들러·댓글 수 필드가 없음(BRIEF 조건 「이미 화면에 있는 핸들러일 때만」 불충족) → 미착수
-- [x] 23 (A/A+) 통계 빈 상태 아이콘·섹션 제목·hint — 55e2391c
+- [ ] 20 (A) ReportDetail 하단 — BLOCKED: 화면에 upvote 핸들러·댓글 수 필드가 없음(BRIEF 조건 「이미 화면에 있는 핸들러일 때만」 불충족) → 미착수
+- [x] 23 (A/A+) 통계 빈 상태 아이콘·섹션 제목·hint — 55e2391c, e3bb2a44(「요일별 평균 지연」 원복)
 - [x] 제외(Jarvis 결정) REPORT 기록
 - [x] 게이트 tsc/eslint/jest/typography — 전부 EXIT=0
 - [x] REPORT 최종화
