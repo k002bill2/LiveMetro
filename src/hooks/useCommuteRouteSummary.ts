@@ -23,7 +23,60 @@
 import { useMemo } from 'react';
 import { fareService } from '@services/route';
 import type { CommuteRoutePreference } from '@/models/commute';
+import type { RouteSegment } from '@/models/route';
 import { selectCommuteRoute } from '@services/route/selectCommuteRoute';
+
+/**
+ * One boarded line of the route — consecutive ride segments on the same
+ * line, split at transfer segments. Display-only (home hero D안 summary /
+ * timeline); derived from `route.segments`, nothing new is computed.
+ */
+export interface CommuteRouteLeg {
+  readonly lineId: string;
+  readonly lineName: string;
+  readonly fromStationName: string;
+  readonly toStationName: string;
+  /** Ride segments on this leg (= stations travelled). */
+  readonly stationCount: number;
+  /** Sum of the ride segments' estimatedMinutes. */
+  readonly minutes: number;
+}
+
+/**
+ * Group ride segments into per-line legs. A transfer segment or a lineId
+ * change closes the current leg; leading/trailing transfer segments drop out.
+ */
+export const deriveRouteLegs = (
+  segments: readonly RouteSegment[],
+): readonly CommuteRouteLeg[] =>
+  segments.reduce<CommuteRouteLeg[]>((legs, seg, i) => {
+    if (seg.isTransfer) return legs;
+    const last = legs[legs.length - 1];
+    const prevSeg = segments[i - 1];
+    const continues = last && prevSeg && !prevSeg.isTransfer && last.lineId === seg.lineId;
+    if (continues) {
+      return [
+        ...legs.slice(0, -1),
+        {
+          ...last,
+          toStationName: seg.toStationName,
+          stationCount: last.stationCount + 1,
+          minutes: last.minutes + (seg.estimatedMinutes ?? 0),
+        },
+      ];
+    }
+    return [
+      ...legs,
+      {
+        lineId: seg.lineId,
+        lineName: seg.lineName,
+        fromStationName: seg.fromStationName,
+        toStationName: seg.toStationName,
+        stationCount: 1,
+        minutes: seg.estimatedMinutes ?? 0,
+      },
+    ];
+  }, []);
 
 export interface CommuteRouteSummary {
   /** Number of transfers between origin and destination. */
@@ -40,6 +93,8 @@ export interface CommuteRouteSummary {
    * not the origin station's first listed line.
    */
   lineId?: string;
+  /** Per-line legs derived from the selected route (display only). */
+  legs?: readonly CommuteRouteLeg[];
   /**
    * False until both station ids are provided AND a route is found.
    * Consumers can use `ready` to gate fact-grid rendering.
@@ -75,6 +130,7 @@ export function useCommuteRouteSummary(
       fareKrw: fare,
       rideMinutes: route.totalMinutes,
       lineId,
+      legs: deriveRouteLegs(route.segments),
       ready: true,
     };
   }, [fromStationId, toStationId, viaTransferId, routePreference]);

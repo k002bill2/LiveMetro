@@ -1,0 +1,194 @@
+/**
+ * RouteSummary — home ML hero route area for routes with transfers (디자인
+ * D안 「요약 + 펼치기」, `D.template.html`).
+ *
+ * Collapsed (default): one summary row — origin node + name/time, line-badge
+ * chain, destination name/time + node — and a grey transfer bar
+ * 「⇄ 환승 N회 ・ 교대, 양재 … 경로 보기 ⌄」. Pressing the bar toggles the
+ * vertical {@link RouteTimeline}. The expanded flag is local UI state only:
+ * no storage, navigation or data calls.
+ */
+import React, { memo, useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
+import { useSemanticTokens } from '@/services/theme';
+import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { LineBadge } from './LineBadge';
+import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
+
+interface RouteSummaryProps {
+  origin: string;
+  destination: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  /** Per-line legs, origin → destination (≥ 2 for a transfer route). */
+  legs: readonly RouteDisplayLeg[];
+  transferCount: number;
+  testID?: string;
+}
+
+const NODE_SIZE = 36;
+
+const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
+  origin,
+  destination,
+  departureTime,
+  arrivalTime,
+  legs,
+  transferCount,
+  testID,
+}) => {
+  const semantic = useSemanticTokens();
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useCallback((): void => setExpanded((v) => !v), []);
+
+  const transferStations = legs.slice(0, -1).map((l) => l.toStationName);
+  const transferText = [`환승 ${transferCount}회`, transferStations.join(', ')]
+    .filter((s) => s.length > 0)
+    .join(' ・ ');
+  const routeA11y = [
+    departureTime ? `${departureTime} ${origin} 출발` : `${origin} 출발`,
+    ...legs.map((l) => `${routeLineLabel(l.lineId)} ${l.stationCount}개 역`),
+    arrivalTime ? `${arrivalTime} ${destination} 도착` : `${destination} 도착`,
+  ].join(', ');
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+
+  return (
+    <View testID={testID ?? 'route-summary'} style={styles.container}>
+      <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
+        <View style={styles.endpoint}>
+          <View style={[styles.node, styles.nodeOrigin, { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }]}>
+            <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
+          </View>
+          <View style={styles.endpointText}>
+            <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
+            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]}>{departureTime}</Text> : null}
+          </View>
+        </View>
+
+        <View style={styles.badgeChain} testID="route-summary-badges">
+          {legs.map((leg, i) => (
+            <React.Fragment key={`${leg.lineId}-${i}`}>
+              {i > 0 && <ChevronRight size={12} color={semantic.labelAlt} strokeWidth={2.4} />}
+              <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
+            </React.Fragment>
+          ))}
+        </View>
+
+        <View style={styles.endpoint}>
+          <View style={[styles.endpointText, styles.endpointTextEnd]}>
+            <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
+            {arrivalTime ? (
+              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}>{arrivalTime}</Text>
+            ) : null}
+          </View>
+          <View style={[styles.node, { backgroundColor: semantic.primaryNormal }]}>
+            <Building2 size={16} color={semantic.labelOnColor} strokeWidth={2.2} />
+          </View>
+        </View>
+      </View>
+
+      <Pressable
+        testID="route-summary-toggle"
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityLabel={`경로 보기, 환승 ${transferCount}회`}
+        accessibilityState={{ expanded }}
+        style={({ pressed }) => [styles.toggle, { backgroundColor: semantic.bgSubtle, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <ArrowLeftRight size={16} color={semantic.labelNeutral} strokeWidth={2.2} />
+        <Text style={[styles.toggleText, { color: semantic.labelNeutral }]} numberOfLines={1}>
+          {transferText}
+        </Text>
+        <Text style={[styles.time, { color: semantic.labelAlt }]}>{expanded ? '접기' : '경로 보기'}</Text>
+        <Chevron size={16} color={semantic.labelAlt} strokeWidth={2.2} />
+      </Pressable>
+
+      {expanded && (
+        <RouteTimeline
+          origin={origin}
+          destination={destination}
+          departureTime={departureTime}
+          arrivalTime={arrivalTime}
+          legs={legs}
+        />
+      )}
+    </View>
+  );
+};
+
+export const RouteSummary = memo(RouteSummaryImpl);
+RouteSummary.displayName = 'RouteSummary';
+
+const styles = StyleSheet.create({
+  // Design .col gap 12.
+  container: {
+    rowGap: WANTED_TOKENS.spacing.s3,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 6,
+  },
+  endpoint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: WANTED_TOKENS.spacing.s2,
+    flexShrink: 1,
+  },
+  endpointText: {
+    flexShrink: 1,
+  },
+  endpointTextEnd: {
+    alignItems: 'flex-end',
+  },
+  node: {
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    borderRadius: NODE_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeOrigin: {
+    borderWidth: 2,
+  },
+  badgeChain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 2,
+    flexShrink: 0,
+  },
+  // Design .nm 13/18 700.
+  name: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('700'),
+  },
+  // Design .tm 12/16 600, tabular.
+  time: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: weightToFontFamily('600'),
+    fontVariant: ['tabular-nums'],
+  },
+  timeAccent: {
+    fontFamily: weightToFontFamily('700'),
+  },
+  // Design .tg: bg-subtle, radius 12, min-height 44, padding 0 12, gap 8.
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: WANTED_TOKENS.spacing.s2,
+    minHeight: 44,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
+    borderRadius: WANTED_TOKENS.radius.r6,
+  },
+  toggleText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('600'),
+  },
+});

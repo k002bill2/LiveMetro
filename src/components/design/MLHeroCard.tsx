@@ -9,11 +9,27 @@
  */
 import React, { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
+import { ArrowRight, ChevronRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { useSemanticTokens, useTheme } from '@/services/theme';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { Pill } from './Pill';
+import { JourneyStrip, type JourneyStripLeg } from './JourneyStrip';
+import { RouteSummary } from './RouteSummary';
+import { RouteDirect } from './RouteDirect';
+import type { RouteDisplayLeg } from './RouteTimeline';
 import { truncateMinutes } from '@/utils/dateUtils';
+
+/**
+ * Route facts shown inside the hero (디자인 01·D안). Structurally a subset of
+ * `CommuteRouteSummary`, so callers can pass the hook result as-is.
+ */
+export interface MLHeroRoute {
+  /** Per-line legs, origin → destination. */
+  legs?: readonly RouteDisplayLeg[];
+  transferCount?: number;
+  stationCount?: number;
+  fareKrw?: number;
+}
 
 interface MLHeroCardProps {
   /** "홍대입구" → 출발역 표시명 */
@@ -38,6 +54,18 @@ interface MLHeroCardProps {
    * separate touch/accessibility targets. Absent → card renders as before.
    */
   footer?: ReactNode;
+  /**
+   * 「경로 변경 ›」 link shown above the route area (the home card is hidden
+   * while the hero shows the route, so this keeps the entry point). Absent →
+   * no link.
+   */
+  onPressEditRoute?: () => void;
+  /**
+   * Optional route facts. With legs: 환승 0회 → JourneyStrip, 환승 1회+ →
+   * D안 요약 행 + 펼치기. With any of transfer/station/fare: 통계 3칸.
+   * Absent → card renders as before.
+   */
+  route?: MLHeroRoute;
   style?: ViewStyle;
   testID?: string;
 }
@@ -93,14 +121,31 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   confidence,
   onPress,
   footer,
+  onPressEditRoute,
+  route,
   style,
   testID,
 }) => {
   const delta = formatDelta(deltaMinutes);
+  const legs = route?.legs ?? [];
+  const transferCount = route?.transferCount;
+  const showTransferSummary =
+    !!origin && !!destination && (transferCount ?? 0) >= 1 && legs.length >= 2;
+  const showDirect = !showTransferSummary && !!origin && !!destination && legs.length === 1;
+  const showStrip = !showTransferSummary && !showDirect && legs.length > 0;
+  const showStats =
+    route !== undefined &&
+    (route.transferCount !== undefined ||
+      route.stationCount !== undefined ||
+      route.fareKrw !== undefined);
   // 절삭(버림) — ML 예측의 부동소수점 꼬리("75.7999…")가 UI에 노출되지 않도록.
   const displayMinutes = truncateMinutes(predictedMinutes);
   const confidencePct = typeof confidence === 'number' ? Math.round(confidence * 100) : null;
-  const routeLabel = origin && destination ? `${origin} → ${destination}` : null;
+  // The D안 summary row already names both endpoints — drop the text line then.
+  const routeLabel =
+    origin && destination && !showTransferSummary && !showDirect
+      ? `${origin} → ${destination}`
+      : null;
 
   const subtext = (() => {
     const parts: string[] = [];
@@ -182,6 +227,46 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     </>
   );
 
+  const routeArea = showTransferSummary ? (
+    <RouteSummary
+      origin={origin as string}
+      destination={destination as string}
+      departureTime={departureTime}
+      arrivalTime={arrivalTime}
+      legs={legs}
+      transferCount={transferCount ?? legs.length - 1}
+    />
+  ) : showDirect ? (
+    <RouteDirect
+      origin={origin as string}
+      destination={destination as string}
+      departureTime={departureTime}
+      arrivalTime={arrivalTime}
+      leg={legs[0] as RouteDisplayLeg}
+    />
+  ) : showStrip ? (
+    <JourneyStrip testID="ml-hero-journey-strip" legs={toStripLegs(legs)} />
+  ) : null;
+
+  const stats = showStats ? (
+    <View testID="ml-hero-stats" style={[styles.stats, { borderTopColor: semantic.lineSubtle }]}>
+      <StatCell
+        value={route?.transferCount !== undefined ? `${route.transferCount}회` : '—'}
+        label="환승"
+      />
+      <StatCell
+        value={route?.stationCount !== undefined ? `${route.stationCount}개 역` : '—'}
+        label="이동"
+        divider={semantic.lineSubtle}
+      />
+      <StatCell
+        value={route?.fareKrw !== undefined ? `${route.fareKrw.toLocaleString('ko-KR')}원` : '—'}
+        label="요금"
+        divider={semantic.lineSubtle}
+      />
+    </View>
+  ) : null;
+
   const pressableProps = {
     testID: testID ?? 'ml-hero-card',
     onPress,
@@ -189,7 +274,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     accessibilityLabel: `ML 출퇴근 예측 ${displayMinutes}분`,
   };
 
-  if (!footer) {
+  if (!footer && !routeArea && !stats) {
     return (
       <Pressable
         {...pressableProps}
@@ -212,9 +297,55 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       >
         {content}
       </Pressable>
-      <View testID="ml-hero-footer" style={[styles.footer, { borderTopColor: semantic.lineSubtle }]}>
-        {footer}
-      </View>
+      {routeArea && onPressEditRoute ? (
+        <Pressable
+          testID="ml-hero-edit-route"
+          onPress={onPressEditRoute}
+          accessibilityRole="link"
+          accessibilityLabel="경로 변경"
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          style={subtext ? styles.editLinkInline : styles.editLink}
+        >
+          <Text style={[styles.editText, { color: semantic.accentText }]}>경로 변경</Text>
+          <ChevronRight size={12} color={semantic.accentText} strokeWidth={2.4} />
+        </Pressable>
+      ) : null}
+      {routeArea}
+      {stats}
+      {footer ? (
+        <View
+          testID="ml-hero-footer"
+          // With 통계 3칸 the divider sits above the stats (design 01·D).
+          style={stats ? undefined : [styles.footer, { borderTopColor: semantic.lineSubtle }]}
+        >
+          {footer}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const toStripLegs = (legs: readonly RouteDisplayLeg[]): JourneyStripLeg[] =>
+  legs.flatMap<JourneyStripLeg>((leg, i) => [
+    ...(i > 0 ? [{ type: 'transfer' as const }] : []),
+    { type: 'train', lineId: leg.lineId, minutes: leg.minutes, weight: leg.stationCount },
+  ]);
+
+interface StatCellProps {
+  value: string;
+  label: string;
+  /** Left divider colour — omitted for the first cell. */
+  divider?: string;
+}
+
+const StatCell: React.FC<StatCellProps> = ({ value, label, divider }) => {
+  const semantic = useSemanticTokens();
+  return (
+    <View style={[styles.statCell, divider ? [styles.statCellDivided, { borderLeftColor: divider }] : null]}>
+      <Text style={[styles.statValue, { color: semantic.labelStrong }]} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={[styles.statLabel, { color: semantic.labelAlt }]}>{label}</Text>
     </View>
   );
 };
@@ -291,6 +422,52 @@ const styles = StyleSheet.create({
   },
   summary: {
     rowGap: WANTED_TOKENS.spacing.s1,
+  },
+  // Design .st3: 3 columns, padding-top 14, border-top line-subtle.
+  stats: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    paddingTop: 14,
+  },
+  // 「경로 변경 ›」 — right-aligned, 44pt touch height, small accent text.
+  editLink: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginBottom: -WANTED_TOKENS.spacing.s4,
+  },
+  // Same line as the subtext (24pt = label1 line height), right edge: pull the
+  // link up over that line and give back the row gap so the route area sits
+  // 12pt below it. Touch area (44pt) comes from hitSlop; no layout height added.
+  editLinkInline: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 24,
+    marginTop: -(WANTED_TOKENS.spacing.s4 + 24),
+    marginBottom: -WANTED_TOKENS.spacing.s1,
+  },
+  editText: {
+    ...typeStyle('caption1', '700'),
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    rowGap: 2,
+  },
+  statCellDivided: {
+    borderLeftWidth: 1,
+  },
+  // Design .st3 b 17/24 800 tabular.
+  statValue: {
+    fontSize: 17,
+    lineHeight: 24,
+    fontFamily: weightToFontFamily('800'),
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: {
+    ...typeStyle('caption1', '600'),
   },
   tagRow: {
     flexDirection: 'row',

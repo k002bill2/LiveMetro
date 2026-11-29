@@ -125,6 +125,104 @@ describe('MLHeroCard', () => {
     fireEvent.press(getByTestId('ml-hero-card'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  describe('route area (디자인 01·D안)', () => {
+    const direct = {
+      legs: [{ lineId: '2', fromStationName: '홍대입구', toStationName: '강남', stationCount: 8, minutes: 18 }],
+      transferCount: 0,
+      stationCount: 8,
+      fareKrw: 1500,
+    };
+    const transfer = {
+      legs: [
+        { lineId: '2', fromStationName: '홍대입구', toStationName: '교대', stationCount: 12, minutes: 24 },
+        { lineId: '3', fromStationName: '교대', toStationName: '양재', stationCount: 1, minutes: 2 },
+      ],
+      transferCount: 1,
+      stationCount: 13,
+      fareKrw: 1900,
+    };
+
+    it('renders the node-style row (not JourneyStrip) for a 0-transfer route', () => {
+      const { getByTestId, queryByTestId, queryByText, getAllByText, getByText } = wrap(
+        <MLHeroCard origin="홍대입구" destination="강남" predictedMinutes={28} route={direct} />,
+      );
+      expect(getByTestId('route-direct')).toBeTruthy();
+      expect(getAllByText('홍대입구').length).toBeGreaterThan(0);
+      expect(getByText('2호선')).toBeTruthy();
+      expect(getByText('환승 없음')).toBeTruthy();
+      expect(getByText('8개 역 ・ 18분')).toBeTruthy();
+      expect(queryByTestId('ml-hero-journey-strip')).toBeNull();
+      expect(queryByTestId('route-summary')).toBeNull();
+      expect(queryByText('홍대입구 → 강남')).toBeNull();
+    });
+
+    it('falls back to JourneyStrip for a direct route without endpoint names', () => {
+      const { getByTestId, queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} route={direct} />);
+      expect(getByTestId('ml-hero-journey-strip')).toBeTruthy();
+      expect(queryByTestId('route-direct')).toBeNull();
+    });
+
+    it('「경로 변경」 link calls onPressEditRoute only when a route area renders', () => {
+      const onEdit = jest.fn();
+      const { getByTestId, queryByTestId, rerender } = wrap(
+        <MLHeroCard origin="홍대입구" destination="강남" predictedMinutes={28} route={direct} onPressEditRoute={onEdit} />,
+      );
+      const link = getByTestId('ml-hero-edit-route');
+      expect(link.props.accessibilityRole).toBe('link');
+      expect(link.props.accessibilityLabel).toBe('경로 변경');
+      fireEvent.press(link);
+      expect(onEdit).toHaveBeenCalledTimes(1);
+      rerender(<ThemeProvider><MLHeroCard predictedMinutes={28} onPressEditRoute={onEdit} /></ThemeProvider>);
+      expect(queryByTestId('ml-hero-edit-route')).toBeNull();
+    });
+
+    it('renders the D summary + transfer bar for a route with transfers', () => {
+      const { getByTestId, queryByTestId, queryByText } = wrap(
+        <MLHeroCard origin="홍대입구" destination="양재" predictedMinutes={30} route={transfer} />,
+      );
+      expect(getByTestId('route-summary')).toBeTruthy();
+      expect(getByTestId('route-summary-toggle')).toHaveTextContent(/환승 1회 ・ 교대/);
+      expect(queryByTestId('ml-hero-journey-strip')).toBeNull();
+      expect(queryByText('홍대입구 → 양재')).toBeNull();
+    });
+
+    it('renders the 3 stats inside the card', () => {
+      const { getByTestId } = wrap(<MLHeroCard predictedMinutes={30} route={transfer} />);
+      const stats = getByTestId('ml-hero-stats');
+      expect(stats).toHaveTextContent(/1회환승/);
+      expect(stats).toHaveTextContent(/13개 역이동/);
+      expect(stats).toHaveTextContent(/1,900원요금/);
+      expect(getByTestId('ml-hero-card-surface')).toContainElement(stats);
+    });
+
+    it('pressing the transfer bar toggles the timeline without firing the card onPress', () => {
+      const onCard = jest.fn();
+      const { getByTestId, queryByTestId } = wrap(
+        <MLHeroCard origin="홍대입구" destination="양재" predictedMinutes={30} route={transfer} onPress={onCard} />,
+      );
+      fireEvent.press(getByTestId('route-summary-toggle'));
+      expect(getByTestId('route-timeline')).toBeTruthy();
+      expect(onCard).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('route-summary-toggle'));
+      expect(queryByTestId('route-timeline')).toBeNull();
+    });
+
+    it('moves the divider from the footer to the stats when stats render', () => {
+      const { getByTestId } = wrap(
+        <MLHeroCard predictedMinutes={30} route={transfer} footer={<Text>버튼</Text>} />,
+      );
+      expect(getByTestId('ml-hero-stats')).toHaveStyle({ borderTopWidth: 1 });
+      expect(getByTestId('ml-hero-footer')).not.toHaveStyle({ borderTopWidth: 1 });
+    });
+
+    it('renders no route area or stats when route is absent', () => {
+      const { queryByTestId } = wrap(<MLHeroCard predictedMinutes={30} />);
+      expect(queryByTestId('route-summary')).toBeNull();
+      expect(queryByTestId('ml-hero-journey-strip')).toBeNull();
+      expect(queryByTestId('ml-hero-stats')).toBeNull();
+    });
+  });
 });
 
 describe('HomeTopBar', () => {

@@ -301,6 +301,8 @@ jest.mock('lucide-react-native', () => ({
   Route: () => null, Home: () => null, Building2: () => null, Footprints: () => null,
   // Commute guidance CTA + 안내 중 banner
   Navigation: () => null,
+  // ML hero D안 route summary (RouteSummary)
+  ArrowLeftRight: () => null, ChevronDown: () => null, ChevronUp: () => null,
 }));
 
 // expo-linear-gradient is used by MLHeroCard
@@ -897,6 +899,103 @@ describe('HomeScreen', () => {
       // Real registered endpoints are shown.
       expect(getByText('강남')).toBeTruthy();
       expect(getByText('잠실')).toBeTruthy();
+    });
+
+    it('passes the resolved route to the ML hero (D안 summary + stats inside the card)', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({
+        ready: true,
+        rideMinutes: 30,
+        transferCount: 1,
+        stationCount: 13,
+        fareKrw: 1500,
+        lineId: '2',
+        legs: [
+          { lineId: '2', lineName: '2호선', fromStationName: '강남', toStationName: '교대', stationCount: 2, minutes: 4 },
+          { lineId: '3', lineName: '3호선', fromStationName: '교대', toStationName: '잠실', stationCount: 11, minutes: 26 },
+        ],
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('ml-hero-card-surface')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+
+      const surface = getByTestId('ml-hero-card-surface');
+      expect(surface).toContainElement(getByTestId('route-summary'));
+      expect(surface).toContainElement(getByTestId('ml-hero-stats'));
+      expect(getByTestId('route-summary-toggle')).toHaveTextContent(/환승 1회 ・ 교대/);
+    });
+
+    it('hides the duplicate CommuteRouteCard when the hero shows the route; hero 「경로 변경」 opens CommuteSettings', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({
+        ready: true,
+        rideMinutes: 18,
+        transferCount: 0,
+        stationCount: 8,
+        fareKrw: 1450,
+        lineId: '2',
+        legs: [
+          { lineId: '2', lineName: '2호선', fromStationName: '강남', toStationName: '잠실', stationCount: 8, minutes: 18 },
+        ],
+      });
+
+      const { getByTestId, queryByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('ml-hero-edit-route')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+      expect(queryByTestId('home-commute-route-card')).toBeNull();
+      expect(getByTestId('route-direct')).toBeTruthy();
+
+      fireEvent.press(getByTestId('ml-hero-edit-route'));
+      expect(mockNavigate).toHaveBeenCalledWith('Profile', {
+        screen: 'CommuteSettings',
+        initial: false,
+        pop: true,
+      });
+    });
+
+    it('keeps the ML hero free of route area/stats when the route summary is unresolved', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      // routeSummary stays at the beforeEach default `{ ready: false }`.
+
+      const { getByTestId, queryByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('home-commute-route-card')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+      expect(queryByTestId('ml-hero-stats')).toBeNull();
+      expect(queryByTestId('route-summary')).toBeNull();
     });
 
     it('shows "즐겨찾기" when permission denied', async () => {
