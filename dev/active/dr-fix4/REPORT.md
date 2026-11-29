@@ -11,6 +11,7 @@
 - npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 3파일> → EXIT=0
 - npx jest src/components/auth src/screens/auth --watchman=false → EXIT=0 (16 suites, 173 tests passed). 첫 실행은 신규 단언 3건 실패(RNTL이 숨김 요소 제외) → includeHiddenElements 로 수정 후 통과
 - node scripts/lint-typography.cjs <변경 3파일> → EXIT=0
+- import alias 정리(BrandLogos → '@/components/auth/BrandLogos'): npx tsc --noEmit -p . → EXIT=0 / npx jest src/components/auth --watchman=false → EXIT=0 (9 suites, 54 tests passed)
 
 검증: 위 4개 게이트 실행. 실기기/시뮬레이터 렌더 육안 확인과 다크 모드 시각 대조는 하지 않음(미검증).
 위험·영향 범위: SocialButton 사용처(AuthScreen 등)의 버튼 내부에 20px 로고 추가 — 라벨 레이아웃(gap s2) 영향. 로고 오류 시 해당 버튼만 영향. 로직 변경 없음.

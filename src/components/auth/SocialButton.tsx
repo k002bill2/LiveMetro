@@ -12,7 +12,7 @@ import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, ViewStyle, TextStyle } from 'react-native';
 import { Apple } from 'lucide-react-native';
-import { GoogleLogo, KakaoLogo } from './BrandLogos';
+import { GoogleLogo, KakaoLogo } from '@/components/auth/BrandLogos';
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 const LOGO_SIZE = 20;
