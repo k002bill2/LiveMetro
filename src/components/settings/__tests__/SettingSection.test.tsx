@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SettingSection } from '../SettingSection';
 
 jest.mock('@/services/theme', () => ({
@@ -67,8 +67,8 @@ describe('SettingSection', () => {
   });
 
   // 30 알림 방식: bare면 바깥 카드(테두리·배경) 없이 자식만 놓는다.
-  const cardViews = (views: Array<{ props: { style?: unknown } }>): number =>
-    views.filter((v) => StyleSheet.flatten(v.props.style as never)?.borderWidth === 1).length;
+  const cardViews = (views: Array<{ props: { style?: StyleProp<ViewStyle> } }>): number =>
+    views.filter((v) => StyleSheet.flatten(v.props.style)?.borderWidth === 1).length;
 
   it('wraps children in a bordered card by default', () => {
     const { UNSAFE_getAllByType } = render(

@@ -83,7 +83,7 @@ describe('SettingToggle', () => {
         iconTint={{ bg: 'tint-bg', fg: 'tint-fg' }}
       />,
     );
-    expect(Icon.mock.calls[0][0].color).toBe('tint-fg');
+    expect(Icon.mock.calls[0]?.[0]?.color).toBe('tint-fg');
     const tinted = UNSAFE_getAllByType(View).filter(
       (v) => StyleSheet.flatten(v.props.style)?.backgroundColor === 'tint-bg',
     );
@@ -95,7 +95,7 @@ describe('SettingToggle', () => {
     render(
       <SettingToggle label="열차 도착" value={false} onValueChange={mockOnValueChange} icon={Icon as never} />,
     );
-    expect(Icon.mock.calls[0][0].color).toBe(
+    expect(Icon.mock.calls[0]?.[0]?.color).toBe(
       jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light.labelStrong,
     );
   });
