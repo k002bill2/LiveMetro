@@ -825,6 +825,22 @@ describe('FavoritesScreen', () => {
       expect(queryByTestId('search-bar')).toBeNull();
     });
 
+    it('편집 모드: 제목 「즐겨찾기 편집」·안내 문구 표시, 「+」 숨김', () => {
+      const { getByTestId, queryByTestId, getByText } = renderEditMode();
+      expect(getByTestId('favorites-add-button')).toBeTruthy();
+      expect(queryByTestId('favorites-edit-hint')).toBeNull();
+
+      fireEvent.press(getByTestId('favorites-edit-button'));
+
+      expect(getByText('즐겨찾기 편집')).toBeTruthy();
+      expect(getByText('잡고 끌어 순서 변경 ・ 연필을 눌러 세부 편집')).toBeTruthy();
+      expect(queryByTestId('favorites-add-button')).toBeNull();
+
+      fireEvent.press(getByTestId('favorites-edit-button'));
+      expect(getByTestId('favorites-add-button')).toBeTruthy();
+      expect(queryByTestId('favorites-edit-hint')).toBeNull();
+    });
+
     it('행 선택 토글 → 삭제 버튼 카운트가 갱신된다', () => {
       const { getByTestId, getAllByTestId } = renderEditMode();
 

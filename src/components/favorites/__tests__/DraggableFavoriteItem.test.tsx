@@ -19,12 +19,17 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => name })
 // when edit mode is entered.
 const mockSwipeableProps = jest.fn();
 const mockSwipeableClose = jest.fn();
+const mockSwipeableOpenRight = jest.fn();
 jest.mock('react-native-gesture-handler', () => {
   const ReactModule = require('react');
   return {
     Swipeable: ReactModule.forwardRef((props: { children?: React.ReactNode }, ref: unknown) => {
       mockSwipeableProps(props);
-      ReactModule.useImperativeHandle(ref, () => ({ close: mockSwipeableClose }), []);
+      ReactModule.useImperativeHandle(
+        ref,
+        () => ({ close: mockSwipeableClose, openRight: mockSwipeableOpenRight }),
+        [],
+      );
       return props.children ?? null;
     }),
   };
@@ -303,6 +308,23 @@ describe('DraggableFavoriteItem', () => {
 
       rerender(<DraggableFavoriteItem {...props} isSelectMode={true} />);
       expect(mockSwipeableClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('⋯ 버튼 탭 → 기존 Swipeable 우측 액션을 연다 (openRight)', () => {
+      mockSwipeableOpenRight.mockClear();
+      const onPress = jest.fn();
+      const { getByTestId } = renderItem({ onPress });
+      const more = getByTestId('favorite-more-button');
+      expect(more.props.accessibilityRole).toBe('button');
+      expect(more.props.accessibilityLabel).toBe('강남역 더보기');
+      fireEvent.press(more);
+      expect(mockSwipeableOpenRight).toHaveBeenCalledTimes(1);
+      expect(onPress).not.toHaveBeenCalled();
+    });
+
+    it('선택 모드에서는 ⋯ 버튼이 렌더되지 않는다', () => {
+      const { queryByTestId } = renderItem({ isSelectMode: true });
+      expect(queryByTestId('favorite-more-button')).toBeNull();
     });
 
     it('일반 모드(기본값)에서는 체크박스·✎가 렌더되지 않는다', () => {
