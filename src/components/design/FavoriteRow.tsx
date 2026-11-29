@@ -158,7 +158,7 @@ const FavoriteRowImpl: React.FC<FavoriteRowProps> = ({
 
       {/* Center: name (+ nickname / commute badge after it) + direction/congestion line */}
       <View style={styles.center}>
-        <View style={styles.nameRow}>
+        <View testID="favorite-row-name" style={styles.nameRow}>
           <Text
             style={[styles.stationName, { color: semantic.labelStrong }]}
             numberOfLines={1}
@@ -271,7 +271,9 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    flexWrap: 'wrap',
+    columnGap: 6,
+    rowGap: 2,
   },
   commutePill: {
     flexDirection: 'row',
@@ -283,7 +285,10 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   stationName: {
-    flexShrink: 1,
+    // No flexShrink: in the wrapping nameRow a shrinking name collapsed to
+    // "·" next to the pill (QA r2 R1). maxWidth keeps one long name on its
+    // own line, ellipsized, instead of overflowing the card.
+    maxWidth: '100%',
     fontSize: 16,
     lineHeight: 24,
     fontFamily: weightToFontFamily('700'),
