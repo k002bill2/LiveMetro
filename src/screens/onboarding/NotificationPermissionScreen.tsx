@@ -187,6 +187,12 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.head}>
           <Text
+            style={[styles.eyebrow, { color: semantic.accentText }]}
+            testID="notification-eyebrow"
+          >
+            STEP 4 / 5
+          </Text>
+          <Text
             style={[styles.title, { color: semantic.labelStrong }]}
             testID="notification-title"
           >
@@ -368,6 +374,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingBottom: WANTED_TOKENS.spacing.s4,
     gap: 6,
+  },
+  // Design .eb — 12/16 700 accent-text. 번호는 앱 온보딩 5단계 기준
+  // (OnbHeader currentStep=4 / totalSteps=5, OnboardingNavigator 순서).
+  eyebrow: {
+    ...typeStyle('caption2', '700'),
   },
   title: {
     ...typeStyle('title2', '700'),
