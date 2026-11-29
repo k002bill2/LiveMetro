@@ -20,6 +20,10 @@ export type { CongestionLevel } from './congestion';
 
 /* Phase 2 — HomeScreen building blocks */
 export { MLHeroCard, MLHeroCardPlaceholder } from './MLHeroCard';
+export type { MLHeroRoute } from './MLHeroCard';
+export { RouteSummary } from './RouteSummary';
+export { RouteTimeline } from './RouteTimeline';
+export type { RouteDisplayLeg } from './RouteTimeline';
 export { HomeTopBar } from './HomeTopBar';
 export { QuickActionsGrid } from './QuickActionsGrid';
 export type { QuickAction } from './QuickActionsGrid';

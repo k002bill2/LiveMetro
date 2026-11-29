@@ -420,6 +420,7 @@ export const HomeScreen: React.FC = () => {
             arrivalTime={effectiveHero.arrivalTime}
             departureTime={effectiveHero.departureTime}
             confidence={effectiveHero.confidence}
+            route={routeSummary.ready ? routeSummary : undefined}
             onPress={handleOpenPrediction}
             footer={
               /* Design (01): hero footer inside the card, under its divider —
