@@ -32,6 +32,16 @@ describe('useCommuteRouteSummary — integration (no service mocks)', () => {
     expect(result.current.lineId).toBe('7');
   });
 
+  it('산곡↔선릉 legs: 7호선 → 강남구청 환승 → 2번째 노선, 역 수 합 = stationCount', () => {
+    const { result } = renderHook(() => useCommuteRouteSummary('3762', '0220'));
+    const legs = result.current.legs ?? [];
+    expect(legs).toHaveLength(2);
+    expect(legs[0]?.lineId).toBe('7');
+    expect(legs[0]?.toStationName).toBe('강남구청');
+    expect(legs[1]?.fromStationName).toBe('강남구청');
+    expect(legs.reduce((n, l) => n + l.stationCount, 0)).toBe(result.current.stationCount);
+  });
+
   it('산곡↔선릉 (internal slug 입력): boundary normalize도 동일 결과', () => {
     // resolveInternalStationId가 slug pass-through 하므로 외부/내부 입력 동일.
     const { result } = renderHook(() =>

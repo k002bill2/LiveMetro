@@ -119,6 +119,7 @@ describe('useCommuteRouteSummary', () => {
       fareKrw: 1450,
       rideMinutes: 28,
       lineId: '2',
+      legs: expect.any(Array),
       ready: true,
     });
     expect(mockedFare).toHaveBeenCalledWith(3);
@@ -244,5 +245,84 @@ describe('useCommuteRouteSummary', () => {
     );
     rerender({ from: 'hongdae', to: 'jamsil' });
     expect(mockedDiverse).toHaveBeenCalledTimes(2);
+  });
+describe('legs (display-only derivation of route.segments)', () => {
+    const seg = (
+      from: string,
+      to: string,
+      lineId: string,
+      minutes: number,
+      isTransfer = false,
+    ) => ({
+      fromStationId: from,
+      fromStationName: from,
+      toStationId: to,
+      toStationName: to,
+      lineId,
+      lineName: `${lineId}호선`,
+      estimatedMinutes: minutes,
+      isTransfer,
+    });
+
+    it('groups consecutive rides per line and splits on transfer segments', () => {
+      mockedDiverse.mockReturnValue([
+        {
+          segments: [
+            seg('홍대입구', '신촌', '2', 2),
+            seg('신촌', '교대', '2', 22),
+            seg('교대', '교대', '3', 4, true),
+            seg('교대', '양재', '3', 2),
+            seg('양재', '양재', 'sinbundang', 5, true),
+            seg('양재', '양재시민의숲', 'sinbundang', 3),
+            seg('양재시민의숲', '판교', 'sinbundang', 10),
+          ],
+          totalMinutes: 48,
+          transferCount: 2,
+          lineIds: ['2', '3', 'sinbundang'],
+        },
+      ]);
+      mockedFare.mockReturnValue({ totalFare: 1900 });
+
+      const { result } = renderHook(() => useCommuteRouteSummary('a', 'b'));
+
+      expect(result.current.legs).toEqual([
+        { lineId: '2', lineName: '2호선', fromStationName: '홍대입구', toStationName: '교대', stationCount: 2, minutes: 24 },
+        { lineId: '3', lineName: '3호선', fromStationName: '교대', toStationName: '양재', stationCount: 1, minutes: 2 },
+        { lineId: 'sinbundang', lineName: 'sinbundang호선', fromStationName: '양재', toStationName: '판교', stationCount: 2, minutes: 13 },
+      ]);
+    });
+
+    it('starts a new leg on a line change even without a transfer segment', () => {
+      mockedDiverse.mockReturnValue([
+        {
+          segments: [seg('A', 'B', '1', 3), seg('B', 'C', '4', 5)],
+          totalMinutes: 8,
+          transferCount: 1,
+          lineIds: ['1', '4'],
+        },
+      ]);
+      mockedFare.mockReturnValue({ totalFare: 1400 });
+
+      const { result } = renderHook(() => useCommuteRouteSummary('a', 'b'));
+
+      expect(result.current.legs?.map((l) => l.lineId)).toEqual(['1', '4']);
+    });
+
+    it('ignores leading/trailing transfer segments', () => {
+      mockedDiverse.mockReturnValue([
+        {
+          segments: [seg('A', 'A', '2', 3, true), seg('A', 'B', '2', 4), seg('B', 'B', '5', 3, true)],
+          totalMinutes: 10,
+          transferCount: 0,
+          lineIds: ['2'],
+        },
+      ]);
+      mockedFare.mockReturnValue({ totalFare: 1400 });
+
+      const { result } = renderHook(() => useCommuteRouteSummary('a', 'b'));
+
+      expect(result.current.legs).toHaveLength(1);
+      expect(result.current.legs?.[0]).toMatchObject({ lineId: '2', stationCount: 1, minutes: 4 });
+    });
   });
 });
