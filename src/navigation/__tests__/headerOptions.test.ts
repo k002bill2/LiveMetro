@@ -29,5 +29,6 @@ describe('buildStackHeaderOptions', () => {
 
     expect(options.headerTitleAlign).toBe('center');
     expect(options.headerBackButtonDisplayMode).toBe('minimal');
+    expect(options.headerBackTitle).toBe('뒤로');
   });
 });
