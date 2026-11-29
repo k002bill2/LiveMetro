@@ -1025,6 +1025,37 @@ describe('HomeScreen', () => {
       });
     });
 
+    it('renders a nearby station whose transfers field is missing (dr3 W1)', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      // Firestore fallback docs may omit `transfers`; the card must still render.
+      const { transfers: _omit, ...base } = mockStation('nearby-1', '서울역');
+      const noTransferStation = {
+        ...base,
+        lineId: '1',
+        distance: 150,
+        bearing: 90,
+      } as unknown as ReturnType<typeof mockStation>;
+      mockUseNearbyStations.mockReturnValue({
+        nearbyStations: [noTransferStation],
+        loading: false,
+        error: null,
+        closestStation: noTransferStation,
+        lastUpdated: new Date(),
+        refresh: mockRefreshNearby,
+        getStationsByCategory: { 'very-close': [], 'close': [], 'nearby': [], 'far': [] },
+        isAtStation: false,
+        getFormattedStations: [],
+        hasLocation: true,
+        isEstimated: false,
+        searchRadius: 2000,
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(getByTestId('line-badge-1')).toBeTruthy();
+      });
+    });
+
     it('does not label the nearby section as estimated when the fix is precise', async () => {
       mockLocationRequest.mockResolvedValue({ status: 'granted' });
       mockUseNearbyStations.mockReturnValue({

@@ -619,4 +619,53 @@ describe('StationTimetableSection', () => {
       expect(getByText('첫차 05:31 ・ 막차 06:00')).toBeTruthy();
     });
   });
+
+  // dr3 15: design 03 card head row (배지 + 방면 + 현재) and bottom row inside the card.
+  describe('Card head and bottom rows (dr3 15)', () => {
+    const twoDest = [
+      makeScheduleItem({ trainNumber: 'A', arrivalTime: '05:31:00', destinationName: '잠실' }),
+      makeScheduleItem({ trainNumber: 'B', arrivalTime: '06:31:00', destinationName: '성수' }),
+    ];
+
+    it('names the single destination as 「OO 방면」 in the card head', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: true }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('잠실 방면')).toBeTruthy();
+    });
+
+    it('falls back to the line direction label when several destinations are unfiltered', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: twoDest, isViewingToday: true }),
+      );
+      const { getByText, queryByText } = render(
+        <StationTimetableSection {...defaultProps} lineId="7" direction="up" testID="tt" />,
+      );
+      expect(getByText('상행')).toBeTruthy();
+      expect(queryByText('잠실 방면')).toBeNull();
+    });
+
+    it('shows 현재 HH:MM exactly once, inside the card head, when the grid is visible', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: true }),
+      );
+      const { getAllByText, getByTestId } = render(
+        <StationTimetableSection {...defaultProps} testID="tt" />,
+      );
+      expect(getAllByText(/^현재 \d{2}:\d{2}$/)).toHaveLength(1);
+      expect(getByTestId('tt-card-head')).toBeTruthy();
+    });
+
+    it('renders no bottom row when legend and toggle are both hidden', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ schedules: [makeScheduleItem()], isViewingToday: false }),
+      );
+      const { queryByTestId, queryByText } = render(
+        <StationTimetableSection {...defaultProps} testID="tt" />,
+      );
+      expect(queryByTestId('tt-legend')).toBeNull();
+      expect(queryByText('전체 시간표 보기')).toBeNull();
+    });
+  });
 });

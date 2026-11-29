@@ -43,6 +43,10 @@ export interface TimetableGridProps {
    * tick의 결과)을 보장.
    */
   readonly currentTime?: Date;
+  /** Design 03: card head row (노선 배지 + 방면 + 현재 시각) rendered inside the card, above the hour rows. */
+  readonly header?: React.ReactNode;
+  /** Design 03: card bottom row (범례 + 전체 시간표 보기) rendered inside the card, below the hour rows. */
+  readonly footer?: React.ReactNode;
   /** 외부 셀렉터 / 테스트용 */
   readonly testID?: string;
 }
@@ -141,7 +145,7 @@ export const groupSchedulesByHour = (
 };
 
 export const TimetableGrid: React.FC<TimetableGridProps> = memo(
-  ({ schedules, isViewingToday, maxHourGroups, currentTime, testID }) => {
+  ({ schedules, isViewingToday, maxHourGroups, currentTime, header, footer, testID }) => {
     const semantic = useSemanticTokens();
 
     // Anchor 시각: prop 우선, fallback은 `new Date()`. prop 경유면 deps 발현으로
@@ -209,12 +213,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
         style={[styles.container, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}
         testID={testID}
       >
+        {header}
         {visibleGroups.map(({ hour, chips }, rowIdx) => (
           <View
             key={hour}
             style={[
               styles.row,
-              rowIdx > 0 && [styles.rowDivider, { borderTopColor: semantic.lineSubtle }],
+              (rowIdx > 0 || header != null) && [styles.rowDivider, { borderTopColor: semantic.lineSubtle }],
               isCurrentHour(hour) && { backgroundColor: semantic.primaryBg },
             ]}
           >
@@ -274,6 +279,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = memo(
             </View>
           </View>
         ))}
+        {footer}
       </View>
     );
   },

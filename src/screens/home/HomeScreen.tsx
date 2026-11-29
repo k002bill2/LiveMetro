@@ -581,7 +581,7 @@ export const HomeScreen: React.FC = () => {
               return (
                 <NearbyStationCard
                   key={station.id}
-                  lineIds={[station.lineId, ...station.transfers] as LineId[]}
+                  lineIds={[station.lineId, ...(station.transfers ?? [])] as LineId[]}
                   stationName={station.name}
                   distanceM={distanceM}
                   walkMin={Math.max(
