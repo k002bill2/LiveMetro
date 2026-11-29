@@ -17,7 +17,9 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     fontFamily: weightToFontFamily('700'),
-    paddingRight: WANTED_TOKENS.spacing.s4,
+    // iOS 네이티브 헤더가 우측 ≈16.7pt를 이미 준다(실측). 시안 화면 끝 여백 20pt →
+    // 남은 ≈3.3pt의 최근접 토큰 s1(4). 터치 영역은 호출부 hitSlop 12로 44pt 유지.
+    paddingRight: WANTED_TOKENS.spacing.s1,
   },
 });
 

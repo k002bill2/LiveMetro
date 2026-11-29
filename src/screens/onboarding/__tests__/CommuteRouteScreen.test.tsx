@@ -8,20 +8,28 @@
 
 import React from 'react';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { CommuteRouteScreen } from '../CommuteRouteScreen';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
 import { saveCommuteRoutes } from '@/services/commute/commuteService';
 import { routeVia } from '@/services/route/routeVia';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
 import { selectCommuteRoute } from '@/services/route/selectCommuteRoute';
 import { STATIONS } from '@/utils/subwayMapData';
 
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  // Non-zero bottom inset so the bottom bar's inset padding is observable.
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 }),
+}));
+
 jest.mock('lucide-react-native', () => ({
+  ArrowLeftRight: 'ArrowLeftRight',
   ArrowRight: 'ArrowRight',
   Building2: 'Building2',
   ChevronLeft: 'ChevronLeft',
   ChevronRight: 'ChevronRight',
   Home: 'Home',
-  Repeat: 'Repeat',
   Search: 'Search',
   Zap: 'Zap',
 }));
@@ -163,6 +171,17 @@ describe('CommuteRouteScreen (step 2/4 redesign)', () => {
     );
     expect(getByTestId('commute-eyebrow').props.children).toContain('STEP 2');
     expect(getByTestId('commute-title').props.children).toContain('어디서 어디까지');
+  });
+
+  it('pads the bottom bar by the bottom safe-area inset so its surface reaches the screen edge', () => {
+    const { getByTestId } = render(
+      <CommuteRouteScreen
+        navigation={mockNavigation as never}
+        route={mockRoute as never}
+      />,
+    );
+    const flat = StyleSheet.flatten(getByTestId('commute-bottom-bar').props.style);
+    expect(flat.paddingBottom).toBe(WANTED_TOKENS.spacing.s5 + 34);
   });
 
   it('shows departure + arrival station rows with placeholders', () => {

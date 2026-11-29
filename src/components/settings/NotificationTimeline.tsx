@@ -127,6 +127,16 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
       ? { left: quietEndH, width: Math.max(0, quietStartH - quietEndH) }
       : { left: 0, width: 24 };
 
+  // 시안 29: 구간 사이 gap 2. 밴드는 겹쳐 그리는 absolute 레이어라 flex gap을
+  // 쓸 수 없어, 각 구간 경계(0·24 제외)에 카드 배경색 2pt 구분선을 얹는다.
+  const segmentEdges = Array.from(
+    new Set([
+      ...(morningActive ? [morningStart, morningEnd] : []),
+      ...(eveningActive ? [eveningStart, eveningEnd] : []),
+      ...quietBands.flatMap((b) => [b.left, b.left + b.width]),
+    ])
+  ).filter((h) => h > 0 && h < 24);
+
   const pct = (n: number): `${number}%` => `${(n / 24) * 100}%`;
   /** hours [0..24] → pixel x against the measured track width. */
   const px = (hours: number): number => (hours / 24) * trackWidth;
@@ -223,6 +233,9 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
             ))}
           </Svg>
         )}
+        {segmentEdges.map((h) => (
+          <View key={`gap-${h}`} style={[styles.segmentGap, { left: pct(h) }]} />
+        ))}
       </View>
 
       {/* Hour ticks */}
@@ -337,8 +350,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     bandSolid: {
       backgroundColor: semantic.primaryNormal,
     },
+    // 시안 29 「일반」 = --blue-100(라이트·다크 동일 #D4E3FE). 다크 primaryBg는
+    // 어두운 반투명이라 대비가 사라져 팔레트 blue[100]을 쓴다(semantic 별칭 없음).
     bandLight: {
-      backgroundColor: semantic.primaryBg,
+      backgroundColor: WANTED_TOKENS.blue[100],
+    },
+    segmentGap: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 2,
+      marginLeft: -1,
+      backgroundColor: semantic.bgBase,
     },
     tickRow: {
       flexDirection: 'row',

@@ -78,6 +78,24 @@ describe('ThemeModePreviewCard', () => {
     expect(getAllByText('9:41')).toHaveLength(2);
   });
 
+  // 34: 링 라디오 — 미선택 2px lineNormal / 선택 6px primaryNormal (순수 시각 단언).
+  it('draws the ring radio with a 2px line border when unselected and 6px primary when selected', () => {
+    const { WANTED_TOKENS } = jest.requireActual('@/styles/modernTheme');
+    const { getByTestId, rerender } = render(
+      <ThemeModePreviewCard mode="light" title="라이트" selected={false} onPress={jest.fn()} />,
+    );
+    expect(getByTestId('theme-mode-light-radio', { includeHiddenElements: true })).toHaveStyle({
+      borderWidth: 2,
+      borderColor: WANTED_TOKENS.light.lineNormal,
+    });
+
+    rerender(<ThemeModePreviewCard mode="light" title="라이트" selected onPress={jest.fn()} />);
+    expect(getByTestId('theme-mode-light-radio', { includeHiddenElements: true })).toHaveStyle({
+      borderWidth: 6,
+      borderColor: WANTED_TOKENS.light.primaryNormal,
+    });
+  });
+
   it('renders a single preview for light mode', () => {
     const { getAllByText } = render(
       <ThemeModePreviewCard mode="light" title="라이트" selected={false} onPress={jest.fn()} />,

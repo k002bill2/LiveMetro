@@ -13,6 +13,6 @@ describe('HeaderSaveLabel', () => {
     const style = StyleSheet.flatten(render(<HeaderSaveLabel />).getByText('저장').props.style);
     expect(style.color).toBe(light.primaryNormal);
     expect(style.fontSize).toBe(15);
-    expect(style.paddingRight).toBe(16);
+    expect(style.paddingRight).toBe(4);
   });
 });

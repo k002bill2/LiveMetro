@@ -381,7 +381,8 @@ describe('SettingsScreen', () => {
   it('renders version info', () => {
     const { getByText } = render(<SettingsScreen {...defaultProps} />);
 
-    expect(getByText('버전 1.0.0')).toBeTruthy();
+    expect(getByText('v1.0.0')).toBeTruthy();
+    expect(getByText('LiveMetro 1.0.0')).toBeTruthy();
   });
 
   it('renders running OTA update info with full update ID (#418)', () => {
@@ -865,7 +866,7 @@ describe('SettingsScreen', () => {
       const { getByText } = render(<SettingsScreen {...defaultProps} />);
 
       expect(getByText('서비스 이용약관')).toHaveTextContent('서비스 이용약관');
-      expect(getByText('버전 1.0.0')).toHaveTextContent('버전 1.0.0');
+      expect(getByText('v1.0.0')).toHaveTextContent('v1.0.0');
     });
   });
 

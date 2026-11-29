@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, StyleSheet, Switch } from 'react-native';
 import { FeedbackScreen } from '../FeedbackScreen';
 import { FeedbackCategory } from '@/models/feedback';
 
@@ -10,7 +10,7 @@ jest.mock('lucide-react-native', () => ({
   Star: 'Star',
   X: 'X',
   Send: 'Send',
-  Info: 'Info',
+  FileText: 'FileText',
   Bug: 'Bug',
   Sparkles: 'Sparkles',
   Database: 'Database',
@@ -36,6 +36,12 @@ jest.mock('@/services/feedback/feedbackService', () => ({
 
 jest.spyOn(Alert, 'alert');
 
+let lastRender: ReturnType<typeof render> | null = null;
+const getSwitch = () => {
+  lastRender = render(<FeedbackScreen />);
+  return lastRender.getByTestId('feedback-diagnostics-toggle');
+};
+
 describe('FeedbackScreen', () => {
   const mockOnClose = jest.fn();
   const mockOnSubmitSuccess = jest.fn();
@@ -49,7 +55,7 @@ describe('FeedbackScreen', () => {
     const { getByText, getByTestId } = render(<FeedbackScreen onClose={mockOnClose} />);
     expect(getByTestId('feedback-header-title')).toBeTruthy();
     expect(getByText('LiveMetro는 어떠셨나요?')).toBeTruthy();
-    expect(getByText('어떤 점이 좋았/아쉬웠나요?')).toBeTruthy();
+    expect(getByText('어떤 점이 좋았나요, 아쉬웠나요?')).toBeTruthy();
     expect(getByText('분류')).toBeTruthy();
   });
 
@@ -100,6 +106,16 @@ describe('FeedbackScreen', () => {
     const { getByTestId } = render(<FeedbackScreen />);
     expect(getByTestId('feedback-diagnostics-toggle').props.value).toBe(true);
     expect(getByTestId('feedback-diagnostics-meta')).toBeTruthy();
+  });
+
+  it('diagnostics switch uses the SettingToggle track tokens (not iOS green)', () => {
+    const light = jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light;
+    const { blue } = jest.requireActual('@/styles/modernTheme').WANTED_TOKENS;
+    const sw = getSwitch();
+    expect(sw).toBeTruthy();
+    const composite = lastRender!.UNSAFE_getByType(Switch);
+    expect(composite.props.trackColor).toEqual({ false: light.lineNormal, true: blue[500] });
+    expect(composite.props.ios_backgroundColor).toBe(light.lineNormal);
   });
 
   it('hides diagnostics meta when toggle is off', () => {

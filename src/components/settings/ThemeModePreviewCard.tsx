@@ -6,7 +6,6 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Check } from 'lucide-react-native';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { type ThemeMode, useSemanticTokens } from '@/services/theme';
 
@@ -96,13 +95,13 @@ export const ThemeModePreviewCard: React.FC<ThemeModePreviewCardProps> = ({
 
       <View style={styles.labelRow}>
         <Text style={styles.labelText}>{title}</Text>
-        {selected ? (
-          <View style={styles.checkCircle}>
-            <Check size={11} color="#FFFFFF" strokeWidth={3.5} />
-          </View>
-        ) : (
-          <View style={styles.emptyCircle} />
-        )}
+        {/* 디자인 34 .rd 링 라디오 — 선택 상태는 카드 accessibilityState가 전달 */}
+        <View
+          style={[styles.radio, selected && styles.radioSelected]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID={`theme-mode-${mode}-radio`}
+        />
       </View>
     </TouchableOpacity>
   );
@@ -222,20 +221,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
     },
-    checkCircle: {
-      width: 18,
-      height: 18,
-      borderRadius: 999,
-      backgroundColor: WANTED_TOKENS.blue[500],
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emptyCircle: {
-      width: 16,
-      height: 16,
-      borderRadius: 999,
+    // 디자인 34 .rd: 22px, 2px line-normal / 선택 시 6px primary-normal 링.
+    radio: {
+      width: 22,
+      height: 22,
+      borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 2,
-      borderColor: 'rgba(112,115,124,0.30)',
+      borderColor: semantic.lineNormal,
+      backgroundColor: semantic.bgBase,
+    },
+    radioSelected: {
+      borderWidth: 6,
+      borderColor: semantic.primaryNormal,
     },
   });
 
