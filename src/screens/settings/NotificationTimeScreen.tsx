@@ -58,6 +58,7 @@ import type { SettingsStackParamList } from '@/navigation/types';
 import SettingSection from '@/components/settings/SettingSection';
 import SettingToggle from '@/components/settings/SettingToggle';
 import TimeFieldBox from '@/components/settings/TimeFieldBox';
+import { HeaderSaveLabel } from '@/components/settings/HeaderSaveLabel';
 import CommuteAlertRow from '@/components/settings/CommuteAlertRow';
 import NotificationTimeline, {
   parseTime,
@@ -181,11 +182,11 @@ export const NotificationTimeScreen: React.FC<Props> = ({ navigation }) => {
           accessibilityLabel="저장하고 돌아가기"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={styles.headerSave}>저장</Text>
+          <HeaderSaveLabel />
         </TouchableOpacity>
       ),
     });
-  }, [navigation, handleSavePress, styles.headerSave]);
+  }, [navigation, handleSavePress]);
 
   const handleToggleQuietHours = useCallback(
     async (value: boolean): Promise<void> => {
@@ -474,12 +475,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     contentInner: {
       paddingBottom: WANTED_TOKENS.spacing.s6,
-    },
-    headerSave: {
-      color: semantic.primaryNormal,
-      fontSize: 15,
-      fontFamily: weightToFontFamily('700'),
-      paddingRight: 4,
     },
     quietRow: {
       flexDirection: 'row',
