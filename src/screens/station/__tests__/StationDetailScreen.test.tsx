@@ -297,8 +297,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('내선순환 (성수)')).toBeTruthy();
-      expect(getByText('외선순환 (성수)')).toBeTruthy();
+      expect(getByText('내선순환 ・ 성수')).toBeTruthy();
+      expect(getByText('외선순환 ・ 성수')).toBeTruthy();
     });
 
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
@@ -312,8 +312,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('내선순환 (잠실)')).toBeTruthy();
-      expect(getByText('외선순환 (서울대입구)')).toBeTruthy();
+      expect(getByText('내선순환 ・ 잠실')).toBeTruthy();
+      expect(getByText('외선순환 ・ 서울대입구')).toBeTruthy();
     });
 
     it('shows 상행/하행 labels for Line 2 branch trains carrying 상행/하행 directionLabel', () => {
@@ -327,8 +327,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('상행 (성수)')).toBeTruthy();
-      expect(getByText('하행 (까치산)')).toBeTruthy();
+      expect(getByText('상행 ・ 성수')).toBeTruthy();
+      expect(getByText('하행 ・ 까치산')).toBeTruthy();
     });
   });
 
@@ -520,7 +520,7 @@ describe('StationDetailScreen', () => {
     expect(queryByTestId('station-detail-alerts')).toBeTruthy();
   });
 
-  it('wires the header subtitle from station meta (`nameEn · stationCode`)', async () => {
+  it('wires the header subtitle (`nameEn ・ stationCode`)', async () => {
     mockedSearchStations.mockResolvedValueOnce([
       {
         id: '222',
@@ -531,7 +531,7 @@ describe('StationDetailScreen', () => {
       },
     ]);
     const { findByText } = render(<StationDetailScreen />);
-    expect(await findByText('Gangnam · 222')).toBeTruthy();
+    expect(await findByText('Gangnam ・ 222')).toBeTruthy();
   });
 
   it('wires multiple LineBadges when station meta exposes transfer lineIds', async () => {

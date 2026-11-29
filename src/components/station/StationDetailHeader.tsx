@@ -11,7 +11,7 @@ import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
 import { ChevronLeft, Share2, Star } from 'lucide-react-native';
-import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { LineBadge, type LineId } from '@/components/design';
 
@@ -46,9 +46,12 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
     color: semantic.labelStrong,
   };
 
+  // 디자인: 13/18 600 label-alt (타입 스케일에 13/18 단계가 없어 직접 지정).
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    ...typeStyle('caption1'),
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
   };
 
@@ -59,16 +62,6 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
     padding: WANTED_TOKENS.spacing.s2,
     flexDirection: 'row',
     alignItems: 'center',
-  };
-
-  // Centered screen title that replaces the now-hidden native header. Lives in
-  // the flex:1 middle zone so it sits at the true screen center regardless of
-  // the back vs share+favorite side widths.
-  const topBarTitleStyle: TextStyle = {
-    flex: 1,
-    textAlign: 'center',
-    ...typeStyle('headline2', '700'),
-    color: semantic.labelStrong,
   };
 
   const heroStyle: ViewStyle = {
@@ -92,9 +85,6 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
             <ChevronLeft size={26} strokeWidth={2} color={iconColor} />
           </TouchableOpacity>
         </View>
-        <Text style={topBarTitleStyle} numberOfLines={1}>
-          역 상세정보
-        </Text>
         <View style={[styles.actionGroup, styles.side]}>
           <TouchableOpacity
             testID={testID ? `${testID}-share` : undefined}
@@ -146,7 +136,7 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
 
 const styles = StyleSheet.create({
   // Left (back) and right (share+favorite) zones each take flex:1 so the
-  // middle title zone is centered on the screen, not between the icons.
+  // back button sits at the start and the actions at the end.
   side: {
     flex: 1,
     flexDirection: 'row',
