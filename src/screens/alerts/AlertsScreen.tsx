@@ -410,7 +410,7 @@ export const AlertsScreen: React.FC = () => {
         accessibilityLabel="뒤로"
         testID="alerts-back"
       >
-        <ChevronLeft size={24} color={semantic.labelStrong} strokeWidth={2} />
+        <ChevronLeft size={24} color={semantic.labelNeutral} strokeWidth={2} />
       </TouchableOpacity>
       <View style={styles.headerTitleWrap}>
         <Text
