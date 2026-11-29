@@ -39,7 +39,7 @@ import {
   View,
 } from 'react-native';
 // core RN SafeAreaView는 Android no-op — 헤더가 상태바에 깔림 (WelcomeOnboardingScreen 참조)
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -497,6 +497,9 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
   const { isDark } = useTheme();
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
+  // Bottom inset is applied inside the bar (not by SafeAreaView) so the
+  // bar's bgBase surface extends under the home indicator.
+  const { bottom: bottomInset } = useSafeAreaInsets();
   // edit mode runs outside OnboardingNavigator. Use the optional variant
   // (always called → Rules-of-Hooks safe) and gate the skip CTA on it.
   const isEditMode = route.name === 'EditCommuteRoute';
@@ -954,9 +957,10 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
   return (
     // edit 모드는 SettingsNavigator 헤더가 상태바 아래 공간을 이미 차지하므로
     // top inset을 빼고, 온보딩 모드(헤더 없음)에서만 top을 적용한다.
+    // bottom inset은 하단 바 paddingBottom에서 더한다(바 배경이 홈 인디케이터까지).
     <SafeAreaView
       style={styles.safe}
-      edges={isEditMode ? ['bottom'] : ['top', 'bottom']}
+      edges={isEditMode ? [] : ['top']}
     >
       {/* Onboarding step gauge only — in edit mode the SettingsNavigator
           owns the screen header (title "경로 편집"), so OnbHeader is
@@ -1084,7 +1088,13 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
       </ScrollView>
 
       {/* Bottom bar — design .bar: route summary above the CTA, hairline top border */}
-      <View style={styles.bottomBar}>
+      <View
+        testID="commute-bottom-bar"
+        style={[
+          styles.bottomBar,
+          { paddingBottom: WANTED_TOKENS.spacing.s5 + bottomInset },
+        ]}
+      >
         {isValid && departureStation && arrivalStation ? (
           <Text style={styles.footerSummary} testID="commute-footer">
             {departureStation.stationName} → {arrivalStation.stationName} ·{' '}
@@ -1285,7 +1295,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     bottomBar: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s3,
-      paddingBottom: WANTED_TOKENS.spacing.s5,
+      // paddingBottom = s5 + bottom safe-area inset (inline, see render)
       backgroundColor: semantic.bgBase,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
