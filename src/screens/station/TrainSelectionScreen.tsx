@@ -398,7 +398,20 @@ const TrainSelectionScreen: React.FC = () => {
               testID="train-selection-cta-eta"
               style={[styles.ctaEta, { color: semantic.primaryNormal }]}
             >
-              {ctaEtaText}
+              {/* 04: digits ≈15/800, units (분·초 후) at caption size. Pure
+                  presentation split of the same string. */}
+              {ctaEtaText.split(/(\d+)/).filter(Boolean).map((part, idx) => (
+                <Text
+                  key={`${idx}-${part}`}
+                  style={
+                    /^\d+$/.test(part) || !/\d/.test(ctaEtaText)
+                      ? styles.ctaEtaNum
+                      : styles.ctaEtaUnit
+                  }
+                >
+                  {part}
+                </Text>
+              ))}
             </Text>
           </View>
           <TouchableOpacity
@@ -533,8 +546,14 @@ const styles = StyleSheet.create({
     ...typeStyle('caption1', '700'),
   },
   ctaEta: {
-    ...typeStyle('headline1', '800'),
+    ...typeStyle('caption2', '700'),
     fontVariant: ['tabular-nums'],
+  },
+  ctaEtaNum: {
+    ...typeStyle('body2', '800'),
+  },
+  ctaEtaUnit: {
+    ...typeStyle('caption2', '700'),
   },
   ctaButton: {
     width: '100%',

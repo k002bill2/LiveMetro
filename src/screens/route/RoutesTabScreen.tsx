@@ -255,6 +255,11 @@ export const RoutesTabScreen: React.FC = () => {
       );
     }
 
+    // Same target handleStartGuidance uses (expanded card, else 1st sorted).
+    const guidanceTargetId = (
+      sortedRoutes.find((r) => r.id === expandedRouteId) ?? sortedRoutes[0]
+    )?.id;
+
     const renderRouteCard = (routeItem: RouteWithMLMeta, recommended: boolean): React.ReactElement => (
       <RouteCard
         key={routeItem.id}
@@ -262,6 +267,7 @@ export const RoutesTabScreen: React.FC = () => {
         expanded={expandedRouteId === routeItem.id}
         recommended={recommended}
         activeSortTab={sortTab}
+        selected={guidanceTargetId === routeItem.id}
         onToggleExpand={(): void => handleToggleExpand(routeItem.id)}
       />
     );

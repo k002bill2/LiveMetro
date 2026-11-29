@@ -728,12 +728,20 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     /** Per-section empty slot. Reserves vertical space (~one card row)
      *  so the layout doesn't collapse when data is absent. See
      *  feedback_empty_state_and_skeleton.md. */
+    // QA r3 (01): empty slot sits in the same bgBase card surface
+    // (radius 16, line-subtle border) as the populated sections.
     sectionEmpty: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: WANTED_TOKENS.spacing.s8,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingBottom: WANTED_TOKENS.spacing.s6,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       minHeight: 88,
+      backgroundColor: semantic.bgBase,
+      borderColor: semantic.lineSubtle,
+      borderWidth: 1,
+      borderRadius: WANTED_TOKENS.radius.r8,
     },
     emptyText: {
       fontSize: WANTED_TOKENS.type.body1.size,

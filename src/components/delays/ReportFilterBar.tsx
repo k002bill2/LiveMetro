@@ -92,6 +92,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
               ]}
               onPress={item.onPress}
               disabled={isDisabled}
+              hitSlop={CHIP_HIT_SLOP}
             >
               <Text
                 style={[
@@ -110,6 +111,9 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
   );
 };
 
+/** 36pt chip + 4pt above/below = 44pt touch target. */
+const CHIP_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 } as const;
+
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     filterContainer: {
@@ -124,7 +128,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       height: 36,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      // 18: s4→s3 so all 5 chips fit one 390pt row (20pt list inset).
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
       borderColor: semantic.lineNormal,

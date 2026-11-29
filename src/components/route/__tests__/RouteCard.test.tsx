@@ -259,4 +259,22 @@ describe('RouteCard', () => {
     );
     expect(queryByTestId('route-card-boarding-wait')).toBeNull();
   });
+
+  it('rounds float totalMinutes in the card a11y label (D3)', () => {
+    const route: RouteWithMLMeta = { ...baseRoute, totalMinutes: 73.95999999999995 };
+    const { getByTestId } = render(
+      <RouteCard route={route} expanded={false} onToggleExpand={() => {}} />,
+    );
+    expect(getByTestId('route-card').props.accessibilityLabel).toBe('74분 경로');
+  });
+
+  it('draws the primary 2px border and exposes selected state on the guidance-target card (17)', () => {
+    const { getByTestId } = render(
+      <RouteCard route={baseRoute} expanded={false} selected onToggleExpand={() => {}} />,
+    );
+    const card = getByTestId('route-card');
+    const flat = Object.assign({}, ...[card.props.style].flat(Infinity).filter(Boolean));
+    expect(flat.borderWidth).toBe(2);
+    expect(card.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  });
 });
