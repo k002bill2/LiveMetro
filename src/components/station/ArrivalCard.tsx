@@ -2,7 +2,7 @@
  * ArrivalCard — single arrival entry (Wanted Design System).
  *
  * Mirrors the design handoff:
- *   ┌─[LineBadge] 잠실행 ━━━━━━━━━━━━━ 2분 30초 ┐
+ *   ┌─[LineBadge] 잠실 방면 ━━━━━━━━━━ 2분 30초 ┐
  *   │             정시 운행                [곧 도착] │
  *   │ - - - - - - - - - - - - - - - - - - - - - - │  ← isFirst only
  *   │ 칸별 혼잡도            ← 전 / 후 →            │
@@ -164,7 +164,7 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
         <View style={styles.destBlock}>
           <View style={styles.destRow}>
             <Text style={[destinationStyle, styles.destText]} numberOfLines={1}>
-              {`${destination}행`}
+              {`${destination} 방면`}
             </Text>
             {/* 0초(showImminentOnly)일 땐 시간 자리의 "곧 도착"만 노출 — 기존 동작 유지. */}
             {showImminentBadge && !showImminentOnly ? (
