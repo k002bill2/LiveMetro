@@ -715,6 +715,40 @@ describe('HomeScreen', () => {
       expect(startHandler).toHaveBeenCalledTimes(1);
     });
 
+    it('hero footer buttons reuse the existing prediction + guidance handlers (dr2 01)', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({
+        ready: true,
+        rideMinutes: 18,
+        transferCount: 0,
+        stationCount: 8,
+        fareKrw: 1450,
+      });
+      const startHandler = jest.fn();
+      mockUseStartCommuteGuidance.mockReturnValue(startHandler);
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('home-hero-actions')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+
+      fireEvent.press(getByTestId('home-hero-prediction-detail'));
+      expect(mockNavigate).toHaveBeenCalledWith('WeeklyPrediction');
+
+      fireEvent.press(getByTestId('home-hero-start-guidance'));
+      expect(startHandler).toHaveBeenCalledTimes(1);
+    });
+
     it('hides the 길안내 시작 CTA when no route resolves (handler null)', async () => {
       withMorningCommute();
       mockGetStation.mockImplementation((id: string) =>
