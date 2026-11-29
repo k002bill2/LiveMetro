@@ -124,6 +124,39 @@ describe('AlertsScreen', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
+  describe.each([
+    ['loading', { loading: true, error: null }],
+    ['error', { loading: false, error: '알림을 불러오지 못했어요' }],
+  ])('%s state header (dr3 R3)', (_label, state) => {
+    beforeEach(() => {
+      (useAlerts as jest.Mock).mockReturnValue({
+        notifications: [],
+        unreadCount: 0,
+        refreshing: false,
+        markAsRead: mockMarkAsRead,
+        markAllAsRead: mockMarkAllAsRead,
+        deleteNotification: mockDeleteNotification,
+        clearAll: mockClearAll,
+        refresh: mockRefresh,
+        ...state,
+      });
+    });
+
+    it('renders the back button and title', () => {
+      const { getByTestId, getByLabelText } = render(<AlertsScreen />);
+      expect(getByLabelText('뒤로')).toBeTruthy();
+      expect(getByTestId('alerts-header-title')).toBeTruthy();
+    });
+
+    it('calls the existing navigation.goBack from the back button', () => {
+      const mockGoBack = jest.fn();
+      (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: mockGoBack });
+      const { getByTestId } = render(<AlertsScreen />);
+      fireEvent.press(getByTestId('alerts-back'));
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('displays header with title (Phase 4 — Korean "알림")', () => {
     const { getByTestId } = render(<AlertsScreen />);
     expect(getByTestId('alerts-header-title')).toBeTruthy();
