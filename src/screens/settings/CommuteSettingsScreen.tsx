@@ -846,6 +846,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
           <SettingToggle
             testID="commute-alert-toggle"
             icon={BellRing}
+            iconTint={{ bg: semantic.primaryBg, fg: semantic.accentText }}
             label="출퇴근 알림 사용"
             subtitle="설정한 시간에 출발 정보를 알려드려요"
             value={alertEnabled}
@@ -906,7 +907,12 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* 5. Day picker — 출근하는 요일. Chips sit directly on the page (no
             card chrome) per design; header mirrors SettingSection's title. */}
-        <View style={styles.daysSection}>
+        <View
+          style={[
+            styles.daysSection,
+            morningRoute || eveningRoute ? styles.daysSectionAfterTime : null,
+          ]}
+        >
           <Text style={styles.daysSectionTitle}>출근하는 요일</Text>
           <View style={styles.daysRow}>
             {DAY_LABELS.map((label, i) => {
@@ -944,6 +950,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
         <SettingSection title="스마트 기능">
           <SettingToggle
             icon={Sparkles}
+            iconTint={{ bg: semantic.violetBg, fg: semantic.violetText }}
             label="ML 출퇴근 시간 예측"
             subtitle="과거 이용 데이터 기반 정확도 ±3분"
             value={smartFeatures.mlPredictionEnabled}
@@ -1193,6 +1200,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     // section lines up with its siblings.
     daysSection: {
       marginBottom: WANTED_TOKENS.spacing.s5,
+    },
+    // 시안 27 .gl 상단 24 — 시간 카드(하단 여백 없음) 바로 뒤일 때만. 경로
+    // 섹션 바로 뒤면 SettingSection marginBottom(20)이 이미 간격을 준다.
+    daysSectionAfterTime: {
+      marginTop: WANTED_TOKENS.spacing.s6,
     },
     daysSectionTitle: {
       marginBottom: WANTED_TOKENS.spacing.s2,
