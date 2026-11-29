@@ -216,7 +216,7 @@ export const SoundSettingsScreen: React.FC = () => {
     <SafeAreaView edges={['left', 'right']} style={styles.container}>
       <ScrollView style={styles.content}>
         {/* 1) Alert Mode 2×2 grid — sound + vibration combo */}
-        <SettingSection title="알림 방식">
+        <SettingSection title="알림 방식" bare>
           <View style={styles.alertModeGrid}>
             {ALERT_MODES.map((mode) => {
               const selected = currentAlertMode === mode.id;
@@ -287,6 +287,7 @@ export const SoundSettingsScreen: React.FC = () => {
         <SettingSection title="이벤트별">
           <SettingToggle
             icon={Train}
+            iconTint={{ bg: semantic.primaryBg, fg: semantic.accentText }}
             label="열차 도착"
             subtitle="3분 전 알림"
             value={perEventSound.trainArrival}
@@ -295,6 +296,7 @@ export const SoundSettingsScreen: React.FC = () => {
           />
           <SettingToggle
             icon={AlertTriangle}
+            iconTint={{ bg: semantic.negativeBg, fg: semantic.negativeText }}
             label="지연 발생"
             subtitle="실시간 지연"
             value={perEventSound.delayDetected}
@@ -303,6 +305,7 @@ export const SoundSettingsScreen: React.FC = () => {
           />
           <SettingToggle
             icon={Megaphone}
+            iconTint={{ bg: semantic.cautionaryBg, fg: semantic.cautionaryText }}
             label="실시간 제보"
             subtitle="검증된 제보 도착 시"
             value={perEventSound.communityReport}
@@ -343,7 +346,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     alertModeGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      padding: WANTED_TOKENS.spacing.s3,
+      // bare 섹션(30): 바깥 카드 없이 페이지 여백(s5)에 바로 붙는다.
       gap: WANTED_TOKENS.spacing.s2,
     },
     alertModeCard: {

@@ -116,6 +116,8 @@ export const VibrationPicker: React.FC<VibrationPickerProps> = ({
                 <TouchableOpacity
                   onPress={() => setModalVisible(false)}
                   style={styles.closeButton}
+                  accessibilityRole="button"
+                  accessibilityLabel="닫기"
                 >
                   <X size={22} color={semantic.labelNeutral} />
                 </TouchableOpacity>

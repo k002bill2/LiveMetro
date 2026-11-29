@@ -48,6 +48,7 @@ import SettingToggle from '@/components/settings/SettingToggle';
 import { SettingPicker, type PickerOption } from '@/components/settings/SettingPicker';
 import { TimePickerCard } from '@/components/settings/TimePickerCard';
 import { useToast } from '@/components/common/Toast';
+import { HeaderSaveLabel } from '@/components/settings/HeaderSaveLabel';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'CommuteSettings'>;
 
@@ -385,12 +386,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityLabel="저장하고 돌아가기"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Text style={{
-              color: WANTED_TOKENS.blue[500],
-              fontSize: 17,
-              fontFamily: weightToFontFamily('700'),
-              paddingRight: 4,
-            }}>저장</Text>
+            <HeaderSaveLabel />
           </TouchableOpacity>
         ),
       });

@@ -23,6 +23,11 @@ interface SettingSectionProps {
   style?: ViewStyle;
   /** Optional node rendered on the right of the title, on the same baseline. */
   trailing?: React.ReactNode;
+  /**
+   * true면 바깥 카드(배경·테두리·radius) 없이 자식을 페이지 위에 바로 놓는다
+   * (30 알림 방식 그리드처럼 자식이 이미 카드인 경우). 기본 false = 기존 카드.
+   */
+  bare?: boolean;
 }
 
 export const SettingSection: React.FC<SettingSectionProps> = ({
@@ -30,6 +35,7 @@ export const SettingSection: React.FC<SettingSectionProps> = ({
   children,
   style,
   trailing,
+  bare = false,
 }) => {
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
@@ -42,7 +48,7 @@ export const SettingSection: React.FC<SettingSectionProps> = ({
           {trailing}
         </View>
       )}
-      <View style={styles.sectionContent}>{children}</View>
+      <View style={bare ? styles.sectionContentBare : styles.sectionContent}>{children}</View>
     </View>
   );
 };
@@ -78,6 +84,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       overflow: 'hidden',
+    },
+    sectionContentBare: {
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
     },
   });
 

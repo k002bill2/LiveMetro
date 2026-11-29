@@ -182,13 +182,15 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
           <AccentColorSwatches
             selectedId={accentColorId}
             onSelect={handleSelectAccent}
+            footer={
+              <Text style={styles.cardFooter}>
+                {ko
+                  ? '버튼, 링크, 활성 탭 등 주요 액션에 사용되는 색상이에요.'
+                  : 'Used for buttons, links, active tabs, and other key actions.'}
+              </Text>
+            }
           />
         </View>
-        <Text style={styles.sectionCaption}>
-          {ko
-            ? '버튼, 링크, 활성 탭 등 주요 액션에 사용되는 색상이에요.'
-            : 'Used for buttons, links, active tabs, and other key actions.'}
-        </Text>
 
         {/* 접근성 빠른 설정 — AccessibilityContext 실연동 */}
         <View style={styles.groupLabel}>
@@ -288,14 +290,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     swatchWrap: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
-    },
-    sectionCaption: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      fontSize: 12,
-      lineHeight: 18,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelAlt,
     },
     // SettingToggle draws a bottom divider on every row; pull the last one
     // under the card's clipped edge so it doesn't double the card border.
