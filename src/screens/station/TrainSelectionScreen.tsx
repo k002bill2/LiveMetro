@@ -403,7 +403,11 @@ const TrainSelectionScreen: React.FC = () => {
               {ctaEtaText.split(/(\d+)/).filter(Boolean).map((part, idx) => (
                 <Text
                   key={`${idx}-${part}`}
-                  style={/^\d+$/.test(part) ? styles.ctaEtaNum : styles.ctaEtaUnit}
+                  style={
+                    /^\d+$/.test(part) || !/\d/.test(ctaEtaText)
+                      ? styles.ctaEtaNum
+                      : styles.ctaEtaUnit
+                  }
                 >
                   {part}
                 </Text>
