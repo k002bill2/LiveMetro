@@ -36,6 +36,18 @@ describe('SocialButton', () => {
     }
   );
 
+  it.each(['apple', 'google', 'kakao'] as const)(
+    'renders a decorative brand logo for %s',
+    (provider) => {
+      const { getByTestId } = render(
+        <SocialButton provider={provider} label={provider} onPress={jest.fn()} testID="sb" />
+      );
+      const logo = getByTestId(`social-logo-${provider}`, { includeHiddenElements: true });
+      expect(logo.props.accessibilityElementsHidden).toBe(true);
+      expect(logo.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+  );
+
   it('exposes accessibilityRole=button + accessibilityLabel', () => {
     const { getByTestId } = render(
       <SocialButton provider="kakao" label="카카오로 계속하기" onPress={jest.fn()} testID="sb" />

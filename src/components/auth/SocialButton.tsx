@@ -5,12 +5,17 @@
  *   apple  — labelStrong bg, bgBase fg (inverts in dark mode)
  *   google — bgBase bg, lineNormal border
  *   kakao  — yellow bg, dark fg (Kakao brand)
- * Text-only per design refresh 2026-11-29 (artboard 06).
+ * Brand logo (20px) left of label — Google/Kakao SVG (BrandLogos), Apple lucide.
+ * Design refresh 2026-11-29 (artboard 06).
  */
 import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { Text, TouchableOpacity, ViewStyle, TextStyle } from 'react-native';
+import { Text, TouchableOpacity, View, ViewStyle, TextStyle } from 'react-native';
+import { Apple } from 'lucide-react-native';
+import { GoogleLogo, KakaoLogo } from '@/components/auth/BrandLogos';
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
+
+const LOGO_SIZE = 20;
 
 export type SocialProvider = 'apple' | 'google' | 'kakao';
 
@@ -82,6 +87,15 @@ const SocialButtonImpl: React.FC<SocialButtonProps> = ({
       accessibilityState={{ disabled: isDisabled }}
       activeOpacity={0.85}
     >
+      <View
+        testID={`social-logo-${provider}`}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {provider === 'google' && <GoogleLogo size={LOGO_SIZE} />}
+        {provider === 'kakao' && <KakaoLogo size={LOGO_SIZE} />}
+        {provider === 'apple' && <Apple size={LOGO_SIZE} color={v.fg} fill={v.fg} />}
+      </View>
       <Text style={labelStyle} numberOfLines={1}>
         {label}
       </Text>
