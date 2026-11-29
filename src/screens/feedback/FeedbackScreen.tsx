@@ -9,7 +9,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch, Platform, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Star, X, Send, Info } from 'lucide-react-native';
+import { Star, X, Send, Info, Bug, Sparkles, Database, MessageCircle } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 
 import { useAuth } from '@/services/auth/AuthContext';
 
@@ -188,10 +189,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
                   accessibilityLabel={FeedbackCategoryLabels[cat]}
                   accessibilityState={{ selected }}
                 >
-                  <Text style={[styles.categoryLabel, selected && styles.categoryLabelSelected]}>
-                    {FeedbackCategoryLabels[cat]}
-                  </Text>
-                  <Text style={styles.categoryDesc}>{FeedbackCategoryDescriptions[cat]}</Text>
+                  <CategoryIconTile category={cat} />
+                  <View style={styles.categoryText}>
+                    <Text style={[styles.categoryLabel, selected && styles.categoryLabelSelected]}>
+                      {FeedbackCategoryLabels[cat]}
+                    </Text>
+                    <Text style={styles.categoryDesc}>{FeedbackCategoryDescriptions[cat]}</Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -272,6 +276,56 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
 };
 
 FeedbackScreen.displayName = 'FeedbackScreen';
+
+// 22 분류 카드 틴트 아이콘 타일: 버그=negative·제안=primary·정보=cautionary·기타=중립.
+const CATEGORY_ICONS: Readonly<Record<FeedbackCategory, LucideIcon>> = {
+  [FeedbackCategory.BUG]: Bug,
+  [FeedbackCategory.FEATURE]: Sparkles,
+  [FeedbackCategory.INFO_ERROR]: Database,
+  [FeedbackCategory.OTHER]: MessageCircle,
+};
+
+const categoryTint = (
+  category: FeedbackCategory,
+  semantic: WantedSemanticTheme,
+): { bg: string; fg: string } => {
+  switch (category) {
+    case FeedbackCategory.BUG:
+      return { bg: semantic.negativeBg, fg: semantic.negativeText };
+    case FeedbackCategory.FEATURE:
+      return { bg: semantic.primaryBg, fg: semantic.accentText };
+    case FeedbackCategory.INFO_ERROR:
+      return { bg: semantic.cautionaryBg, fg: semantic.cautionaryText };
+    default:
+      return { bg: semantic.bgSubtle, fg: semantic.labelNeutral };
+  }
+};
+
+const CategoryIconTile: React.FC<{ category: FeedbackCategory }> = ({ category }) => {
+  const semantic = useSemanticTokens();
+  const Icon = CATEGORY_ICONS[category];
+  const tint = categoryTint(category, semantic);
+  return (
+    <View
+      style={[iconTileStyles.tile, { backgroundColor: tint.bg }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={`feedback-category-icon-${category}`}
+    >
+      <Icon size={18} color={tint.fg} strokeWidth={2} />
+    </View>
+  );
+};
+
+const iconTileStyles = StyleSheet.create({
+  tile: {
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
@@ -390,7 +444,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     categoryTile: {
       width: '48.5%',
       minHeight: 64,
-      justifyContent: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s3,
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       borderRadius: WANTED_TOKENS.radius.r6,
@@ -403,6 +459,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderWidth: 2,
       paddingVertical: WANTED_TOKENS.spacing.s3 - 1,
       paddingHorizontal: WANTED_TOKENS.spacing.s4 - 1,
+    },
+    categoryText: {
+      flex: 1,
     },
     categoryLabel: {
       ...typeStyle('caption1', '700'),

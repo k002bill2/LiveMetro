@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { FeedbackScreen } from '../FeedbackScreen';
 import { FeedbackCategory } from '@/models/feedback';
 
@@ -11,6 +11,10 @@ jest.mock('lucide-react-native', () => ({
   X: 'X',
   Send: 'Send',
   Info: 'Info',
+  Bug: 'Bug',
+  Sparkles: 'Sparkles',
+  Database: 'Database',
+  MessageCircle: 'MessageCircle',
 }));
 
 jest.mock('@/services/theme', () => ({
@@ -168,6 +172,18 @@ describe('FeedbackScreen', () => {
       expect(Alert.alert).toHaveBeenCalledWith('오류', expect.stringContaining('실패'));
     });
     expect(getByTestId('feedback-submit').props.accessibilityState.disabled).toBe(false);
+  });
+
+  // 22: 분류 카드마다 틴트 아이콘 타일(버그=negative·제안=primary·정보=cautionary·기타=중립).
+  it('renders a tinted icon tile for each feedback category', () => {
+    const light = jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light;
+    const { getByTestId } = render(<FeedbackScreen onClose={mockOnClose} />);
+    const bgOf = (cat: FeedbackCategory): unknown =>
+      StyleSheet.flatten(getByTestId(`feedback-category-icon-${cat}`, { includeHiddenElements: true }).props.style)?.backgroundColor;
+    expect(bgOf(FeedbackCategory.BUG)).toBe(light.negativeBg);
+    expect(bgOf(FeedbackCategory.FEATURE)).toBe(light.primaryBg);
+    expect(bgOf(FeedbackCategory.INFO_ERROR)).toBe(light.cautionaryBg);
+    expect(bgOf(FeedbackCategory.OTHER)).toBe(light.bgSubtle);
   });
 
   it('calls onClose when close button is pressed', () => {
