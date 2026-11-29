@@ -34,7 +34,7 @@ import {
   ChevronRight,
   Gift,
   Star,
-  TrainFront,
+  TramFront,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -68,7 +68,7 @@ interface ChecklistItem {
 }
 
 const CHECKLIST: readonly ChecklistItem[] = [
-  { id: 'commute', label: '출퇴근 경로 등록', sub: '집·회사 역만 골라주세요', icon: TrainFront, tone: 'next' },
+  { id: 'commute', label: '출퇴근 경로 등록', sub: '집·회사 역만 골라주세요', icon: TramFront, tone: 'next' },
   { id: 'alerts', label: '알림 시간 설정', sub: '평소 출발 시간 기준', icon: Bell, tone: 'todo' },
   { id: 'favorites', label: '자주 가는 역 추가', sub: '즐겨찾기로 빠르게 확인', icon: Star, tone: 'todo' },
 ];
@@ -336,8 +336,18 @@ export const SignupStep3Screen: React.FC = () => {
                   </Text>
                 </View>
                 {isNext ? (
-                  <View style={[styles.nowPill, { backgroundColor: semantic.primaryBg }]}>
-                    <Text style={[styles.nowPillLabel, { color: semantic.primaryNormal }]}>
+                  <View
+                    style={[
+                      styles.nowPill,
+                      { backgroundColor: isDark ? WANTED_TOKENS.light.bgBase : semantic.primaryBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.nowPillLabel,
+                        { color: isDark ? WANTED_TOKENS.light.primaryNormal : semantic.primaryNormal },
+                      ]}
+                    >
                       지금
                     </Text>
                   </View>
