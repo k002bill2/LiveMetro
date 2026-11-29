@@ -80,6 +80,9 @@ const matchesFilter = (
 
 export const AlertsScreen: React.FC = () => {
   const navigation = useNavigation();
+  const handleBack = useCallback((): void => {
+    navigation.goBack();
+  }, [navigation]);
   const t = useTranslation();
   const semantic = useSemanticTokens();
   // Memoize styles so notification updates don't recreate the StyleSheet
@@ -426,7 +429,7 @@ export const AlertsScreen: React.FC = () => {
           affordance lives here and calls the existing navigation.goBack. */}
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => navigation.goBack()}
+          onPress={handleBack}
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="뒤로"

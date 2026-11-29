@@ -161,14 +161,14 @@ const TrainSelectionScreen: React.FC = () => {
   const upLabel = useMemo(
     () =>
       `${trainsByDirection.up[0]?.directionLabel ?? directionToDisplay('up', lineId)}${
-        trainsByDirection.up[0] ? ` · ${trainsByDirection.up[0].finalDestination}` : ''
+        trainsByDirection.up[0] ? ` ・ ${trainsByDirection.up[0].finalDestination}` : ''
       }`,
     [trainsByDirection.up, lineId]
   );
   const downLabel = useMemo(
     () =>
       `${trainsByDirection.down[0]?.directionLabel ?? directionToDisplay('down', lineId)}${
-        trainsByDirection.down[0] ? ` · ${trainsByDirection.down[0].finalDestination}` : ''
+        trainsByDirection.down[0] ? ` ・ ${trainsByDirection.down[0].finalDestination}` : ''
       }`,
     [trainsByDirection.down, lineId]
   );

@@ -194,8 +194,8 @@ describe('TrainSelectionScreen', () => {
         ])
       );
       const { getByText } = render(<TrainSelectionScreen />);
-      expect(getByText('내선순환 · 성수')).toBeTruthy();
-      expect(getByText('외선순환 · 성수')).toBeTruthy();
+      expect(getByText('내선순환 ・ 성수')).toBeTruthy();
+      expect(getByText('외선순환 ・ 성수')).toBeTruthy();
     });
 
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
@@ -206,8 +206,8 @@ describe('TrainSelectionScreen', () => {
         ])
       );
       const { getByText } = render(<TrainSelectionScreen />);
-      expect(getByText('내선순환 · 잠실')).toBeTruthy();
-      expect(getByText('외선순환 · 서울대입구')).toBeTruthy();
+      expect(getByText('내선순환 ・ 잠실')).toBeTruthy();
+      expect(getByText('외선순환 ・ 서울대입구')).toBeTruthy();
     });
   });
 
