@@ -217,6 +217,8 @@ export const SignupStep1Screen: React.FC = () => {
         setVerificationId(id);
         setSecondsLeft(OTP_TIMEOUT_SECONDS);
         setPhase('otp');
+        // 재전송은 칸이 비워지므로 첫 칸으로 포커스를 되돌린다. 보관 코드가 있으면 아래 effect가 마지막 칸으로 옮긴다.
+        if (otpRequest.kind === 'resend') otpRefs.current[0]?.focus();
       } catch (err) {
         if (cancelled) return;
         setSmsListenActive(false);

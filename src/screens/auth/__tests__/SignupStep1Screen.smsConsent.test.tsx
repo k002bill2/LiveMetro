@@ -2,7 +2,7 @@
  * SignupStep1Screen — Android SMS User Consent 자동 입력 (#378).
  */
 import React from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, TextInput } from 'react-native';
 import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
 import { SignupStep1Screen } from '@/screens/auth/SignupStep1Screen';
 import type { SmsUserConsentHandlers } from '@/services/auth/smsUserConsent';
@@ -313,5 +313,52 @@ describe('SignupStep1Screen SMS User Consent (#378)', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  describe('resend focus (#378)', () => {
+    const resendWith = async (
+      utils: ReturnType<typeof render>,
+      request: { promise: Promise<string> },
+    ): Promise<void> => {
+      act(() => { jest.advanceTimersByTime(170_000); });
+      mockRequestPhoneVerification.mockReturnValue(request.promise);
+      await act(async () => { fireEvent.press(utils.getByTestId('resend-button')); });
+    };
+
+    it('focuses the first cell after a successful resend', async () => {
+      jest.useFakeTimers();
+      const focusSpy = jest.spyOn(TextInput.prototype, 'focus');
+      try {
+        const utils = render(<SignupStep1Screen />);
+        await enterOtpPhase(utils);
+        fireEvent.changeText(utils.getByTestId('otp-cell-1'), '5');
+        focusSpy.mockClear();
+        const request = deferred<string>();
+        await resendWith(utils, request);
+        await act(async () => { request.resolve('vid-2'); });
+        expect(cellValues(utils)).toBe('');
+        expect(focusSpy).toHaveBeenCalledTimes(1);
+        expect((focusSpy.mock.instances[0] as unknown as { props?: { testID?: string } }).props?.testID).toBe('otp-cell-0');
+      } finally { focusSpy.mockRestore(); jest.useRealTimers(); }
+    });
+
+    it('keeps last-cell focus when a code arrives during resend', async () => {
+      jest.useFakeTimers();
+      const focusSpy = jest.spyOn(TextInput.prototype, 'focus');
+      try {
+        const utils = render(<SignupStep1Screen />);
+        await enterOtpPhase(utils);
+        const request = deferred<string>();
+        await resendWith(utils, request);
+        act(() => { mockHandlers?.onMessage('인증번호 482913'); });
+        focusSpy.mockClear();
+        await act(async () => { request.resolve('vid-2'); });
+        expect(cellValues(utils)).toBe('482913');
+        expect(focusSpy.mock.instances.length).toBeGreaterThan(0);
+        const last = focusSpy.mock.instances[focusSpy.mock.instances.length - 1];
+        // 마지막 focus 호출은 마지막 칸(index 5)이어야 한다 — 첫 칸 focus가 덮어쓰면 안 됨.
+        expect((last as unknown as { props?: { testID?: string } }).props?.testID).toBe('otp-cell-5');
+      } finally { focusSpy.mockRestore(); jest.useRealTimers(); }
+    });
   });
 });
