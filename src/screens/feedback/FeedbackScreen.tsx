@@ -9,7 +9,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch, Platform, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Star, X, Send, Info, Bug, Sparkles, Database, MessageCircle } from 'lucide-react-native';
+import { Star, X, Send, FileText, Bug, Sparkles, Database, MessageCircle } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { useAuth } from '@/services/auth/AuthContext';
@@ -136,8 +136,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
                 >
                   <Star
                     size={36}
-                    color={active ? semantic.statusCautionary : semantic.lineSubtle}
-                    fill={active ? semantic.statusCautionary : 'transparent'}
+                    color={active ? semantic.statusCautionary : semantic.lineNormal}
+                    fill={active ? semantic.statusCautionary : semantic.lineNormal}
                   />
                 </TouchableOpacity>
               );
@@ -152,7 +152,7 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
 
         {/* Tags */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>어떤 점이 좋았/아쉬웠나요?</Text>
+          <Text style={styles.sectionTitle}>어떤 점이 좋았나요, 아쉬웠나요?</Text>
           <View style={styles.tagWrap}>
             {FEEDBACK_TAGS.map(tag => {
               const selected = tags.includes(tag);
@@ -225,24 +225,34 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
         <View style={styles.diagnosticsCard}>
           <View style={styles.diagnosticsHeader}>
             <View style={styles.diagnosticsIconBox}>
-              <Info size={18} color={semantic.labelNeutral} />
+              <FileText size={18} color={semantic.labelNeutral} />
             </View>
             <View style={styles.diagnosticsBody}>
               <Text style={styles.diagnosticsTitle}>진단 정보 함께 보내기</Text>
-              <Text style={styles.diagnosticsHint}>버전·기기·로그 (개인정보 제외)</Text>
+              <Text style={styles.diagnosticsHint}>버전・기기・로그 (개인정보 제외)</Text>
             </View>
             <Switch
               testID="feedback-diagnostics-toggle"
               value={includeDiagnostics}
               onValueChange={setIncludeDiagnostics}
               accessibilityLabel="진단 정보 함께 보내기"
+              // 22 N: SettingToggle과 같은 트랙 토큰 — 미지정 시 iOS 기본 초록.
+              trackColor={{ false: semantic.lineNormal, true: WANTED_TOKENS.blue[500] }}
+              ios_backgroundColor={semantic.lineNormal}
+              thumbColor={WANTED_TOKENS.light.labelOnColor}
             />
           </View>
           {includeDiagnostics && (
-            <Text style={styles.diagnosticsMeta} testID="feedback-diagnostics-meta">
-              v{APP_VERSION} · {Platform.OS === 'ios' ? 'iPhone' : 'Android'} · {Platform.OS} {Platform.Version}
-              {user?.email ? `  ${user.email}` : ''}
-            </Text>
+            <View style={styles.diagnosticsMeta} testID="feedback-diagnostics-meta">
+              <Text style={styles.diagnosticsMetaText} numberOfLines={1}>
+                v{APP_VERSION} ・ {Platform.OS === 'ios' ? 'iPhone' : 'Android'} ・ {Platform.OS === 'ios' ? 'iOS' : 'Android'} {Platform.Version}
+              </Text>
+              {user?.email ? (
+                <Text style={[styles.diagnosticsMetaText, styles.diagnosticsMetaEmail]} numberOfLines={1}>
+                  {user.email}
+                </Text>
+              ) : null}
+            </View>
           )}
         </View>
 
@@ -265,8 +275,8 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
             <ActivityIndicator color={WANTED_TOKENS.light.labelOnColor} />
           ) : (
             <>
-              <Send size={18} color={WANTED_TOKENS.light.labelOnColor} />
-              <Text style={styles.submitText}>의견 보내기</Text>
+              <Send size={18} color={canSubmit ? WANTED_TOKENS.light.labelOnColor : semantic.labelDisabled} />
+              <Text style={[styles.submitText, !canSubmit && styles.submitTextDisabled]}>의견 보내기</Text>
             </>
           )}
         </TouchableOpacity>
@@ -402,8 +412,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     sectionTitle: {
+      // 22 .gl h2: 13/700 label-alt (13px 토큰 없음 → caption1 + 크기만 맞춤).
       ...typeStyle('caption1', '700'),
-      color: semantic.labelNeutral,
+      fontSize: 13,
+      lineHeight: 18,
+      color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     sectionTitleInRow: {
@@ -415,10 +428,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     tagChip: {
-      minHeight: 40,
+      // 22 .chip: h36 · padding 0 14 · 13/600 — 14px였을 때 3줄로 넘침.
+      height: 36,
       justifyContent: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: 14,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
       borderColor: semantic.lineNormal,
@@ -430,11 +443,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     tagText: {
       ...typeStyle('caption1', '600'),
-      color: semantic.labelNeutral,
+      fontSize: 13,
+      lineHeight: 18,
+      color: semantic.labelNormal,
     },
     tagTextSelected: {
       ...typeStyle('caption1', '700'),
-      color: semantic.primaryNormal,
+      fontSize: 13,
+      lineHeight: 18,
+      color: semantic.accentText,
     },
     categoryGrid: {
       flexDirection: 'row',
@@ -512,7 +529,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     diagnosticsIconBox: {
       width: 36,
       height: 36,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r5,
       backgroundColor: semantic.bgSubtle,
       alignItems: 'center',
       justifyContent: 'center',
@@ -530,13 +547,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
     diagnosticsMeta: {
+      // 22 .ft: 12/500 label-alt, 이메일은 margin-left:auto로 우측 정렬.
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s3,
       backgroundColor: semantic.bgSubtle,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
+    },
+    diagnosticsMetaText: {
+      flexShrink: 1,
       ...typeStyle('caption2', '500'),
+      lineHeight: 18,
       color: semantic.labelAlt,
+    },
+    diagnosticsMetaEmail: {
+      marginLeft: 'auto',
     },
     footerInfo: {
       paddingHorizontal: WANTED_TOKENS.spacing.s6,
@@ -569,6 +597,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     submitText: {
       ...typeStyle('label2', '700'),
       color: WANTED_TOKENS.light.labelOnColor,
+    },
+    submitTextDisabled: {
+      color: semantic.labelDisabled,
     },
   });
 
