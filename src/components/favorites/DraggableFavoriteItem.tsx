@@ -206,11 +206,11 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
         accessibilityRole="button"
         testID="favorite-swipe-delete"
       >
-        <Trash2 size={20} color="#FFFFFF" />
+        <Trash2 size={20} color={semantic.labelOnColor} />
         <Text style={styles.swipeActionDeleteLabel}>삭제</Text>
       </TouchableOpacity>
     </View>
-  ), [styles, handleMute, handleDelete, stationDisplayName, muteLabel, MuteIcon, semantic.labelStrong]);
+  ), [styles, handleMute, handleDelete, stationDisplayName, muteLabel, MuteIcon, semantic.labelStrong, semantic.labelOnColor]);
 
   /**
    * Render error card if station data is missing.
@@ -321,6 +321,21 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
               connectionLost={error !== null && error !== undefined}
               showDragHandle
               onPress={isSelectMode ? onSelectToggle ?? onPress : onPress}
+              selected={isEditing}
+              minutesSize={isSelectMode ? 'sm' : 'md'}
+              trailing={
+                isSelectMode ? (
+                  <TouchableOpacity
+                    style={[styles.editPencil, styles.editPencilInCard]}
+                    onPress={onEditPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${station.name}역 편집`}
+                    testID="favorite-edit-pencil"
+                  >
+                    <Pencil size={20} color={semantic.primaryNormal} />
+                  </TouchableOpacity>
+                ) : undefined
+              }
             />
             {drag && (
               <TouchableOpacity
@@ -339,17 +354,6 @@ export const DraggableFavoriteItem: React.FC<DraggableFavoriteItemProps> = ({
               />
             )}
           </View>
-          {isSelectMode && (
-            <TouchableOpacity
-              style={styles.editPencil}
-              onPress={onEditPress}
-              accessibilityRole="button"
-              accessibilityLabel={`${station.name}역 편집`}
-              testID="favorite-edit-pencil"
-            >
-              <Pencil size={20} color={semantic.labelNeutral} />
-            </TouchableOpacity>
-          )}
         </View>
       </Swipeable>
 
@@ -405,6 +409,11 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     alignItems: 'center',
     justifyContent: 'center',
   },
+  editPencilInCard: {
+    // Inside the card (artboard 16) the 44pt hit area would double the
+    // card's 16px right padding; pull it back so the icon sits on the edge.
+    marginRight: -10,
+  },
   dragHandleArea: {
     // Invisible touch overlay sized to FavoriteRow's left padding (16) +
     // GripVertical icon (16) + a few pixels of breathing room. Lives
@@ -458,11 +467,11 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     fontFamily: weightToFontFamily('700'),
   },
   swipeActionDelete: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: semantic.statusNegative,
   },
   swipeActionDeleteLabel: {
     fontSize: 12,
-    color: '#FFFFFF',
+    color: semantic.labelOnColor,
     fontFamily: weightToFontFamily('700'),
   },
   pillText: {

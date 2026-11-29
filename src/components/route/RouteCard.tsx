@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowLeftRight, Footprints } from 'lucide-react-native';
+import { Footprints } from 'lucide-react-native';
 
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { JourneyStrip, type JourneyStripLeg } from '@/components/design/JourneyStrip';
@@ -45,6 +45,11 @@ interface Props {
   recommended?: boolean;
   /** Currently selected sort tab — drives the badge on the recommended card. */
   activeSortTab?: RouteSortTab;
+  /**
+   * True when this card is the route "길안내 시작" will use (expanded card,
+   * else the first sorted route). Visual only — artboard 17 primary border.
+   */
+  selected?: boolean;
 }
 
 /**
@@ -131,7 +136,7 @@ function singleLegSummary(route: Route): { lineId: string; from: string; to: str
   };
 }
 
-export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, recommended, activeSortTab }) => {
+export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, recommended, activeSortTab, selected }) => {
   const semantic = useSemanticTokens();
   const styles = createStyles(semantic);
 
@@ -155,26 +160,29 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
       onPress={onToggleExpand}
       style={[
         styles.card,
-        expanded && {
+        (expanded || selected) && {
           borderColor: semantic.primaryNormal,
           borderWidth: 2,
         },
       ]}
       testID="route-card"
       accessibilityRole="button"
-      accessibilityLabel={`${route.totalMinutes}분 경로`}
-      accessibilityState={{ expanded }}
+      accessibilityLabel={`${Math.round(route.totalMinutes)}분 경로`}
+      accessibilityState={{ expanded, selected: !!selected }}
     >
       {tags.length > 0 && (
         <View style={styles.tagsRow}>
-          {tags.map((t) => (
-            <View
-              key={t}
-              style={[styles.tag, { backgroundColor: semantic.bgSubtle }]}
-            >
-              <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>{t}</Text>
-            </View>
-          ))}
+          {tags.map((t) => {
+            const accent = t === '추천';
+            return (
+              <View
+                key={t}
+                style={[styles.tag, { backgroundColor: accent ? semantic.primaryBg : semantic.bgSubtle }]}
+              >
+                <Text style={[styles.tagText, { color: accent ? semantic.primaryNormal : semantic.labelNeutral }]}>{t}</Text>
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -184,7 +192,6 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
         </Text>
         <Text style={styles.etaUnit}>분</Text>
         <View style={styles.etaSubMeta}>
-          <ArrowLeftRight size={12} color={semantic.labelAlt} strokeWidth={1.8} />
           <Text style={styles.etaSubText}>
             {`환승 ${route.transferCount} · 도보 ${estimateWalkingMinutes(route)}분 · ${(route.fare ?? deriveFare(route)).toLocaleString()}원`}
           </Text>
@@ -240,54 +247,54 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
   StyleSheet.create({
     card: {
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r8,
       padding: WANTED_TOKENS.spacing.s4,
-      marginBottom: WANTED_TOKENS.spacing.s3,
+      marginBottom: WANTED_TOKENS.spacing.s2,
+      gap: WANTED_TOKENS.spacing.s3,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
     tagsRow: {
       flexDirection: 'row',
       gap: WANTED_TOKENS.spacing.s2,
-      marginBottom: WANTED_TOKENS.spacing.s2,
       flexWrap: 'wrap',
     },
     tag: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingVertical: 4,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      height: 24,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
+      borderRadius: WANTED_TOKENS.radius.r2,
     },
     tagText: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: WANTED_TOKENS.type.caption2.size,
+      fontFamily: weightToFontFamily('700'),
     },
     etaRow: {
       flexDirection: 'row',
-      alignItems: 'flex-end',
-      gap: WANTED_TOKENS.spacing.s2,
-      marginBottom: WANTED_TOKENS.spacing.s3,
+      alignItems: 'baseline',
+      gap: 2,
     },
     etaNumber: {
-      fontSize: 36,
+      fontSize: 32,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
-      lineHeight: 40,
+      lineHeight: 36,
+      letterSpacing: -0.64,
     },
     etaUnit: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontFamily: weightToFontFamily('600'),
+      fontSize: WANTED_TOKENS.type.body2.size,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
-      marginBottom: 4,
     },
     etaSubMeta: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      marginBottom: 6,
-      marginLeft: WANTED_TOKENS.spacing.s2,
+      marginLeft: WANTED_TOKENS.spacing.s1,
+      flexShrink: 1,
     },
     etaSubText: {
-      fontSize: WANTED_TOKENS.type.body2.size,
+      fontSize: WANTED_TOKENS.type.caption1.size,
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -296,7 +303,6 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
       paddingVertical: 4,
       borderRadius: WANTED_TOKENS.radius.pill,
-      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     boardingWaitText: {
       fontSize: WANTED_TOKENS.type.caption1.size,
@@ -306,15 +312,15 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s2,
-      marginTop: WANTED_TOKENS.spacing.s3,
       paddingTop: WANTED_TOKENS.spacing.s3,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
     },
     inlineLegText: {
-      fontSize: WANTED_TOKENS.type.body2.size,
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelStrong,
+      fontSize: WANTED_TOKENS.type.caption1.size,
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNeutral,
       flex: 1,
     },
     directionText: {
@@ -323,7 +329,6 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       color: semantic.labelAlt,
     },
     details: {
-      marginTop: WANTED_TOKENS.spacing.s3,
       paddingTop: WANTED_TOKENS.spacing.s3,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,

@@ -11,7 +11,12 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  weightToFontFamily,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 
 interface GuidanceHeaderProps {
   fromStationName: string;
@@ -74,7 +79,6 @@ const GuidanceHeaderImpl: React.FC<GuidanceHeaderProps> = ({
         <View style={styles.etaRow}>
           <View>
             <View style={styles.etaLabelRow}>
-              <View style={styles.etaLabelDot} />
               <Text style={styles.etaLabel}>{`${toStationName} 도착 예정`}</Text>
             </View>
             <View style={styles.etaTimeRow}>
@@ -120,8 +124,8 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 6,
-      marginHorizontal: -WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s2,
+      marginHorizontal: -WANTED_TOKENS.spacing.s3,
     },
     topBarButton: {
       width: 44,
@@ -133,7 +137,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     titleWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
+      gap: WANTED_TOKENS.spacing.s2,
     },
     liveDot: {
       width: 8,
@@ -142,14 +146,12 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       backgroundColor: semantic.statusPositive,
     },
     title: {
-      fontSize: 15,
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('headline2'),
       color: semantic.labelStrong,
-      letterSpacing: -0.15,
     },
     etaSection: {
-      paddingTop: 6,
-      paddingBottom: WANTED_TOKENS.spacing.s4,
+      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     etaRow: {
       flexDirection: 'row',
@@ -159,17 +161,10 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     etaLabelRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-    },
-    etaLabelDot: {
-      width: 7,
-      height: 7,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: semantic.primaryNormal,
     },
     etaLabel: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1'),
+      letterSpacing: 0,
       color: semantic.labelAlt,
     },
     etaTimeRow: {
@@ -179,11 +174,11 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       marginTop: 4,
     },
     etaTime: {
-      fontSize: 40,
+      fontSize: 44,
       lineHeight: 44,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
-      letterSpacing: -1.2,
+      letterSpacing: -1.32,
     },
     etaMeridiem: {
       fontSize: 15,
@@ -199,13 +194,14 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       gap: 2,
     },
     remainNumber: {
-      fontSize: 26,
+      fontSize: 28,
+      lineHeight: 32,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
-      letterSpacing: -0.5,
+      letterSpacing: -0.56,
     },
     remainUnit: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.primaryNormal,
     },
@@ -216,7 +212,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       marginTop: 2,
     },
     progressWrap: {
-      marginTop: 14,
+      marginTop: WANTED_TOKENS.spacing.s4,
     },
     progressTrack: {
       height: 6,
@@ -245,11 +241,12 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     progressLabels: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      marginTop: 7,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     progressLabel: {
       fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
+      lineHeight: 16,
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
   });

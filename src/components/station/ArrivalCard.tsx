@@ -112,13 +112,10 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
     if (isFirst) {
       return {
         ...base,
+        // 2px 테두리만큼 padding 을 1 줄여 비강조 카드와 내용 위치를 맞춘다(디자인 15px).
+        padding: WANTED_TOKENS.spacing.s4 - 1,
         borderWidth: 2,
         borderColor: semantic.primaryNormal,
-        shadowColor: WANTED_TOKENS.blue[500],
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.12,
-        shadowRadius: 12,
-        elevation: 4,
       };
     }
     return {
@@ -129,13 +126,13 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
   }, [isFirst, semantic]);
 
   const destinationStyle: TextStyle = {
-    ...typeStyle('body2', '800'),
+    ...typeStyle('body2', '700'),
     color: semantic.labelStrong,
   };
 
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    ...typeStyle('caption1'),
+    ...typeStyle('caption1', '500'),
     color: delayMinutes > 0 ? WANTED_TOKENS.status.red500 : semantic.labelAlt,
   };
 
@@ -148,26 +145,34 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
   };
 
   const minutesUnitStyle: TextStyle = {
-    ...typeStyle('label2', '700'),
+    ...typeStyle('caption1', '700'),
     color: isFirst ? semantic.primaryNormal : semantic.labelNeutral,
     marginLeft: 1,
   };
 
   const secondsStyle: TextStyle = {
-    ...typeStyle('label2', '700'),
-    color: semantic.labelAlt,
-    marginLeft: 4,
+    ...typeStyle('caption1', '700'),
+    color: isFirst ? semantic.primaryNormal : semantic.labelAlt,
+    marginLeft: 3,
     fontVariant: ['tabular-nums'],
   };
 
   return (
     <View testID={testID} style={cardStyle}>
       <View style={styles.headerRow}>
-        <LineBadge line={line} size={26} />
+        <LineBadge line={line} size={28} />
         <View style={styles.destBlock}>
-          <Text style={destinationStyle} numberOfLines={1}>
-            {`${destination}행`}
-          </Text>
+          <View style={styles.destRow}>
+            <Text style={[destinationStyle, styles.destText]} numberOfLines={1}>
+              {`${destination}행`}
+            </Text>
+            {/* 0초(showImminentOnly)일 땐 시간 자리의 "곧 도착"만 노출 — 기존 동작 유지. */}
+            {showImminentBadge && !showImminentOnly ? (
+              <Pill tone="primary" size="sm">
+                곧 도착
+              </Pill>
+            ) : null}
+          </View>
           <Text style={subtitleStyle} numberOfLines={1}>
             {delayMinutes > 0 ? `지연 ${delayMinutes}분` : '정시 운행'}
           </Text>
@@ -182,20 +187,11 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
               곧 도착
             </Pill>
           ) : (
-            <>
-              <View style={styles.timeRow}>
-                <Text style={minutesNumStyle}>{minutes}</Text>
-                <Text style={minutesUnitStyle}>분</Text>
-                <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
-              </View>
-              {showImminentBadge ? (
-                <View style={styles.pillSpacer}>
-                  <Pill tone="primary" size="sm">
-                    곧 도착
-                  </Pill>
-                </View>
-              ) : null}
-            </>
+            <View style={styles.timeRow}>
+              <Text style={minutesNumStyle}>{minutes}</Text>
+              <Text style={minutesUnitStyle}>분</Text>
+              <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
+            </View>
           )}
         </View>
       </View>
@@ -313,9 +309,13 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'flex-end',
   },
-  pillSpacer: {
-    marginTop: 4,
-    alignItems: 'flex-end',
+  destRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  destText: {
+    flexShrink: 1,
   },
   congestionWrap: {
     marginTop: 14,

@@ -20,10 +20,10 @@ import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpaci
 import { RouteProp, useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertCircle, Moon } from 'lucide-react-native';
+import { AlertCircle, BellRing, Moon, TrainFront } from 'lucide-react-native';
 
 import { AppStackParamList } from '../../navigation/types';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 // TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
@@ -325,7 +325,7 @@ const TrainSelectionScreen: React.FC = () => {
             </Text>
             <View
               testID="train-selection-live"
-              style={[styles.liveBadge, { backgroundColor: `${green}1A` }]}
+              style={[styles.liveBadge, { backgroundColor: semantic.positiveBg }]}
               accessibilityRole="text"
               accessibilityLabel="실시간"
             >
@@ -355,6 +355,9 @@ const TrainSelectionScreen: React.FC = () => {
 
         {selectedTrain ? (
           <View style={[styles.alertRow, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}>
+            <View style={[styles.alertIcon, { backgroundColor: semantic.primaryBg }]}>
+              <BellRing size={18} color={semantic.primaryNormal} strokeWidth={2} />
+            </View>
             <View style={styles.alertTextWrap}>
               <Text style={[styles.alertTitle, { color: semantic.labelStrong }]}>
                 도착 30초 전 알림
@@ -367,6 +370,7 @@ const TrainSelectionScreen: React.FC = () => {
               testID="train-selection-alert-toggle"
               value={alertEnabled}
               onValueChange={handleAlertToggle}
+              trackColor={{ true: semantic.primaryNormal, false: semantic.lineNormal }}
               accessibilityLabel="도착 30초 전 알림"
             />
           </View>
@@ -386,6 +390,7 @@ const TrainSelectionScreen: React.FC = () => {
           ]}
         >
           <View style={styles.ctaInfo}>
+            <LineBadge line={lineId as LineId} size={22} />
             <Text style={[styles.ctaDest, { color: semantic.labelStrong }]} numberOfLines={1}>
               {`${selectedTrain.finalDestination} 방면${effectiveCar != null ? ` · 추천 ${effectiveCar}번 칸` : ''}`}
             </Text>
@@ -393,7 +398,20 @@ const TrainSelectionScreen: React.FC = () => {
               testID="train-selection-cta-eta"
               style={[styles.ctaEta, { color: semantic.primaryNormal }]}
             >
-              {ctaEtaText}
+              {/* 04: digits ≈15/800, units (분·초 후) at caption size. Pure
+                  presentation split of the same string. */}
+              {ctaEtaText.split(/(\d+)/).filter(Boolean).map((part, idx) => (
+                <Text
+                  key={`${idx}-${part}`}
+                  style={
+                    /^\d+$/.test(part) || !/\d/.test(ctaEtaText)
+                      ? styles.ctaEtaNum
+                      : styles.ctaEtaUnit
+                  }
+                >
+                  {part}
+                </Text>
+              ))}
             </Text>
           </View>
           <TouchableOpacity
@@ -404,7 +422,8 @@ const TrainSelectionScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel={`${selectedTrain.finalDestination} 방면 열차로 탑승 시작`}
           >
-            <Text style={styles.ctaButtonText}>이 열차로 탑승 시작</Text>
+            <TrainFront size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
+            <Text style={[styles.ctaButtonText, { color: semantic.labelOnColor }]}>이 열차로 탑승 시작</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -421,8 +440,8 @@ const styles = StyleSheet.create({
   },
   hero: {
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingTop: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s3,
+    paddingTop: WANTED_TOKENS.spacing.s2,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
   },
   heroRow: {
     flexDirection: 'row',
@@ -431,9 +450,7 @@ const styles = StyleSheet.create({
   },
   heroName: {
     flex: 1,
-    fontSize: WANTED_TOKENS.type.heading2.size,
-    lineHeight: WANTED_TOKENS.type.heading2.lh,
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title3'),
   },
   liveBadge: {
     flexDirection: 'row',
@@ -441,7 +458,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: WANTED_TOKENS.radius.r4,
   },
   liveDot: {
     width: 6,
@@ -453,7 +470,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   heroSubtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
+    marginTop: WANTED_TOKENS.spacing.s1,
     fontSize: WANTED_TOKENS.type.caption1.size,
     lineHeight: WANTED_TOKENS.type.caption1.lh,
     fontFamily: weightToFontFamily('500'),
@@ -484,66 +501,72 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   alertRow: {
-    marginTop: WANTED_TOKENS.spacing.s4,
+    marginTop: WANTED_TOKENS.spacing.s3,
     marginHorizontal: WANTED_TOKENS.spacing.s5,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    paddingVertical: 14,
     borderRadius: WANTED_TOKENS.radius.r8,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: WANTED_TOKENS.spacing.s3,
+  },
+  alertIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   alertTextWrap: {
     flex: 1,
-    paddingRight: WANTED_TOKENS.spacing.s3,
+    gap: 2,
   },
   alertTitle: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   alertSub: {
-    marginTop: 2,
-    fontSize: WANTED_TOKENS.type.caption1.size,
-    lineHeight: WANTED_TOKENS.type.caption1.lh,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption2', '500'),
   },
   ctaBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'column',
     gap: WANTED_TOKENS.spacing.s3,
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
     paddingTop: WANTED_TOKENS.spacing.s3,
     paddingBottom: WANTED_TOKENS.spacing.s5,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
   ctaInfo: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
   },
   ctaDest: {
-    fontSize: WANTED_TOKENS.type.caption1.size,
-    lineHeight: WANTED_TOKENS.type.caption1.lh,
-    fontFamily: weightToFontFamily('600'),
+    flex: 1,
+    ...typeStyle('caption1', '700'),
   },
   ctaEta: {
-    marginTop: 2,
-    fontSize: WANTED_TOKENS.type.body2.size,
-    lineHeight: WANTED_TOKENS.type.body2.lh,
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('caption2', '700'),
+    fontVariant: ['tabular-nums'],
+  },
+  ctaEtaNum: {
+    ...typeStyle('body2', '800'),
+  },
+  ctaEtaUnit: {
+    ...typeStyle('caption2', '700'),
   },
   ctaButton: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s5,
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    width: '100%',
+    minHeight: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s6,
     borderRadius: WANTED_TOKENS.radius.r6,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: WANTED_TOKENS.spacing.s2,
   },
   ctaButtonText: {
-    color: '#FFFFFF',
-    fontSize: WANTED_TOKENS.type.label1.size,
-    lineHeight: WANTED_TOKENS.type.label1.lh,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('body2', '700'),
   },
 });
 

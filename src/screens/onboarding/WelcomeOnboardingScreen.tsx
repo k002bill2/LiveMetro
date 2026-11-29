@@ -5,8 +5,8 @@
  *  - OnbHeader (step 1, no back / no skip — entry screen)
  *  - WelcomeHero (3 weaving curves + center pin, see WelcomeHero.tsx)
  *  - STEP eyebrow + 2-line title + subtitle (Wanted handoff copy)
- *  - 3 value-prop cards (nearby search / ML prediction / delay alerts)
- *  - Privacy notice card
+ *  - 3 value-prop rows grouped in one bordered card (nearby / ML / delay)
+ *  - Flexible spacer, then privacy note + primary CTA pinned to the bottom
  *  - Primary CTA "시작하기 →" → navigate('CommuteRoute')
  *
  * The pulse animation was replaced by a static SVG weave per the Wanted
@@ -36,7 +36,7 @@ import {
 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
@@ -44,11 +44,12 @@ import { OnboardingStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'WelcomeOnboarding'>;
 
+type ValueTone = 'primary' | 'violet' | 'warn';
+
 interface ValueProp {
   id: string;
   icon: LucideIcon;
-  iconBg: string;
-  iconFg: string;
+  tone: ValueTone;
   title: string;
   body: string;
 }
@@ -59,28 +60,44 @@ const VALUE_PROPS: readonly ValueProp[] = [
   {
     id: 'nearby',
     icon: MapPin,
-    iconBg: 'rgba(0,102,255,0.12)',
-    iconFg: '#0066FF',
+    tone: 'primary',
     title: '주변 역 자동 검색',
     body: '근처 지하철역을 찾아 표시해요',
   },
   {
     id: 'ml',
     icon: Sparkles,
-    iconBg: 'rgba(151,71,255,0.14)',
-    iconFg: '#7C3AED',
+    tone: 'violet',
     title: 'ML 출퇴근 예측',
     body: '내 패턴을 학습해 ±3분 정확도',
   },
   {
     id: 'alerts',
     icon: BellRing,
-    iconBg: 'rgba(255,180,0,0.18)',
-    iconFg: '#A06A00',
+    tone: 'warn',
     title: '실시간 지연 알림',
     body: '내 노선 지연을 즉시 알려드려요',
   },
 ];
+
+// Icon tile tints. primary uses semantic tokens; violet/warn have no semantic
+// bg/text token yet (dr-common2 adds vioBg/warnBg) — approximated with the
+// palette text tones and a translucent tint that reads on both themes.
+const toneColors = (
+  tone: ValueTone,
+  semantic: ReturnType<typeof useSemanticTokens>,
+  isDark: boolean,
+): { bg: string; fg: string } => {
+  const { status } = WANTED_TOKENS;
+  switch (tone) {
+    case 'violet':
+      return { bg: 'rgba(151,71,255,0.12)', fg: isDark ? status.violet500 : status.violet700 };
+    case 'warn':
+      return { bg: 'rgba(255,180,0,0.16)', fg: isDark ? status.yellow500 : status.amber700 };
+    default:
+      return { bg: semantic.primaryBg, fg: semantic.primaryNormal };
+  }
+};
 
 export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
   const { isDark } = useTheme();
@@ -100,64 +117,56 @@ export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
         <WelcomeHero
           primaryColor={semantic.primaryNormal}
           pinIconColor={semantic.labelOnColor}
+          ringColor={semantic.bgBase}
           isDark={isDark}
         />
 
-        <Text
-          style={[styles.stepEyebrow, { color: semantic.primaryNormal }]}
-          testID="welcome-eyebrow"
-          accessibilityRole="text"
-        >
-          STEP 1 / 5
-        </Text>
-        <Text
-          style={[
-            styles.title,
-            { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-          ]}
-          testID="welcome-title"
-        >
-          {'시작 전에\n몇 가지만 확인할게요'}
-        </Text>
-        <Text
-          style={[
-            styles.subtitle,
-            { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') },
-          ]}
-        >
-          {'더 정확한 출퇴근 예측을 위해\n아래 정보가 필요해요. 1분이면 끝나요.'}
-        </Text>
+        <View style={styles.head}>
+          <Text
+            style={[styles.stepEyebrow, { color: semantic.primaryNormal }]}
+            testID="welcome-eyebrow"
+            accessibilityRole="text"
+          >
+            STEP 1 / 5
+          </Text>
+          <Text
+            style={[styles.title, { color: semantic.labelStrong }]}
+            testID="welcome-title"
+          >
+            {'시작 전에\n몇 가지만 확인할게요'}
+          </Text>
+          <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
+            {'더 정확한 출퇴근 예측을 위해\n아래 정보가 필요해요. 1분이면 끝나요.'}
+          </Text>
+        </View>
 
-        <View style={styles.cards} testID="welcome-cards">
-          {VALUE_PROPS.map((p) => {
+        <View
+          style={[
+            styles.cards,
+            { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle },
+          ]}
+          testID="welcome-cards"
+        >
+          {VALUE_PROPS.map((p, index) => {
             const Icon = p.icon;
+            const tone = toneColors(p.tone, semantic, isDark);
             return (
               <View
                 key={p.id}
                 style={[
                   styles.card,
-                  { backgroundColor: semantic.bgSubtlePage, borderColor: semantic.lineSubtle },
+                  index > 0 && [styles.cardDivider, { borderTopColor: semantic.lineSubtle }],
                 ]}
                 testID={`welcome-card-${p.id}`}
               >
-                <View style={[styles.cardIcon, { backgroundColor: p.iconBg }]}>
-                  <Icon size={20} color={p.iconFg} strokeWidth={2.2} />
+                <View style={[styles.cardIcon, { backgroundColor: tone.bg }]}>
+                  <Icon size={18} color={tone.fg} strokeWidth={2.2} />
                 </View>
                 <View style={styles.cardBody}>
-                  <Text
-                    style={[
-                      styles.cardTitle,
-                      { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-                    ]}
-                  >
+                  <Text style={[styles.cardTitle, { color: semantic.labelStrong }]}>
                     {p.title}
                   </Text>
-                  <Text
-                    style={[
-                      styles.cardCopy,
-                      { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') },
-                    ]}
-                  >
+                  <Text style={[styles.cardCopy, { color: semantic.labelAlt }]}>
                     {p.body}
                   </Text>
                 </View>
@@ -166,44 +175,37 @@ export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
           })}
         </View>
 
+        <View style={styles.spacer} />
+
         <View
-          style={[
-            styles.privacyBox,
-            { backgroundColor: semantic.bgSubtlePage, borderColor: semantic.lineSubtle },
-          ]}
+          style={[styles.privacyBox, { backgroundColor: semantic.bgSubtle }]}
           testID="welcome-privacy"
         >
-          <ShieldCheck size={14} color={semantic.labelAlt} strokeWidth={2.2} />
-          <Text
-            style={[
-              styles.privacyText,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') },
-            ]}
-          >
+          <ShieldCheck
+            size={16}
+            color={semantic.labelAlt}
+            strokeWidth={2.2}
+            style={styles.privacyIcon}
+          />
+          <Text style={[styles.privacyText, { color: semantic.labelAlt }]}>
             {'모든 정보는 기기에만 저장되며,\n언제든지 설정에서 변경할 수 있어요.'}
           </Text>
         </View>
 
-        <TouchableOpacity
-          testID="welcome-cta"
-          style={[
-            styles.primary,
-            { backgroundColor: semantic.primaryNormal, shadowColor: semantic.primaryNormal },
-          ]}
-          onPress={handleStart}
-          accessibilityRole="button"
-          accessibilityLabel="시작하기"
-        >
-          <Text
-            style={[
-              styles.primaryLabel,
-              { color: semantic.labelOnColor, fontFamily: weightToFontFamily('800') },
-            ]}
+        <View style={styles.ctaWrap}>
+          <TouchableOpacity
+            testID="welcome-cta"
+            style={[styles.primary, { backgroundColor: semantic.primaryNormal }]}
+            onPress={handleStart}
+            accessibilityRole="button"
+            accessibilityLabel="시작하기"
           >
-            시작하기
-          </Text>
-          <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
-        </TouchableOpacity>
+            <Text style={[styles.primaryLabel, { color: semantic.labelOnColor }]}>
+              시작하기
+            </Text>
+            <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -212,101 +214,107 @@ export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s2,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    flexGrow: 1,
+  },
+  head: {
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
+    gap: 6,
   },
   stepEyebrow: {
-    marginTop: WANTED_TOKENS.spacing.s4,
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.55,
+    ...typeStyle('caption2', '700'),
+    fontWeight: '700',
   },
   title: {
-    marginTop: 6,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.7,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2', '700'),
+    lineHeight: 38,
+    fontWeight: '700',
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14,
-    lineHeight: 21,
+    ...typeStyle('body2', '500'),
+    fontSize: 15,
     fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
   },
   cards: {
-    marginTop: WANTED_TOKENS.spacing.s5,
-    gap: WANTED_TOKENS.spacing.s2 + 2,
+    marginTop: WANTED_TOKENS.spacing.s2,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: WANTED_TOKENS.spacing.s4,
-    borderRadius: 14,
-    borderWidth: 1,
+    gap: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
+    paddingVertical: 14,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+  },
+  cardDivider: {
+    borderTopWidth: 1,
   },
   cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: WANTED_TOKENS.spacing.s3,
   },
   cardBody: {
     flex: 1,
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    lineHeight: 22,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   cardCopy: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
+  spacer: {
+    flex: 1,
+    minHeight: WANTED_TOKENS.spacing.s4,
+  },
   privacyBox: {
-    marginTop: WANTED_TOKENS.spacing.s5,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
+    gap: WANTED_TOKENS.spacing.s2,
+    paddingHorizontal: 14,
+    paddingVertical: WANTED_TOKENS.spacing.s3,
+    borderRadius: WANTED_TOKENS.radius.r6,
+  },
+  privacyIcon: {
+    marginTop: 2,
   },
   privacyText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
+  ctaWrap: {
+    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
+  },
   primary: {
     flexDirection: 'row',
-    height: 56,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: WANTED_TOKENS.spacing.s6,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    gap: 6,
   },
   primaryLabel: {
-    fontSize: 16,
-    letterSpacing: -0.16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('label2', '700'),
+    fontWeight: '700',
   },
 });
 

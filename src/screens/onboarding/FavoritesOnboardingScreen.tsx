@@ -30,7 +30,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, Check, Search, Star } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
@@ -281,7 +281,7 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
 
   return (
     <SafeAreaView
-      style={[styles.safe, { backgroundColor: semantic.bgBase }]}
+      style={[styles.safe, { backgroundColor: semantic.bgSubtlePage }]}
       testID="favorites-onboarding"
     >
       <OnbHeader
@@ -290,25 +290,29 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
         onBack={() => navigation.canGoBack() && navigation.goBack()}
         onSkip={onSkip}
       />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text
-          style={[styles.stepEyebrow, { color: semantic.primaryNormal }]}
-          testID="favorites-eyebrow"
-          accessibilityRole="text"
-        >
-          STEP 5 / 5
-        </Text>
-        <Text
-          style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
-          testID="favorites-title"
-        >
-          자주 가는 역을{'\n'}골라주세요
-        </Text>
-        <Text
-          style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
-        >
-          홈 화면 상단에 빠르게 확인할 수 있어요.{'\n'}최소 1개 이상 선택해주세요.
-        </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Text
+            style={[styles.stepEyebrow, { color: semantic.primaryNormal }]}
+            testID="favorites-eyebrow"
+            accessibilityRole="text"
+          >
+            STEP 5 / 5
+          </Text>
+          <Text
+            style={[styles.title, { color: semantic.labelStrong }]}
+            testID="favorites-title"
+          >
+            자주 가는 역을{'\n'}골라주세요
+          </Text>
+          <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
+            홈 화면 상단에 빠르게 확인할 수 있어요.{'\n'}최소 1개 이상 선택해주세요.
+          </Text>
+        </View>
 
         <TouchableOpacity
           testID="favorites-search"
@@ -317,34 +321,21 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
           accessibilityLabel="전체 역 검색"
           style={[
             styles.searchRow,
-            { backgroundColor: semantic.bgSubtlePage, borderColor: semantic.lineSubtle },
+            { backgroundColor: semantic.bgBase, borderColor: semantic.lineNormal },
           ]}
         >
-          <Search size={16} color={semantic.labelAlt} strokeWidth={2} />
-          <Text
-            style={[
-              styles.searchInput,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
-            ]}
-          >
+          <Search size={18} color={semantic.labelAlt} strokeWidth={2} />
+          <Text style={[styles.searchInput, { color: semantic.labelAlt }]}>
             전체 역 검색
           </Text>
         </TouchableOpacity>
 
         <View style={styles.sectionRow}>
-          <Text
-            style={[
-              styles.sectionLabel,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('800') },
-            ]}
-          >
+          <Text style={[styles.sectionLabel, { color: semantic.labelAlt }]}>
             추천
           </Text>
           <Text
-            style={[
-              styles.sectionCount,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('700') },
-            ]}
+            style={[styles.sectionCount, { color: semantic.primaryNormal }]}
             testID="favorites-selected-count"
           >
             {selectedCount}개 선택됨
@@ -364,41 +355,30 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
                 accessibilityState={{ checked: selected }}
                 style={[
                   styles.row,
+                  selected ? styles.rowSelected : null,
                   {
-                    backgroundColor: selected
-                      ? `${semantic.primaryNormal}0F`
-                      : semantic.bgBase,
+                    backgroundColor: semantic.bgBase,
                     borderColor: selected ? semantic.primaryNormal : semantic.lineSubtle,
-                    borderWidth: selected ? 2 : 1,
                   },
                 ]}
               >
                 <View
                   style={[
                     styles.starContainer,
-                    {
-                      backgroundColor: selected
-                        ? semantic.primaryNormal
-                        : 'rgba(112,115,124,0.10)',
-                    },
+                    { backgroundColor: selected ? semantic.primaryNormal : semantic.bgSubtle },
                   ]}
                 >
                   <Star
-                    size={16}
-                    color={selected ? semantic.labelOnColor : semantic.labelAlt}
-                    strokeWidth={2.2}
+                    size={18}
+                    color={selected ? semantic.labelOnColor : semantic.labelNeutral}
+                    strokeWidth={2}
                     fill={selected ? semantic.labelOnColor : 'transparent'}
                   />
                 </View>
 
                 <View style={styles.rowBody}>
                   <View style={styles.rowNameRow}>
-                    <Text
-                      style={[
-                        styles.rowName,
-                        { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-                      ]}
-                    >
+                    <Text style={[styles.rowName, { color: semantic.labelStrong }]}>
                       {s.name}
                     </Text>
                     {recommended ? (
@@ -409,15 +389,10 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
                   </View>
                   <View style={styles.rowMetaRow}>
                     {s.lineIds.map((id) => (
-                      <LineBadge key={id} line={id} size={16} />
+                      <LineBadge key={id} line={id} size={20} />
                     ))}
                     {s.reason ? (
-                      <Text
-                        style={[
-                          styles.rowReason,
-                          { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
-                        ]}
-                      >
+                      <Text style={[styles.rowReason, { color: semantic.labelAlt }]}>
                         {s.reason}
                       </Text>
                     ) : null}
@@ -428,8 +403,8 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
                   style={[
                     styles.checkbox,
                     selected
-                      ? { backgroundColor: semantic.primaryNormal, borderWidth: 0 }
-                      : { backgroundColor: 'transparent', borderColor: 'rgba(112,115,124,0.28)', borderWidth: 2 },
+                      ? { backgroundColor: semantic.primaryNormal, borderColor: semantic.primaryNormal }
+                      : { backgroundColor: semantic.bgBase, borderColor: semantic.lineNormal },
                   ]}
                 >
                   {selected ? (
@@ -440,21 +415,14 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
             );
           })}
         </View>
+      </ScrollView>
 
+      <View style={styles.footer}>
         <TouchableOpacity
           testID="favorites-cta"
           style={[
             styles.primary,
-            canSubmit
-              ? {
-                  backgroundColor: semantic.primaryNormal,
-                  shadowColor: semantic.primaryNormal,
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 20,
-                  elevation: 6,
-                }
-              : { backgroundColor: 'rgba(112,115,124,0.30)' },
+            { backgroundColor: canSubmit ? semantic.primaryNormal : semantic.bgSubtle },
           ]}
           onPress={handleComplete}
           disabled={!canSubmit}
@@ -464,10 +432,7 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
           <Text
             style={[
               styles.primaryLabel,
-              {
-                color: semantic.labelOnColor,
-                fontFamily: weightToFontFamily('800'),
-              },
+              { color: canSubmit ? semantic.labelOnColor : semantic.labelDisabled },
             ]}
           >
             {submitting
@@ -480,7 +445,7 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
             <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
           ) : null}
         </TouchableOpacity>
-      </ScrollView>
+      </View>
 
       <StationSearchModal
         visible={searchModalVisible}
@@ -497,65 +462,50 @@ export const FavoritesOnboardingScreen: React.FC<Props> = ({ navigation, route }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  scroll: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
+  },
+  header: {
+    gap: 6,
   },
   stepEyebrow: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.55,
+    ...typeStyle('caption2', '700'),
   },
   title: {
-    marginTop: 6,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.7,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2'),
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('body2'),
   },
   searchRow: {
-    marginTop: WANTED_TOKENS.spacing.s5,
+    marginTop: WANTED_TOKENS.spacing.s4,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    height: 44,
+    height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1,
-    gap: 10,
+    gap: WANTED_TOKENS.spacing.s2,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    ...typeStyle('body2'),
   },
   sectionRow: {
-    marginTop: WANTED_TOKENS.spacing.s4,
+    marginTop: WANTED_TOKENS.spacing.s6,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     paddingBottom: WANTED_TOKENS.spacing.s2,
   },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    ...typeStyle('caption1', '700'),
   },
   sectionCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   list: {
     gap: WANTED_TOKENS.spacing.s2,
@@ -563,15 +513,24 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    minHeight: 56,
+    paddingVertical: 14,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
     gap: WANTED_TOKENS.spacing.s3,
+  },
+  // Design draws the selected ring as 1px border + 1px inset shadow; RN has
+  // no inset shadow, so use a 2px border and trim padding by 1 to avoid a jump.
+  rowSelected: {
+    borderWidth: 2,
+    paddingVertical: 13,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4 - 1,
   },
   starContainer: {
     width: 36,
     height: 36,
-    borderRadius: 9999,
+    borderRadius: WANTED_TOKENS.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -579,6 +538,7 @@ const styles = StyleSheet.create({
   rowBody: {
     flex: 1,
     minWidth: 0,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   rowNameRow: {
     flexDirection: 'row',
@@ -586,44 +546,41 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rowName: {
-    fontSize: 15,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('label2', '700'),
   },
   rowMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   rowReason: {
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-    marginLeft: 4,
+    ...typeStyle('caption1', '500'),
+    marginLeft: WANTED_TOKENS.spacing.s1,
   },
   checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 9999,
+    width: 22,
+    height: 22,
+    borderRadius: WANTED_TOKENS.radius.pill,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
+  footer: {
+    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
+  },
   primary: {
-    height: 56,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: WANTED_TOKENS.spacing.s6,
+    gap: 6,
   },
   primaryLabel: {
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.16,
+    ...typeStyle('label2', '700'),
   },
 });
 

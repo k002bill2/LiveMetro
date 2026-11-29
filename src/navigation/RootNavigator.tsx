@@ -168,13 +168,25 @@ const MainTabNavigator: React.FC = () => {
           backgroundColor: semantic.bgBase,
           borderTopWidth: 1,
           borderTopColor: semantic.lineSubtle,
-          height: 60 + bottomInset,
+          // Design tab bar (~75pt): padding 6/8, caption2 labels. Content box =
+          // 75 - 6 - 8 - 1(border) = 60pt. bottom-tabs uikit item button adds
+          // its own padding 5×2 (+ web <a> border), leaving 50pt for the icon
+          // wrapper (28pt) + caption2 label line (16pt) = 44pt. No extra
+          // item padding (tabBarItemStyle) so nothing stacks on top.
+          // bottomInset is added to both height and paddingBottom so the
+          // content box stays 60pt on iOS (home indicator) and Android
+          // (gesture/3-button nav) alike.
+          height: 75 + bottomInset,
           paddingBottom: 8 + bottomInset,
-          paddingTop: 8,
+          paddingTop: 6,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 0,
         },
         tabBarAllowFontScaling: true,
         tabBarLabelStyle: {
-          fontSize: WANTED_TOKENS.type.caption1.size,
+          fontSize: WANTED_TOKENS.type.caption2.size,
+          lineHeight: WANTED_TOKENS.type.caption2.lh,
           // '600' matches WANTED_TOKENS.type.caption1 weight; '700' was a
           // mismatch noted in cross-review.
           fontWeight: '600',

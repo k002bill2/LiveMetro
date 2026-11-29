@@ -128,16 +128,15 @@ const getLineSelectAccessibilityLabel = (lineId: string): string => (
 );
 
 /**
- * 유형 그리드 메타 — 시안 #2의 컬러 원형 아이콘. accent는 라이트/다크 공용
- * 브랜드성 상태색(기존 getSeverityColor 전례와 동일하게 컴포넌트 상수).
+ * 유형 그리드 메타 — 디자인 리프레시: 단색 아이콘 + 선택 시 primary 테두리.
  */
-const REPORT_TYPES: { type: ReportType; icon: LucideIcon; accent: string }[] = [
-  { type: ReportType.DELAY, icon: Clock, accent: '#F97316' },
-  { type: ReportType.SIGNAL_ISSUE, icon: Radio, accent: '#EF4444' },
-  { type: ReportType.CROWDED, icon: Users, accent: '#F59E0B' },
-  { type: ReportType.STOPPED, icon: Ban, accent: '#8B5CF6' },
-  { type: ReportType.ACCIDENT, icon: AlertTriangle, accent: '#EF4444' },
-  { type: ReportType.OTHER, icon: MoreHorizontal, accent: '#70737C' },
+const REPORT_TYPES: { type: ReportType; icon: LucideIcon }[] = [
+  { type: ReportType.DELAY, icon: Clock },
+  { type: ReportType.SIGNAL_ISSUE, icon: Radio },
+  { type: ReportType.CROWDED, icon: Users },
+  { type: ReportType.STOPPED, icon: Ban },
+  { type: ReportType.ACCIDENT, icon: AlertTriangle },
+  { type: ReportType.OTHER, icon: MoreHorizontal },
 ];
 
 const getSeverityFromType = (type: ReportType): ReportSeverity => {
@@ -425,24 +424,31 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
                 style={[
                   styles.lineCircle,
                   isLongLabel && styles.linePill,
-                  isSelected
-                    ? { backgroundColor: lineColor, borderColor: lineColor }
-                    : null,
+                  isSelected && styles.lineCircleSelected,
                 ]}
                 onPress={() => handleLineSelect(line)}
               >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.78}
+                <View
                   style={[
-                    styles.lineCircleText,
-                    isLongLabel && styles.linePillText,
-                    { color: isSelected ? WANTED_TOKENS.light.labelOnColor : lineColor },
+                    styles.lineDot,
+                    isLongLabel && styles.lineDotPill,
+                    { backgroundColor: lineColor },
+                    !isSelected && styles.lineDotDimmed,
                   ]}
                 >
-                  {lineLabel}
-                </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    style={[
+                      styles.lineCircleText,
+                      isLongLabel && styles.linePillText,
+                      { color: WANTED_TOKENS.light.labelOnColor },
+                    ]}
+                  >
+                    {lineLabel}
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -505,7 +511,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>제보 유형</Text>
         <View style={styles.typeGrid}>
-          {REPORT_TYPES.map(({ type, icon: Icon, accent }) => {
+          {REPORT_TYPES.map(({ type, icon: Icon }) => {
             const isSelected = reportType === type;
 
             return (
@@ -517,13 +523,11 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
                 accessibilityState={{ selected: isSelected }}
                 style={[
                   styles.typeButton,
-                  isSelected && { borderColor: accent, borderWidth: 2 },
+                  isSelected && styles.typeButtonSelected,
                 ]}
                 onPress={() => setReportType(type)}
               >
-                <View style={[styles.typeIconCircle, { backgroundColor: `${accent}1A` }]}>
-                  <Icon size={20} color={accent} />
-                </View>
+                <Icon size={20} color={isSelected ? semantic.primaryNormal : semantic.labelNeutral} />
                 <Text
                   style={[
                     styles.typeLabel,
@@ -610,6 +614,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
             testID="anonymous-toggle"
             value={anonymous}
             onValueChange={setAnonymous}
+            trackColor={{ false: semantic.lineNormal, true: semantic.primaryNormal }}
             accessibilityLabel="익명으로 제보"
           />
         </View>
@@ -679,8 +684,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s1,
       backgroundColor: semantic.bgSubtlePage,
     },
     headerLeading: {
@@ -688,8 +693,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     title: {
       fontSize: 17,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      lineHeight: 24,
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     closeButton: {
@@ -699,13 +705,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     draftButton: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s2,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      minHeight: 44,
+      justifyContent: 'center',
       minWidth: 60,
       alignItems: 'flex-end',
     },
     draftButtonText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
+      fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelAlt,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
@@ -714,89 +722,113 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     scrollContent: {
-      paddingBottom: 96,
+      paddingBottom: WANTED_TOKENS.spacing.s6,
     },
     bannerWrap: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s2,
     },
     section: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s6,
     },
     sectionTitle: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelNeutral,
-      marginBottom: WANTED_TOKENS.spacing.s3,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
+      color: semantic.labelAlt,
+      marginBottom: WANTED_TOKENS.spacing.s2,
     },
     sectionTitleRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: WANTED_TOKENS.spacing.s1,
+      justifyContent: 'space-between',
+      gap: WANTED_TOKENS.spacing.s2,
     },
     sectionTitleSuffix: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     lineSelector: {
       flexDirection: 'row',
     },
     lineCircle: {
-      minWidth: 52,
-      height: 52,
-      borderRadius: 9999,
+      minWidth: 44,
+      height: 44,
+      borderRadius: WANTED_TOKENS.radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: semantic.bgBase,
-      borderWidth: 1.5,
-      borderColor: semantic.lineSubtle,
-      marginRight: WANTED_TOKENS.spacing.s3,
+      borderWidth: 2,
+      borderColor: 'transparent',
+      marginRight: WANTED_TOKENS.spacing.s1,
+    },
+    lineCircleSelected: {
+      borderColor: semantic.labelStrong,
     },
     linePill: {
-      minWidth: 68,
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      minWidth: 56,
+      paddingHorizontal: WANTED_TOKENS.spacing.s1,
+    },
+    lineDot: {
+      minWidth: 28,
+      height: 28,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    lineDotPill: {
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
+    },
+    lineDotDimmed: {
+      opacity: 0.45,
     },
     lineCircleText: {
-      fontSize: 18,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      fontSize: 13,
+      fontWeight: '800',
+      fontFamily: weightToFontFamily('800'),
     },
     linePillText: {
-      fontSize: 14,
-      lineHeight: 18,
-      maxWidth: 86,
+      fontSize: 12,
+      lineHeight: 16,
+      maxWidth: 72,
       textAlign: 'center',
     },
     stationInputWrap: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s2,
+      height: 48,
       backgroundColor: semantic.bgBase,
       borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
     },
     stationInput: {
       flex: 1,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
-      fontSize: WANTED_TOKENS.type.body1.size,
-      color: semantic.labelStrong,
+      paddingVertical: 0,
+      fontSize: 15,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelNormal,
     },
     recommendedRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: WANTED_TOKENS.spacing.s2,
-      marginTop: WANTED_TOKENS.spacing.s3,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     recommendChip: {
+      height: 36,
+      justifyContent: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       backgroundColor: semantic.bgBase,
     },
     recommendChipSelected: {
@@ -804,15 +836,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.primaryNormal,
     },
     recommendChipText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
+      fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelNormal,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
     },
     recommendChipTextSelected: {
       color: semantic.primaryNormal,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
     },
     stationEmptyText: {
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -820,7 +853,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
     directionWrap: {
-      marginTop: WANTED_TOKENS.spacing.s3,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     typeGrid: {
       flexDirection: 'row',
@@ -828,31 +861,31 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     typeButton: {
-      width: '31%',
+      flexGrow: 1,
+      flexBasis: '30%',
+      minHeight: 76,
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r8,
+      borderRadius: WANTED_TOKENS.radius.r6,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
       gap: WANTED_TOKENS.spacing.s2,
     },
-    typeIconCircle: {
-      width: 44,
-      height: 44,
-      borderRadius: 9999,
-      alignItems: 'center',
-      justifyContent: 'center',
+    typeButtonSelected: {
+      borderColor: semantic.primaryNormal,
+      borderWidth: 2,
     },
     typeLabel: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      color: semantic.labelNeutral,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
+      fontSize: 13,
+      lineHeight: 18,
+      color: semantic.labelNormal,
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
     },
     typeLabelSelected: {
-      color: semantic.labelStrong,
+      color: semantic.primaryNormal,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
     },
@@ -860,39 +893,44 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgBase,
       borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      paddingTop: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s3,
       paddingBottom: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s2,
     },
     descriptionInput: {
-      minHeight: 96,
+      minHeight: 66,
       textAlignVertical: 'top',
-      fontSize: WANTED_TOKENS.type.body1.size,
-      color: semantic.labelStrong,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      fontSize: 15,
+      lineHeight: 22,
+      color: semantic.labelNormal,
+      paddingVertical: 0,
     },
     attachmentRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: WANTED_TOKENS.spacing.s2,
     },
     attachmentIcons: {
       flexDirection: 'row',
-      gap: WANTED_TOKENS.spacing.s4,
+      gap: WANTED_TOKENS.spacing.s5,
       alignItems: 'center',
     },
     charCount: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     anonymousCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
       backgroundColor: semantic.bgBase,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
@@ -901,42 +939,49 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     anonymousIconCircle: {
       width: 36,
       height: 36,
-      borderRadius: 9999,
+      borderRadius: WANTED_TOKENS.radius.r5,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: semantic.primaryBg,
     },
     anonymousTextWrap: {
       flex: 1,
+      gap: 2,
     },
     anonymousTitle: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 15,
+      lineHeight: 22,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     anonymousHint: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 2,
     },
     gpsCardWrap: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s5,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s3,
     },
     gpsCard: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: WANTED_TOKENS.spacing.s2,
-      padding: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
       backgroundColor: semantic.primaryBg,
       borderRadius: WANTED_TOKENS.radius.r6,
     },
     gpsCardText: {
       flex: 1,
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      fontSize: 13,
+      lineHeight: 20,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
       color: semantic.primaryNormal,
-      lineHeight: 18,
     },
     gpsCardTextStrong: {
       fontWeight: '700',
@@ -946,11 +991,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: WANTED_TOKENS.spacing.s2,
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingVertical: WANTED_TOKENS.spacing.s3,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
-      backgroundColor: semantic.bgBase,
+      backgroundColor: semantic.bgSubtlePage,
     },
     bookmarkButton: {
       width: 48,
@@ -958,26 +1003,26 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: WANTED_TOKENS.radius.r6,
-      borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgSubtle,
     },
     submitButton: {
       flex: 1,
+      height: 48,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: semantic.primaryNormal,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r8,
+      borderRadius: WANTED_TOKENS.radius.r6,
       gap: WANTED_TOKENS.spacing.s2,
     },
     submitButtonDisabled: {
       backgroundColor: semantic.labelDisabled,
     },
     submitButtonText: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
       color: WANTED_TOKENS.light.labelOnColor,
     },
   });

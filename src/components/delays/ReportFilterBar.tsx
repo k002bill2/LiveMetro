@@ -92,6 +92,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
               ]}
               onPress={item.onPress}
               disabled={isDisabled}
+              hitSlop={CHIP_HIT_SLOP}
             >
               <Text
                 style={[
@@ -110,21 +111,28 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
   );
 };
 
+/** 36pt chip + 4pt above/below = 44pt touch target. */
+const CHIP_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 } as const;
+
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     filterContainer: {
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      paddingTop: WANTED_TOKENS.spacing.s1,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     filterList: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       gap: WANTED_TOKENS.spacing.s2,
     },
     filterButton: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
+      height: 36,
+      justifyContent: 'center',
+      alignItems: 'center',
+      // 18: s4→s3 so all 5 chips fit one 390pt row (20pt list inset).
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       backgroundColor: semantic.bgBase,
     },
     filterButtonSelected: {
@@ -135,13 +143,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.4,
     },
     filterText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelStrong,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
+      fontFamily: weightToFontFamily('600'),
+      color: semantic.labelNormal,
     },
     filterTextSelected: {
-      color: semantic.labelOnColor,
+      color: semantic.bgBase,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
     },
     filterTextDisabled: {
       color: semantic.labelAlt,

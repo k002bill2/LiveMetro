@@ -1,0 +1,11 @@
+# PROGRESS — dr-fix3b
+- [x] 1. 27·29 헤더 「저장」 여백·15px·primaryNormal — 57fc9a30
+- [x] 2. 30 알림 방식 카드 안 카드 제거 + 이벤트별 아이콘 틴트 — 79006a52, cd7da7f1, 1fb18722
+- [x] 3. 31 VibrationPicker 닫기 a11y·44pt — 711271ca
+- [x] 4. 34 강조 색상 4열 + 안내 문구 카드 내 회색 푸터 — 4555b86f
+- [x] 5. 28 「알림 기준」 우측 값 labelAlt — 7d04d7dc
+- [x] 6. 26 프로필 부제 numberOfLines=1 — 0ad6adc8
+- [x] 7. 22 분류 카드 틴트 아이콘 타일 — 9d2669b9
+- [x] 게이트(tsc·eslint·jest·lint:typography) — 전부 EXIT=0
+- [x] REPORT 최종화
+- [x] 화면 렌더 확인(웹 390px) — 범위 밖: 브리프 미요구, 후속 QA 회차에서 확인. 다크 기준 PNG 대조는 완료

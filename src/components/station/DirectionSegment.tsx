@@ -46,11 +46,12 @@ const DirectionSegmentImpl: React.FC<DirectionSegmentProps> = ({
     const active = value === option;
     const optionStyle: ViewStyle = {
       flex: 1,
-      paddingVertical: WANTED_TOKENS.spacing.s2,
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r5 - 1,
+      minHeight: 36,
+      paddingHorizontal: WANTED_TOKENS.spacing.s2,
+      borderRadius: WANTED_TOKENS.radius.r5,
       backgroundColor: active ? semantic.bgBase : 'transparent',
       alignItems: 'center',
+      justifyContent: 'center',
       ...(active
         ? {
             shadowColor: '#000',
@@ -63,7 +64,7 @@ const DirectionSegmentImpl: React.FC<DirectionSegmentProps> = ({
     };
 
     const labelStyle: TextStyle = {
-      ...typeStyle('label2', '700'),
+      ...typeStyle('caption1', active ? '700' : '600'),
       color: active ? semantic.labelStrong : semantic.labelAlt,
     };
 
@@ -78,6 +79,8 @@ const DirectionSegmentImpl: React.FC<DirectionSegmentProps> = ({
         accessibilityLabel={label}
         accessibilityState={{ selected: active }}
         activeOpacity={0.7}
+        // 36pt 높이 + 트랙 padding 4 + hitSlop 4 → 44pt 터치 영역 유지.
+        hitSlop={{ top: 4, bottom: 4 }}
       >
         <Text style={labelStyle} numberOfLines={1}>
           {label}

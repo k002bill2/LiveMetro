@@ -10,9 +10,10 @@
  *
  * Layout (top → bottom):
  *  - OnbHeader (step 3, back + skip)
- *  - Lock-screen notification preview card (visual mock)
- *  - 3 toggle cards: 출근 시간 / 지연 (추천) / 실시간 제보 — default on,
- *    active toggle highlighted with primaryNormal border
+ *  - Lock-screen notification preview (bgSubtle well + elevated inner card)
+ *  - 3 toggle rows grouped in one bordered card: 출근 시간 / 지연 (추천) /
+ *    실시간 제보 — Switch carries the on/off state
+ *  - Flexible spacer, CTA pinned to the bottom
  *  - Primary CTA "알림 받기" → notificationService.requestPermissions()
  *    then navigate to FavoritesOnboarding regardless of the result
  *  - Secondary text link "다음에" — skip the permission ask and continue
@@ -34,13 +35,12 @@ import {
   ArrowRight,
   Clock,
   Megaphone,
-  TrainFront,
+  TramFront,
   type LucideIcon,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { useOnboardingCallbacks } from '@/navigation/onboardingCallbacks';
@@ -57,9 +57,11 @@ interface ToggleSpec {
   label: string;
   hint: string;
   icon: LucideIcon;
-  // Wanted handoff: each toggle has a colored 40×40 icon container.
+  // Wanted handoff: each toggle has a colored 36×36 icon container.
   // Tints encode notification semantics (blue=routine, red=delay, amber=user-report).
   accentFg: string;
+  /** Lighter foreground for dark tiles (light-palette 700 tones read muddy). */
+  accentFgDark: string;
   accentBg: string;
   recommended?: boolean;
   defaultOn: boolean;
@@ -75,7 +77,9 @@ const TOGGLES: readonly ToggleSpec[] = [
     label: '출근 시간 알림',
     hint: '평소 출발 5분 전',
     icon: Clock,
+    // primary tone — semantic primaryNormal/primaryBg are applied at render
     accentFg: WANTED_TOKENS.blue[500],
+    accentFgDark: WANTED_TOKENS.blue[400],
     accentBg: 'rgba(0,102,255,0.12)',
     defaultOn: true,
   },
@@ -85,6 +89,7 @@ const TOGGLES: readonly ToggleSpec[] = [
     hint: '5분 이상 지연 시 즉시',
     icon: AlertTriangle,
     accentFg: WANTED_TOKENS.status.red500,
+    accentFgDark: WANTED_TOKENS.status.red500,
     accentBg: 'rgba(255,66,66,0.10)',
     recommended: true,
     defaultOn: true,
@@ -95,6 +100,7 @@ const TOGGLES: readonly ToggleSpec[] = [
     hint: '검증된 제보 도착 시',
     icon: Megaphone,
     accentFg: WANTED_TOKENS.status.amber700,
+    accentFgDark: WANTED_TOKENS.status.yellow500,
     accentBg: 'rgba(255,180,0,0.16)',
     defaultOn: false,
   },
@@ -169,7 +175,7 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
 
   return (
     <SafeAreaView
-      style={[styles.safe, { backgroundColor: semantic.bgBase }]}
+      style={[styles.safe, { backgroundColor: semantic.bgSubtlePage }]}
       testID="notification-permission"
     >
       <OnbHeader
@@ -179,42 +185,25 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
         onSkip={onSkip}
       />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text
-          style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
-          testID="notification-title"
-        >
-          {'어떤 알림을\n받고 싶으세요?'}
-        </Text>
-        <Text
-          style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
-        >
-          {'출퇴근 시간대에만 조용히 알려드려요\n언제든 끌 수 있어요'}
-        </Text>
+        <View style={styles.head}>
+          <Text
+            style={[styles.title, { color: semantic.labelStrong }]}
+            testID="notification-title"
+          >
+            {'어떤 알림을\n받고 싶으세요?'}
+          </Text>
+          <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
+            {'출퇴근 시간대에만 조용히 알려드려요\n언제든 끌 수 있어요'}
+          </Text>
+        </View>
 
-        {/* Lock-screen notification preview — Wanted handoff:
-            outer primary-tinted gradient wrapper with eyebrow label,
-            inner notification card with shadow nested inside. */}
-        <LinearGradient
-          colors={[
-            isDark ? 'rgba(51,133,255,0.10)' : 'rgba(0,102,255,0.06)',
-            isDark ? 'rgba(51,133,255,0.04)' : 'rgba(0,102,255,0.02)',
-          ]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[
-            styles.preview,
-            {
-              borderColor: isDark ? 'rgba(51,133,255,0.30)' : 'rgba(0,102,255,0.20)',
-            },
-          ]}
+        {/* Lock-screen notification preview — design refresh: neutral
+            bgSubtle well with caption, elevated notification card inside. */}
+        <View
+          style={[styles.preview, { backgroundColor: semantic.bgSubtle }]}
           testID="notification-preview"
         >
-          <Text
-            style={[
-              styles.previewEyebrow,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('800') },
-            ]}
-          >
+          <Text style={[styles.previewEyebrow, { color: semantic.labelAlt }]}>
             미리보기 · 잠금 화면
           </Text>
           <View
@@ -222,83 +211,76 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
               styles.previewInner,
               {
                 backgroundColor: semantic.bgBase,
-                borderColor: semantic.lineSubtle,
+                shadowOpacity: isDark ? 0 : 0.06,
               },
             ]}
           >
             <View style={[styles.previewIcon, { backgroundColor: semantic.primaryNormal }]}>
-              <TrainFront size={16} color={semantic.labelOnColor} strokeWidth={2.4} />
+              <TramFront size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
             </View>
             <View style={styles.previewBodyCol}>
               <View style={styles.previewBodyHeader}>
-                <Text
-                  style={[
-                    styles.previewApp,
-                    { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-                  ]}
-                >
+                <Text style={[styles.previewApp, { color: semantic.labelNeutral }]}>
                   LiveMetro
                 </Text>
-                <Text
-                  style={[
-                    styles.previewWhen,
-                    { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
-                  ]}
-                >
+                <Text style={[styles.previewWhen, { color: semantic.labelAlt }]}>
                   지금
                 </Text>
               </View>
-              <Text
-                style={[
-                  styles.previewTitle,
-                  { color: semantic.labelStrong, fontFamily: weightToFontFamily('700') },
-                ]}
-              >
+              <Text style={[styles.previewTitle, { color: semantic.labelStrong }]}>
                 홍대입구 → 강남, 오늘은{' '}
                 <Text style={{ color: semantic.primaryNormal }}>32분</Text> 예상
               </Text>
-              <Text
-                style={[
-                  styles.previewBody,
-                  { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') },
-                ]}
-              >
+              <Text style={[styles.previewBody, { color: semantic.labelAlt }]}>
                 평소보다 4분 빠름 · 08:30 출발 권장
               </Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
-        {/* Toggle cards — Wanted handoff: 40×40 colored icon + active bg/2px swap */}
-        <View style={styles.toggles} testID="notification-toggles">
-          {TOGGLES.map((t) => {
+        {/* Toggle rows — design refresh: one bordered card, hairline dividers */}
+        <View
+          style={[
+            styles.toggles,
+            { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle },
+          ]}
+          testID="notification-toggles"
+        >
+          {TOGGLES.map((t, index) => {
             const value = toggleValues[t.id];
             const setter = toggleSetters[t.id];
             const ToggleIcon = t.icon;
+            const isPrimaryTone = t.id === 'departureTimeAlert';
             return (
               <View
                 key={t.id}
                 testID={`toggle-${t.id}`}
                 style={[
                   styles.toggle,
-                  {
-                    backgroundColor: value ? semantic.bgBase : semantic.bgSubtlePage,
-                    borderColor: value ? semantic.primaryNormal : semantic.lineSubtle,
-                    borderWidth: value ? 2 : 1,
-                  },
+                  index > 0 && [styles.toggleDivider, { borderTopColor: semantic.lineSubtle }],
                 ]}
               >
-                <View style={[styles.toggleIcon, { backgroundColor: t.accentBg }]}>
-                  <ToggleIcon size={20} color={t.accentFg} strokeWidth={2.2} />
+                <View
+                  style={[
+                    styles.toggleIcon,
+                    { backgroundColor: isPrimaryTone ? semantic.primaryBg : t.accentBg },
+                  ]}
+                >
+                  <ToggleIcon
+                    size={18}
+                    color={
+                      isPrimaryTone
+                        ? semantic.primaryNormal
+                        : isDark
+                          ? t.accentFgDark
+                          : t.accentFg
+                    }
+                    strokeWidth={2.2}
+                  />
                 </View>
                 <View style={styles.toggleBody}>
                   <View style={styles.toggleHeader}>
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-                      ]}
-                    >
+                    <Text style={[styles.toggleLabel, { color: semantic.labelStrong }]}>
                       {t.label}
                     </Text>
                     {t.recommended ? (
@@ -307,10 +289,7 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
                           styles.recommendedTag,
                           {
                             color: semantic.primaryNormal,
-                            backgroundColor: isDark
-                              ? 'rgba(51,133,255,0.14)'
-                              : 'rgba(0,102,255,0.08)',
-                            fontFamily: weightToFontFamily('700'),
+                            backgroundColor: semantic.primaryBg,
                           },
                         ]}
                       >
@@ -318,12 +297,7 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
                       </Text>
                     ) : null}
                   </View>
-                  <Text
-                    style={[
-                      styles.toggleHint,
-                      { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
-                    ]}
-                  >
+                  <Text style={[styles.toggleHint, { color: semantic.labelAlt }]}>
                     {t.hint}
                   </Text>
                 </View>
@@ -343,49 +317,42 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
           })}
         </View>
 
-        <TouchableOpacity
-          testID="notification-allow"
-          style={[
-            styles.primary,
-            {
-              backgroundColor: requesting ? semantic.primaryHover : semantic.primaryNormal,
-              shadowColor: semantic.primaryNormal,
-            },
-          ]}
-          onPress={handleAllow}
-          disabled={requesting}
-          accessibilityRole="button"
-          accessibilityLabel="허용하고 다음"
-        >
-          <Text
-            style={[
-              styles.primaryLabel,
-              { color: semantic.labelOnColor, fontFamily: weightToFontFamily('800') },
-            ]}
-          >
-            {requesting ? '요청 중…' : '허용하고 다음'}
-          </Text>
-          {!requesting ? (
-            <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
-          ) : null}
-        </TouchableOpacity>
+        <View style={styles.spacer} />
 
-        <TouchableOpacity
-          testID="notification-later"
-          style={styles.later}
-          onPress={handleLater}
-          accessibilityRole="button"
-          accessibilityLabel="다음에"
-        >
-          <Text
+        <View style={styles.ctaWrap}>
+          <TouchableOpacity
+            testID="notification-allow"
             style={[
-              styles.laterLabel,
-              { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
+              styles.primary,
+              {
+                backgroundColor: requesting ? semantic.primaryHover : semantic.primaryNormal,
+              },
             ]}
+            onPress={handleAllow}
+            disabled={requesting}
+            accessibilityRole="button"
+            accessibilityLabel="허용하고 다음"
           >
-            다음에
-          </Text>
-        </TouchableOpacity>
+            <Text style={[styles.primaryLabel, { color: semantic.labelOnColor }]}>
+              {requesting ? '요청 중…' : '허용하고 다음'}
+            </Text>
+            {!requesting ? (
+              <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
+            ) : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            testID="notification-later"
+            style={styles.later}
+            onPress={handleLater}
+            accessibilityRole="button"
+            accessibilityLabel="다음에"
+          >
+            <Text style={[styles.laterLabel, { color: semantic.labelAlt }]}>
+              다음에
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -394,109 +361,111 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    flexGrow: 1,
+  },
+  head: {
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
+    gap: 6,
   },
   title: {
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.7,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2', '700'),
+    lineHeight: 38,
+    fontWeight: '700',
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14,
-    lineHeight: 21,
+    ...typeStyle('body2', '500'),
+    fontSize: 15,
     fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
   },
   preview: {
-    marginTop: WANTED_TOKENS.spacing.s6,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
     padding: WANTED_TOKENS.spacing.s4,
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: WANTED_TOKENS.radius.r10,
+    gap: WANTED_TOKENS.spacing.s3,
   },
   previewEyebrow: {
-    fontSize: 12,
-    letterSpacing: 0.44,
-    textTransform: 'uppercase',
-    fontWeight: '800',
-    marginBottom: 10,
+    ...typeStyle('caption2', '500'),
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0,
+    fontWeight: '500',
   },
   previewInner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    // Inner card shadow per design (`0 4px 12px rgba(0,0,0,0.06)`).
-    shadowColor: '#000',
+    gap: WANTED_TOKENS.spacing.s3,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    padding: 14,
+    ...WANTED_TOKENS.shadow.flat,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
     shadowRadius: 12,
     elevation: 2,
   },
   previewIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewBodyCol: {
     flex: 1,
     minWidth: 0,
+    gap: WANTED_TOKENS.spacing.s1,
   },
   previewBodyHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   previewApp: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-  },
-  previewWhen: {
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-    marginLeft: 'auto',
-  },
-  previewTitle: {
-    marginTop: 2,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
+  previewWhen: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
+  },
+  previewTitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
+  },
   previewBody: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
   toggles: {
-    marginTop: WANTED_TOKENS.spacing.s6,
-    gap: WANTED_TOKENS.spacing.s2 + 2,
+    marginTop: WANTED_TOKENS.spacing.s4,
+    marginHorizontal: WANTED_TOKENS.spacing.s5,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 56,
     paddingVertical: 14,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    borderRadius: 14,
-    gap: 12,
+    gap: WANTED_TOKENS.spacing.s3,
+  },
+  toggleDivider: {
+    borderTopWidth: 1,
   },
   toggleIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -509,58 +478,60 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   toggleLabel: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-  },
-  recommendedTag: {
-    fontSize: WANTED_TOKENS.type.caption2.size,
-    paddingHorizontal: WANTED_TOKENS.spacing.s2,
-    paddingVertical: 2,
-    borderRadius: WANTED_TOKENS.radius.pill,
+    fontSize: 15,
+    lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
+  recommendedTag: {
+    ...typeStyle('caption2', '700'),
+    letterSpacing: 0,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: WANTED_TOKENS.radius.r2,
+    overflow: 'hidden',
+    fontWeight: '700',
+  },
   toggleHint: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
   },
   toggleSwitch: {
     transform: [{ scaleX: 0.88 }, { scaleY: 0.88 }],
   },
+  spacer: {
+    flex: 1,
+    minHeight: WANTED_TOKENS.spacing.s4,
+  },
+  ctaWrap: {
+    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
+    gap: WANTED_TOKENS.spacing.s2,
+  },
   primary: {
     flexDirection: 'row',
-    height: 56,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: WANTED_TOKENS.spacing.s6,
-    // Primary CTA shadow per design (`0 8px 20px rgba(0,102,255,0.30)`).
-    // shadowColor is dynamically set to semantic.primaryNormal at the call site.
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 6,
+    gap: 6,
   },
   primaryLabel: {
-    fontSize: 16,
-    letterSpacing: -0.16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('label2', '700'),
+    fontWeight: '700',
   },
   later: {
-    marginTop: WANTED_TOKENS.spacing.s4,
+    minHeight: 44,
     paddingVertical: WANTED_TOKENS.spacing.s3,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   laterLabel: {
-    fontSize: WANTED_TOKENS.type.label1.size,
+    ...typeStyle('caption1', '600'),
     fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
   },
 });
 

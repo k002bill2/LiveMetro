@@ -9,13 +9,14 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch, Platform, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Star, X, Send, Info } from 'lucide-react-native';
+import { Star, X, Send, Info, Bug, Sparkles, Database, MessageCircle } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 
 import { useAuth } from '@/services/auth/AuthContext';
 
 import { feedbackService } from '@/services/feedback/feedbackService';
 import { FeedbackCategory, FeedbackCategoryLabels, FeedbackCategoryDescriptions, FEEDBACK_TAGS, FeedbackTag, FeedbackDiagnostics, isFeedbackSubmittable } from '@/models/feedback';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 interface FeedbackScreenProps {
   onClose?: () => void;
@@ -188,10 +189,13 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
                   accessibilityLabel={FeedbackCategoryLabels[cat]}
                   accessibilityState={{ selected }}
                 >
-                  <Text style={[styles.categoryLabel, selected && styles.categoryLabelSelected]}>
-                    {FeedbackCategoryLabels[cat]}
-                  </Text>
-                  <Text style={styles.categoryDesc}>{FeedbackCategoryDescriptions[cat]}</Text>
+                  <CategoryIconTile category={cat} />
+                  <View style={styles.categoryText}>
+                    <Text style={[styles.categoryLabel, selected && styles.categoryLabelSelected]}>
+                      {FeedbackCategoryLabels[cat]}
+                    </Text>
+                    <Text style={styles.categoryDesc}>{FeedbackCategoryDescriptions[cat]}</Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -200,7 +204,10 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
 
         {/* Description */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>상세 내용</Text>
+          <View style={styles.sectionTitleRow}>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>상세 내용</Text>
+            <Text style={styles.charCount}>{description.length}/500</Text>
+          </View>
           <TextInput
             testID="feedback-description-input"
             style={styles.textArea}
@@ -212,14 +219,15 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
             numberOfLines={5}
             maxLength={500}
           />
-          <Text style={styles.charCount}>{description.length}/500</Text>
         </View>
 
         {/* Diagnostics toggle */}
         <View style={styles.diagnosticsCard}>
           <View style={styles.diagnosticsHeader}>
-            <Info size={18} color={semantic.primaryNormal} />
-            <View style={{ flex: 1 }}>
+            <View style={styles.diagnosticsIconBox}>
+              <Info size={18} color={semantic.labelNeutral} />
+            </View>
+            <View style={styles.diagnosticsBody}>
               <Text style={styles.diagnosticsTitle}>진단 정보 함께 보내기</Text>
               <Text style={styles.diagnosticsHint}>버전·기기·로그 (개인정보 제외)</Text>
             </View>
@@ -269,6 +277,56 @@ export const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ onClose, onSubmi
 
 FeedbackScreen.displayName = 'FeedbackScreen';
 
+// 22 분류 카드 틴트 아이콘 타일: 버그=negative·제안=primary·정보=cautionary·기타=중립.
+const CATEGORY_ICONS: Readonly<Record<FeedbackCategory, LucideIcon>> = {
+  [FeedbackCategory.BUG]: Bug,
+  [FeedbackCategory.FEATURE]: Sparkles,
+  [FeedbackCategory.INFO_ERROR]: Database,
+  [FeedbackCategory.OTHER]: MessageCircle,
+};
+
+const categoryTint = (
+  category: FeedbackCategory,
+  semantic: WantedSemanticTheme,
+): { bg: string; fg: string } => {
+  switch (category) {
+    case FeedbackCategory.BUG:
+      return { bg: semantic.negativeBg, fg: semantic.negativeText };
+    case FeedbackCategory.FEATURE:
+      return { bg: semantic.primaryBg, fg: semantic.accentText };
+    case FeedbackCategory.INFO_ERROR:
+      return { bg: semantic.cautionaryBg, fg: semantic.cautionaryText };
+    default:
+      return { bg: semantic.bgSubtle, fg: semantic.labelNeutral };
+  }
+};
+
+const CategoryIconTile: React.FC<{ category: FeedbackCategory }> = ({ category }) => {
+  const semantic = useSemanticTokens();
+  const Icon = CATEGORY_ICONS[category];
+  const tint = categoryTint(category, semantic);
+  return (
+    <View
+      style={[iconTileStyles.tile, { backgroundColor: tint.bg }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID={`feedback-category-icon-${category}`}
+    >
+      <Icon size={18} color={tint.fg} strokeWidth={2} />
+    </View>
+  );
+};
+
+const iconTileStyles = StyleSheet.create({
+  tile: {
+    width: 36,
+    height: 36,
+    borderRadius: WANTED_TOKENS.radius.r5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     container: {
@@ -280,9 +338,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s3,
       paddingVertical: WANTED_TOKENS.spacing.s2,
-      backgroundColor: semantic.bgBase,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgSubtlePage,
     },
     headerButton: {
       width: 44,
@@ -293,35 +349,33 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     headerTitle: {
       flex: 1,
       textAlign: 'center',
-      fontSize: WANTED_TOKENS.type.heading2.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('headline1', '700'),
       color: semantic.labelStrong,
     },
     scroll: {
       flex: 1,
     },
     scrollContent: {
+      paddingTop: WANTED_TOKENS.spacing.s2,
       paddingBottom: 96,
     },
     heroBlock: {
       alignItems: 'center',
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       paddingVertical: WANTED_TOKENS.spacing.s6,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       backgroundColor: semantic.bgBase,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
     },
     heroTitle: {
-      fontSize: WANTED_TOKENS.type.heading2.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('heading2', '800'),
       color: semantic.labelStrong,
-      letterSpacing: -0.4,
     },
     heroHint: {
       marginTop: WANTED_TOKENS.spacing.s1,
-      fontSize: WANTED_TOKENS.type.label2.size,
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
     },
     starRow: {
@@ -333,24 +387,27 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       padding: 4,
     },
     ratingLabel: {
-      marginTop: WANTED_TOKENS.spacing.s2,
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryNormal,
+      marginTop: WANTED_TOKENS.spacing.s3,
+      ...typeStyle('body2', '700'),
+      color: semantic.labelStrong,
     },
     section: {
-      padding: WANTED_TOKENS.spacing.s4,
-      backgroundColor: semantic.bgBase,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s6,
+    },
+    sectionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: WANTED_TOKENS.spacing.s3,
     },
     sectionTitle: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelStrong,
+      ...typeStyle('caption1', '700'),
+      color: semantic.labelNeutral,
       marginBottom: WANTED_TOKENS.spacing.s3,
+    },
+    sectionTitleInRow: {
+      marginBottom: 0,
     },
     tagWrap: {
       flexDirection: 'row',
@@ -358,25 +415,26 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     tagChip: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      minHeight: 40,
+      justifyContent: 'center',
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.pill,
       borderWidth: 1,
-      borderColor: semantic.lineSubtle,
+      borderColor: semantic.lineNormal,
       backgroundColor: semantic.bgBase,
     },
     tagChipSelected: {
-      backgroundColor: semantic.primaryNormal,
+      backgroundColor: semantic.primaryBg,
       borderColor: semantic.primaryNormal,
     },
     tagText: {
-      fontSize: WANTED_TOKENS.type.label2.size,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelStrong,
+      ...typeStyle('caption1', '600'),
+      color: semantic.labelNeutral,
     },
     tagTextSelected: {
-      color: semantic.labelOnColor,
+      ...typeStyle('caption1', '700'),
+      color: semantic.primaryNormal,
     },
     categoryGrid: {
       flexDirection: 'row',
@@ -384,9 +442,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     categoryTile: {
-      width: '48%',
-      padding: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      width: '48.5%',
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3,
+      borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       backgroundColor: semantic.bgBase,
@@ -394,78 +457,97 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     categoryTileSelected: {
       borderColor: semantic.primaryNormal,
       borderWidth: 2,
-      backgroundColor: semantic.bgSubtle,
+      paddingVertical: WANTED_TOKENS.spacing.s3 - 1,
+      paddingHorizontal: WANTED_TOKENS.spacing.s3 - 1,
+    },
+    categoryText: {
+      flex: 1,
+      minWidth: 0,
     },
     categoryLabel: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
     },
     categoryLabelSelected: {
-      color: semantic.primaryNormal,
+      color: semantic.labelStrong,
     },
     categoryDesc: {
       marginTop: 2,
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
     },
     textArea: {
-      minHeight: 120,
-      padding: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      minHeight: 160,
+      padding: WANTED_TOKENS.spacing.s4,
+      borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       backgroundColor: semantic.bgBase,
-      fontSize: WANTED_TOKENS.type.label1.size,
+      fontSize: WANTED_TOKENS.type.body2.size,
+      lineHeight: WANTED_TOKENS.type.body2.lh,
+      fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
       textAlignVertical: 'top',
     },
     charCount: {
-      marginTop: WANTED_TOKENS.spacing.s1,
       textAlign: 'right',
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
     },
     diagnosticsCard: {
-      margin: WANTED_TOKENS.spacing.s4,
-      padding: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      marginTop: WANTED_TOKENS.spacing.s4,
+      borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       backgroundColor: semantic.bgBase,
-      gap: WANTED_TOKENS.spacing.s2,
+      overflow: 'hidden',
     },
     diagnosticsHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: WANTED_TOKENS.spacing.s2,
+      gap: WANTED_TOKENS.spacing.s3,
+      padding: WANTED_TOKENS.spacing.s4,
+    },
+    diagnosticsIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r4,
+      backgroundColor: semantic.bgSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    diagnosticsBody: {
+      flex: 1,
     },
     diagnosticsTitle: {
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('label2', '700'),
       color: semantic.labelStrong,
     },
     diagnosticsHint: {
       marginTop: 2,
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
     },
     diagnosticsMeta: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      backgroundColor: semantic.bgSubtle,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
-      fontFamily: 'Courier',
     },
     footerInfo: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: WANTED_TOKENS.spacing.s2,
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      color: semantic.labelAlt,
+      paddingHorizontal: WANTED_TOKENS.spacing.s6,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      textAlign: 'center',
+      ...typeStyle('caption2', '500'),
       lineHeight: 18,
+      color: semantic.labelAlt,
     },
     footer: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingVertical: WANTED_TOKENS.spacing.s3,
       backgroundColor: semantic.bgBase,
       borderTopWidth: 1,
@@ -476,17 +558,16 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: WANTED_TOKENS.spacing.s2,
+      minHeight: 52,
       paddingVertical: WANTED_TOKENS.spacing.s3,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r6,
       backgroundColor: semantic.primaryNormal,
     },
     submitButtonDisabled: {
-      backgroundColor: semantic.lineSubtle,
+      backgroundColor: semantic.lineNormal,
     },
     submitText: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('label2', '700'),
       color: WANTED_TOKENS.light.labelOnColor,
     },
   });

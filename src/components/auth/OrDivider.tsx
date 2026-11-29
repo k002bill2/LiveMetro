@@ -5,8 +5,8 @@
  */
 import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { Text, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { Text, View, ViewStyle, TextStyle } from 'react-native';
+import { typeStyle } from '@/styles/modernTheme';
 
 interface OrDividerProps {
   label?: string;
@@ -20,20 +20,16 @@ const OrDividerImpl: React.FC<OrDividerProps> = ({ label = '또는', testID }) =
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 4,
   };
 
   const lineStyle: ViewStyle = {
     flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: semantic.lineSubtle,
+    height: 1,
+    backgroundColor: semantic.lineNormal,
   };
 
   const labelStyle: TextStyle = {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
-    letterSpacing: 0.44,
+    ...typeStyle('caption2'),
     color: semantic.labelAlt,
   };
 

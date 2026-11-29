@@ -182,13 +182,16 @@ export const TransferRouteOption: React.FC<TransferRouteOptionProps> = ({
 };
 
 const styles = StyleSheet.create({
+  // Design refresh (artboard 11): match onboarding .card/.row — r16 radius,
+  // 16pt side padding, 56pt min row height.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    gap: 12,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    paddingVertical: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    gap: WANTED_TOKENS.spacing.s3,
   },
   leadIcon: {
     width: 36,

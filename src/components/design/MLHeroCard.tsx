@@ -1,5 +1,5 @@
 /**
- * MLHeroCard — gradient hero card teasing the ML commute prediction.
+ * MLHeroCard — hero card teasing the ML commute prediction.
  *
  * Mirrors the design handoff's HomeScreen ML hero (main.jsx lines 36–69):
  * a deep-blue gradient surface with a sparkles label, origin→destination
@@ -9,9 +9,10 @@
  */
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { useSemanticTokens, useTheme } from '@/services/theme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { Pill } from './Pill';
 import { truncateMinutes } from '@/utils/dateUtils';
 
 interface MLHeroCardProps {
@@ -59,6 +60,23 @@ const formatDelta = (delta: number | undefined): { label: string; isFaster: bool
   };
 };
 
+/**
+ * Theme-aware text colors for the in-card Pills. Pill backgrounds are fixed
+ * tints, so each foreground is picked per theme to keep >= 4.5:1 for the 12pt
+ * labels (measured: tag 7.3/6.2, faster 10.4/6.0, neutral 10.4/12.2).
+ */
+const usePillInk = (): { tagBg: string; tagFg: string; fasterFg: string; fasterIcon: string; neutralFg: string } => {
+  const semantic = useSemanticTokens();
+  const { isDark } = useTheme();
+  return {
+    tagBg: semantic.primaryBg,
+    tagFg: isDark ? WANTED_TOKENS.blue[300] : WANTED_TOKENS.blue[700],
+    fasterFg: isDark ? WANTED_TOKENS.status.green500 : semantic.labelNeutral,
+    fasterIcon: isDark ? WANTED_TOKENS.status.green500 : WANTED_TOKENS.status.green700,
+    neutralFg: semantic.labelNeutral,
+  };
+};
+
 const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   origin,
   destination,
@@ -92,52 +110,64 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     return parts.length > 0 ? parts.join(' · ') : null;
   })();
 
+  const semantic = useSemanticTokens();
+  const ink = usePillInk();
+  const surface = {
+    backgroundColor: semantic.bgBase,
+    borderColor: semantic.lineSubtle,
+  };
+
   return (
     <Pressable
       testID={testID ?? 'ml-hero-card'}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`ML 출퇴근 예측 ${displayMinutes}분`}
-      style={[styles.wrap, style]}
+      style={({ pressed }) => [styles.card, surface, { opacity: pressed ? 0.9 : 1 }, style]}
     >
-      <LinearGradient
-        colors={['#0066FF', '#0044BB']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.card}
-      >
-        {/* Decorative blobs */}
-        <View style={styles.blobTop} />
-        <View style={styles.blobBottom} />
+      <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
+        <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
+        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
+      </Pill>
 
-        <View style={styles.content}>
-          <View style={styles.tagRow}>
-            <Sparkles size={12} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.tagText}>ML 출퇴근 예측</Text>
-          </View>
+      <View style={styles.summary}>
+        {routeLabel && (
+          <Text style={[styles.routeText, { color: semantic.labelNeutral }]}>{routeLabel}</Text>
+        )}
 
-          {routeLabel && <Text style={styles.routeText}>{routeLabel}</Text>}
-
-          <View style={styles.numberRow}>
-            <Text style={styles.numberText} accessibilityRole="text">
+        <View style={styles.numberRow}>
+          <View style={styles.numberGroup}>
+            <Text
+              style={[styles.numberText, { color: semantic.labelStrong }]}
+              accessibilityRole="text"
+            >
               {displayMinutes}
             </Text>
-            <Text style={styles.numberUnit}>분</Text>
-            {delta && (
-              <View style={styles.deltaPill}>
-                {delta.isFaster ? (
-                  <TrendingDown size={11} color="#FFFFFF" strokeWidth={2.4} />
-                ) : (
-                  <TrendingUp size={11} color="#FFFFFF" strokeWidth={2.4} />
-                )}
-                <Text style={styles.deltaText}>{delta.label}</Text>
-              </View>
-            )}
+            <Text style={[styles.numberUnit, { color: semantic.labelNeutral }]}>분</Text>
           </View>
-
-          {subtext && <Text style={styles.subtext}>{subtext}</Text>}
+          {delta && (
+            <Pill tone={delta.isFaster ? 'pos' : 'neutral'} size="md" style={styles.deltaPill}>
+              {delta.isFaster ? (
+                <TrendingDown size={12} color={ink.fasterIcon} strokeWidth={2.4} />
+              ) : (
+                <TrendingUp size={12} color={ink.neutralFg} strokeWidth={2.4} />
+              )}
+              <Text
+                style={[
+                  styles.deltaText,
+                  {
+                    color: delta.isFaster ? ink.fasterFg : ink.neutralFg,
+                  },
+                ]}
+              >
+                {delta.label}
+              </Text>
+            </Pill>
+          )}
         </View>
-      </LinearGradient>
+
+        {subtext && <Text style={[styles.subtext, { color: semantic.labelAlt }]}>{subtext}</Text>}
+      </View>
     </Pressable>
   );
 };
@@ -147,7 +177,7 @@ MLHeroCard.displayName = 'MLHeroCard';
 
 /**
  * Placeholder variant — shown when the user hasn't set up a commute route yet.
- * Same gradient surface as MLHeroCard for visual continuity, but with CTA copy
+ * Same card surface as MLHeroCard for visual continuity, but with CTA copy
  * instead of prediction numbers. Tapping should navigate to Onboarding.
  */
 const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
@@ -157,180 +187,107 @@ const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
   onPress,
   style,
   testID,
-}) => (
-  <Pressable
-    testID={testID ?? 'ml-hero-card-placeholder'}
-    onPress={onPress}
-    accessibilityRole={onPress ? 'button' : undefined}
-    accessibilityLabel={`${title}. ${message}`}
-    style={[styles.wrap, style]}
-  >
-    <LinearGradient
-      colors={['#0066FF', '#0044BB']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.card}
+}) => {
+  const semantic = useSemanticTokens();
+  const ink = usePillInk();
+  return (
+    <Pressable
+      testID={testID ?? 'ml-hero-card-placeholder'}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${title}. ${message}`}
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle, opacity: pressed ? 0.9 : 1 },
+        style,
+      ]}
     >
-      <View style={styles.blobTop} />
-      <View style={styles.blobBottom} />
+      <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
+        <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
+        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
+      </Pill>
 
-      <View style={styles.content}>
-        <View style={styles.tagRow}>
-          <Sparkles size={12} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={styles.tagText}>ML 출퇴근 예측</Text>
-        </View>
-
-        <Text style={styles.placeholderTitle}>{title}</Text>
-        <Text style={styles.placeholderMessage}>{message}</Text>
-
-        {onPress && (
-          <View style={styles.ctaRow}>
-            <Text style={styles.ctaText}>{ctaLabel}</Text>
-            <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.4} />
-          </View>
-        )}
+      <View style={styles.summary}>
+        <Text style={[styles.placeholderTitle, { color: semantic.labelStrong }]}>{title}</Text>
+        <Text style={[styles.placeholderMessage, { color: semantic.labelAlt }]}>{message}</Text>
       </View>
-    </LinearGradient>
-  </Pressable>
-);
+
+      {onPress && (
+        <View style={[styles.ctaRow, { backgroundColor: semantic.primaryNormal }]}>
+          <Text style={[styles.ctaText, { color: semantic.labelOnColor }]}>{ctaLabel}</Text>
+          <ArrowRight size={16} color={semantic.labelOnColor} strokeWidth={2.4} />
+        </View>
+      )}
+    </Pressable>
+  );
+};
 
 export const MLHeroCardPlaceholder = memo(MLHeroCardPlaceholderImpl);
 MLHeroCardPlaceholder.displayName = 'MLHeroCardPlaceholder';
 
 const styles = StyleSheet.create({
-  wrap: {
-    /* Wrapper to anchor shadow on the rounded gradient.
-       backgroundColor is required for iOS shadow fast-path: without an
-       opaque background the rasterizer derives the shadow path from the
-       child LinearGradient's alpha each frame, triggering the
-       "cannot calculate shadow efficiently" advice. The gradient covers
-       this base color, so the value is invisible — only used by the
-       shadow rasterizer. Matches the gradient's darker stop. */
-    backgroundColor: '#0044BB',
-    shadowColor: '#0044BB',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.20,
-    shadowRadius: 24,
-    elevation: 6,
-    borderRadius: 24,
-  },
+  // Design (01 홈): bg-base card, 1px line-subtle border, radius 20, padding 20, gap 16.
   card: {
-    borderRadius: 24,
-    paddingHorizontal: 22,
-    paddingVertical: 20,
-    overflow: 'hidden',
+    borderRadius: WANTED_TOKENS.radius.r10,
+    borderWidth: 1,
+    padding: WANTED_TOKENS.spacing.s5,
+    rowGap: WANTED_TOKENS.spacing.s4,
   },
-  blobTop: {
-    position: 'absolute',
-    top: -40,
-    right: -40,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  blobBottom: {
-    position: 'absolute',
-    bottom: -60,
-    right: 20,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-  },
-  content: {
-    position: 'relative',
-  },
-  tagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  summary: {
+    rowGap: WANTED_TOKENS.spacing.s1,
   },
   tagText: {
-    color: '#FFFFFF',
-    opacity: 0.85,
-    fontSize: 12,
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: 0.5,
+    ...typeStyle('caption1', '700'),
   },
   routeText: {
-    marginTop: 8,
-    color: '#FFFFFF',
-    opacity: 0.9,
-    fontSize: 14,
-    fontFamily: weightToFontFamily('600'),
+    ...typeStyle('body2', '600'),
   },
   numberRow: {
-    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    columnGap: WANTED_TOKENS.spacing.s2,
+  },
+  numberGroup: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    columnGap: WANTED_TOKENS.spacing.s1,
   },
   numberText: {
-    color: '#FFFFFF',
-    fontSize: 56,
+    fontSize: 64,
+    lineHeight: 68,
     fontFamily: weightToFontFamily('800'),
-    lineHeight: 60,
-    letterSpacing: -2,
+    letterSpacing: -2.5,
     fontVariant: ['tabular-nums'],
   },
   numberUnit: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('heading1', '700'),
   },
   deltaPill: {
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 9999,
-    alignSelf: 'center',
+    marginBottom: WANTED_TOKENS.spacing.s2,
   },
   deltaText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '700'),
   },
   subtext: {
-    marginTop: 10,
-    color: '#FFFFFF',
-    opacity: 0.8,
-    fontSize: 12,
-    fontFamily: weightToFontFamily('600'),
+    ...typeStyle('label1', '600'),
   },
   placeholderTitle: {
-    marginTop: 10,
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontFamily: weightToFontFamily('800'),
-    letterSpacing: -0.5,
+    ...typeStyle('heading2', '700'),
   },
   placeholderMessage: {
-    marginTop: 6,
-    color: '#FFFFFF',
-    opacity: 0.85,
-    fontSize: 13,
-    fontFamily: weightToFontFamily('500'),
-    lineHeight: 18,
+    ...typeStyle('label1', '500'),
   },
   ctaRow: {
-    marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 9999,
+    justifyContent: 'center',
+    columnGap: WANTED_TOKENS.spacing.s1,
+    minHeight: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
   },
   ctaText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('body1', '600'),
   },
 });

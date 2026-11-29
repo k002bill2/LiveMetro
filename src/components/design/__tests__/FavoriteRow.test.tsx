@@ -6,7 +6,8 @@
  * onPress wiring.
  */
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { render, fireEvent, within } from '@testing-library/react-native';
 import { FavoriteRow } from '../FavoriteRow';
 import { ThemeProvider } from '@/services/theme';
 
@@ -139,5 +140,46 @@ describe('FavoriteRow', () => {
     );
     fireEvent.press(getByTestId('favorite-row-강남'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('edit-mode props (artboard 16)', () => {
+    const rowStyle = (node: { props: { style: unknown } }) =>
+      StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+
+    it('selected switches to a 2px border in a different color', () => {
+      const plain = wrap(<FavoriteRow lines={['2']} stationName="강남" nextMinutes={1} />);
+      const base = rowStyle(plain.getByTestId('favorite-row-강남'));
+      plain.unmount();
+      const sel = wrap(<FavoriteRow lines={['2']} stationName="강남" nextMinutes={1} selected />);
+      const selected = rowStyle(sel.getByTestId('favorite-row-강남'));
+      expect(base.borderWidth).toBe(1);
+      expect(selected.borderWidth).toBe(2);
+      expect(selected.borderColor).not.toBe(base.borderColor);
+    });
+
+    it('renders leading and trailing slots inside the card', () => {
+      const { getByTestId } = wrap(
+        <FavoriteRow
+          lines={['2']}
+          stationName="강남"
+          nextMinutes={1}
+          leading={<Text testID="slot-leading">L</Text>}
+          trailing={<Text testID="slot-trailing">T</Text>}
+        />,
+      );
+      const card = getByTestId('favorite-row-강남');
+      expect(within(card).getByTestId('slot-leading')).toBeTruthy();
+      expect(within(card).getByTestId('slot-trailing')).toBeTruthy();
+    });
+
+    it("minutesSize='sm' renders the minutes at 18 (default 22)", () => {
+      const md = wrap(<FavoriteRow lines={['2']} stationName="강남" nextMinutes={7} />);
+      expect(StyleSheet.flatten(md.getByText(/^7/).props.style).fontSize).toBe(22);
+      md.unmount();
+      const sm = wrap(
+        <FavoriteRow lines={['2']} stationName="강남" nextMinutes={7} minutesSize="sm" />,
+      );
+      expect(StyleSheet.flatten(sm.getByText(/^7/).props.style).fontSize).toBe(18);
+    });
   });
 });

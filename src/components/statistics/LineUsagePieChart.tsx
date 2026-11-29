@@ -3,10 +3,15 @@
  * Displays subway line usage distribution
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LineUsageData } from '@/services/statistics/statisticsService';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { useSemanticTokens } from '@/services/theme';
+import {
+  WANTED_TOKENS,
+  typeStyle,
+  type WantedSemanticTheme,
+} from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -21,6 +26,9 @@ interface LineUsagePieChartProps {
 // ============================================================================
 
 const LineUsagePieChart: React.FC<LineUsagePieChartProps> = ({ data }) => {
+  const semantic = useSemanticTokens();
+  const styles = useMemo(() => createStyles(semantic), [semantic]);
+
   if (data.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -45,6 +53,30 @@ const LineUsagePieChart: React.FC<LineUsagePieChartProps> = ({ data }) => {
     <View style={styles.container}>
       {/* Visual Representation */}
       <View style={styles.visualContainer}>
+        {/* Circular Progress Indicator */}
+        <View style={styles.circleContainer}>
+          <View style={styles.outerCircle}>
+            {segments.map((segment, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.segment,
+                  {
+                    backgroundColor: segment.color,
+                    transform: [{ rotate: `${segment.startAngle}deg` }],
+                    opacity: 0.9 - index * 0.1,
+                  },
+                ]}
+              />
+            ))}
+            <View style={styles.innerCircle}>
+              <Text style={styles.totalLabel}>총</Text>
+              <Text style={styles.totalValue}>{totalTrips}</Text>
+              <Text style={styles.totalUnit}>회</Text>
+            </View>
+          </View>
+        </View>
+
         {/* Horizontal Bar Chart as Alternative to Pie */}
         <View style={styles.barChart}>
           {data.slice(0, 5).map((item, index) => (
@@ -70,30 +102,6 @@ const LineUsagePieChart: React.FC<LineUsagePieChartProps> = ({ data }) => {
             </View>
           ))}
         </View>
-
-        {/* Circular Progress Indicator */}
-        <View style={styles.circleContainer}>
-          <View style={styles.outerCircle}>
-            {segments.map((segment, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.segment,
-                  {
-                    backgroundColor: segment.color,
-                    transform: [{ rotate: `${segment.startAngle}deg` }],
-                    opacity: 0.9 - index * 0.1,
-                  },
-                ]}
-              />
-            ))}
-            <View style={styles.innerCircle}>
-              <Text style={styles.totalLabel}>총</Text>
-              <Text style={styles.totalValue}>{totalTrips}</Text>
-              <Text style={styles.totalUnit}>회</Text>
-            </View>
-          </View>
-        </View>
       </View>
 
       {/* Legend */}
@@ -117,132 +125,131 @@ const LineUsagePieChart: React.FC<LineUsagePieChartProps> = ({ data }) => {
 // Styles
 // ============================================================================
 
-const styles = StyleSheet.create({
-  container: {
-    paddingTop: 8,
-  },
-  emptyContainer: {
-    height: 150,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#999',
-  },
-  visualContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  barChart: {
-    flex: 1,
-    paddingRight: 16,
-  },
-  barRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  barLabel: {
-    width: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  colorIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 6,
-  },
-  lineName: {
-    fontSize: 12,
-    color: '#333',
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
-  },
-  barContainer: {
-    flex: 1,
-    height: 16,
-    backgroundColor: '#F0F0F0',
-    borderRadius: 8,
-    overflow: 'hidden',
-    marginHorizontal: 8,
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 8,
-  },
-  percentage: {
-    width: 40,
-    fontSize: 12,
-    color: '#666',
-    textAlign: 'right',
-  },
-  circleContainer: {
-    width: 100,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outerCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#E0E0E0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  segment: {
-    position: 'absolute',
-    width: 50,
-    height: 100,
-    left: 50,
-    transformOrigin: 'left center',
-  },
-  innerCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  totalLabel: {
-    fontSize: 12,
-    color: '#999',
-  },
-  totalValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    fontFamily: weightToFontFamily('bold'),
-    color: '#333',
-  },
-  totalUnit: {
-    fontSize: 12,
-    color: '#999',
-  },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 6,
-  },
-  legendText: {
-    fontSize: 12,
-    color: '#666',
-  },
-});
+const createStyles = (semantic: WantedSemanticTheme) =>
+  StyleSheet.create({
+    container: {
+      paddingTop: 0,
+    },
+    emptyContainer: {
+      height: 150,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyText: {
+      ...typeStyle('label2', '500'),
+      color: semantic.labelAlt,
+    },
+    visualContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s5,
+      marginBottom: WANTED_TOKENS.spacing.s4,
+    },
+    barChart: {
+      flex: 1,
+      gap: 10,
+    },
+    barRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    barLabel: {
+      width: 70,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    colorIndicator: {
+      width: 12,
+      height: 12,
+      borderRadius: WANTED_TOKENS.radius.pill,
+      marginRight: 6,
+    },
+    lineName: {
+      ...typeStyle('caption2'),
+      color: semantic.labelNeutral,
+    },
+    barContainer: {
+      flex: 1,
+      height: 8,
+      backgroundColor: semantic.bgSubtle,
+      borderRadius: WANTED_TOKENS.radius.r2,
+      overflow: 'hidden',
+      marginHorizontal: WANTED_TOKENS.spacing.s2,
+    },
+    barFill: {
+      height: '100%',
+      borderRadius: WANTED_TOKENS.radius.r2,
+    },
+    percentage: {
+      width: 40,
+      ...typeStyle('caption1', '800'),
+      color: semantic.labelStrong,
+      textAlign: 'right',
+      fontVariant: ['tabular-nums'],
+    },
+    circleContainer: {
+      width: 110,
+      height: 110,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    outerCircle: {
+      width: 110,
+      height: 110,
+      borderRadius: 55,
+      backgroundColor: semantic.bgSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    segment: {
+      position: 'absolute',
+      width: 55,
+      height: 110,
+      left: 55,
+      transformOrigin: 'left center',
+    },
+    innerCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: semantic.bgBase,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    totalLabel: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+    },
+    totalValue: {
+      ...typeStyle('headline1', '800'),
+      color: semantic.labelStrong,
+      fontVariant: ['tabular-nums'],
+    },
+    totalUnit: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+    },
+    legend: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'flex-start',
+      gap: WANTED_TOKENS.spacing.s3,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
+    },
+    legendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 3,
+    },
+    legendText: {
+      ...typeStyle('caption1'),
+      color: semantic.labelAlt,
+    },
+  });
 
 export default LineUsagePieChart;

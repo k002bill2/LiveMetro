@@ -126,4 +126,30 @@ describe('GuidanceStepRow', () => {
     );
     expect(getByLabelText('대림 환승, 도보 약 4분 → 7호선 석남 방면, 완료')).toBeTruthy();
   });
+
+  it('prediction variant shows right-aligned minutes and keeps the same copy', () => {
+    const { getByText, getByTestId, getByLabelText } = render(
+      <GuidanceStepRow step={ride} status="upcoming" isFirst isLast={false} variant="prediction" />
+    );
+    expect(getByText('을지로3가 → 대림')).toBeTruthy();
+    expect(getByText('2개 역 · 약 36분')).toBeTruthy();
+    expect(getByTestId('guidance-step-minutes-ride-1')).toBeTruthy();
+    expect(getByText('36')).toBeTruthy();
+    expect(getByLabelText('을지로3가 → 대림, 2개 역 · 약 36분')).toBeTruthy();
+  });
+
+  it('prediction variant hides minutes for zero-duration steps', () => {
+    const { queryByTestId, getByTestId } = render(
+      <GuidanceStepRow step={board} status="upcoming" isFirst isLast={false} variant="prediction" />
+    );
+    expect(getByTestId('guidance-step-board-0')).toBeTruthy();
+    expect(queryByTestId('guidance-step-minutes-board-0')).toBeNull();
+  });
+
+  it('default variant renders no minutes column', () => {
+    const { queryByTestId } = render(
+      <GuidanceStepRow step={ride} status="upcoming" isFirst={false} isLast={false} />
+    );
+    expect(queryByTestId('guidance-step-minutes-ride-1')).toBeNull();
+  });
 });

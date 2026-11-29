@@ -42,9 +42,9 @@ const VolumeSliderComponent: React.FC<VolumeSliderProps> = ({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        minimumTrackTintColor={WANTED_TOKENS.blue[500]}
+        minimumTrackTintColor={semantic.primaryNormal}
         maximumTrackTintColor={semantic.lineNormal}
-        thumbTintColor={WANTED_TOKENS.blue[500]}
+        thumbTintColor={semantic.primaryNormal}
         accessibilityLabel="알림 볼륨"
       />
       <Volume2 size={20} color={semantic.labelAlt} strokeWidth={2} />
@@ -57,7 +57,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: WANTED_TOKENS.spacing.s4,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      paddingVertical: 14,
       backgroundColor: semantic.bgBase,
     },
     disabled: {
@@ -65,7 +66,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     slider: {
       flex: 1,
-      height: 40,
+      height: 44,
       marginHorizontal: WANTED_TOKENS.spacing.s3,
     },
   });

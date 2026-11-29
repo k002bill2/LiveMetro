@@ -2,62 +2,55 @@
  * WelcomeHero — abstract line graphic + center pin used on the onboarding
  * step 1/4 entry screen.
  *
- * Wanted handoff: three layered curves (green/orange/violet) sweep across
- * the canvas with a subtle opacity falloff, anchored by a primary-colored
- * circular pin holding a TrainFront icon. Each curve is a quadratic Bezier
- * (`Q controlX controlY endX endY`) tuned to weave above and below the
- * vertical center so the layers feel organic instead of parallel.
+ * Design refresh (2026-11): four full-bleed subway-line strokes (2·1·3·5호선
+ * colors) run edge to edge in gentle quadratic curves, anchored by a 64pt
+ * primary pin ringed with the page background so the lines appear to pass
+ * behind it. Path coordinates come from the 390×200 artboard and are scaled
+ * horizontally to the device width.
  */
 import React, { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { TrainFront } from 'lucide-react-native';
+import { TramFront } from 'lucide-react-native';
 
-import { WANTED_TOKENS } from '@/styles/modernTheme';
+import { getSubwayLineColor } from '@/utils/colorUtils';
 
 interface WelcomeHeroProps {
   testID?: string;
   primaryColor: string;
   pinIconColor: string;
+  /** Page background — drawn as an 8pt ring around the pin. */
+  ringColor?: string;
   isDark?: boolean;
 }
 
-const HERO_HEIGHT = 220;
-const PIN_SIZE = 88;
+const HERO_HEIGHT = 200;
+const ARTBOARD_WIDTH = 390;
+const PIN_SIZE = 64;
+const PIN_RING = 8;
+const STROKE_WIDTH = 6;
 
 export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
   testID = 'welcome-hero',
   primaryColor,
   pinIconColor,
-  isDark = false,
+  ringColor,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
-  const w = Math.max(320, screenWidth - 48);
+  const w = Math.max(320, screenWidth);
   const h = HERO_HEIGHT;
 
-  // Curve set — three quadratic Beziers weaving at different vertical
-  // anchors so the layers feel like wind/wave streaks rather than parallel
-  // arcs. Tuned to match the Wanted handoff sweep.
-  const paths = useMemo(
-    () => [
-      {
-        d: `M 0 ${h * 0.46} Q ${w * 0.32} ${h * 0.18} ${w * 0.62} ${h * 0.42} T ${w} ${h * 0.32}`,
-        stroke: WANTED_TOKENS.status.green500,
-        opacity: isDark ? 0.55 : 0.65,
-      },
-      {
-        d: `M 0 ${h * 0.54} Q ${w * 0.28} ${h * 0.78} ${w * 0.58} ${h * 0.5} T ${w} ${h * 0.62}`,
-        stroke: '#FF8A1F',
-        opacity: isDark ? 0.5 : 0.6,
-      },
-      {
-        d: `M 0 ${h * 0.62} Q ${w * 0.36} ${h * 0.36} ${w * 0.66} ${h * 0.6} T ${w} ${h * 0.5}`,
-        stroke: WANTED_TOKENS.status.violet500,
-        opacity: isDark ? 0.5 : 0.55,
-      },
-    ],
-    [w, h, isDark],
-  );
+  // Four line strokes per the artboard (top→bottom: 2·1·3·5호선). Each is
+  // `M start Q control T end` in artboard units, x scaled to the device.
+  const paths = useMemo(() => {
+    const x = (v: number): number => (v * w) / ARTBOARD_WIDTH;
+    return [
+      { d: `M ${x(-20)} 60 Q ${x(130)} 50 ${x(260)} 56 T ${x(420)} 62`, stroke: getSubwayLineColor('2') },
+      { d: `M ${x(-20)} 90 Q ${x(130)} 90 ${x(260)} 90 T ${x(420)} 90`, stroke: getSubwayLineColor('1') },
+      { d: `M ${x(-20)} 120 Q ${x(130)} 132 ${x(260)} 124.8 T ${x(420)} 117.6`, stroke: getSubwayLineColor('3') },
+      { d: `M ${x(-20)} 150 Q ${x(130)} 144 ${x(260)} 147.6 T ${x(420)} 151.2`, stroke: getSubwayLineColor('5') },
+    ];
+  }, [w]);
 
   return (
     <View style={[styles.wrap, { height: HERO_HEIGHT }]} testID={testID}>
@@ -73,9 +66,8 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
             key={i}
             d={p.d}
             stroke={p.stroke}
-            strokeWidth={3.5}
+            strokeWidth={STROKE_WIDTH}
             strokeLinecap="round"
-            opacity={p.opacity}
             fill="none"
           />
         ))}
@@ -85,12 +77,12 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
           styles.pin,
           {
             backgroundColor: primaryColor,
-            shadowColor: primaryColor,
+            borderColor: ringColor ?? 'transparent',
           },
         ]}
         testID={`${testID}-pin`}
       >
-        <TrainFront size={36} color={pinIconColor} strokeWidth={2.4} />
+        <TramFront size={28} color={pinIconColor} strokeWidth={2.2} />
       </View>
     </View>
   );
@@ -101,6 +93,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   svg: {
     position: 'absolute',
@@ -108,15 +101,13 @@ const styles = StyleSheet.create({
     top: 0,
   },
   pin: {
-    width: PIN_SIZE,
-    height: PIN_SIZE,
-    borderRadius: PIN_SIZE / 2,
+    // Ring is drawn as a border so the visible disc stays PIN_SIZE.
+    width: PIN_SIZE + PIN_RING * 2,
+    height: PIN_SIZE + PIN_RING * 2,
+    borderRadius: (PIN_SIZE + PIN_RING * 2) / 2,
+    borderWidth: PIN_RING,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 24,
-    elevation: 8,
   },
 });
 

@@ -21,7 +21,7 @@ import { DelayReportForm } from '@/components/delays/DelayReportForm';
 import { ReportCard } from '@/components/delays/ReportCard';
 import { ReportCardSkeleton } from '@/components/delays/ReportCardSkeleton';
 import { ReportFilterBar, type FilterCategory } from '@/components/delays/ReportFilterBar';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
 
 export const DelayFeedScreen: React.FC = () => {
@@ -170,7 +170,7 @@ export const DelayFeedScreen: React.FC = () => {
       <View style={[styles.header, isPushedOnRootStack && styles.headerCompact]}>
         <View style={styles.headerTitleWrap}>
           {!isPushedOnRootStack && (
-            <ScreenTitle testID="delay-feed-header-title">실시간 제보</ScreenTitle>
+            <ScreenTitle testID="delay-feed-header-title" style={styles.screenTitle}>실시간 제보</ScreenTitle>
           )}
           <Text style={styles.headerSubtitle} testID="delay-feed-header-subtitle">
             지난 4시간 · 실시간 제보 {filteredReports.length}건
@@ -237,10 +237,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingTop: 8,
-      paddingBottom: 12,
+      alignItems: 'flex-start',
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: WANTED_TOKENS.spacing.s4,
+      paddingBottom: WANTED_TOKENS.spacing.s3,
     },
     headerCompact: {
       paddingTop: 12,
@@ -249,16 +249,21 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     headerTitleWrap: {
       flex: 1,
     },
+    // 18: large title ≈28/700 → title2 token.
+    screenTitle: {
+      ...typeStyle('title2', '700'),
+    },
     headerSubtitle: {
       fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelAlt,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      marginTop: 2,
+      fontWeight: '500',
+      fontFamily: weightToFontFamily('500'),
+      marginTop: WANTED_TOKENS.spacing.s1,
     },
     addButton: {
-      width: 36,
-      height: 36,
+      width: WANTED_TOKENS.spacing.s10,
+      height: WANTED_TOKENS.spacing.s10,
       borderRadius: 9999,
       backgroundColor: semantic.primaryNormal,
       alignItems: 'center',
@@ -270,7 +275,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       elevation: 4,
     },
     listContent: {
-      padding: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingTop: 0,
+      paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     emptyState: {
       alignItems: 'center',

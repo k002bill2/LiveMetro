@@ -1,23 +1,21 @@
 /**
  * DelayCertHeroCard — 발급 가능한 최근 지연 히어로 카드.
  *
- * Wanted handoff (settings-detail-2.jsx 53-86행): 파랑 그라데이션
- * (135deg #0066FF→#2C7BFF, radius 20) + eyebrow + 지연 분 44/800 +
- * 날짜 pill + 노선 서클 + 역명 + 탑승 시각 + 흰색 "증명서 발급" CTA.
+ * 디자인 리프레시(아트보드 32): 흰 카드(bgBase·lineSubtle·radius 20) + eyebrow +
+ * 지연 분 44/800 + 날짜 + 호선 배지 + 역명 + 탑승 시각 + primary "증명서 발급" CTA.
  * 발급 가능한 지연이 없으면 빈 상태 카드(공간 확보, 빈 화면 금지).
  */
 
 import React, { memo, useCallback, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Download, FileCheck2, FileText } from 'lucide-react-native';
 
 import { DelayHistoryEntry } from '@/models/delayCertificate';
-import { getLineShortLabel } from '@/components/design/LineBadge';
+import { LineBadge } from '@/components/design/LineBadge';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { CERT_VALID_DAYS, formatBoardTime, formatHeroDate, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 
 interface DelayCertHeroCardProps {
   /** 발급 가능한 가장 최근 지연 — 없으면 빈 상태 카드 */
@@ -53,21 +51,12 @@ const DelayCertHeroCardImpl: React.FC<DelayCertHeroCardProps> = ({
   }
 
   const timestamp = toDate(entry.timestamp);
-  const lineLabel = getLineShortLabel(entry.lineId) ?? entry.lineId;
 
   return (
     <View style={styles.heroWrap}>
-      {/* Wanted 시안 고정 브랜드 그라데이션 (135deg #0066FF→#2C7BFF) —
-          MLHeroCard와 같은 패턴으로 라이트/다크 공통 리터럴 사용 */}
-      <LinearGradient
-        colors={['#0066FF', '#2C7BFF']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.heroCard}
-        testID="hero-card"
-      >
+      <View style={styles.heroCard} testID="hero-card">
         <View style={styles.heroEyebrowRow}>
-          <FileCheck2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+          <FileCheck2 size={14} color={semantic.labelAlt} strokeWidth={2.2} />
           <Text style={styles.heroEyebrow}>발급 가능한 최근 지연</Text>
         </View>
 
@@ -82,9 +71,7 @@ const DelayCertHeroCardImpl: React.FC<DelayCertHeroCardProps> = ({
         </View>
 
         <View style={styles.heroStationRow}>
-          <View style={styles.heroLineCircle}>
-            <Text style={styles.heroLineCircleText}>{lineLabel}</Text>
-          </View>
+          <LineBadge line={entry.lineId} size={22} />
           <Text style={styles.heroStationName}>{entry.stationName}</Text>
           <Text style={styles.heroBoardTime}>
             {formatBoardTime(timestamp)} 탑승
@@ -98,10 +85,10 @@ const DelayCertHeroCardImpl: React.FC<DelayCertHeroCardProps> = ({
           accessibilityLabel="지연증명서 발급"
           testID="hero-issue-cta"
         >
-          <Download size={15} color="#0066FF" strokeWidth={2.4} />
+          <Download size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
           <Text style={styles.heroCtaText}>증명서 발급</Text>
         </TouchableOpacity>
-      </LinearGradient>
+      </View>
     </View>
   );
 };
@@ -111,117 +98,79 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     heroWrap: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s1,
-      paddingBottom: WANTED_TOKENS.spacing.s3,
+      paddingBottom: WANTED_TOKENS.spacing.s4,
     },
     heroCard: {
       borderRadius: WANTED_TOKENS.radius.r10,
-      paddingHorizontal: 18,
-      paddingTop: 18,
-      paddingBottom: WANTED_TOKENS.spacing.s4,
-      shadowColor: '#0066FF',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.18,
-      shadowRadius: 24,
-      elevation: 6,
+      padding: WANTED_TOKENS.spacing.s5,
+      backgroundColor: semantic.bgBase,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
     },
     heroEyebrowRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: WANTED_TOKENS.spacing.s2,
-      opacity: 0.85,
+      gap: 6,
     },
     heroEyebrow: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: '#FFFFFF',
-      letterSpacing: 0.44,
-      textTransform: 'uppercase',
+      ...typeStyle('caption2', '700'),
+      color: semantic.labelAlt,
     },
     heroDelayRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: 6,
-      marginTop: WANTED_TOKENS.spacing.s3,
+      gap: WANTED_TOKENS.spacing.s1,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     heroDelayValue: {
       fontSize: 44,
-      lineHeight: 44,
-      fontWeight: '800',
+      lineHeight: 48,
       fontFamily: weightToFontFamily('800'),
-      color: '#FFFFFF',
+      color: semantic.labelStrong,
       letterSpacing: -1.3,
     },
     heroDelayUnit: {
-      fontSize: 18,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: '#FFFFFF',
+      ...typeStyle('headline2', '700'),
+      color: semantic.labelStrong,
     },
     heroDatePill: {
       marginLeft: 'auto',
-      paddingHorizontal: 10,
-      paddingVertical: WANTED_TOKENS.spacing.s1,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: 'rgba(255,255,255,0.18)',
     },
     heroDatePillText: {
-      fontSize: 12,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: '#FFFFFF',
+      ...typeStyle('caption1', '500'),
+      color: semantic.labelAlt,
     },
     heroStationRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: WANTED_TOKENS.spacing.s2,
-      marginTop: 14,
-    },
-    heroLineCircle: {
-      minWidth: 24,
-      height: 24,
-      paddingHorizontal: 6,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: '#FFFFFF',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    heroLineCircleText: {
-      fontSize: 12,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: '#0066FF',
+      gap: 6,
+      marginTop: WANTED_TOKENS.spacing.s2,
     },
     heroStationName: {
-      fontSize: 13,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
-      color: '#FFFFFF',
+      ...typeStyle('label2', '700'),
+      color: semantic.labelStrong,
+      flexShrink: 1,
     },
     heroBoardTime: {
       marginLeft: 'auto',
-      fontSize: 12,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      color: 'rgba(255,255,255,0.85)',
+      ...typeStyle('caption1', '500'),
+      color: semantic.labelAlt,
     },
     heroCta: {
       marginTop: WANTED_TOKENS.spacing.s4,
       width: '100%',
-      minHeight: 44,
-      paddingHorizontal: 14,
+      minHeight: 48,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
       borderRadius: WANTED_TOKENS.radius.r6,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: semantic.primaryNormal,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
     },
     heroCtaText: {
-      fontSize: 14,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
-      color: '#0066FF',
+      ...typeStyle('label2', '700'),
+      color: semantic.labelOnColor,
     },
     heroEmpty: {
       minHeight: 150,
@@ -235,15 +184,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     heroEmptyTitle: {
-      fontSize: WANTED_TOKENS.type.body2.size,
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('body2', '700'),
       color: semantic.labelStrong,
       textAlign: 'center',
     },
     heroEmptySub: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontFamily: weightToFontFamily('500'),
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
       textAlign: 'center',
     },

@@ -40,7 +40,6 @@ import {
   Trash2,
   Activity,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 
@@ -49,7 +48,7 @@ import { useOnboarding } from '@/contexts/OnboardingContext';
 import { AppStackParamList, ROOT_STACK_ID } from '@/navigation/types';
 import { useI18n } from '../../services/i18n';
 import { useTheme } from '../../services/theme';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
 import { SettingsStackParamList } from '@/navigation/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -85,8 +84,8 @@ const getAvatarInitial = (name?: string | null): string => {
 };
 
 // Storage keys
-/** Wanted handoff (rest.jsx:658) 아이콘 칸 32×32 — OTA 행 들여쓰기도 이 값을 공유한다 (#418). */
-const ICON_CONTAINER_SIZE = 32;
+/** 디자인 리프레시(26 설정) 아이콘 칸 36×36 — OTA 행 들여쓰기도 이 값을 공유한다 (#418). */
+const ICON_CONTAINER_SIZE = 36;
 
 const AUTO_LOGIN_ENABLED_KEY = '@livemetro_auto_login_enabled';
 const AUTO_LOGIN_EMAIL_KEY = 'livemetro_auto_login_email';
@@ -474,9 +473,26 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     showChevron?: boolean;
     accessibilityLabel?: string;
     testID?: string;
-  }> = ({ Icon, title, subtitle, onPress, showChevron = true, accessibilityLabel, testID }) => (
+    /** 오른쪽 정렬 값 텍스트(언어·테마 등) — subtitle 대신 행 끝에 표시. */
+    value?: string;
+    /** 카드의 마지막 행 — 하단 구분선을 그리지 않는다. */
+    isLast?: boolean;
+    /** 위험 톤(로그아웃) — 아이콘·제목을 statusNegative로. */
+    destructive?: boolean;
+  }> = ({
+    Icon,
+    title,
+    subtitle,
+    onPress,
+    showChevron = true,
+    accessibilityLabel,
+    testID,
+    value,
+    isLast = false,
+    destructive = false,
+  }) => (
     <TouchableOpacity
-      style={styles.settingItem}
+      style={[styles.settingItem, isLast && styles.settingItemLast]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -484,15 +500,22 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     >
       <View style={styles.settingItemLeft}>
         <View style={styles.iconContainer}>
-          <Icon size={16} color={semantic.labelStrong} strokeWidth={2} />
+          <Icon
+            size={16}
+            color={destructive ? semantic.statusNegative : semantic.labelNeutral}
+            strokeWidth={2}
+          />
         </View>
         <View style={styles.textContainer}>
-          <Text style={styles.settingTitle}>{title}</Text>
+          <Text style={[styles.settingTitle, destructive && styles.settingTitleDestructive]}>
+            {title}
+          </Text>
           {subtitle && <Text style={styles.settingSubtitle}>{subtitle}</Text>}
         </View>
       </View>
+      {value !== undefined && <Text style={styles.settingValue}>{value}</Text>}
       {showChevron && (
-        <ChevronRight size={20} color={semantic.labelAlt} />
+        <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
       )}
     </TouchableOpacity>
   );
@@ -512,26 +535,21 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             accessibilityLabel="프로필 편집"
           >
-            <LinearGradient
-              colors={['#0066FF', '#6FA8FF']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.profileAvatar}
-            >
+            <View style={styles.profileAvatar}>
               <Text style={styles.profileAvatarInitial}>
                 {getAvatarInitial(user?.displayName)}
               </Text>
-            </LinearGradient>
+            </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>
                 {user?.displayName || t.settings.anonymousUser}
               </Text>
-              <Text style={styles.profileEmail}>
+              <Text style={styles.profileEmail} numberOfLines={1} ellipsizeMode="tail">
                 {user?.email || 'anonymous@livemetro.app'}
                 {commuteCount !== null && ` · 누적 ${commuteCount}회`}
               </Text>
             </View>
-            <ChevronRight size={18} color={semantic.labelAlt} strokeWidth={2} />
+            <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
           </TouchableOpacity>
         </View>
 
@@ -562,6 +580,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               title={t.settings.soundSettings}
               subtitle={t.settings.soundSettingsDesc}
               onPress={() => navigation.navigate('SoundSettings')}
+              isLast
             />
           </View>
         </View>
@@ -589,6 +608,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               title={language === 'ko' ? '지연증명서' : 'Delay Certificate'}
               subtitle={language === 'ko' ? '지연 이력 및 증명서 발급' : 'Delay history and certificate issuance'}
               onPress={() => rootNavigation.navigate('DelayCertificate')}
+              isLast
             />
           </View>
         </View>
@@ -600,13 +620,13 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <SettingItem
               Icon={Globe}
               title={t.settings.language}
-              subtitle={languageDisplayName}
+              value={languageDisplayName}
               onPress={() => navigation.navigate('LanguageSettings')}
             />
             <SettingItem
               Icon={Moon}
               title={t.settings.theme}
-              subtitle={themeDisplayName}
+              value={themeDisplayName}
               onPress={() => navigation.navigate('ThemeSettings')}
             />
             <SettingItem
@@ -620,6 +640,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               title={t.settings.privacyPolicy}
               subtitle={language === 'ko' ? '데이터 사용 및 권한 관리' : 'Data usage and permissions'}
               onPress={() => navigation.navigate('PrivacyPolicy')}
+              isLast
             />
           </View>
         </View>
@@ -633,7 +654,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.settingItem}>
               <View style={styles.settingItemLeft}>
                 <View style={styles.iconContainer}>
-                  <LogIn size={16} color={semantic.labelStrong} strokeWidth={2} />
+                  <LogIn size={16} color={semantic.labelNeutral} strokeWidth={2} />
                 </View>
                 <View style={styles.textContainer}>
                   <Text style={styles.settingTitle}>
@@ -648,20 +669,20 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             </View>
             {/* Biometric Login Toggle */}
-            <View style={styles.settingItem}>
+            <View style={[styles.settingItem, styles.settingItemLast]}>
               <View style={styles.settingItemLeft}>
                 <View style={styles.iconContainer}>
                   {biometricTypeName === 'Face ID' ? (
                     <ScanFace
                       size={16}
                       strokeWidth={2}
-                      color={biometricAvailable ? semantic.labelStrong : semantic.labelDisabled}
+                      color={biometricAvailable ? semantic.labelNeutral : semantic.labelDisabled}
                     />
                   ) : (
                     <Fingerprint
                       size={16}
                       strokeWidth={2}
-                      color={biometricAvailable ? semantic.labelStrong : semantic.labelDisabled}
+                      color={biometricAvailable ? semantic.labelNeutral : semantic.labelDisabled}
                     />
                   )}
                 </View>
@@ -726,7 +747,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <SettingItem
               Icon={Info}
               title={t.settings.appInfo}
-              subtitle={`${t.settings.version} 1.0.0`}
+              value={`${t.settings.version} 1.0.0`}
               onPress={() => {}}
               showChevron={false}
             />
@@ -742,6 +763,15 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                 </Text>
               </View>
             </View>
+            {/* Sign Out — 디자인(26 설정)대로 정보 카드의 마지막 행. 핸들러 동일. */}
+            <SettingItem
+              Icon={LogOut}
+              title={t.settings.signOut}
+              onPress={handleSignOut}
+              showChevron={false}
+              destructive
+              isLast
+            />
           </View>
         </View>
 
@@ -776,14 +806,6 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
           </View>
         ) : null}
-
-        {/* Sign Out */}
-        <View style={styles.section}>
-          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-            <LogOut size={20} color={semantic.labelAlt} />
-            <Text style={styles.signOutText}>{t.settings.signOut}</Text>
-          </TouchableOpacity>
-        </View>
 
         {/* 계정 삭제 — 되돌릴 수 없는 위험 액션이라 로그아웃 아래에 분리 배치.
             2단계 확인 후 서버 전수 파기 → 로컬 파기 → 로그아웃한다. */}
@@ -835,32 +857,30 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     screenTitle: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      // 디자인(26 설정) .big 28/700 — title2 토큰. 상단 16 · 좌우 20 · 하단 16.
+      ...typeStyle('title2', '700'),
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s4,
     },
-    section: {
-      marginBottom: WANTED_TOKENS.spacing.s5,
-    },
+    section: {},
     sectionTitle: {
-      // Wanted handoff (rest.jsx:649): 12/800 labelAlt 0.04em uppercase eyebrow.
-      // Stronger weight + smaller size builds the hierarchy gap with item title (14/600).
-      fontSize: WANTED_TOKENS.type.caption1.size,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      // 디자인(26 설정) .gl h2: 13/700 labelAlt, 대문자 변환 없음. 위 24 · 아래 8 · 좌우 20.
+      ...typeStyle('caption1', '700'),
       color: semantic.labelAlt,
-      marginBottom: WANTED_TOKENS.spacing.s2,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      letterSpacing: WANTED_TOKENS.type.caption1.size * 0.04,
-      textTransform: 'uppercase',
+      paddingTop: WANTED_TOKENS.spacing.s6,
+      paddingBottom: WANTED_TOKENS.spacing.s2,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     profileCard: {
       backgroundColor: semantic.bgBase,
       flexDirection: 'row',
       alignItems: 'center',
-      padding: WANTED_TOKENS.spacing.s4,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      paddingHorizontal: WANTED_TOKENS.spacing.s4,
+      minHeight: 56,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
@@ -875,47 +895,31 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
     },
-    // Phase 42 (SE1): gradient pill avatar replacing the User-icon block.
-    // 52x52 matches the design handoff's profile slot.
+    // 디자인(26 설정) .av 48×48: 단색 primaryNormal 원형 아바타(그라디언트·그림자 없음).
     profileAvatar: {
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       borderRadius: WANTED_TOKENS.radius.pill,
       justifyContent: 'center',
       alignItems: 'center',
-      marginRight: WANTED_TOKENS.spacing.s4,
-      // iOS shadow fast-path: shadow가 LinearGradient에 직접 걸리면 투명 알파에서
-      // 매 프레임 경로를 역산해 "cannot calculate shadow efficiently" advice를 띄운다.
-      // 불투명 배경색으로 pill 모양에서 그림자를 캐싱한다. 위 gradient(#0066FF→#6FA8FF,
-      // 완전 불투명)가 이 색을 가려 시각적 변화는 없다 — gradient의 시작 stop과 일치.
-      backgroundColor: '#0066FF',
-      shadowColor: '#0066FF',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.18,
-      shadowRadius: 10,
-      elevation: 4,
+      marginRight: WANTED_TOKENS.spacing.s3,
+      backgroundColor: semantic.primaryNormal,
     },
     profileAvatarInitial: {
-      color: '#FFFFFF',
-      fontSize: 22,
-      fontFamily: weightToFontFamily('800'),
-      lineHeight: 26,
+      ...typeStyle('headline1', '700'),
+      color: semantic.labelOnColor,
     },
     profileInfo: {
       flex: 1,
     },
     profileName: {
-      // Wanted handoff (rest.jsx:693): 16/800 labelStrong. Smaller and stronger than
-      // the previous heading2 (20/700) to fit the dense profile-card hierarchy.
-      fontSize: WANTED_TOKENS.type.body1.size,
-      lineHeight: WANTED_TOKENS.type.body1.lh,
-      fontWeight: '800',
-      fontFamily: weightToFontFamily('800'),
+      // 디자인(26 설정) 프로필 이름 17/700 labelStrong.
+      ...typeStyle('headline2', '700'),
       color: semantic.labelStrong,
-      marginBottom: 2,
     },
     profileEmail: {
-      fontSize: WANTED_TOKENS.type.caption1.size,
+      // 디자인 .rs 13/500 labelAlt → 가장 가까운 caption1 토큰.
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
     },
     editButton: {
@@ -929,20 +933,31 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     settingGroup: {
       backgroundColor: semantic.bgBase,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.lineSubtle,
       overflow: 'hidden',
     },
     settingItem: {
+      // 디자인(26 설정) .row: 14/16 패딩(14→s3 토큰) · 최소 높이 56 · 행 사이 1px lineSubtle.
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
+      minHeight: 56,
       borderBottomWidth: 1,
       borderBottomColor: semantic.lineSubtle,
+    },
+    settingItemLast: {
+      borderBottomWidth: 0,
+    },
+    settingValue: {
+      // 디자인 .val 13/600 labelAlt → caption1.
+      ...typeStyle('caption1', '600'),
+      color: semantic.labelAlt,
+      marginHorizontal: WANTED_TOKENS.spacing.s2,
     },
     settingItemLeft: {
       flexDirection: 'row',
@@ -950,12 +965,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     iconContainer: {
-      // Wanted handoff (rest.jsx:658): 32×32 rounded-square (r8 CSS = r4 token = 8px)
-      // with 16px icon. Replaces the prior 36×36 r-pill / icon-20 form factor.
+      // 디자인(26 설정) .ico: 36×36 · radius 10(r5) · bgSubtle, 16px 아이콘(labelNeutral).
       width: ICON_CONTAINER_SIZE,
       height: ICON_CONTAINER_SIZE,
       backgroundColor: semantic.bgSubtle,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
@@ -969,47 +983,28 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginLeft: ICON_CONTAINER_SIZE + WANTED_TOKENS.spacing.s3,
     },
     settingTitle: {
-      // Wanted handoff (rest.jsx:662): 14/600 labelStrong (label1 token).
-      fontSize: WANTED_TOKENS.type.label1.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      // 디자인 .rt 15/700 labelStrong → label2(16/22) 토큰.
+      ...typeStyle('label2', '700'),
       color: semantic.labelStrong,
     },
+    settingTitleDestructive: {
+      color: semantic.statusNegative,
+    },
     settingSubtitle: {
-      // Wanted handoff (rest.jsx:663): 11/600 labelAlt with 1px tighter top inset.
-      fontSize: WANTED_TOKENS.type.caption2.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      // 디자인 .rs 13/500 labelAlt → caption1 토큰.
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
-      marginTop: 1,
-    },
-    signOutButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: semantic.bgBase,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
-      paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
-      borderWidth: 1,
-      borderColor: semantic.lineSubtle,
-    },
-    signOutText: {
-      fontSize: WANTED_TOKENS.type.body1.size,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
-      color: semantic.labelAlt,
-      marginLeft: WANTED_TOKENS.spacing.s2,
     },
     deleteAccountButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: semantic.bgBase,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginTop: WANTED_TOKENS.spacing.s6,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       // 최소 44x44pt 터치 영역 확보 (아이콘 20 + 상하 패딩).
       paddingVertical: WANTED_TOKENS.spacing.s4,
-      borderRadius: WANTED_TOKENS.radius.r6,
+      borderRadius: WANTED_TOKENS.radius.r8,
       borderWidth: 1,
       borderColor: semantic.statusNegative,
     },
@@ -1025,11 +1020,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontWeight: '400',
       fontFamily: weightToFontFamily('400'),
       color: semantic.labelAlt,
-      marginHorizontal: WANTED_TOKENS.spacing.s4,
+      marginHorizontal: WANTED_TOKENS.spacing.s5,
       marginTop: WANTED_TOKENS.spacing.s2,
+      marginBottom: WANTED_TOKENS.spacing.s6,
       textAlign: 'center',
     },
     devSectionLabel: {
+      // 섹션 간격은 이제 헤더 상단 패딩(s6)이 맡는다 — 정보 카드 아래 간격 유지.
+      paddingTop: WANTED_TOKENS.spacing.s6,
       fontSize: 12,
       letterSpacing: 0.44,
       textTransform: 'uppercase',

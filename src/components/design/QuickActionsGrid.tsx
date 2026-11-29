@@ -9,7 +9,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
 export interface QuickAction {
   /** Stable id for keying & testID */
@@ -60,23 +60,24 @@ export const QuickActionsGrid = memo(QuickActionsGridImpl);
 QuickActionsGrid.displayName = 'QuickActionsGrid';
 
 const styles = StyleSheet.create({
+  // Design (01 홈 바로가기): 72pt tiles, radius 16, 1px line-subtle, gap 8, caption1 600.
   row: {
-    paddingHorizontal: 20,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
     flexDirection: 'row',
-    gap: 8,
+    gap: WANTED_TOKENS.spacing.s2,
   },
   tile: {
     flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    borderRadius: 14,
+    minHeight: 72,
+    paddingHorizontal: WANTED_TOKENS.spacing.s1,
+    borderRadius: WANTED_TOKENS.radius.r8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   label: {
-    fontSize: 12,
-    fontFamily: weightToFontFamily('700'),
+    ...typeStyle('caption1', '600'),
+    textAlign: 'center',
   },
 });

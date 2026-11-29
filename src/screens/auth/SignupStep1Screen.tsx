@@ -34,7 +34,7 @@ import { ArrowRight, Calendar, ShieldCheck, Smartphone, User } from 'lucide-reac
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 import { SignupHeader } from '@/components/auth/SignupHeader';
@@ -368,23 +368,23 @@ export const SignupStep1Screen: React.FC = () => {
           {phase === 'input' ? (
             <>
               <Text
-                style={[styles.stepCaption, { color: semantic.primaryNormal, fontFamily: weightToFontFamily('800') }]}
+                style={[styles.stepCaption, { color: semantic.primaryNormal }]}
                 testID="signup-step1-step-caption"
               >
                 STEP 1 / 3
               </Text>
               <Text
-                style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
+                style={[styles.title, { color: semantic.labelStrong }]}
                 testID="signup-step1-title"
               >
                 본인 인증
               </Text>
-              <Text style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}>
+              <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
                 휴대폰 번호로 인증을 진행해요.{'\n'}입력하신 번호는 본인 확인 외 사용되지 않아요.
               </Text>
 
               <Text
-                style={[styles.sectionLabel, { color: semantic.labelNormal, fontFamily: weightToFontFamily('700') }]}
+                style={[styles.sectionLabel, { color: semantic.labelNeutral }]}
               >
                 통신사
               </Text>
@@ -404,11 +404,10 @@ export const SignupStep1Screen: React.FC = () => {
                         style={[
                           styles.carrierBox,
                           {
-                            borderColor: selected ? semantic.primaryNormal : semantic.lineSubtle,
-                            borderWidth: selected ? 2 : 1,
+                            borderColor: selected ? semantic.primaryNormal : semantic.lineNormal,
                             backgroundColor: selected
                               ? (isDark ? 'rgba(51,133,255,0.14)' : 'rgba(0,102,255,0.06)')
-                              : semantic.bgSubtle,
+                              : semantic.bgBase,
                           },
                         ]}
                       >
@@ -416,7 +415,7 @@ export const SignupStep1Screen: React.FC = () => {
                           style={[
                             styles.carrierLabel,
                             {
-                              color: selected ? semantic.primaryNormal : semantic.labelStrong,
+                              color: selected ? semantic.primaryNormal : semantic.labelNormal,
                               fontFamily: weightToFontFamily(selected ? '700' : '600'),
                             },
                           ]}
@@ -431,13 +430,13 @@ export const SignupStep1Screen: React.FC = () => {
               </View>
 
               <View style={styles.field}>
-                <Text style={[styles.inputLabel, { color: semantic.labelNormal, fontFamily: weightToFontFamily('700') }]}>
+                <Text style={[styles.inputLabel, { color: semantic.labelNeutral }]}>
                   이름
                 </Text>
                 <View
                   style={[
                     styles.inputRow,
-                    { borderColor: semantic.lineSubtle, backgroundColor: semantic.bgBase },
+                    { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
                   ]}
                 >
                   <User size={18} color={semantic.labelAlt} strokeWidth={2} />
@@ -447,7 +446,7 @@ export const SignupStep1Screen: React.FC = () => {
                     onChangeText={setName}
                     placeholder="이지수"
                     placeholderTextColor={semantic.labelAlt}
-                    style={[styles.inputInside, { color: semantic.labelStrong }]}
+                    style={[styles.inputInside, { color: semantic.labelNormal }]}
                     autoCapitalize="words"
                   />
                 </View>
@@ -455,17 +454,18 @@ export const SignupStep1Screen: React.FC = () => {
 
               <View style={styles.field}>
                 <View style={styles.fieldHeader}>
-                  <Text style={[styles.inputLabel, { color: semantic.labelNormal, fontFamily: weightToFontFamily('700') }]}>
+                  <Text style={[styles.inputLabel, styles.fieldHeaderLabel, { color: semantic.labelNeutral }]}>
                     휴대폰 번호
                   </Text>
-                  <Text style={[styles.fieldHint, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}>
+                  <Text style={[styles.fieldHint, { color: semantic.labelAlt }]}>
                     {"' - ' 없이 입력"}
                   </Text>
                 </View>
                 <View
                   style={[
                     styles.inputRow,
-                    { borderColor: semantic.lineSubtle, backgroundColor: semantic.bgBase },
+                    styles.inputRowWithAction,
+                    { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
                   ]}
                 >
                   <Smartphone size={18} color={semantic.labelAlt} strokeWidth={2} />
@@ -476,7 +476,7 @@ export const SignupStep1Screen: React.FC = () => {
                     placeholder="01012345678"
                     placeholderTextColor={semantic.labelAlt}
                     keyboardType="number-pad"
-                    style={[styles.inputInside, { color: semantic.labelStrong }]}
+                    style={[styles.inputInside, { color: semantic.labelNormal }]}
                   />
                   <TouchableOpacity
                     testID="phone-inline-request"
@@ -509,13 +509,13 @@ export const SignupStep1Screen: React.FC = () => {
               </View>
 
               <View style={styles.field}>
-                <Text style={[styles.inputLabel, { color: semantic.labelNormal, fontFamily: weightToFontFamily('700') }]}>
+                <Text style={[styles.inputLabel, { color: semantic.labelNeutral }]}>
                   생년월일
                 </Text>
                 <View
                   style={[
                     styles.inputRow,
-                    { borderColor: semantic.lineSubtle, backgroundColor: semantic.bgBase },
+                    { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
                   ]}
                 >
                   <Calendar size={18} color={semantic.labelAlt} strokeWidth={2} />
@@ -527,19 +527,20 @@ export const SignupStep1Screen: React.FC = () => {
                     placeholderTextColor={semantic.labelAlt}
                     keyboardType="number-pad"
                     maxLength={6}
-                    style={[styles.inputInside, { color: semantic.labelStrong }]}
+                    style={[styles.inputInside, { color: semantic.labelNormal }]}
                   />
                 </View>
               </View>
 
+              <View style={styles.spacer} />
               <View
                 style={[
                   styles.infoCard,
-                  { backgroundColor: semantic.bgSubtle, borderColor: semantic.lineSubtle },
+                  { backgroundColor: semantic.bgSubtle },
                 ]}
                 testID="signup-step1-info-card"
               >
-                <ShieldCheck size={16} color={semantic.labelAlt} strokeWidth={2} />
+                <ShieldCheck size={18} color={semantic.labelAlt} strokeWidth={2} />
                 <Text
                   style={[styles.infoText, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
                 >
@@ -549,7 +550,7 @@ export const SignupStep1Screen: React.FC = () => {
 
               <TouchableOpacity
                 testID="request-otp-button"
-                style={[styles.primaryRow, primaryStyle(isInputComplete && !requesting)]}
+                style={[styles.primaryRow, primaryStyle(isInputComplete && !requesting), styles.ctaLg]}
                 disabled={!isInputComplete || requesting}
                 onPress={handleRequestOtp}
                 accessibilityRole="button"
@@ -560,7 +561,7 @@ export const SignupStep1Screen: React.FC = () => {
                     styles.primaryLabel,
                     {
                       color: isInputComplete ? semantic.labelOnColor : semantic.labelAlt,
-                      fontFamily: weightToFontFamily('800'),
+                      fontFamily: weightToFontFamily('700'),
                     },
                   ]}
                 >
@@ -574,12 +575,12 @@ export const SignupStep1Screen: React.FC = () => {
           ) : (
             <>
               <Text
-                style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
+                style={[styles.title, { color: semantic.labelStrong }]}
                 testID="otp-title"
               >
                 인증번호 입력
               </Text>
-              <Text style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}>
+              <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
                 {maskPhone(phone)}로 6자리 인증번호를 보냈어요
               </Text>
 
@@ -610,9 +611,9 @@ export const SignupStep1Screen: React.FC = () => {
                           styles.otpCell,
                           {
                             color: semantic.labelStrong,
-                            borderColor: digit ? semantic.primaryNormal : semantic.lineSubtle,
+                            borderColor: digit ? semantic.primaryNormal : semantic.lineNormal,
                             backgroundColor: semantic.bgBase,
-                            fontFamily: weightToFontFamily('700'),
+                            fontFamily: weightToFontFamily('800'),
                           },
                         ]}
                       />
@@ -631,7 +632,7 @@ export const SignupStep1Screen: React.FC = () => {
               </View>
 
               <View style={styles.timerRow}>
-                <Text style={[styles.timer, { color: semantic.primaryNormal, fontFamily: weightToFontFamily('700') }]}>
+                <Text style={[styles.timer, { color: semantic.primaryNormal }]}>
                   {formatTimer(secondsLeft)}
                 </Text>
                 <TouchableOpacity
@@ -646,7 +647,6 @@ export const SignupStep1Screen: React.FC = () => {
                       styles.resendLabel,
                       {
                         color: secondsLeft > 0 ? semantic.labelAlt : semantic.primaryNormal,
-                        fontFamily: weightToFontFamily('600'),
                       },
                     ]}
                   >
@@ -657,7 +657,7 @@ export const SignupStep1Screen: React.FC = () => {
 
               <TouchableOpacity
                 testID="verify-button"
-                style={primaryStyle(isOtpComplete && !verifying)}
+                style={[primaryStyle(isOtpComplete && !verifying), styles.ctaLg]}
                 disabled={!isOtpComplete || verifying}
                 onPress={handleVerify}
                 accessibilityRole="button"
@@ -668,7 +668,7 @@ export const SignupStep1Screen: React.FC = () => {
                     styles.primaryLabel,
                     {
                       color: isOtpComplete ? semantic.labelOnColor : semantic.labelAlt,
-                      fontFamily: weightToFontFamily('800'),
+                      fontFamily: weightToFontFamily('700'),
                     },
                   ]}
                 >
@@ -694,31 +694,23 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    flexGrow: 1,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
   },
   stepCaption: {
-    marginTop: WANTED_TOKENS.spacing.s4,
-    fontSize: 12,
-    letterSpacing: 0.44,
-    textTransform: 'uppercase',
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    marginTop: WANTED_TOKENS.spacing.s3,
+    ...typeStyle('caption2', '700'),
   },
   title: {
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.6,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    ...typeStyle('title2'),
     marginTop: WANTED_TOKENS.spacing.s2,
   },
   subtitle: {
     marginTop: WANTED_TOKENS.spacing.s2,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('body2'),
+    // design lead = 15/24 (off-scale) → body2 16/24
+    fontSize: 15,
   },
   fieldHeader: {
     flexDirection: 'row',
@@ -727,12 +719,13 @@ const styles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   fieldHint: {
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
   inputRow: {
-    height: 52,
+    height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
@@ -740,9 +733,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s2,
   },
+  inputRowWithAction: {
+    paddingRight: WANTED_TOKENS.spacing.s2,
+  },
   inputInside: {
     flex: 1,
-    fontSize: WANTED_TOKENS.type.body1.size,
+    fontSize: 15,
+    fontFamily: weightToFontFamily('500'),
     paddingVertical: 0,
   },
   inlineButton: {
@@ -753,24 +750,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inlineButtonLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
+  },
+  spacer: {
+    flex: 1,
+    minHeight: WANTED_TOKENS.spacing.s4,
   },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: WANTED_TOKENS.spacing.s2,
-    marginTop: WANTED_TOKENS.spacing.s5,
     paddingVertical: WANTED_TOKENS.spacing.s3,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
     borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1,
   },
   infoText: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -778,12 +777,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: WANTED_TOKENS.spacing.s2,
   },
+  ctaLg: {
+    height: 48,
+    borderRadius: WANTED_TOKENS.radius.r6,
+    marginTop: WANTED_TOKENS.spacing.s4,
+  },
   sectionLabel: {
-    marginTop: WANTED_TOKENS.spacing.s6,
-    marginBottom: WANTED_TOKENS.spacing.s3,
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    marginTop: WANTED_TOKENS.spacing.s4,
+    marginBottom: WANTED_TOKENS.spacing.s2,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   carrierGrid: {
     flexDirection: 'row',
@@ -796,13 +801,14 @@ const styles = StyleSheet.create({
     padding: WANTED_TOKENS.spacing.s1,
   },
   carrierBox: {
-    height: 56,
+    height: 44,
     borderRadius: WANTED_TOKENS.radius.r6,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   carrierLabel: {
-    fontSize: WANTED_TOKENS.type.label1.size,
+    fontSize: 13,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
@@ -810,15 +816,19 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   inputLabel: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
     marginBottom: WANTED_TOKENS.spacing.s2,
+  },
+  fieldHeaderLabel: {
+    marginBottom: 0,
   },
   primaryLabel: {
     fontSize: 16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   otpRow: {
     flexDirection: 'row',
@@ -827,24 +837,24 @@ const styles = StyleSheet.create({
   },
   otpCellWrapper: {
     width: 48,
-    height: 60,
+    height: 56,
     position: 'relative',
   },
   otpCell: {
     width: 48,
-    height: 60,
+    height: 56,
     borderRadius: WANTED_TOKENS.radius.r6,
     borderWidth: 1.5,
     textAlign: 'center',
     fontSize: 24,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    fontWeight: '800',
+    fontFamily: weightToFontFamily('800'),
   },
   otpCursor: {
     position: 'absolute',
     width: 2,
     height: 28,
-    top: 16,
+    top: 14,
     left: 23,
     borderRadius: 1,
   },
@@ -855,14 +865,15 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   timer: {
-    fontSize: WANTED_TOKENS.type.body2.size,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: weightToFontFamily('800'),
   },
   resendLabel: {
-    fontSize: WANTED_TOKENS.type.label1.size,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
+    textDecorationLine: 'underline',
   },
 });
 

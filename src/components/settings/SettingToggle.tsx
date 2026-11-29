@@ -19,6 +19,8 @@ interface SettingToggleProps {
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
   icon?: LucideIcon;
+  /** 아이콘 타일 틴트(배경·글리프 색). 생략 시 기존 중립(bgSubtle·labelStrong). */
+  iconTint?: { bg: string; fg: string };
   testID?: string;
 }
 
@@ -29,6 +31,7 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
   onValueChange,
   disabled = false,
   icon: IconComponent,
+  iconTint,
   testID,
 }) => {
   const semantic = useSemanticTokens();
@@ -38,8 +41,8 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
     <View style={[styles.container, disabled && styles.containerDisabled]}>
       <View style={styles.leftContent}>
         {IconComponent && (
-          <View style={styles.iconContainer}>
-            <IconComponent size={16} color={semantic.labelStrong} strokeWidth={2} />
+          <View style={[styles.iconContainer, iconTint && { backgroundColor: iconTint.bg }]}>
+            <IconComponent size={16} color={iconTint?.fg ?? semantic.labelStrong} strokeWidth={2} />
           </View>
         )}
         <View style={styles.textContainer}>
@@ -93,13 +96,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     iconContainer: {
-      // Wanted handoff (settings-detail.jsx:80-86 Row.icon): 32×32 rounded-square
-      // (radius.r4 = 8px) with 16px icon, replacing the prior 36×36 r-pill / 20px
-      // form. Cascades to every SettingToggle consumer.
-      width: 32,
-      height: 32,
+      // Design refresh (dr-settings-a 26-30 Row.icon): 36×36, radius 10 →
+      // nearest token r5. Cascades to every SettingToggle consumer.
+      width: 36,
+      height: 36,
       backgroundColor: semantic.bgSubtle,
-      borderRadius: WANTED_TOKENS.radius.r4,
+      borderRadius: WANTED_TOKENS.radius.r5,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
@@ -108,20 +110,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 14,
-      fontFamily: weightToFontFamily('600'),
+      // Design 15/700 → nearest label2 token size.
+      fontSize: WANTED_TOKENS.type.label2.size,
+      fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     labelDisabled: {
       color: semantic.labelDisabled,
     },
     subtitle: {
-      // Wanted handoff (settings-detail.jsx:90 Row.sub): 11.5/500 with lineHeight
-      // ≈ 1.4. Mapped to caption2 (11) — closest token — so multi-line subtitles
-      // breathe; the prior 13/500 was too dense against a 14/600 label.
-      fontSize: WANTED_TOKENS.type.caption2.size,
+      // Design refresh (dr-settings-a Row.sub): 13/500 → nearest caption1 token.
+      fontSize: WANTED_TOKENS.type.caption1.size,
       fontFamily: weightToFontFamily('500'),
-      lineHeight: Math.round(WANTED_TOKENS.type.caption2.size * 1.4),
+      lineHeight: WANTED_TOKENS.type.caption1.lh,
       color: semantic.labelAlt,
       marginTop: 2,
     },

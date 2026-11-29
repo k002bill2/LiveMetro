@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import AccentColorSwatches from '../AccentColorSwatches';
 import { ACCENT_COLORS } from '@/services/theme';
@@ -81,5 +82,18 @@ describe('AccentColorSwatches', () => {
     expect(getByTestId('accent-teal').props.accessibilityLabel).toBe(
       '강조 색상 틸',
     );
+  });
+
+  // 34: 안내 문구를 카드 안 하단 푸터로 렌더한다.
+  it('renders the footer inside the swatch card when provided', () => {
+    const { getByTestId, getByText } = render(
+      <AccentColorSwatches
+        selectedId="blue"
+        onSelect={mockOnSelect}
+        footer={<Text>안내 문구</Text>}
+      />,
+    );
+
+    expect(getByTestId('accent-color-swatches')).toContainElement(getByText('안내 문구'));
   });
 });

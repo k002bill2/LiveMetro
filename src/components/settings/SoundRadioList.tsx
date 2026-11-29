@@ -35,13 +35,13 @@ const SoundRadioListComponent: React.FC<SoundRadioListProps> = ({
 
   return (
     <View style={[disabled && styles.containerDisabled]}>
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = option.id === value;
         return (
-          <View key={option.id} style={styles.row}>
+          <View key={option.id} style={[styles.row, index > 0 && styles.rowDivider]}>
             <TouchableOpacity
               testID={`sound-preview-${option.id}`}
-              style={[styles.avatar, selected ? styles.avatarSelected : styles.avatarUnselected]}
+              style={styles.avatar}
               accessibilityRole="button"
               accessibilityLabel={`${option.label} 미리듣기`}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -52,10 +52,10 @@ const SoundRadioListComponent: React.FC<SoundRadioListProps> = ({
               }}
             >
               <Play
-                size={18}
-                color={selected ? WANTED_TOKENS.blue[500] : semantic.labelAlt}
+                size={16}
+                color={semantic.primaryNormal}
                 strokeWidth={2}
-                fill={selected ? WANTED_TOKENS.blue[500] : semantic.labelAlt}
+                fill={semantic.primaryNormal}
               />
             </TouchableOpacity>
 
@@ -80,9 +80,7 @@ const SoundRadioListComponent: React.FC<SoundRadioListProps> = ({
                   styles.radioOuter,
                   selected ? styles.radioOuterSelected : styles.radioOuterUnselected,
                 ]}
-              >
-                {selected && <View style={styles.radioInner} />}
-              </View>
+              />
             </TouchableOpacity>
           </View>
         );
@@ -100,65 +98,60 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      borderBottomWidth: 1,
-      borderBottomColor: semantic.lineSubtle,
+    },
+    // Divider only between rows — the card border closes the last row.
+    rowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
     },
     avatar: {
-      width: 40,
-      height: 40,
+      width: 36,
+      height: 36,
       borderRadius: WANTED_TOKENS.radius.pill,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: WANTED_TOKENS.spacing.s3,
-    },
-    avatarSelected: {
-      // Token-derived: blue/500 at 10% alpha (1A hex) — not a hardcoded hex.
-      backgroundColor: `${WANTED_TOKENS.blue[500]}1A`,
-    },
-    avatarUnselected: {
-      backgroundColor: semantic.bgSubtle,
+      backgroundColor: semantic.primaryBg,
     },
     content: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: WANTED_TOKENS.spacing.s4,
+      minHeight: 56,
+      paddingVertical: 14,
     },
     textContainer: {
       flex: 1,
       marginRight: WANTED_TOKENS.spacing.s3,
+      gap: 2,
     },
     label: {
-      fontSize: 14,
+      fontSize: 15,
+      lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     description: {
       fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      marginTop: 2,
     },
     radioOuter: {
       width: 22,
       height: 22,
       borderRadius: WANTED_TOKENS.radius.pill,
-      borderWidth: 2,
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: semantic.bgBase,
     },
+    // Selected = thick primary ring around a bgBase centre (no inner dot).
     radioOuterSelected: {
-      borderColor: WANTED_TOKENS.blue[500],
+      borderWidth: 6,
+      borderColor: semantic.primaryNormal,
     },
     radioOuterUnselected: {
+      borderWidth: 2,
       borderColor: semantic.lineNormal,
-    },
-    radioInner: {
-      width: 10,
-      height: 10,
-      borderRadius: WANTED_TOKENS.radius.pill,
-      backgroundColor: WANTED_TOKENS.blue[500],
     },
   });
 

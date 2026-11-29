@@ -21,7 +21,7 @@ jest.mock('lucide-react-native', () => ({
   ChevronLeft: 'ChevronLeft',
   Clock: 'Clock',
   Megaphone: 'Megaphone',
-  TrainFront: 'TrainFront',
+  TramFront: 'TramFront',
 }));
 
 jest.mock('expo-linear-gradient', () => {

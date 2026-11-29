@@ -8,8 +8,10 @@
  * stay compatible with the RootNavigator gate.
  *
  * Synced with the Wanted v6 hand-off (auth-signup-steps.jsx:236): SignupHeader
- * (no back chevron), nested-ring hero with single outer pulse, avatar-first
- * summary card, grouped icon checklist, dashed gradient bonus banner.
+ * (no back chevron), ring hero with single outer pulse, avatar-first
+ * summary card, grouped icon checklist, tinted bonus note.
+ * Design refresh (artboard 09): single primaryBg ring + 80px check core,
+ * solid avatar, Wanted badge pills, CTA block pinned to the bottom.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -22,10 +24,8 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowRight,
   BadgeCheck,
@@ -34,7 +34,7 @@ import {
   ChevronRight,
   Gift,
   Star,
-  TrainFront,
+  TramFront,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -68,16 +68,15 @@ interface ChecklistItem {
 }
 
 const CHECKLIST: readonly ChecklistItem[] = [
-  { id: 'commute', label: '출퇴근 경로 등록', sub: '집·회사 역만 골라주세요', icon: TrainFront, tone: 'next' },
+  { id: 'commute', label: '출퇴근 경로 등록', sub: '집·회사 역만 골라주세요', icon: TramFront, tone: 'next' },
   { id: 'alerts', label: '알림 시간 설정', sub: '평소 출발 시간 기준', icon: Bell, tone: 'todo' },
   { id: 'favorites', label: '자주 가는 역 추가', sub: '즐겨찾기로 빠르게 확인', icon: Star, tone: 'todo' },
 ];
 
 const PULSE_DURATION_MS = 1200;
-const HERO_SIZE = 160;
-const RING_INSET_MID = 18;
-const RING_INSET_CORE = 36;
-const AVATAR_SIZE = 44;
+const HERO_SIZE = 128;
+const CORE_SIZE = 80;
+const AVATAR_SIZE = 40;
 
 export const SignupStep3Screen: React.FC = () => {
   const { isDark } = useTheme();
@@ -207,7 +206,7 @@ export const SignupStep3Screen: React.FC = () => {
       <SignupHeader currentStep={3} testID="signup-step3-header" />
 
       <ScrollView contentContainerStyle={styles.body}>
-        {/* Hero — nested rings + animated outer pulse + check core */}
+        {/* Hero — soft primary ring (pulses) + solid check core */}
         <View style={styles.heroWrap} testID="signup-step3-hero">
           <View style={styles.hero}>
             <Animated.View
@@ -215,71 +214,59 @@ export const SignupStep3Screen: React.FC = () => {
               style={[
                 styles.ringOuter,
                 {
-                  backgroundColor: isDark ? 'rgba(51,133,255,0.10)' : 'rgba(0,102,255,0.06)',
+                  backgroundColor: semantic.primaryBg,
                   transform: [{ scale: pulseScale }],
                 },
               ]}
             />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.ringMid,
-                {
-                  backgroundColor: isDark ? 'rgba(51,133,255,0.18)' : 'rgba(0,102,255,0.12)',
-                },
-              ]}
-            />
             <View style={[styles.ringCore, { backgroundColor: semantic.primaryNormal }]}>
-              <Check size={48} color={semantic.labelOnColor} strokeWidth={3} />
+              <Check size={40} color={semantic.labelOnColor} strokeWidth={2.6} />
             </View>
           </View>
         </View>
 
         {/* Greeting */}
-        <Text
-          style={[styles.title, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
-          testID="signup-step3-title"
-        >
-          환영해요, {displayName}님
-        </Text>
-        <Text
-          style={[styles.subtitle, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
-          testID="signup-step3-subtitle"
-        >
-          가입이 완료되었어요.{'\n'}출퇴근을 더 똑똑하게 만들 준비가 끝났어요.
-        </Text>
+        <View style={styles.headWrap}>
+          <Text
+            style={[styles.title, { color: semantic.labelStrong }]}
+            testID="signup-step3-title"
+          >
+            환영해요, {displayName}님
+          </Text>
+          <Text
+            style={[styles.subtitle, { color: semantic.labelAlt }]}
+            testID="signup-step3-subtitle"
+          >
+            가입이 완료되었어요.{'\n'}출퇴근을 더 똑똑하게 만들 준비가 끝났어요.
+          </Text>
+        </View>
 
         {/* Account summary card — avatar + name/email + verify pill */}
         <View
           style={[
             styles.summaryCard,
-            { backgroundColor: semantic.bgSubtle, borderColor: semantic.lineSubtle },
+            { backgroundColor: semantic.bgSubtlePage, borderColor: semantic.lineSubtle },
           ]}
           testID="signup-step3-summary"
         >
-          <LinearGradient
-            colors={['#0066FF', '#6FA8FF']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}
-          >
+          <View style={[styles.avatar, { backgroundColor: semantic.primaryNormal }]}>
             <Text
-              style={[styles.avatarLabel, { fontFamily: weightToFontFamily('800') }]}
+              style={[styles.avatarLabel, { color: semantic.labelOnColor }]}
               testID="signup-step3-avatar-initial"
             >
               {avatarInitial}
             </Text>
-          </LinearGradient>
+          </View>
           <View style={styles.summaryText}>
             <Text
-              style={[styles.summaryName, { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') }]}
+              style={[styles.summaryName, { color: semantic.labelStrong }]}
               numberOfLines={1}
             >
               {displayName}
             </Text>
             {contactLabel ? (
               <Text
-                style={[styles.summaryEmail, { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') }]}
+                style={[styles.summaryEmail, { color: semantic.labelAlt }]}
                 numberOfLines={1}
                 testID="signup-step3-contact"
               >
@@ -290,14 +277,12 @@ export const SignupStep3Screen: React.FC = () => {
           <View
             style={[
               styles.verifyPill,
-              { backgroundColor: isDark ? 'rgba(0,191,64,0.18)' : 'rgba(0,191,64,0.10)' },
+              { backgroundColor: isDark ? 'rgba(0,191,64,0.18)' : 'rgba(0,191,64,0.12)' },
             ]}
             testID="signup-step3-verify-badge"
           >
-            <BadgeCheck size={11} color={semantic.statusPositive} strokeWidth={2.4} />
-            <Text
-              style={[styles.verifyText, { color: semantic.statusPositive, fontFamily: weightToFontFamily('700') }]}
-            >
+            <BadgeCheck size={12} color={semantic.statusPositive} strokeWidth={2.2} />
+            <Text style={[styles.verifyText, { color: semantic.statusPositive }]}>
               인증 완료
             </Text>
           </View>
@@ -305,7 +290,7 @@ export const SignupStep3Screen: React.FC = () => {
 
         {/* Next-up checklist */}
         <Text
-          style={[styles.sectionLabel, { color: semantic.labelAlt, fontFamily: weightToFontFamily('800') }]}
+          style={[styles.sectionLabel, { color: semantic.labelAlt }]}
           testID="signup-step3-checklist-label"
         >
           다음 단계 · 1분이면 끝나요
@@ -326,7 +311,7 @@ export const SignupStep3Screen: React.FC = () => {
                 key={item.id}
                 style={[
                   styles.checklistRow,
-                  !isLast && { borderBottomColor: semantic.lineSubtle, borderBottomWidth: StyleSheet.hairlineWidth },
+                  !isLast && { borderBottomColor: semantic.lineSubtle, borderBottomWidth: 1 },
                 ]}
                 testID={`checklist-${item.id}`}
               >
@@ -343,108 +328,85 @@ export const SignupStep3Screen: React.FC = () => {
                   />
                 </View>
                 <View style={styles.checklistText}>
-                  <Text
-                    style={[
-                      styles.checklistLabel,
-                      { color: semantic.labelStrong, fontFamily: weightToFontFamily('800') },
-                    ]}
-                  >
+                  <Text style={[styles.checklistLabel, { color: semantic.labelStrong }]}>
                     {item.label}
                   </Text>
-                  <Text
-                    style={[
-                      styles.checklistSub,
-                      { color: semantic.labelAlt, fontFamily: weightToFontFamily('600') },
-                    ]}
-                  >
+                  <Text style={[styles.checklistSub, { color: semantic.labelAlt }]}>
                     {item.sub}
                   </Text>
                 </View>
                 {isNext ? (
-                  <View style={[styles.nowPill, { backgroundColor: semantic.primaryNormal }]}>
+                  <View
+                    style={[
+                      styles.nowPill,
+                      { backgroundColor: isDark ? WANTED_TOKENS.light.bgBase : semantic.primaryBg },
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.nowPillLabel,
-                        { color: semantic.labelOnColor, fontFamily: weightToFontFamily('700') },
+                        { color: isDark ? WANTED_TOKENS.light.primaryNormal : semantic.primaryNormal },
                       ]}
                     >
                       지금
                     </Text>
                   </View>
                 ) : (
-                  <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
+                  <ChevronRight size={18} color={semantic.labelAlt} strokeWidth={2} />
                 )}
               </View>
             );
           })}
         </View>
 
-        {/* Welcome bonus — dashed gradient banner */}
+        {/* Welcome bonus — primary tinted note */}
         <View
-          style={[
-            styles.bonusFrame,
-            { borderColor: isDark ? 'rgba(51,133,255,0.45)' : 'rgba(0,102,255,0.30)' },
-          ]}
+          style={[styles.bonus, { backgroundColor: semantic.primaryBg }]}
           testID="signup-step3-bonus"
         >
-          <LinearGradient
-            colors={
-              isDark
-                ? ['rgba(51,133,255,0.18)', 'rgba(124,58,237,0.14)']
-                : ['rgba(0,102,255,0.10)', 'rgba(124,58,237,0.08)']
-            }
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.bonusInner}
-          >
-            <Gift size={18} color={semantic.primaryNormal} strokeWidth={2.2} />
-            <Text
-              style={[styles.bonusText, { color: semantic.labelStrong, fontFamily: weightToFontFamily('700') }]}
-            >
-              첫 가입 보너스{' '}
-              <Text style={{ color: semantic.primaryNormal, fontFamily: weightToFontFamily('800') }}>
-                30일 ML 예측 무제한
-              </Text>{' '}
-              활성화됨
-            </Text>
-          </LinearGradient>
+          <Gift size={18} color={semantic.primaryNormal} strokeWidth={2} />
+          <Text style={[styles.bonusText, { color: semantic.primaryNormal }]}>
+            첫 가입 보너스{' '}
+            <Text style={styles.bonusEmph}>
+              30일 ML 예측 무제한
+            </Text>{' '}
+            활성화됨
+          </Text>
         </View>
 
-        {/* CTAs — primary + ghost. Both proceed to Onboarding (gate-safe). */}
-        <TouchableOpacity
-          testID="signup-step3-cta"
-          style={[
-            styles.primary,
-            { backgroundColor: submitting ? semantic.primaryHover : semantic.primaryNormal },
-          ]}
-          onPress={handleCta}
-          disabled={submitting}
-          accessibilityRole="button"
-          accessibilityLabel="출퇴근 설정하러 가기"
-        >
-          <Text
-            style={[styles.primaryLabel, { color: semantic.labelOnColor, fontFamily: weightToFontFamily('800') }]}
+        {/* CTAs — primary + ghost, pinned to the bottom. Both proceed to Onboarding (gate-safe). */}
+        <View style={styles.ctaWrap}>
+          <TouchableOpacity
+            testID="signup-step3-cta"
+            style={[
+              styles.primary,
+              { backgroundColor: submitting ? semantic.primaryHover : semantic.primaryNormal },
+            ]}
+            onPress={handleCta}
+            disabled={submitting}
+            accessibilityRole="button"
+            accessibilityLabel="출퇴근 설정하러 가기"
           >
-            {submitting ? '진행 중…' : '출퇴근 설정하러 가기'}
-          </Text>
-          {!submitting && (
-            <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.4} />
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          testID="signup-step3-cta-secondary"
-          style={styles.secondary}
-          onPress={handleCta}
-          disabled={submitting}
-          accessibilityRole="button"
-          accessibilityLabel="나중에 할게요, 홈으로 이동"
-        >
-          <Text
-            style={[styles.secondaryLabel, { color: semantic.labelAlt, fontFamily: weightToFontFamily('700') }]}
+            <Text style={[styles.primaryLabel, { color: semantic.labelOnColor }]}>
+              {submitting ? '진행 중…' : '출퇴근 설정하러 가기'}
+            </Text>
+            {!submitting && (
+              <ArrowRight size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="signup-step3-cta-secondary"
+            style={styles.secondary}
+            onPress={handleCta}
+            disabled={submitting}
+            accessibilityRole="button"
+            accessibilityLabel="나중에 할게요, 홈으로 이동"
           >
-            나중에 할게요 · 홈으로
-          </Text>
-        </TouchableOpacity>
+            <Text style={[styles.secondaryLabel, { color: semantic.labelAlt }]}>
+              나중에 할게요 · 홈으로
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -453,13 +415,13 @@ export const SignupStep3Screen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   body: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
-    paddingTop: WANTED_TOKENS.spacing.s4,
-    paddingBottom: WANTED_TOKENS.spacing.s8,
+    flexGrow: 1,
+    paddingHorizontal: WANTED_TOKENS.spacing.s5,
   },
   heroWrap: {
     alignItems: 'center',
-    paddingVertical: WANTED_TOKENS.spacing.s4,
+    paddingTop: WANTED_TOKENS.spacing.s6,
+    paddingBottom: WANTED_TOKENS.spacing.s2,
   },
   hero: {
     width: HERO_SIZE,
@@ -473,51 +435,40 @@ const styles = StyleSheet.create({
     height: HERO_SIZE,
     borderRadius: HERO_SIZE / 2,
   },
-  ringMid: {
-    position: 'absolute',
-    top: RING_INSET_MID,
-    left: RING_INSET_MID,
-    right: RING_INSET_MID,
-    bottom: RING_INSET_MID,
-    borderRadius: (HERO_SIZE - RING_INSET_MID * 2) / 2,
-  },
   ringCore: {
-    position: 'absolute',
-    top: RING_INSET_CORE,
-    left: RING_INSET_CORE,
-    right: RING_INSET_CORE,
-    bottom: RING_INSET_CORE,
-    borderRadius: (HERO_SIZE - RING_INSET_CORE * 2) / 2,
+    width: CORE_SIZE,
+    height: CORE_SIZE,
+    borderRadius: CORE_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0066FF',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 28,
-    elevation: 12,
+  },
+  headWrap: {
+    alignItems: 'center',
+    paddingTop: WANTED_TOKENS.spacing.s3,
+    paddingBottom: WANTED_TOKENS.spacing.s4,
+    gap: 6,
   },
   title: {
-    marginTop: WANTED_TOKENS.spacing.s4,
     textAlign: 'center',
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.6,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    fontSize: 28,
+    lineHeight: 38,
+    letterSpacing: -0.66,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   subtitle: {
-    marginTop: WANTED_TOKENS.spacing.s2,
     textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 24,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
   summaryCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: WANTED_TOKENS.spacing.s5,
-    padding: WANTED_TOKENS.spacing.s4,
+    minHeight: 56,
+    paddingVertical: 14,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
     borderRadius: WANTED_TOKENS.radius.r8,
     borderWidth: 1,
     gap: WANTED_TOKENS.spacing.s3,
@@ -530,47 +481,48 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarLabel: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    fontSize: 16,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   summaryText: {
     flex: 1,
     minWidth: 0,
+    gap: 2,
   },
   summaryName: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   summaryEmail: {
-    marginTop: 2,
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
   },
   verifyPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: WANTED_TOKENS.spacing.s1,
+    height: 24,
     paddingHorizontal: WANTED_TOKENS.spacing.s2,
-    paddingVertical: 4,
-    borderRadius: WANTED_TOKENS.radius.pill,
+    borderRadius: WANTED_TOKENS.radius.r4,
   },
   verifyText: {
     fontSize: 12,
+    letterSpacing: 0.3,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   sectionLabel: {
     marginTop: WANTED_TOKENS.spacing.s6,
-    marginBottom: WANTED_TOKENS.spacing.s3,
-    fontSize: 12,
-    letterSpacing: 0.48,
-    textTransform: 'uppercase',
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    marginBottom: WANTED_TOKENS.spacing.s2,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   checklistCard: {
     borderRadius: WANTED_TOKENS.radius.r8,
@@ -580,7 +532,8 @@ const styles = StyleSheet.create({
   checklistRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
+    paddingVertical: 14,
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
     gap: WANTED_TOKENS.spacing.s3,
   },
@@ -593,79 +546,81 @@ const styles = StyleSheet.create({
   },
   checklistText: {
     flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   checklistLabel: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
-  },
-  checklistSub: {
-    marginTop: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
-  },
-  nowPill: {
-    paddingHorizontal: WANTED_TOKENS.spacing.s2,
-    paddingVertical: 4,
-    borderRadius: WANTED_TOKENS.radius.pill,
-  },
-  nowPillLabel: {
-    fontSize: 12,
+    fontSize: 15,
+    lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
-  bonusFrame: {
-    marginTop: WANTED_TOKENS.spacing.s4,
-    borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1,
-    // iOS can't draw dashed borders with a borderRadius (renders solid +
-    // warns); keep dashed on Android.
-    borderStyle: Platform.OS === 'ios' ? 'solid' : 'dashed',
-    overflow: 'hidden',
+  checklistSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
   },
-  bonusInner: {
+  nowPill: {
+    height: 20,
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: WANTED_TOKENS.radius.r4,
+  },
+  nowPillLabel: {
+    fontSize: 11,
+    letterSpacing: 0.28,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
+  },
+  bonus: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s2,
+    marginTop: WANTED_TOKENS.spacing.s4,
     paddingVertical: WANTED_TOKENS.spacing.s3,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    paddingHorizontal: 14,
+    borderRadius: WANTED_TOKENS.radius.r6,
   },
   bonusText: {
     flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '500',
+    fontFamily: weightToFontFamily('500'),
+  },
+  bonusEmph: {
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
+  ctaWrap: {
+    marginTop: 'auto',
+    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingBottom: WANTED_TOKENS.spacing.s6,
+    gap: WANTED_TOKENS.spacing.s2,
+  },
   primary: {
     flexDirection: 'row',
-    height: 56,
-    borderRadius: WANTED_TOKENS.radius.r8,
+    height: 48,
+    paddingHorizontal: WANTED_TOKENS.spacing.s6,
+    borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: WANTED_TOKENS.spacing.s2,
-    marginTop: WANTED_TOKENS.spacing.s6,
-    shadowColor: '#0066FF',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.30,
-    shadowRadius: 20,
-    elevation: 8,
+    gap: 6,
   },
   primaryLabel: {
     fontSize: 16,
-    letterSpacing: -0.16,
-    fontWeight: '800',
-    fontFamily: weightToFontFamily('800'),
+    letterSpacing: 0.1,
+    fontWeight: '700',
+    fontFamily: weightToFontFamily('700'),
   },
   secondary: {
-    height: 48,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: WANTED_TOKENS.spacing.s2,
   },
   secondaryLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },

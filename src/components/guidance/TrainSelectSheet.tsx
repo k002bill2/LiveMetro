@@ -14,7 +14,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { TrainFront, X } from 'lucide-react-native';
 
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import type { DepartedTrainEntry } from '@/services/guidance/departedTrainLog';
 
 export interface TrainSelectSheetProps {
@@ -173,14 +173,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'flex-end',
     },
     backdrop: {
-      // Modal scrim — matches SettingPicker/VibrationPicker (no semantic token exists).
+      // Modal scrim — matches SettingPicker/VibrationPicker (semantic.sheetBackdrop).
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0,0,0,0.5)',
+      backgroundColor: semantic.sheetBackdrop,
     },
     sheet: {
       backgroundColor: semantic.bgBase,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: WANTED_TOKENS.radius.r12,
+      borderTopRightRadius: WANTED_TOKENS.radius.r12,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s5,
       paddingBottom: WANTED_TOKENS.spacing.s6,
@@ -196,16 +196,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     sheetTitle: {
-      fontSize: 19,
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('heading2', '700'),
       color: semantic.labelStrong,
-      letterSpacing: -0.19,
     },
     sheetSub: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
-      marginTop: 4,
+      marginTop: WANTED_TOKENS.spacing.s1,
     },
     closeButton: {
       width: 44,
@@ -222,14 +219,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     item: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: WANTED_TOKENS.spacing.s3,
       minHeight: 56,
-      paddingVertical: 10,
+      marginBottom: WANTED_TOKENS.spacing.s2,
+      padding: WANTED_TOKENS.spacing.s4,
+      borderRadius: WANTED_TOKENS.radius.r8,
+      borderWidth: 1,
+      borderColor: semantic.lineSubtle,
+      backgroundColor: semantic.bgBase,
     },
     itemIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
+      width: 36,
+      height: 36,
+      borderRadius: WANTED_TOKENS.radius.r5,
       backgroundColor: semantic.primaryBg,
       alignItems: 'center',
       justifyContent: 'center',
@@ -240,47 +242,42 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     itemTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
+      gap: 6,
     },
     itemTitle: {
-      fontSize: 16,
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('body2', '700'),
       color: semantic.labelStrong,
-      letterSpacing: -0.16,
     },
     estimatedBadge: {
       backgroundColor: semantic.bgSubtle,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: WANTED_TOKENS.radius.pill,
+      height: 20,
+      paddingHorizontal: 6,
+      borderRadius: 6,
+      justifyContent: 'center',
     },
     estimatedBadgeText: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelAlt,
+      ...typeStyle('caption2', '700'),
+      color: semantic.labelNeutral,
     },
     itemTime: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption1', '500'),
       color: semantic.labelAlt,
       marginTop: 2,
     },
     fallback: {
       minHeight: 44,
-      marginTop: WANTED_TOKENS.spacing.s4,
-      paddingVertical: 12,
+      marginTop: WANTED_TOKENS.spacing.s2,
+      paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      borderRadius: 14,
+      borderRadius: WANTED_TOKENS.radius.r6,
       backgroundColor: semantic.bgSubtle,
     },
     fallbackTitle: {
-      fontSize: 15,
-      fontFamily: weightToFontFamily('800'),
+      ...typeStyle('caption1', '700'),
       color: semantic.labelStrong,
     },
     fallbackSub: {
-      fontSize: 13,
-      fontFamily: weightToFontFamily('700'),
+      ...typeStyle('caption2', '500'),
       color: semantic.labelAlt,
       marginTop: 2,
     },

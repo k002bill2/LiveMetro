@@ -15,6 +15,10 @@ const mockData: LineUsageData[] = [
   { lineId: '4', lineName: '4호선', tripCount: 10, percentage: 10, color: '#00A5DE' },
 ];
 
+jest.mock('@/services/theme', () => ({
+  useSemanticTokens: jest.fn(() => jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light),
+}));
+
 describe('LineUsagePieChart', () => {
   it('renders empty state when data is empty', () => {
     const { getByText } = render(<LineUsagePieChart data={[]} />);
