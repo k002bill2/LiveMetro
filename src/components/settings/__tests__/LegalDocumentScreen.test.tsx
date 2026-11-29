@@ -189,6 +189,21 @@ describe('LegalDocumentScreen', () => {
     });
   });
 
+  // QA r2 R4·10: 37/38 본문·안내 카드가 「통 / 해」「않 / 습니다」처럼 단어 중간에서
+  // 끊겼다. iOS 한글 단어 단위 줄바꿈(COMMON 7)을 산문 Text 전부에 건다.
+  describe('Korean word line-breaking (iOS)', () => {
+    it('sets lineBreakStrategyIOS="hangul-word" on intro, section title, bullets and footer', () => {
+      const { getByText, getAllByText, getByTestId } = render(
+        <LegalDocumentScreen {...defaultProps} />,
+      );
+      expect(getByText('테스트 소개 문단입니다.').props.lineBreakStrategyIOS).toBe('hangul-word');
+      expect(getByText('첫 번째 단락입니다.').props.lineBreakStrategyIOS).toBe('hangul-word');
+      const bodyTitle = getByTestId('legal-section-0').findByProps({ testID: 'legal-section-title' });
+      expect(bodyTitle.props.lineBreakStrategyIOS).toBe('hangul-word');
+      expect(getAllByText(/관련 문의는/)[0].props.lineBreakStrategyIOS).toBe('hangul-word');
+    });
+  });
+
   describe('Edge cases', () => {
     it('renders meta card and zero-item TOC for an empty sections array', () => {
       const { getByText, queryByTestId, getByTestId } = render(
