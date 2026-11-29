@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Switch, SafeAreaView } from 'react-native';
-import { Clock, AlertTriangle, Users, Radio, Ban, MoreHorizontal, Send, X, Bookmark, Image as ImageIcon, Camera, Mic, Info, Search, MapPin, ShieldCheck } from 'lucide-react-native';
+import { Clock, AlertTriangle, Users, Zap, Ban, MoreHorizontal, Send, X, Bookmark, Image as ImageIcon, Camera, Mic, Info, Search, MapPin, ShieldCheck } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { useAuth } from '@/services/auth/AuthContext';
@@ -132,7 +132,7 @@ const getLineSelectAccessibilityLabel = (lineId: string): string => (
  */
 const REPORT_TYPES: { type: ReportType; icon: LucideIcon }[] = [
   { type: ReportType.DELAY, icon: Clock },
-  { type: ReportType.SIGNAL_ISSUE, icon: Radio },
+  { type: ReportType.SIGNAL_ISSUE, icon: Zap },
   { type: ReportType.CROWDED, icon: Users },
   { type: ReportType.STOPPED, icon: Ban },
   { type: ReportType.ACCIDENT, icon: AlertTriangle },
@@ -462,7 +462,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
           <Search size={20} color={semantic.labelAlt} />
           <TextInput
             style={styles.stationInput}
-            placeholder="예: 강남, 홍대입구"
+            placeholder="역 이름을 입력하세요"
             placeholderTextColor={semantic.labelAlt}
             value={stationSearchQuery}
             onChangeText={handleStationSearchChange}
@@ -509,7 +509,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
 
       {/* Report Type — 컬러 원형 아이콘 그리드 */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>제보 유형</Text>
+        <Text style={styles.sectionTitle}>유형</Text>
         <View style={styles.typeGrid}>
           {REPORT_TYPES.map(({ type, icon: Icon }) => {
             const isSelected = reportType === type;
@@ -555,7 +555,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
       <View style={styles.section}>
         <View style={styles.sectionTitleRow}>
           <Text style={styles.sectionTitle}>상세 내용</Text>
-          <Text style={styles.sectionTitleSuffix}>선택</Text>
+          <Text style={styles.sectionTitleSuffix}>선택 ・ {description.length}/200</Text>
         </View>
         <View style={styles.descriptionBox}>
           <TextInput
@@ -595,7 +595,6 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
                 <Mic size={20} color={semantic.labelAlt} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.charCount}>{description.length}/200</Text>
           </View>
         </View>
       </View>
@@ -916,13 +915,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexDirection: 'row',
       gap: WANTED_TOKENS.spacing.s5,
       alignItems: 'center',
-    },
-    charCount: {
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.labelAlt,
     },
     anonymousCard: {
       flexDirection: 'row',

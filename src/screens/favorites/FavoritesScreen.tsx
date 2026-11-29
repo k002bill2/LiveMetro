@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import DraggableFlatList, {
   type RenderItemParams,
 } from 'react-native-draggable-flatlist';
-import { Heart, Search, AlertCircle, LogIn, Plus, Trash2 } from 'lucide-react-native';
+import { Heart, Search, AlertCircle, LogIn, Plus, Trash2, GripVertical } from 'lucide-react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -33,6 +33,7 @@ import { StationSelection } from '../../models/commute';
 import { Station } from '../../models/train';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
+import { typeStyle } from '@/styles/modernTheme';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
 
@@ -529,7 +530,9 @@ export const FavoritesScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header — Phase 3 redesign: large title + sort/add round buttons */}
       <View style={styles.header}>
-        <ScreenTitle>즐겨찾기</ScreenTitle>
+        <ScreenTitle style={isEditMode ? styles.editTitle : undefined}>
+          {isEditMode ? '즐겨찾기 편집' : '즐겨찾기'}
+        </ScreenTitle>
         <View style={styles.headerActions}>
           {!hasNoFavorites && (
             <TouchableOpacity
@@ -550,17 +553,33 @@ export const FavoritesScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            style={styles.addButton}
-            accessibilityLabel="즐겨찾기 추가"
-            accessibilityRole="button"
-            testID="favorites-add-button"
-            onPress={() => setIsSearchModalVisible(true)}
-          >
-            <Plus size={24} color={semantic.labelNeutral} strokeWidth={2} />
-          </TouchableOpacity>
+          {/* Design 16: edit mode shows only the 「완료」 pill. */}
+          {!isEditMode && (
+            <TouchableOpacity
+              style={styles.addButton}
+              accessibilityLabel="즐겨찾기 추가"
+              accessibilityRole="button"
+              testID="favorites-add-button"
+              onPress={() => setIsSearchModalVisible(true)}
+            >
+              <Plus size={24} color={semantic.labelNeutral} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
+
+      {/* Design 16: edit-mode hint under the header. Grip icon is decorative. */}
+      {isEditMode && (
+        <View style={styles.editHint} testID="favorites-edit-hint">
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <GripVertical size={14} color={semantic.labelAlt} strokeWidth={2} />
+          </View>
+          <Text style={styles.editHintText}>잡고 끌어 순서 변경 ・ 연필을 눌러 세부 편집</Text>
+        </View>
+      )}
 
       {/* Search Bar — hidden in edit mode so the full list stays reorderable */}
       {!hasNoFavorites && !isEditMode && (
@@ -684,6 +703,23 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s2,
       backgroundColor: 'transparent',
+    },
+    // Design 16: 28/38 700 → nearest token title2 (28/36 700).
+    editTitle: {
+      ...typeStyle('title2'),
+    },
+    editHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s1,
+      paddingHorizontal: WANTED_TOKENS.spacing.s5,
+      paddingBottom: WANTED_TOKENS.spacing.s4,
+    },
+    editHintText: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: weightToFontFamily('500'),
+      color: semantic.labelAlt,
     },
     headerActions: {
       flexDirection: 'row',

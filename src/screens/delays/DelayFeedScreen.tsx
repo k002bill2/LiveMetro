@@ -61,7 +61,8 @@ export const DelayFeedScreen: React.FC = () => {
       testID="delay-feed-add-button"
       onPress={openReportModal}
     >
-      <Megaphone size={18} color={WANTED_TOKENS.light.labelOnColor} strokeWidth={2.2} />
+      <Megaphone size={16} color={WANTED_TOKENS.light.labelOnColor} strokeWidth={2.2} />
+      <Text style={styles.addButtonText}>제보하기</Text>
     </TouchableOpacity>
   );
   const addButtonRef = useRef(addButton);
@@ -173,7 +174,7 @@ export const DelayFeedScreen: React.FC = () => {
             <ScreenTitle testID="delay-feed-header-title" style={styles.screenTitle}>실시간 제보</ScreenTitle>
           )}
           <Text style={styles.headerSubtitle} testID="delay-feed-header-subtitle">
-            지난 4시간 · 실시간 제보 {filteredReports.length}건
+            지난 4시간 ・ 실시간 제보 {filteredReports.length}건
           </Text>
         </View>
         {!isPushedOnRootStack && addButton}
@@ -261,18 +262,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('500'),
       marginTop: WANTED_TOKENS.spacing.s1,
     },
+    // 18: 텍스트 pill — wb-btn--md solid(h40, r9999, padding 0 14, gap 6, 15/700), 그림자 없음.
     addButton: {
-      width: WANTED_TOKENS.spacing.s10,
+      flexDirection: 'row',
+      minHeight: 44,
       height: WANTED_TOKENS.spacing.s10,
+      paddingHorizontal: 14,
+      gap: 6,
       borderRadius: 9999,
       backgroundColor: semantic.primaryNormal,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: semantic.primaryNormal,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.25,
-      shadowRadius: 10,
-      elevation: 4,
+    },
+    addButtonText: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: '700',
+      fontFamily: weightToFontFamily('700'),
+      color: WANTED_TOKENS.light.labelOnColor,
     },
     listContent: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,

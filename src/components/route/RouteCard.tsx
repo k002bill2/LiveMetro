@@ -6,7 +6,7 @@ import { Footprints } from 'lucide-react-native';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { JourneyStrip, type JourneyStripLeg } from '@/components/design/JourneyStrip';
 import { LineBadge } from '@/components/design/LineBadge';
-import { deriveFare, estimateWalkingMinutes, getRouteDirection } from '@/services/route/routeMeta';
+import { deriveFare, estimateWalkingMinutes, getLegDirection, getRouteDirection } from '@/services/route/routeMeta';
 import { truncateMinutes } from '@/utils/dateUtils';
 import type { RouteWithMLMeta } from '@/hooks/useRouteSearch';
 import type { Route, RouteCategory, RouteSegment, RouteSortTab } from '@/models/route';
@@ -21,7 +21,7 @@ import type { Route, RouteCategory, RouteSegment, RouteSortTab } from '@/models/
  */
 const CATEGORY_TAGS: Record<RouteCategory, readonly string[]> = {
   'fastest': ['추천', '최단'],
-  'min-transfer': ['환승최소', '빠른길'],
+  'min-transfer': ['환승 최소', '빠른 길'],
   'via-station': [],
   'elevator-priority': ['엘리베이터 우선', '환승역 엘베'],
 };
@@ -98,6 +98,47 @@ function routeToLegs(route: Route): JourneyStripLeg[] {
 }
 
 /**
+ * Display-only trim: a transfer leg with no train on one side renders a
+ * dangling 「→」 at the card start/end (artboard 17 native QA). Route data and
+ * `routeToLegs` stay untouched — this only filters what JourneyStrip draws.
+ */
+function trimEdgeTransfers(legs: readonly JourneyStripLeg[]): JourneyStripLeg[] {
+  let start = 0;
+  let end = legs.length;
+  while (start < end && legs[start]!.type === 'transfer') start += 1;
+  while (end > start && legs[end - 1]!.type === 'transfer') end -= 1;
+  return legs.slice(start, end);
+}
+
+/**
+ * Per-line rows for the selected transfer card ("● 2  홍대입구 → 교대 (7개역)").
+ * Groups consecutive same-line train segments already in `route.segments` —
+ * no new data, just a display regrouping (mirrors routeToLegs' coalescing).
+ */
+function legSummaries(
+  route: Route,
+): readonly { lineId: string; from: string; to: string; hops: number; fromId: string; toId: string }[] {
+  const rows: { lineId: string; from: string; to: string; hops: number; fromId: string; toId: string }[] = [];
+  for (const seg of route.segments) {
+    if (seg.isTransfer) continue;
+    const last = rows[rows.length - 1];
+    if (last && last.lineId === seg.lineId && last.to === seg.fromStationName) {
+      rows[rows.length - 1] = { ...last, to: seg.toStationName, toId: seg.toStationId, hops: last.hops + 1 };
+    } else {
+      rows.push({
+        lineId: seg.lineId,
+        from: seg.fromStationName,
+        to: seg.toStationName,
+        hops: 1,
+        fromId: seg.fromStationId,
+        toId: seg.toStationId,
+      });
+    }
+  }
+  return rows;
+}
+
+/**
  * Boarding / transfer(s) / alight — the only stations the user must act on.
  * Returns an ordered list with a label and station name per row.
  */
@@ -140,7 +181,7 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
   const semantic = useSemanticTokens();
   const styles = createStyles(semantic);
 
-  const legs = routeToLegs(route);
+  const legs = trimEdgeTransfers(routeToLegs(route));
   // 1위 카드는 선택한 정렬 탭 배지를 우선 표시 (optimal 제외) — 순서가 같아도
   // 탭 전환 피드백을 준다. 그 외에는 via-station 동적 viaTags > 정적 category 매핑.
   const sortBadge = recommended && activeSortTab ? SORT_TAB_BADGE[activeSortTab] : undefined;
@@ -154,6 +195,7 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
           ? ['추천']
           : [];
   const summary = singleLegSummary(route);
+  const multiLegRows = !summary && (expanded || selected) ? legSummaries(route) : [];
 
   return (
     <Pressable
@@ -222,6 +264,23 @@ export const RouteCard: React.FC<Props> = ({ route, expanded, onToggleExpand, re
             const dir = getRouteDirection(route);
             return dir ? <Text style={styles.directionText}>{`${dir} 방면`}</Text> : null;
           })()}
+        </View>
+      )}
+
+      {multiLegRows.length > 0 && (
+        <View style={styles.legRows} testID="route-card-leg-rows">
+          {multiLegRows.map((row, idx) => {
+            const dir = getLegDirection(row.lineId, row.fromId, row.toId);
+            return (
+              <View key={`${row.lineId}-${idx}`} style={styles.legRow}>
+                <LineBadge line={row.lineId} size={20} />
+                <Text style={styles.inlineLegText}>
+                  {`${row.from} → ${row.to} (${row.hops}개역)`}
+                </Text>
+                {dir ? <Text style={styles.directionText}>{`${dir} 방면`}</Text> : null}
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -327,6 +386,17 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       fontSize: WANTED_TOKENS.type.caption1.size,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
+    },
+    legRows: {
+      paddingTop: WANTED_TOKENS.spacing.s3,
+      borderTopWidth: 1,
+      borderTopColor: semantic.lineSubtle,
+      gap: WANTED_TOKENS.spacing.s2,
+    },
+    legRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: WANTED_TOKENS.spacing.s2,
     },
     details: {
       paddingTop: WANTED_TOKENS.spacing.s3,

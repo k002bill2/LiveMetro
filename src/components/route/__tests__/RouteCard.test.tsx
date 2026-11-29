@@ -139,13 +139,13 @@ describe('RouteCard', () => {
     expect(getByText('최단')).toBeTruthy();
   });
 
-  it('shows "환승최소" + "빠른길" tags when route.category is "min-transfer"', () => {
+  it('shows "환승 최소" + "빠른 길" tags when route.category is "min-transfer"', () => {
     const minTransferRoute: RouteWithMLMeta = { ...baseRoute, category: 'min-transfer' };
     const { getByText } = render(
       <RouteCard route={minTransferRoute} expanded={false} onToggleExpand={() => {}} />
     );
-    expect(getByText('환승최소')).toBeTruthy();
-    expect(getByText('빠른길')).toBeTruthy();
+    expect(getByText('환승 최소')).toBeTruthy();
+    expect(getByText('빠른 길')).toBeTruthy();
   });
 
   it('renders via-station tags when route.category is "via-station"', () => {
@@ -276,5 +276,58 @@ describe('RouteCard', () => {
     const flat = Object.assign({}, ...[card.props.style].flat(Infinity).filter(Boolean));
     expect(flat.borderWidth).toBe(2);
     expect(card.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  });
+
+  describe('artboard 17 native gap — display only', () => {
+    const seg = (over: Record<string, unknown>): Record<string, unknown> => ({
+      fromStationId: 'x',
+      toStationId: 'y',
+      lineId: '2',
+      isTransfer: false,
+      fromStationName: 'A',
+      toStationName: 'B',
+      estimatedMinutes: 5,
+      ...over,
+    });
+    const transferRoute: RouteWithMLMeta = {
+      ...baseRoute,
+      segments: [
+        seg({ isTransfer: true, fromStationName: '홍대입구', toStationName: '홍대입구', estimatedMinutes: 2 }),
+        seg({ fromStationName: '홍대입구', toStationName: '신촌', estimatedMinutes: 3 }),
+        seg({ fromStationName: '신촌', toStationName: '교대', estimatedMinutes: 13 }),
+        seg({ isTransfer: true, fromStationName: '교대', toStationName: '교대', estimatedMinutes: 3 }),
+        seg({ lineId: '3', fromStationName: '교대', toStationName: '남부터미널', estimatedMinutes: 2 }),
+        seg({ isTransfer: true, fromStationName: '남부터미널', toStationName: '남부터미널', estimatedMinutes: 1 }),
+      ] as never,
+      totalMinutes: 24,
+      transferCount: 1,
+      lineIds: ['2', '3'],
+      etaMinutes: 24,
+    };
+
+    it('drops leading/trailing transfer legs from the strip (no dangling arrow)', () => {
+      const { getByTestId } = render(
+        <RouteCard route={transferRoute} expanded={false} onToggleExpand={() => {}} />,
+      );
+      expect(getByTestId('journey-strip').props.children).toBe('t16,transfer,t2');
+    });
+
+    it('shows per-line rows on a selected transfer card only', () => {
+      const { queryByTestId, getByText, rerender } = render(
+        <RouteCard route={transferRoute} expanded={false} onToggleExpand={() => {}} />,
+      );
+      expect(queryByTestId('route-card-leg-rows')).toBeNull();
+      rerender(<RouteCard route={transferRoute} expanded={false} selected onToggleExpand={() => {}} />);
+      expect(queryByTestId('route-card-leg-rows')).toBeTruthy();
+      expect(getByText('홍대입구 → 교대 (2개역)')).toBeTruthy();
+      expect(getByText('교대 → 남부터미널 (1개역)')).toBeTruthy();
+    });
+
+    it('does not add per-line rows to single-line routes (existing inline summary only)', () => {
+      const { queryByTestId } = render(
+        <RouteCard route={baseRoute} expanded selected onToggleExpand={() => {}} />,
+      );
+      expect(queryByTestId('route-card-leg-rows')).toBeNull();
+    });
   });
 });
