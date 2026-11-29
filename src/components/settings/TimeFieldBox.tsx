@@ -172,9 +172,10 @@ export const TimeFieldBox: React.FC<TimeFieldBoxProps> = ({
 const createStyles = (semantic: WantedSemanticTheme) =>
   StyleSheet.create({
     // 시안 29 .tb — radius 12, border lineNormal, 시작/종료 캡션 + 20/700 값
+    // 읽기 전용(출퇴근) 박스도 시안 29 .tb 기본 배경 bg-base
     box: {
       flex: 1,
-      backgroundColor: semantic.bgSubtle,
+      backgroundColor: semantic.bgBase,
       borderRadius: WANTED_TOKENS.radius.r6,
       borderWidth: 1,
       borderColor: semantic.lineNormal,

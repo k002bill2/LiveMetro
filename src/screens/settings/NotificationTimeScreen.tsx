@@ -359,7 +359,7 @@ export const NotificationTimeScreen: React.FC<Props> = ({ navigation }) => {
           />
           <CommuteAlertRow
             badgeLabel="퇴근"
-            badgeTone="primary"
+            badgeTone="neutral"
             caption="퇴근 시점부터 알림"
             startTime={eveningTime}
             endTime={eveningEnd}
