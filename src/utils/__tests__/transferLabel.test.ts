@@ -16,8 +16,8 @@ describe('formatTransferBadgeLabel', () => {
       expect(formatTransferBadgeLabel('공항철도')).toBe('공항');
     });
 
-    it('collapses 수인분당선 to 수인분당', () => {
-      expect(formatTransferBadgeLabel('수인분당선')).toBe('수인분당');
+    it('collapses 수인분당선 to 분당 (same as LineBadge)', () => {
+      expect(formatTransferBadgeLabel('수인분당선')).toBe('분당');
     });
 
     it('collapses 우이신설경전철 to 우이신설 (longest input)', () => {

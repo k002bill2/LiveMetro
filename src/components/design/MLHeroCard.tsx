@@ -7,7 +7,7 @@
  *
  * Purely presentational — caller wires `useMLPrediction()` data to props.
  */
-import React, { memo } from 'react';
+import React, { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { ArrowRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { useSemanticTokens, useTheme } from '@/services/theme';
@@ -32,6 +32,12 @@ interface MLHeroCardProps {
   confidence?: number;
   /** Tap handler — typically navigates to WeeklyPrediction */
   onPress?: () => void;
+  /**
+   * Optional action row rendered inside the card, below a lineSubtle divider
+   * (artboard 01). Rendered outside the card's Pressable so its buttons stay
+   * separate touch/accessibility targets. Absent → card renders as before.
+   */
+  footer?: ReactNode;
   style?: ViewStyle;
   testID?: string;
 }
@@ -55,7 +61,7 @@ const formatDelta = (delta: number | undefined): { label: string; isFaster: bool
   const isFaster = delta < 0;
   const abs = Math.abs(truncateMinutes(delta));
   return {
-    label: isFaster ? `평소보다 -${abs}분` : `평소보다 +${abs}분`,
+    label: isFaster ? `평소보다 ${abs}분 빠름` : `평소보다 ${abs}분 느림`,
     isFaster,
   };
 };
@@ -86,6 +92,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
   departureTime,
   confidence,
   onPress,
+  footer,
   style,
   testID,
 }) => {
@@ -116,14 +123,8 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     borderColor: semantic.lineSubtle,
   };
 
-  return (
-    <Pressable
-      testID={testID ?? 'ml-hero-card'}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`ML 출퇴근 예측 ${displayMinutes}분`}
-      style={({ pressed }) => [styles.card, surface, { opacity: pressed ? 0.9 : 1 }, style]}
-    >
+  const content = (
+    <>
       {/* Tag row: ML pill left, confidence right (artboard 01, space-between). */}
       <View style={styles.tagRow}>
         <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
@@ -178,7 +179,43 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
 
         {subtext && <Text style={[styles.subtext, { color: semantic.labelAlt }]}>{subtext}</Text>}
       </View>
-    </Pressable>
+    </>
+  );
+
+  const pressableProps = {
+    testID: testID ?? 'ml-hero-card',
+    onPress,
+    accessibilityRole: onPress ? ('button' as const) : undefined,
+    accessibilityLabel: `ML 출퇴근 예측 ${displayMinutes}분`,
+  };
+
+  if (!footer) {
+    return (
+      <Pressable
+        {...pressableProps}
+        style={({ pressed }) => [styles.card, surface, { opacity: pressed ? 0.9 : 1 }, style]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  // With a footer the card surface moves to a wrapping View: the prediction
+  // body stays one pressable/a11y element and the footer buttons stay their
+  // own targets (a nested button inside an accessible Pressable is hidden
+  // from VoiceOver).
+  return (
+    <View testID="ml-hero-card-surface" style={[styles.card, surface, style]}>
+      <Pressable
+        {...pressableProps}
+        style={({ pressed }) => [styles.cardBody, { opacity: pressed ? 0.9 : 1 }]}
+      >
+        {content}
+      </Pressable>
+      <View testID="ml-hero-footer" style={[styles.footer, { borderTopColor: semantic.lineSubtle }]}>
+        {footer}
+      </View>
+    </View>
   );
 };
 
@@ -242,6 +279,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: WANTED_TOKENS.spacing.s5,
     rowGap: WANTED_TOKENS.spacing.s4,
+  },
+  // Footer variant: the Pressable body keeps the card's inner rhythm.
+  cardBody: {
+    rowGap: WANTED_TOKENS.spacing.s4,
+  },
+  // Design 01: border-top 1px line-subtle, then the button row.
+  footer: {
+    borderTopWidth: 1,
+    paddingTop: WANTED_TOKENS.spacing.s4,
   },
   summary: {
     rowGap: WANTED_TOKENS.spacing.s1,

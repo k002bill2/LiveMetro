@@ -18,7 +18,7 @@
  */
 
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useSemanticTokens, useTheme } from '@/services/theme';
+import { useSemanticTokens } from '@/services/theme';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -78,7 +78,6 @@ const detectInitialDayType = (now: Date = new Date()): Exclude<DayTypeOverride, 
 
 export const StationTimetableSection: React.FC<StationTimetableSectionProps> = memo(
   ({ stationName, lineId, direction, enabled, testID }) => {
-    const { isDark } = useTheme();
     const semantic = useSemanticTokens();
 
     // 사용자가 선택한 dayType. 초기값은 오늘 요일 자동 감지 결과 — useState
@@ -234,8 +233,6 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
                 style={[
                   styles.tabPill,
                   isSelected && [styles.tabPillSelected, { backgroundColor: semantic.bgBase }],
-                  // 다크: bgBase ≈ 트랙(bgSubtle) → 선택 탭에 lineNormal 테두리(DirectionSegment와 동일).
-                  { borderColor: isDark && isSelected ? semantic.lineNormal : 'transparent' },
                 ]}
                 onPress={() => handleSelectDayType(key)}
                 accessibilityRole="tab"
@@ -434,7 +431,6 @@ const styles = StyleSheet.create({
     paddingVertical: WANTED_TOKENS.spacing.s2,
     paddingHorizontal: WANTED_TOKENS.spacing.s3,
     borderRadius: 8,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -5,8 +5,9 @@ import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import { DirectionSegment } from '../DirectionSegment';
 
+const mockIsDark = { value: false };
 jest.mock('@/services/theme/themeContext', () => ({
-  useTheme: () => ({ isDark: false }),
+  useTheme: () => ({ isDark: mockIsDark.value }),
 }));
 
 describe('DirectionSegment', () => {
@@ -68,5 +69,17 @@ describe('DirectionSegment', () => {
     );
     fireEvent.press(getByTestId('dir-seg-up'));
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('draws no temporary border on the dark selected option (dark bgBase now contrasts with the track)', () => {
+    mockIsDark.value = true;
+    try {
+      const { getByTestId } = render(
+        <DirectionSegment value="up" upLabel="상행" downLabel="하행" onChange={jest.fn()} testID="dir-seg" />
+      );
+      expect(getByTestId('dir-seg-up')).not.toHaveStyle({ borderWidth: 1 });
+    } finally {
+      mockIsDark.value = false;
+    }
   });
 });

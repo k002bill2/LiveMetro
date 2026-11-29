@@ -333,7 +333,7 @@ export const WANTED_TOKENS = {
 
   /* Semantic — Dark */
   dark: {
-    bgBase:        '#1B1C1E',
+    bgBase:        '#14191E', // design --bg-base (dark) = cool-900; bgElevated keeps #1B1C1E
     bgSubtle:      'rgba(255,255,255,0.06)',
     bgSubtlePage:  '#0F1115', // design --page (dark)
     bgElevated:    '#1B1C1E',
