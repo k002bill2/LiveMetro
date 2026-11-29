@@ -36,6 +36,9 @@
 ## i18n 변경 요청
 없음 — 이 레인에서 바꾼 문구(「분당」, 신뢰도 위치)는 하드코딩 문구.
 
+## 화면 쪽 헤더 덮어쓰기 확인
+없음 — `grep -rnE "headerStyle|headerTintColor|headerTitleStyle|headerShadowVisible"` (src/screens/{station,map,settings,feedback,delays}, src/components/settings, 테스트 제외) 결과 0건. headline2 = 17/24 600(`modernTheme.ts:400`)으로 디자인 `.tt` 17과 일치.
+
 ## 공통 변경 요청
 - `src/utils/transferLabel.ts:17` `'수인분당선': '수인분당'` — LineBadge는 이제 「분당」. 환승 배지 라벨도 디자인 원문 「분당」으로 통일하려면 utils 소유 레인이 바꿔야 함(이 레인 쓰기 경로 밖, `transferLabel.test.ts:19-20` 단언 동반).
 
@@ -56,8 +59,8 @@
 기존 실패: 없음.
 
 검증: 위 게이트 4종 fresh 실행 EXIT=0. 미검증 — iOS/Android 네이티브 렌더(시뮬레이터 사용 금지, Jarvis 병합 후 재캡처 QA 필요): 헤더 실제 폰트·chevron 색·hairline 제거, 설정 하위 화면 헤더 높이(디자인 min-height 60 — native-stack 기본 높이 그대로), FavoriteRow 가로 배지가 긴 역명과 함께 들어가는 폭.
-위험·영향 범위: 루트 스택·설정 스택에서 네이티브 헤더를 쓰는 모든 화면(TrainSelection·TrainPosition·DelayCertificate·DelayFeed(push)·SubwayMap·CurrentLocationMap·설정 하위 14화면)의 헤더 색·폰트가 바뀐다. Alerts는 dr2-home 짝 없이 병합하면 뒤로 버튼이 사라진다. FavoriteRow는 즐겨찾기 탭·편집 모드·홈 모두에 쓰인다. LineBadge 「분당」은 앱 전역 표시.
-되돌리는 법: 묶음별 `git revert e9210f78`(MLHeroCard) / `git revert 2e36eb82`(FavoriteRow·홈 환승 배지) / `git revert 58cfa877`(LineBadge) / `git revert 5aad48c5`(헤더·Alerts). 전체는 `git revert 86477c39..e9210f78`.
+위험·영향 범위: 루트 스택·설정 스택에서 네이티브 헤더를 쓰는 모든 화면(TrainSelection·TrainPosition·DelayCertificate·DelayFeed(push)·SubwayMap·CurrentLocationMap·설정 하위 14화면)의 헤더 색·폰트가 바뀐다. Alerts는 dr2-home 짝 없이 병합하면 뒤로 버튼이 사라진다. FavoriteRow는 즐겨찾기 탭·편집 모드·홈 모두에 쓰인다. LineBadge 「분당」은 앱 전역 표시이며 수인분당선 배지 접근성 라벨도 「수인분당호선」→「분당호선」('bd'/'bundang'과 같은 값).
+되돌리는 법: 묶음별 `git revert e9210f78`(MLHeroCard) / `git revert 2e36eb82`(FavoriteRow·홈 환승 배지) / `git revert 58cfa877`(LineBadge) / `git revert 5aad48c5`(헤더·Alerts). 전체는 `git revert 86477c39..f4da2c11`(docs 커밋 f4da2c11 포함).
 
 사용 스킬:
 - react-native-development → 테마 토큰·StyleSheet·접근성(배지 순서만 이동, 기존 label 유지) 체크
