@@ -10,7 +10,7 @@
 | 29 | SettingToggle 부제 한 글자 줄바꿈 | 완료 | `src/components/settings/SettingToggle.tsx` 부제 Text `lineBreakStrategyIOS="hangul-word"`. 테스트 red→green |
 
 ### 22 의견 보내기 (메인)
-- 완료 · 칩 h36·padding 0 14·13/600(labelNormal, 선택 accentText 700) — 14px에선 3줄로 넘침(폭 계산: 357 > 350pt)
+- 완료 · 칩 h36·padding 0 14·13/600(labelNormal, 선택 accentText 700) — QA 원문 「현재 40·16·14 → 3줄 줄바꿈」 해소 목적(렌더 미확인)
 - 완료 · 섹션 제목 13/700 labelAlt
 - 완료 · 메타 줄 「v1.0.0 ・ iPhone ・ iOS 18.x」 + 이메일 우측(marginLeft auto) 12/500 — 전송 payload(buildDiagnostics) 불변, 표시만
 - 완료 · 미선택 별 lineNormal 채움 / 진단 아이콘 Info→FileText(타일 r10) / 비활성 CTA 글자·아이콘 labelDisabled(다크에서 활성처럼 보이던 문제)
@@ -72,6 +72,7 @@
 | `npx eslint --no-eslintrc -c .eslintrc.js --max-warnings 0 <변경 34파일>` | EXIT=0 |
 | `node scripts/lint-typography.cjs <변경 소스 20파일>` | EXIT=0 |
 | `npx jest src/components/settings src/screens/settings src/screens/feedback src/screens/auth src/screens/onboarding --watchman=false --maxWorkers=2` | EXIT=0 · 47 suites / 741 tests 통과 |
+| `npx jest --findRelatedTests <변경 소스 20파일> --watchman=false --maxWorkers=2` (공유 컴포넌트 바깥 사용처 포함) | EXIT=0 · 29 suites / 522 tests 통과 |
 
 ## 테스트
 - 추가(red→green): FeedbackScreen 스위치 트랙 토큰(trackColor 줄 제거 시 Received undefined로 FAIL → 복원 PASS), SettingToggle 부제 hangul-word(구현 전 FAIL → PASS), Legal 「앱 내 도움말」 navigate('Help')(서브 C가 red→green 확인)
@@ -86,16 +87,24 @@
 - 메인: N 2건·22·26 직접, 통합·게이트
 
 ## 확인 필요 (Jarvis)
+- **08 SignupHeader onBack — BRIEF 명시 지시를 따르지 않음(제외).** Step1식 goBack은 로그인 후 스택에서 항상 no-op이고 기존 테스트 불변식과 충돌(근거 위). 결정 필요
+- **36 `keyboardShouldPersistTaps="handled"` — 탭 동작 변화(COMMON 1 경계).** 키보드 열린 채 FAQ·문의 행 탭 시 이전엔 키보드만 닫혔고 이제 바로 실행. 원치 않으면 prop 삭제(대가: 지우기 버튼 2회 탭)
+- E2E·문자열 셀렉터 점검: `rg`로 src 밖(node_modules·qa 입력 제외)에서 「동의하고 계속하기」「버전 1.0.0」「좋았/아쉬웠」「버전·기기·로그」 검색 → `dev/archive/page-by-page-design/page-by-page-design-tasks.md:231` 문서 1건(옛 작업 메모)뿐, e2e·wdio 스펙 히트 0
+- LegalDocumentScreen 사용처: PrivacyPolicy·TermsOfService 모두 SettingsNavigator(:143·:148)에만 등록 — Settings 스택 밖 렌더 없음(`rg -n "PrivacyPolicy|TermsOfService|LegalDocumentScreen" src`)
+- 29 「일반」 blue[100] 다크 대비: 이 밴드 위엔 글자가 없음(라벨은 bandSolid에만, `NotificationTimeline.tsx:165-185`), 범례 글자는 bgBase 카드 위 labelAlt → 텍스트 대비 영향 없음. 밴드 자체는 비텍스트 요소
+- 서브에이전트 워크트리·브랜치 3개 잔존(삭제 안 함): `worktree-agent-a7665c89eb567f34a`(A)·`worktree-agent-a48ab67462beb6b2a`(B)·`worktree-agent-a7c9877838e97feeb`(C), 경로 `.claude/worktrees/agent-*`
 - 37/38 → Help 반복 진입 시 Help가 스택에 쌓임(RN7 navigate=push). 원하면 `navigate('Help', undefined, { pop: true })`/`popTo`로 — BRIEF가 `navigate('Help')`로 지정해 유지
 - 26 chevron — 앱 정보 화면이 없어 미추가
 - 22 별점 라벨(디자인 1~5 「아쉬워요/그저 그래요/괜찮아요/좋아요/최고예요」)은 현재 매핑과 점수별 의미가 달라 미변경. 분류 부제 구분자 「・」는 `src/models/feedback.ts`(쓰기 경로 밖)라 미변경
 - 08 CTA 「동의하고 계속하기」→「가입하고 시작하기」: 약관 동의 박스는 그대로이며 제출 조건 불변이지만, 문구에서 '동의' 함의가 빠짐 — Security 리뷰 시 함께 확인 권장
 
-검증: 위 게이트 4종 fresh EXIT=0, red→green 3건. **미검증:** iOS 시뮬레이터·실기기·Android 렌더(금지 범위 — 병합 후 Jarvis 네이티브 QA), HeaderSaveLabel 최종 20pt는 계산 예상치, Codex 교차 검증은 BRIEF 미요청으로 미실행
+검증: 위 게이트 5종(tsc·eslint·typography·jest 대상 디렉터리·findRelatedTests) fresh EXIT=0, red→green 3건, 문자열 셀렉터·Legal 사용처·다크 대비 점검. **미검증:** iOS 시뮬레이터·실기기·Android 렌더(금지 범위 — 병합 후 Jarvis 네이티브 QA), HeaderSaveLabel 최종 20pt는 계산 예상치, Codex 교차 검증은 BRIEF 미요청으로 미실행
 위험·영향 범위: 공유 컴포넌트 SettingToggle(모든 설정 토글 부제 줄바꿈)·TimePickerCard(온보딩 CommuteTime 포함)·SettingPicker·HeaderSaveLabel(헤더 저장 버튼 쓰는 설정 화면 전부)·CommuteRouteScreen(온보딩+설정 경로 편집)·NotificationTimeline. 인증은 SignupStep2 문구·캡션만. 틀리면 해당 화면 레이아웃·색 한정, 데이터·저장 경로 영향 없음
 되돌리는 법: 아트보드별 커밋이라 `git revert <sha>` 단위로 롤백 — 소스 전체는 `git revert --no-edit 27b91e32..1e216e75`(REPORT·PROGRESS 문서 커밋 제외). 소스 커밋: 1c957468(29N) 17c4de6b(22) 55299b48(26) c75715bb(27) d88f191c(29) f082f2e0(08) 236c0c17·3adbd30f(12) fc28ae1f(13) d191ab69(30) 0db2fb85(33) d93956b8(34) d89bd644(36) 1e216e75(37/38)
 
 사용 스킬:
-- 없음(Skill 도구 미호출) — 시간 상한 때문에 test-driven-development·verification-before-completion 절차를 규칙(golden-principles TDD·verification.md Iron Law)대로 직접 적용: 실패 테스트 먼저(red→green 3건), 완료 주장마다 fresh 게이트 EXIT 기록
+- superpowers:verification-before-completion → 서브에이전트 보고를 그대로 믿지 않고 통합 브랜치에서 게이트 fresh 재실행, findRelatedTests로 공유 컴포넌트 바깥 사용처까지 확장, 인증 diff 직접 확인
+- test-driven-development: 미호출(Skill 도구) — 절차는 규칙대로 직접 적용(실패 테스트 먼저, red→green 3건)
+- react-native-development(프로젝트 라우팅): 미호출 — 디자인 토큰·접근성 규칙은 .claude/rules 항상-로드 규칙으로 적용
 테스트: 위 「테스트」 절
 기존 실패: 없음(대상 47 suites 전부 통과)
