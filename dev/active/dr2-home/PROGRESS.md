@@ -24,7 +24,7 @@
 - [x] A15 · 05 GuidanceHeader ETA 24시간제·「N분 남음」 한 줄 (agent P) — 완료
 - [x] A16 · 25 AlertsScreen 뒤로+대제목+「모두 읽음」 한 행 (agent P) — 완료
 - [x] A17 · 24 노선도 역 검색 아이콘 — 해당 없음: qa-native 지시가 RootNavigator.tsx headerRight(영역 1·dr2-shell 소유)
-- [ ] A+1 · 05 GuidanceControls 「길안내 종료」 (agent P)
+- [x] A+1 · 05 GuidanceControls 「길안내 종료」 (agent P) — 완료
 
 ## 카피
 - [x] C1 · 01 MLHeroCard 「평소보다 -3분」→「3분 빠름」 — src/components/design/MLHeroCard.tsx:58 → 공통 변경 요청으로 이관
