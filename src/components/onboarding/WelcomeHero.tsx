@@ -11,7 +11,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { TrainFront } from 'lucide-react-native';
+import { TramFront } from 'lucide-react-native';
 
 import { getSubwayLineColor } from '@/utils/colorUtils';
 
@@ -82,7 +82,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
         ]}
         testID={`${testID}-pin`}
       >
-        <TrainFront size={28} color={pinIconColor} strokeWidth={2.2} />
+        <TramFront size={28} color={pinIconColor} strokeWidth={2.2} />
       </View>
     </View>
   );

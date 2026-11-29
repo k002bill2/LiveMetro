@@ -35,7 +35,7 @@ import {
   ArrowRight,
   Clock,
   Megaphone,
-  TrainFront,
+  TramFront,
   type LucideIcon,
 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -216,7 +216,7 @@ export const NotificationPermissionScreen: React.FC<Props> = ({ navigation, rout
             ]}
           >
             <View style={[styles.previewIcon, { backgroundColor: semantic.primaryNormal }]}>
-              <TrainFront size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
+              <TramFront size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
             </View>
             <View style={styles.previewBodyCol}>
               <View style={styles.previewBodyHeader}>
