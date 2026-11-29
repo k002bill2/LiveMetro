@@ -50,7 +50,11 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
             {label}
           </Text>
           {subtitle && (
-            <Text style={[styles.subtitle, disabled && styles.subtitleDisabled]}>
+            <Text
+              style={[styles.subtitle, disabled && styles.subtitleDisabled]}
+              // 29 N: iOS가 한글 부제를 음절 단위로 끊어 한 글자만 다음 줄로 넘기던 문제.
+              lineBreakStrategyIOS="hangul-word"
+            >
               {subtitle}
             </Text>
           )}
