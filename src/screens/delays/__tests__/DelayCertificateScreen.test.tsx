@@ -179,7 +179,7 @@ describe('DelayCertificateScreen', () => {
       const { getByTestId } = render(<DelayCertificateScreen />);
       await waitFor(() => {
         expect(getByTestId('data-source-note')).toHaveTextContent(
-          '지연 기록은 서울교통공사 · 코레일 등 운영기관 실시간 데이터를 기반으로 자동 감지돼요.'
+          '지연 기록은 서울교통공사\xA0· 코레일 등 운영기관 실시간 데이터를 기반으로 자동 감지돼요.'
         );
       });
     });
