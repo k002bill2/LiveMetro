@@ -32,9 +32,9 @@ describe('StationDetailHeader', () => {
     expect(getByText('Gangnam · 222 · 신분당 D07')).toBeTruthy();
   });
 
-  it('renders the centered "역 상세정보" screen title that replaces the native header', () => {
-    const { getByText } = render(<StationDetailHeader {...baseProps} />);
-    expect(getByText('역 상세정보')).toBeTruthy();
+  it('does not render a centered "역 상세정보" top-bar title (design: back + actions only)', () => {
+    const { queryByText } = render(<StationDetailHeader {...baseProps} />);
+    expect(queryByText('역 상세정보')).toBeNull();
   });
 
   it('renders one LineBadge per line provided', () => {

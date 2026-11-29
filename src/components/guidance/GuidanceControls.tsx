@@ -81,11 +81,11 @@ const GuidanceControlsImpl: React.FC<GuidanceControlsProps> = ({
         onPress={onExit}
         style={styles.exitButton}
         accessibilityRole="button"
-        accessibilityLabel="안내 종료"
+        accessibilityLabel="길안내 종료"
         testID="guidance-exit"
       >
         <Square size={14} color={semantic.labelNeutral} strokeWidth={2.4} />
-        <Text style={styles.exitText}>안내 종료</Text>
+        <Text style={styles.exitText}>길안내 종료</Text>
       </Pressable>
     </View>
   );

@@ -10,6 +10,7 @@ import { Check, Flag, Footprints, MoveRight, TrainFront } from 'lucide-react-nat
 
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from '@/components/design/LineBadge';
+import { getSubwayLineColor } from '@/utils/colorUtils';
 import type { GuidanceStep } from '@/models/guidance';
 
 export type GuidanceStepStatus = 'done' | 'active' | 'upcoming';
@@ -105,6 +106,12 @@ const PredictionStepRow: React.FC<PredictionRowProps> = ({ step, status, isFirst
   const styles = useMemo(() => createPredictionStyles(semantic), [semantic]);
   const content = contentFor(step);
   const minutes = minutesFor(step);
+  // Design 02: the 승차(board) row's icon circle is filled with the line
+  // colour (brand-colour exception, same source as LineBadge) and the glyph
+  // sits on it in labelOnColor; every other row keeps the neutral circle.
+  const isBoard = step.kind === 'board';
+  const iconCircleFill = isBoard ? { backgroundColor: getSubwayLineColor(step.lineId) } : null;
+  const iconColor = isBoard ? semantic.labelOnColor : semantic.labelNeutral;
 
   return (
     <View
@@ -112,8 +119,8 @@ const PredictionStepRow: React.FC<PredictionRowProps> = ({ step, status, isFirst
       testID={`guidance-step-${step.id}`}
       accessibilityLabel={accessibilityLabelFor(content, status)}
     >
-      <View style={styles.iconCircle}>
-        <StepIcon step={step} status={status} color={semantic.labelNeutral} size={18} />
+      <View style={[styles.iconCircle, iconCircleFill]} testID={`guidance-step-icon-${step.id}`}>
+        <StepIcon step={step} status={status} color={iconColor} size={18} />
       </View>
       <View style={styles.content}>
         <View style={styles.titleRow}>

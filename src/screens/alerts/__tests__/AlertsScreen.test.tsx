@@ -9,6 +9,7 @@ import { Alert } from 'react-native';
 import { AlertsScreen } from '../AlertsScreen';
 
 import { useAlerts } from '@/hooks/useAlerts';
+import { useNavigation } from '@react-navigation/native';
 
 // Mock modules BEFORE imports (Jest hoisting)
 
@@ -112,6 +113,15 @@ describe('AlertsScreen', () => {
   it('renders without crashing', () => {
     const { getByTestId } = render(<AlertsScreen />);
     expect(getByTestId('alerts-header-title')).toBeTruthy();
+  });
+
+  it('calls navigation.goBack from the in-screen back button (design 25)', () => {
+    const mockGoBack = jest.fn();
+    (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: mockGoBack });
+    const { getByTestId, getByLabelText } = render(<AlertsScreen />);
+    expect(getByLabelText('뒤로')).toBeTruthy();
+    fireEvent.press(getByTestId('alerts-back'));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
   it('displays header with title (Phase 4 — Korean "알림")', () => {

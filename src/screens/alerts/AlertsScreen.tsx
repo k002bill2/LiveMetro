@@ -7,7 +7,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, FlatList, type ListRenderItem, RefreshControl, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertCircle, AlertTriangle, BarChart3, Bell, Clock, Plus, Star, TrainFront, Trash2, X } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { AlertCircle, AlertTriangle, BarChart3, Bell, ChevronLeft, Clock, Plus, Star, TrainFront, Trash2, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useAlerts } from '../../hooks/useAlerts';
 import { useTranslation } from '@/services/i18n';
@@ -78,6 +79,10 @@ const matchesFilter = (
 };
 
 export const AlertsScreen: React.FC = () => {
+  const navigation = useNavigation();
+  const handleBack = useCallback((): void => {
+    navigation.goBack();
+  }, [navigation]);
   const t = useTranslation();
   const semantic = useSemanticTokens();
   // Memoize styles so notification updates don't recreate the StyleSheet
@@ -110,7 +115,7 @@ export const AlertsScreen: React.FC = () => {
       { id: 'all', label: '전체' },
       {
         id: 'unread',
-        label: unreadCount > 0 ? `읽지않음 ${unreadCount}` : '읽지않음',
+        label: unreadCount > 0 ? `읽지 않음 ${unreadCount}` : '읽지 않음',
       },
       { id: 'arrival', label: '도착' },
       { id: 'delay', label: '지연' },
@@ -418,9 +423,20 @@ export const AlertsScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
-      {/* Header — Phase 4 redesign: 28px Korean title, no English subtitle */}
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
+      {/* Header — design 25: back + 28px 「알림」 title + 「모두 읽음」 in one row.
+          The stack header is hidden for this screen (dr2-shell), so the back
+          affordance lives here and calls the existing navigation.goBack. */}
       <View style={styles.header}>
+        <TouchableOpacity
+          onPress={handleBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로"
+          testID="alerts-back"
+        >
+          <ChevronLeft size={24} color={semantic.labelStrong} strokeWidth={2} />
+        </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text
             style={styles.headerTitle}
@@ -553,6 +569,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingRight: WANTED_TOKENS.spacing.s2,
       paddingTop: WANTED_TOKENS.spacing.s4,
       paddingBottom: WANTED_TOKENS.spacing.s2,
+    },
+    backButton: {
+      width: 44,
+      height: 44,
+      marginLeft: -12,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     headerTitleWrap: {
       flex: 1,

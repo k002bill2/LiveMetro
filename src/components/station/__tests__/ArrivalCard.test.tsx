@@ -18,9 +18,9 @@ describe('ArrivalCard', () => {
     seconds: 30,
   } as const;
 
-  it('renders destination with "행" suffix', () => {
+  it('renders destination as "OO 방면" title', () => {
     const { getByText } = render(<ArrivalCard {...base} />);
-    expect(getByText('잠실행')).toBeTruthy();
+    expect(getByText('잠실 방면')).toBeTruthy();
   });
 
   it('renders the minute and second values separately', () => {

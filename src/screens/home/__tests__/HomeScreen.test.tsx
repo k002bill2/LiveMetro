@@ -715,6 +715,40 @@ describe('HomeScreen', () => {
       expect(startHandler).toHaveBeenCalledTimes(1);
     });
 
+    it('hero footer buttons reuse the existing prediction + guidance handlers (dr2 01)', async () => {
+      withMorningCommute();
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam'
+            ? { ...mockStation('gangnam', '강남'), lineId: '2' }
+            : id === 'jamsil'
+              ? { ...mockStation('jamsil', '잠실'), lineId: '2' }
+              : null,
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({
+        ready: true,
+        rideMinutes: 18,
+        transferCount: 0,
+        stationCount: 8,
+        fareKrw: 1450,
+      });
+      const startHandler = jest.fn();
+      mockUseStartCommuteGuidance.mockReturnValue(startHandler);
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(
+        () => expect(getByTestId('home-hero-actions')).toBeTruthy(),
+        { timeout: 5000 },
+      );
+
+      fireEvent.press(getByTestId('home-hero-prediction-detail'));
+      expect(mockNavigate).toHaveBeenCalledWith('WeeklyPrediction');
+
+      fireEvent.press(getByTestId('home-hero-start-guidance'));
+      expect(startHandler).toHaveBeenCalledTimes(1);
+    });
+
     it('hides the 길안내 시작 CTA when no route resolves (handler null)', async () => {
       withMorningCommute();
       mockGetStation.mockImplementation((id: string) =>
@@ -956,6 +990,36 @@ describe('HomeScreen', () => {
       const { getByTestId } = render(<HomeScreen />);
       await waitFor(() => {
         expect(getByTestId('home-nearby-estimated-note')).toBeTruthy();
+      });
+    });
+
+    it('nearby station card shows transfer line badges (dr2 01 A3)', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      const transferStation = {
+        ...mockStation('nearby-1', '서울역'),
+        lineId: '1',
+        transfers: ['4'],
+        distance: 150,
+        bearing: 90,
+      };
+      mockUseNearbyStations.mockReturnValue({
+        nearbyStations: [transferStation],
+        loading: false,
+        error: null,
+        closestStation: transferStation,
+        lastUpdated: new Date(),
+        refresh: mockRefreshNearby,
+        getStationsByCategory: { 'very-close': [], 'close': [], 'nearby': [], 'far': [] },
+        isAtStation: false,
+        getFormattedStations: [],
+        hasLocation: true,
+        isEstimated: false,
+        searchRadius: 2000,
+      });
+
+      const { getByTestId } = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(getByTestId('line-badge-4')).toBeTruthy();
       });
     });
 

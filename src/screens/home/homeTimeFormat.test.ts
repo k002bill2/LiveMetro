@@ -97,19 +97,19 @@ describe('homeTimeFormat', () => {
   describe('formatDateTimeLabel', () => {
     it('formats a morning timestamp with Korean day-of-week', () => {
       expect(formatDateTimeLabel(new Date('2026-05-03T08:32:00'))).toBe(
-        '2026.05.03 (일) · 오전 8:32',
+        '2026. 5. 3. (일) ・ 08:32',
       );
     });
 
-    it('formats afternoon as 오후 with 12-hour clock', () => {
+    it('formats afternoon on a 24-hour clock', () => {
       expect(formatDateTimeLabel(new Date('2026-06-11T15:05:00'))).toBe(
-        '2026.06.11 (목) · 오후 3:05',
+        '2026. 6. 11. (목) ・ 15:05',
       );
     });
 
-    it('renders midnight as 오전 12시', () => {
+    it('renders midnight as 00 hour', () => {
       expect(formatDateTimeLabel(new Date('2026-06-11T00:07:00'))).toBe(
-        '2026.06.11 (목) · 오전 12:07',
+        '2026. 6. 11. (목) ・ 00:07',
       );
     });
   });

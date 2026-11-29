@@ -24,20 +24,20 @@ describe('GuidanceHeader', () => {
     onClose: jest.fn(),
   };
 
-  it('formats the arrival clock time with meridiem', () => {
-    const { getByTestId, getByText } = render(<GuidanceHeader {...baseProps} />);
-    expect(getByTestId('guidance-eta-time')).toHaveTextContent('9:03');
-    expect(getByText('오전')).toBeTruthy();
+  it('formats the arrival clock time as 24-hour HH:MM (design 05)', () => {
+    const { getByTestId, getByText, queryByText } = render(<GuidanceHeader {...baseProps} />);
+    expect(getByTestId('guidance-eta-time')).toHaveTextContent('09:03');
+    expect(queryByText('오전')).toBeNull();
     expect(getByText('산곡 도착 예정')).toBeTruthy();
   });
 
-  it('formats an afternoon ETA with 오후 and 12h clock', () => {
+  it('formats an afternoon ETA on the 24-hour clock', () => {
     const pm = new Date(2026, 5, 11, 13, 5, 0).getTime();
-    const { getByTestId, getByText } = render(
+    const { getByTestId, queryByText } = render(
       <GuidanceHeader {...baseProps} etaMs={pm} />
     );
-    expect(getByTestId('guidance-eta-time')).toHaveTextContent('1:05');
-    expect(getByText('오후')).toBeTruthy();
+    expect(getByTestId('guidance-eta-time')).toHaveTextContent('13:05');
+    expect(queryByText('오후')).toBeNull();
   });
 
   it('shows remaining minutes rounded up', () => {

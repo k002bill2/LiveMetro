@@ -5,7 +5,7 @@
  * pill on `bg-base` with subtle shadow.
  */
 import React, { memo, useCallback } from 'react';
-import { useSemanticTokens } from '@/services/theme';
+import { useSemanticTokens, useTheme } from '@/services/theme';
 import { Text, TouchableOpacity, View, ViewStyle, TextStyle } from 'react-native';
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
@@ -27,6 +27,7 @@ const DirectionSegmentImpl: React.FC<DirectionSegmentProps> = ({
   testID,
 }) => {
   const semantic = useSemanticTokens();
+  const { isDark } = useTheme();
 
   const trackStyle: ViewStyle = {
     flexDirection: 'row',
@@ -50,6 +51,11 @@ const DirectionSegmentImpl: React.FC<DirectionSegmentProps> = ({
       paddingHorizontal: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.r5,
       backgroundColor: active ? semantic.bgBase : 'transparent',
+      // 다크에서 bgBase와 트랙(bgSubtle)이 거의 같은 색이라 선택 칸이 보이지
+      // 않는다 → 다크 선택 칸만 lineNormal 테두리. 두 상태 모두 1px을 둬서
+      // 선택 전환 시 레이아웃이 흔들리지 않게 하고, 라이트는 투명이라 동일.
+      borderWidth: 1,
+      borderColor: isDark && active ? semantic.lineNormal : 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
       ...(active

@@ -300,7 +300,7 @@ describe('WeeklyPredictionScreen', () => {
 
   it('renders hero lead text', () => {
     const { getByText } = render(<WeeklyPredictionScreen />);
-    expect(getByText('오늘 출근, 약')).toBeTruthy();
+    expect(getByText('오늘 출근은 약')).toBeTruthy();
   });
 
   it('renders big number card with 분 unit and confidence section', () => {
@@ -779,10 +779,11 @@ describe('WeeklyPredictionScreen', () => {
       { kind: 'alight', id: 'alight-3' },
     ]);
 
-    const { getByTestId, getByText } = render(<WeeklyPredictionScreen />);
+    const { getByTestId, getByText, queryByText } = render(<WeeklyPredictionScreen />);
 
     expect(getByTestId('commute-prediction-route-timeline')).toBeTruthy();
-    expect(getByText('전체 경로')).toBeTruthy();
+    // Design 02 has no "전체 경로" caption inside the card (dr2 A6).
+    expect(queryByText('전체 경로')).toBeNull();
     expect(getByTestId('guidance-step-board-0')).toBeTruthy();
     expect(getByTestId('guidance-step-ride-1')).toBeTruthy();
     expect(getByTestId('guidance-step-transfer-2')).toBeTruthy();

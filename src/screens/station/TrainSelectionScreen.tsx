@@ -40,6 +40,7 @@ import { notificationService } from '@/services/notification/notificationService
 import type { Train } from '@/models/train';
 import { directionToDisplay } from '@/models/route';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import { getLocalStationsByLine } from '@/services/data/stationsDataService';
 
 type TrainSelectionRouteProp = RouteProp<AppStackParamList, 'TrainSelection'>;
 type TrainSelectionNavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -70,9 +71,24 @@ const TrainSelectionScreen: React.FC = () => {
   // Android edge-to-edge (targetSdk 36): the screen draws behind the system
   // navigation bar, so the bottom CTA / list end must clear the bottom inset.
   const { bottom: bottomInset } = useSafeAreaInsets();
-  const green = WANTED_TOKENS.status.green500;
 
   const { stationId = '', stationName = '강남', lineId = '2' } = route.params || {};
+  // 04 hero meta: numeric lines only ("7호선") — mirrors StationDetailScreen's
+  // lineLabel rule so non-numeric ids never render as "bundang호선". Station
+  // code omitted: stationId's domain (cd vs slug) varies by entry path.
+  const normalizedHeroLine = normalizeSeoulLineId(lineId);
+  const heroLineLabel = /^[1-9]$/.test(normalizedHeroLine) ? `${normalizedHeroLine}호선` : null;
+  // Station code from the bundled local station data (same lookup as
+  // StationDetail's header meta — by line, so transfer stations don't pick
+  // another line's row). No network; absent → line label only.
+  const heroStationCode = useMemo(
+    () =>
+      getLocalStationsByLine(normalizedHeroLine).find((s) => s.name === stationName)
+        ?.stationCode ?? null,
+    [normalizedHeroLine, stationName],
+  );
+  const heroLineMeta =
+    [heroLineLabel, heroStationCode].filter((v): v is string => Boolean(v)).join(' ・ ') || null;
 
   const [direction, setDirection] = useState<'up' | 'down'>('up');
   const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
@@ -157,14 +173,14 @@ const TrainSelectionScreen: React.FC = () => {
   const upLabel = useMemo(
     () =>
       `${trainsByDirection.up[0]?.directionLabel ?? directionToDisplay('up', lineId)}${
-        trainsByDirection.up[0] ? ` · ${trainsByDirection.up[0].finalDestination}` : ''
+        trainsByDirection.up[0] ? ` ・ ${trainsByDirection.up[0].finalDestination}` : ''
       }`,
     [trainsByDirection.up, lineId]
   );
   const downLabel = useMemo(
     () =>
       `${trainsByDirection.down[0]?.directionLabel ?? directionToDisplay('down', lineId)}${
-        trainsByDirection.down[0] ? ` · ${trainsByDirection.down[0].finalDestination}` : ''
+        trainsByDirection.down[0] ? ` ・ ${trainsByDirection.down[0].finalDestination}` : ''
       }`,
     [trainsByDirection.down, lineId]
   );
@@ -323,20 +339,32 @@ const TrainSelectionScreen: React.FC = () => {
             <Text style={[styles.heroName, { color: semantic.labelStrong }]} numberOfLines={1}>
               {stationName}
             </Text>
+            {heroLineMeta ? (
+              <Text
+                testID="train-selection-hero-meta"
+                style={[styles.heroMeta, { color: semantic.labelAlt }]}
+                numberOfLines={1}
+              >
+                {heroLineMeta}
+              </Text>
+            ) : null}
             <View
               testID="train-selection-live"
               style={[styles.liveBadge, { backgroundColor: semantic.positiveBg }]}
               accessibilityRole="text"
               accessibilityLabel="실시간"
             >
-              <View style={[styles.liveDot, { backgroundColor: green }]} />
-              <Text style={[styles.liveText, { color: green }]}>LIVE</Text>
+              <View style={[styles.liveDot, { backgroundColor: semantic.statusPositive }]} />
+              <Text style={[styles.liveText, { color: semantic.positiveText }]}>실시간</Text>
             </View>
           </View>
           {/* TODO(혼잡도): 실시간 칸별 혼잡도 복원 시 "탑승할 열차를 선택하면 칸별
               혼잡도를 안내해 드려요"로 되돌릴 것. 현재는 혼잡도가 비활성이라 실제
               제공 항목(도착 시간 + 30초 전 알림)만 약속한다 (코드리뷰 #5, honesty). */}
-          <Text style={[styles.heroSubtitle, { color: semantic.labelAlt }]}>
+          <Text
+            style={[styles.heroSubtitle, { color: semantic.labelAlt }]}
+            lineBreakStrategyIOS="hangul-word"
+          >
             탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요
           </Text>
         </View>
@@ -449,10 +477,15 @@ const styles = StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s2,
   },
   heroName: {
-    flex: 1,
+    flexShrink: 1,
     ...typeStyle('title3'),
   },
+  heroMeta: {
+    flexShrink: 1,
+    ...typeStyle('caption1', '600'),
+  },
   liveBadge: {
+    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -471,9 +504,7 @@ const styles = StyleSheet.create({
   },
   heroSubtitle: {
     marginTop: WANTED_TOKENS.spacing.s1,
-    fontSize: WANTED_TOKENS.type.caption1.size,
-    lineHeight: WANTED_TOKENS.type.caption1.lh,
-    fontFamily: weightToFontFamily('500'),
+    ...typeStyle('caption1', '500'),
   },
   segmentWrap: {
     paddingHorizontal: WANTED_TOKENS.spacing.s5,

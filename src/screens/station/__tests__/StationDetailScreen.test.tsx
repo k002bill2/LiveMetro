@@ -259,9 +259,9 @@ describe('StationDetailScreen', () => {
       refetch: jest.fn(),
     });
     const { getByText, queryByText } = render(<StationDetailScreen />);
-    expect(getByText('잠실행')).toBeTruthy();
+    expect(getByText('잠실 방면')).toBeTruthy();
     // Only the up-direction train shows by default.
-    expect(queryByText('서울대입구행')).toBeNull();
+    expect(queryByText('서울대입구 방면')).toBeNull();
   });
 
   it('initially switches to the direction that has trains when the default direction is empty', async () => {
@@ -279,7 +279,7 @@ describe('StationDetailScreen', () => {
 
     const { getByText, queryByTestId } = render(<StationDetailScreen />);
 
-    await waitFor(() => expect(getByText('개화행')).toBeTruthy());
+    await waitFor(() => expect(getByText('개화 방면')).toBeTruthy());
     expect(queryByTestId('station-detail-empty')).toBeNull();
   });
 
@@ -297,8 +297,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('내선순환 (성수)')).toBeTruthy();
-      expect(getByText('외선순환 (성수)')).toBeTruthy();
+      expect(getByText('내선순환 ・ 성수')).toBeTruthy();
+      expect(getByText('외선순환 ・ 성수')).toBeTruthy();
     });
 
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
@@ -312,8 +312,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('내선순환 (잠실)')).toBeTruthy();
-      expect(getByText('외선순환 (서울대입구)')).toBeTruthy();
+      expect(getByText('내선순환 ・ 잠실')).toBeTruthy();
+      expect(getByText('외선순환 ・ 서울대입구')).toBeTruthy();
     });
 
     it('shows 상행/하행 labels for Line 2 branch trains carrying 상행/하행 directionLabel', () => {
@@ -327,8 +327,8 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('상행 (성수)')).toBeTruthy();
-      expect(getByText('하행 (까치산)')).toBeTruthy();
+      expect(getByText('상행 ・ 성수')).toBeTruthy();
+      expect(getByText('하행 ・ 까치산')).toBeTruthy();
     });
   });
 
@@ -343,10 +343,10 @@ describe('StationDetailScreen', () => {
       refetch: jest.fn(),
     });
     const { getByText, getByTestId, queryByText } = render(<StationDetailScreen />);
-    expect(queryByText('서울대입구행')).toBeNull();
+    expect(queryByText('서울대입구 방면')).toBeNull();
     fireEvent.press(getByTestId('station-detail-direction-down'));
-    expect(getByText('서울대입구행')).toBeTruthy();
-    expect(queryByText('잠실행')).toBeNull();
+    expect(getByText('서울대입구 방면')).toBeTruthy();
+    expect(queryByText('잠실 방면')).toBeNull();
   });
 
   // 신설동 사례 회귀: 환승역에서 realtime API는 역에 도착하는 모든 노선
@@ -364,9 +364,9 @@ describe('StationDetailScreen', () => {
         refetch: jest.fn(),
       });
       const { getByText, queryByText } = render(<StationDetailScreen />);
-      expect(getByText('잠실행')).toBeTruthy();
+      expect(getByText('잠실 방면')).toBeTruthy();
       // 1호선 열차는 2호선 화면에서 제외된다.
-      expect(queryByText('동두천행')).toBeNull();
+      expect(queryByText('동두천 방면')).toBeNull();
     });
 
     it('shows the empty state when only other-line trains are available', () => {
@@ -382,7 +382,7 @@ describe('StationDetailScreen', () => {
       });
       const { getByTestId, queryByText } = render(<StationDetailScreen />);
       expect(getByTestId('station-detail-empty')).toBeTruthy();
-      expect(queryByText('동두천행')).toBeNull();
+      expect(queryByText('동두천 방면')).toBeNull();
     });
   });
 
@@ -520,7 +520,7 @@ describe('StationDetailScreen', () => {
     expect(queryByTestId('station-detail-alerts')).toBeTruthy();
   });
 
-  it('wires the header subtitle from station meta (`nameEn · stationCode`)', async () => {
+  it('wires the header subtitle (`nameEn ・ stationCode`)', async () => {
     mockedSearchStations.mockResolvedValueOnce([
       {
         id: '222',
@@ -531,7 +531,7 @@ describe('StationDetailScreen', () => {
       },
     ]);
     const { findByText } = render(<StationDetailScreen />);
-    expect(await findByText('Gangnam · 222')).toBeTruthy();
+    expect(await findByText('Gangnam ・ 222')).toBeTruthy();
   });
 
   it('wires multiple LineBadges when station meta exposes transfer lineIds', async () => {
@@ -743,10 +743,10 @@ describe('StationDetailScreen', () => {
       });
       const { getByTestId, queryByText } = render(<StationDetailScreen />);
       // 기본 'up'이지만 boarding 선택이 'down' → up 열차는 숨겨진다.
-      expect(queryByText('성수행')).toBeNull();
+      expect(queryByText('성수 방면')).toBeNull();
       // 매칭 종착지(잠실)가 최상단(arrival-0)으로 재정렬되어 강조된다.
       expect(
-        within(getByTestId('station-detail-arrival-0')).getByText('잠실행')
+        within(getByTestId('station-detail-arrival-0')).getByText('잠실 방면')
       ).toBeTruthy();
     });
 
@@ -770,8 +770,8 @@ describe('StationDetailScreen', () => {
       });
       const { getByText, queryByText } = render(<StationDetailScreen />);
       // 다른 역의 선택 → 무시. 기본 'up' 유지 → 성수행 표시, 잠실행(down) 숨김.
-      expect(getByText('성수행')).toBeTruthy();
-      expect(queryByText('잠실행')).toBeNull();
+      expect(getByText('성수 방면')).toBeTruthy();
+      expect(queryByText('잠실 방면')).toBeNull();
     });
 
     // 코드리뷰 #2 회귀 가드: boarding 방향이 현재 방향과 같을 때(상행→상행)
@@ -798,7 +798,7 @@ describe('StationDetailScreen', () => {
       // 성수가 최상단(arrival-0)으로 와야 한다.
       const { getByTestId } = render(<StationDetailScreen />);
       expect(
-        within(getByTestId('station-detail-arrival-0')).getByText('성수행')
+        within(getByTestId('station-detail-arrival-0')).getByText('성수 방면')
       ).toBeTruthy();
     });
 
@@ -824,15 +824,15 @@ describe('StationDetailScreen', () => {
       });
       const first = render(<StationDetailScreen />);
       // 적용됨: down 방향 → 잠실행 노출. 그리고 store는 소비되어 비워진다.
-      expect(first.getByText('잠실행')).toBeTruthy();
+      expect(first.getByText('잠실 방면')).toBeTruthy();
       expect(getBoardingSelection()).toBeNull();
       first.unmount();
 
       // fresh mount(무관 재방문): store가 비어 있어 stale 'down' 재적용 없이
       // 기본 'up' 유지 → 성수행 노출, 잠실행(down) 숨김.
       const second = render(<StationDetailScreen />);
-      expect(second.getByText('성수행')).toBeTruthy();
-      expect(second.queryByText('잠실행')).toBeNull();
+      expect(second.getByText('성수 방면')).toBeTruthy();
+      expect(second.queryByText('잠실 방면')).toBeNull();
     });
   });
 
