@@ -544,7 +544,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.profileName}>
                 {user?.displayName || t.settings.anonymousUser}
               </Text>
-              <Text style={styles.profileEmail}>
+              <Text style={styles.profileEmail} numberOfLines={1} ellipsizeMode="tail">
                 {user?.email || 'anonymous@livemetro.app'}
                 {commuteCount !== null && ` · 누적 ${commuteCount}회`}
               </Text>
