@@ -40,7 +40,8 @@ const LINE_LABELS: Record<string, LineLabel> = {
   // (ASCII-only) string, so it can't recognize pure Korean names. That's
   // why we hard-code each here rather than rely on the fallback path.
   '신분당선':       { label: '신분당',   color: SUBWAY_LINE_COLORS['sb'] },
-  '수인분당선':     { label: '수인분당', color: SUBWAY_LINE_COLORS['bd'] },
+  // Design short label is 「분당」 (same as 'bd'/'bundang') — one label app-wide.
+  '수인분당선':     { label: '분당',     color: SUBWAY_LINE_COLORS['bd'] },
   '경의선':         { label: '경의',     color: SUBWAY_LINE_COLORS['gj'] },
   '경의중앙선':     { label: '경의중앙', color: SUBWAY_LINE_COLORS['gj'] },
   '공항철도':       { label: '공항',     color: SUBWAY_LINE_COLORS['gx'] },
