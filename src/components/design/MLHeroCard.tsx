@@ -106,7 +106,6 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
           : `${arrivalTime} 도착 예정`,
       );
     }
-    if (confidencePct !== null) parts.push(`신뢰도 ${confidencePct}%`);
     return parts.length > 0 ? parts.join(' · ') : null;
   })();
 
@@ -125,10 +124,21 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       accessibilityLabel={`ML 출퇴근 예측 ${displayMinutes}분`}
       style={({ pressed }) => [styles.card, surface, { opacity: pressed ? 0.9 : 1 }, style]}
     >
-      <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
-        <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
-        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
-      </Pill>
+      {/* Tag row: ML pill left, confidence right (artboard 01, space-between). */}
+      <View style={styles.tagRow}>
+        <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
+          <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
+          <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
+        </Pill>
+        {confidencePct !== null && (
+          <Text
+            testID="ml-hero-confidence"
+            style={[styles.confidenceText, { color: semantic.labelAlt }]}
+          >
+            {`신뢰도 ${confidencePct}%`}
+          </Text>
+        )}
+      </View>
 
       <View style={styles.summary}>
         {routeLabel && (
@@ -236,8 +246,21 @@ const styles = StyleSheet.create({
   summary: {
     rowGap: WANTED_TOKENS.spacing.s1,
   },
+  tagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: WANTED_TOKENS.spacing.s2,
+  },
   tagText: {
     ...typeStyle('caption1', '700'),
+  },
+  // Design 13/18 600 label-alt (no 13pt step in modernTheme — local px).
+  confidenceText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    fontFamily: weightToFontFamily('600'),
   },
   routeText: {
     ...typeStyle('body2', '600'),

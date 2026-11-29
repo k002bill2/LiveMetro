@@ -142,6 +142,48 @@ describe('FavoriteRow', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  describe('badge layout (dr2-shell: 15 가로 / 01 홈 세로)', () => {
+    const flat = (node: { props: { style: unknown } }) =>
+      StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+
+    it('lays line badges out in a row at 24pt by default (artboard 15)', () => {
+      const { getByTestId } = wrap(
+        <FavoriteRow lines={['2', 'sb']} stationName="강남" nextMinutes={2} />,
+      );
+      const badges = flat(getByTestId('favorite-row-badges'));
+      expect(badges.flexDirection).toBe('row');
+      expect(badges.gap).toBe(4);
+      expect(flat(getByTestId('line-badge-2')).height).toBe(24);
+    });
+
+    it("lineBadgeLayout='stack' stacks 22pt badges in a fixed 44pt column (artboard 01)", () => {
+      const { getByTestId } = wrap(
+        <FavoriteRow lines={['2', 'sb']} stationName="강남" nextMinutes={2} lineBadgeLayout="stack" />,
+      );
+      const badges = flat(getByTestId('favorite-row-badges'));
+      expect(badges.flexDirection).toBe('column');
+      expect(badges.width).toBe(44);
+      expect(flat(getByTestId('line-badge-2')).height).toBe(22);
+    });
+
+    it('renders the nickname badge after the station name', () => {
+      const { toJSON } = wrap(
+        <FavoriteRow lines={['2']} stationName="강남" nickname="회사" nextMinutes={2} />,
+      );
+      const tree = JSON.stringify(toJSON());
+      expect(tree.indexOf('"강남"')).toBeGreaterThan(-1);
+      expect(tree.indexOf('"강남"')).toBeLessThan(tree.indexOf('"회사"'));
+    });
+
+    it('renders the commute badge after the station name', () => {
+      const { toJSON } = wrap(
+        <FavoriteRow lines={['2']} stationName="강남" isCommute nextMinutes={2} />,
+      );
+      const tree = JSON.stringify(toJSON());
+      expect(tree.indexOf('"강남"')).toBeLessThan(tree.indexOf('"출퇴근"'));
+    });
+  });
+
   describe('edit-mode props (artboard 16)', () => {
     const rowStyle = (node: { props: { style: unknown } }) =>
       StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
