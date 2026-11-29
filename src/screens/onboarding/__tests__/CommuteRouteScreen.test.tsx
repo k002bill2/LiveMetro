@@ -184,6 +184,19 @@ describe('CommuteRouteScreen (step 2/4 redesign)', () => {
     expect(flat.paddingBottom).toBe(WANTED_TOKENS.spacing.s5 + 34);
   });
 
+  // QA r2 R2: 설정 › 경로 편집은 탭바가 홈 인디케이터를 이미 덮으므로 inset을
+  // 더하면 「저장」 아래~탭바 사이에 빈 띠가 생긴다. 디자인 .bar = 12 20 20.
+  it('does not add the bottom safe-area inset in edit mode (tab bar below owns it)', () => {
+    const { getByTestId } = render(
+      <CommuteRouteScreen
+        navigation={mockNavigation as never}
+        route={{ key: 'edit', name: 'EditCommuteRoute', params: { kind: 'morning' } } as never}
+      />,
+    );
+    const flat = StyleSheet.flatten(getByTestId('commute-bottom-bar').props.style);
+    expect(flat.paddingBottom).toBe(WANTED_TOKENS.spacing.s5);
+  });
+
   it('shows departure + arrival station rows with placeholders', () => {
     const { getByText, getByTestId } = render(
       <CommuteRouteScreen

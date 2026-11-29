@@ -507,6 +507,9 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
     ? (route.params as SettingsStackParamList['EditCommuteRoute'])
     : null;
   const onboardingCallbacks = useOnboardingCallbacksOptional();
+  // 편집 모드(설정 탭 스택)는 아래 탭바가 홈 인디케이터를 이미 덮으므로
+  // inset을 더하지 않는다(QA r2 R2: 61pt 빈 띠). 온보딩(탭바 없음)만 가산.
+  const barBottomInset = isEditMode ? 0 : bottomInset;
   const onSkip = onboardingCallbacks?.onSkip;
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
@@ -957,7 +960,8 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
   return (
     // edit 모드는 SettingsNavigator 헤더가 상태바 아래 공간을 이미 차지하므로
     // top inset을 빼고, 온보딩 모드(헤더 없음)에서만 top을 적용한다.
-    // bottom inset은 하단 바 paddingBottom에서 더한다(바 배경이 홈 인디케이터까지).
+    // bottom inset은 온보딩 모드에서만 하단 바 paddingBottom에서 더한다(바 배경이
+    // 홈 인디케이터까지). 편집 모드는 탭바가 그 자리를 차지한다.
     <SafeAreaView
       style={styles.safe}
       edges={isEditMode ? [] : ['top']}
@@ -1092,7 +1096,7 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
         testID="commute-bottom-bar"
         style={[
           styles.bottomBar,
-          { paddingBottom: WANTED_TOKENS.spacing.s5 + bottomInset },
+          { paddingBottom: WANTED_TOKENS.spacing.s5 + barBottomInset },
         ]}
       >
         {isValid && departureStation && arrivalStation ? (
@@ -1295,7 +1299,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     bottomBar: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s3,
-      // paddingBottom = s5 + bottom safe-area inset (inline, see render)
+      // paddingBottom = s5 (+ bottom safe-area inset in onboarding only; inline, see render)
       backgroundColor: semantic.bgBase,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
