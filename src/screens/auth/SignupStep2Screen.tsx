@@ -376,6 +376,14 @@ export const SignupStep2Screen: React.FC = () => {
                 </View>
               ) : null}
             </View>
+            {passwordsMatch ? (
+              <Text
+                style={[styles.matchCaption, { color: semantic.positiveText }]}
+                testID="password-confirm-match-caption"
+              >
+                비밀번호가 일치해요.
+              </Text>
+            ) : null}
           </View>
 
           </View>
@@ -478,7 +486,7 @@ export const SignupStep2Screen: React.FC = () => {
             onPress={handleSubmit}
             disabled={!canSubmit}
             accessibilityRole="button"
-            accessibilityLabel="동의하고 계속하기"
+            accessibilityLabel="가입하고 시작하기"
           >
             <Text
               style={[
@@ -489,7 +497,7 @@ export const SignupStep2Screen: React.FC = () => {
                 },
               ]}
             >
-              {submitting ? '처리중…' : '동의하고 계속하기'}
+              {submitting ? '처리중…' : '가입하고 시작하기'}
             </Text>
             {!submitting && canSubmit && (
               <ArrowRight size={16} color={semantic.labelOnColor} strokeWidth={2.4} />
@@ -599,6 +607,10 @@ const styles = StyleSheet.create({
   matchBadge: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  matchCaption: {
+    marginTop: WANTED_TOKENS.spacing.s2,
+    ...typeStyle('caption2'),
   },
   agreementBox: {
     marginTop: WANTED_TOKENS.spacing.s6,

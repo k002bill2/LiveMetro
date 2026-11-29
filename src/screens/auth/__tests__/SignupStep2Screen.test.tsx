@@ -181,4 +181,24 @@ describe('SignupStep2Screen', () => {
     fireEvent.changeText(getByTestId('password-confirm-input'), 'Pass1234!');
     expect(queryByTestId('password-confirm-match')).not.toBeNull();
   });
+
+  it('shows the "비밀번호가 일치해요." caption only when password and confirm match', () => {
+    const { getByTestId, queryByTestId } = render(<SignupStep2Screen />);
+    expect(queryByTestId('password-confirm-match-caption')).toBeNull();
+
+    fireEvent.changeText(getByTestId('password-input'), 'Pass1234!');
+    fireEvent.changeText(getByTestId('password-confirm-input'), 'Pass1234');
+    expect(queryByTestId('password-confirm-match-caption')).toBeNull();
+
+    fireEvent.changeText(getByTestId('password-confirm-input'), 'Pass1234!');
+    expect(getByTestId('password-confirm-match-caption').props.children).toBe(
+      '비밀번호가 일치해요.',
+    );
+  });
+
+  it('labels the CTA "가입하고 시작하기" (visible text + accessibilityLabel)', () => {
+    const { getByTestId, getByText } = render(<SignupStep2Screen />);
+    expect(getByTestId('signup-step2-cta').props.accessibilityLabel).toBe('가입하고 시작하기');
+    expect(getByText('가입하고 시작하기')).toBeTruthy();
+  });
 });
