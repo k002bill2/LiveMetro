@@ -654,15 +654,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
       minWidth: 0,
     },
+    // 32: 디자인 .row-l 15/22/700, .row-s 13/18/500
     infoRowLabel: {
       ...typeStyle('label2', '700'),
+      fontSize: 15,
+      lineHeight: 22,
       color: semantic.labelStrong,
     },
     infoRowSub: {
       ...typeStyle('caption2', '500'),
+      fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelAlt,
       marginTop: 2,
-      lineHeight: 16,
     },
     dataSourceNote: {
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
