@@ -2,7 +2,7 @@
  * AccentColorSwatches — 강조 색상 8종 스와치 그리드 (테마 설정 화면).
  *
  * Wanted handoff: 흰 카드 안에 원형 스와치, 선택된 색은
- * 같은 색 ring(2px) + 흰색 체크로 표시. 4열(4×2) 그리드(34 기준).
+ * bgBase 2px 간격 + labelStrong 링(바깥 4px까지, 디자인 34 .sw8) + 흰색 체크로 표시. 4열(4×2) 그리드(34 기준).
  * footer가 있으면 카드 안 하단 회색 푸터로 붙인다(생략 시 그리드만).
  */
 
@@ -38,12 +38,16 @@ const Swatch: React.FC<SwatchProps> = memo(
       onSelect(option.id);
     }, [onSelect, option.id]);
 
+    const semantic = useSemanticTokens();
     const hex = isDark ? option.dark : option.light;
 
     return (
       <View style={swatchStyles.cell}>
       <TouchableOpacity
-        style={[swatchStyles.ring, selected && { borderColor: hex }]}
+        style={[
+          swatchStyles.ring,
+          selected && { borderColor: semantic.labelStrong, backgroundColor: semantic.bgBase },
+        ]}
         onPress={handlePress}
         accessibilityRole="button"
         accessibilityLabel={`강조 색상 ${option.labelKo}`}

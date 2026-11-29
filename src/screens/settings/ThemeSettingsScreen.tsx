@@ -17,7 +17,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Aperture, Contrast, MoonStar, Type } from 'lucide-react-native';
+import { Contrast, MoonStar, RefreshCw, Type } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { useTheme, ThemeMode, useSemanticTokens } from '@/services/theme';
@@ -148,6 +148,7 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
         <View style={styles.card}>
           <SettingToggle
             icon={MoonStar}
+            iconTint={{ bg: semantic.violetBg, fg: semantic.violetText }}
             label={ko ? '시간대별 자동 전환' : 'Switch by Time of Day'}
             subtitle={
               ko
@@ -213,7 +214,7 @@ export const ThemeSettingsScreen: React.FC<Props> = () => {
               onValueChange={handleToggleBoldText}
             />
             <SettingToggle
-              icon={Aperture}
+              icon={RefreshCw}
               label={ko ? '모션 줄이기' : 'Reduce Motion'}
               subtitle={ko ? '화면 전환 애니메이션 비활성화' : 'Disable transition animations'}
               value={settings.reduceMotionEnabled}
