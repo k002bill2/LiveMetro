@@ -367,8 +367,9 @@ describe('RouteGuidanceScreen', () => {
     seedSession();
     const { getByText, getByTestId } = render(<RouteGuidanceScreen />);
     expect(getByText('산곡 도착 예정')).toBeTruthy();
-    // board(0) + ride(5m) → 8:05 (platform wait excluded while holding)
-    expect(getByTestId('guidance-eta-time')).toHaveTextContent('8:05');
+    // board(0) + ride(5m) → 08:05 (platform wait excluded while holding;
+    // header shows the 24-hour clock per design 05)
+    expect(getByTestId('guidance-eta-time')).toHaveTextContent('08:05');
     expect(getByText('을지로3가에서 2호선 탑승')).toBeTruthy();
     expect(getByText('산곡 하차')).toBeTruthy();
   });

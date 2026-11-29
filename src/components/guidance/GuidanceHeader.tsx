@@ -30,14 +30,10 @@ interface GuidanceHeaderProps {
   onClose: () => void;
 }
 
-const formatEta = (ms: number): { meridiem: string; time: string } => {
+/** Design 05: 24-hour "HH:MM" clock (display format only). */
+const formatEta = (ms: number): string => {
   const d = new Date(ms);
-  const hours = d.getHours();
-  const h12 = hours % 12 === 0 ? 12 : hours % 12;
-  return {
-    meridiem: hours < 12 ? '오전' : '오후',
-    time: `${h12}:${String(d.getMinutes()).padStart(2, '0')}`,
-  };
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 const GuidanceHeaderImpl: React.FC<GuidanceHeaderProps> = ({
@@ -83,9 +79,8 @@ const GuidanceHeaderImpl: React.FC<GuidanceHeaderProps> = ({
             </View>
             <View style={styles.etaTimeRow}>
               <Text style={styles.etaTime} testID="guidance-eta-time">
-                {eta.time}
+                {eta}
               </Text>
-              <Text style={styles.etaMeridiem}>{eta.meridiem}</Text>
             </View>
           </View>
           <View style={styles.remainWrap}>
@@ -93,9 +88,8 @@ const GuidanceHeaderImpl: React.FC<GuidanceHeaderProps> = ({
               <Text style={styles.remainNumber} testID="guidance-remaining-min">
                 {remainingMinutes}
               </Text>
-              <Text style={styles.remainUnit}>분</Text>
+              <Text style={styles.remainUnit}>분 남음</Text>
             </View>
-            <Text style={styles.remainCaption}>남음</Text>
           </View>
         </View>
 
@@ -179,11 +173,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
       letterSpacing: -1.32,
-    },
-    etaMeridiem: {
-      fontSize: 15,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelNeutral,
+      fontVariant: ['tabular-nums'],
     },
     remainWrap: {
       alignItems: 'flex-end',
@@ -197,19 +187,14 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       fontSize: 28,
       lineHeight: 32,
       fontFamily: weightToFontFamily('800'),
-      color: semantic.primaryNormal,
+      color: semantic.accentText,
       letterSpacing: -0.56,
+      fontVariant: ['tabular-nums'],
     },
     remainUnit: {
       fontSize: 15,
       fontFamily: weightToFontFamily('700'),
-      color: semantic.primaryNormal,
-    },
-    remainCaption: {
-      fontSize: 12,
-      fontFamily: weightToFontFamily('700'),
-      color: semantic.labelAlt,
-      marginTop: 2,
+      color: semantic.accentText,
     },
     progressWrap: {
       marginTop: WANTED_TOKENS.spacing.s4,
