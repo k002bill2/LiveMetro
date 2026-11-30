@@ -563,7 +563,9 @@ class ArrivalService {
     const arrivals: TrainArrival[] = seoulData
       .filter((arrival) => arrival.arvlCd !== '2')
       .map((arrival, index) => {
-        const converted = seoulSubwayApi.convertToAppTrain(arrival);
+        // arrivalSeconds is relative to lastUpdated (server: fetchedAt), so the
+        // recptnDt correction must use the same anchor — see contract v1.3.
+        const converted = seoulSubwayApi.convertToAppTrain(arrival, lastUpdated.getTime());
         // Stable key matching dataManager.convertSeoulToTrain so both legacy
         // one-shot fetches and arrivalService subscriptions produce the same
         // trainId for the same train.

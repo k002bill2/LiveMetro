@@ -1219,8 +1219,13 @@ class SeoulSubwayApiService {
    * Values observed in live responses: "일반", "급행", "특급", "ITX". The
    * helper normalizes synonyms (special + ITX → 'rapid') so UI can branch
    * once.
+   *
+   * `asOfMs` is the moment the returned `arrivalTime` is relative to: the
+   * recptnDt latency correction subtracts (asOfMs − recptnDt). Direct calls
+   * keep the default (now); server-cache rows pass the bucket fetchedAt so
+   * re-converting the same snapshot later never subtracts the age twice.
    */
-  convertToAppTrain(seoulData: SeoulRealtimeArrival): {
+  convertToAppTrain(seoulData: SeoulRealtimeArrival, asOfMs: number = Date.now()): {
     lineId: string;
     stationId: string;
     stationName: string;
@@ -1329,7 +1334,7 @@ class SeoulSubwayApiService {
     if (arrivalTime !== null && arrivalTime > 0) {
       const recptnMs = parseRecptnDtToMs(seoulData.recptnDt);
       if (recptnMs !== null) {
-        const elapsedSeconds = Math.floor((Date.now() - recptnMs) / 1000);
+        const elapsedSeconds = Math.floor((asOfMs - recptnMs) / 1000);
         if (elapsedSeconds > 0 && elapsedSeconds <= RECPTN_DT_MAX_AGE_SECONDS) {
           arrivalTime = Math.max(0, arrivalTime - elapsedSeconds);
         }
@@ -1353,7 +1358,7 @@ class SeoulSubwayApiService {
       trainNumber: seoulData.btrainNo || '',
       destinationStation: formatStationName(seoulData.bstatnNm || seoulData.subwayHeading || ''),
       trainType: parseTrainType(seoulData.btrainSttus),
-      lastUpdated: new Date()
+      lastUpdated: new Date(asOfMs)
     };
   }
 }

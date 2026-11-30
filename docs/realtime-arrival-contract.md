@@ -1,4 +1,4 @@
-# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1 + v1.2)
+# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1 + v1.2 + v1.3)
 
 > 이 문서는 `dev/active/arrival-collector-fix2/CONTRACT.md`(v1)와 `CONTRACT-v1.1.md`(v1.1) 본문을 내용 변경 없이 합친 저장소 사본이다. 두 판이 겹치는 부분은 v1.1이 우선한다(stations 키 정규화).
 
@@ -95,6 +95,10 @@ v1.1과 같다. **수집기(functions)와 `normalizeStationKey` 본문은 바꾸
 - 나머지 97개(인천·김포·용인·의정부 경전철 등 서울시 API 미제공 구간)는 별칭 대상이 아니다. 서버 키가 없으면 앱은 기존처럼 direct 호출로 폴백한다.
 - 버킷은 별칭 적용 후 키로 계산한다(`bucketOf(toServerStationKey(앱 역명))`).
 - 회귀 테스트: `src/services/arrival/__tests__/serverArrivalSource.alias.test.ts` — 별칭 6개, 그리고 "미제공 97개(명시 배열·개수 고정)를 뺀 모든 앱 역명이 실측 서버 키로 해석된다".
+
+## v1.3 — 서버 모드 ETA 기준 시각 = fetchedAt (앱 전용)
+
+- 서버 모드 ETA 기준 시각 = `fetchedAt`: 행 변환의 recptnDt 지연 보정은 `fetchedAt − recptnDt`만 빼고(`convertToAppTrain(row, fetchedAt)`), `lastUpdated = fetchedAt`이므로 `ETA = fetchedAt + arrivalSeconds = recptnDt + barvlDt`가 재변환 시각과 무관하게 고정된다. direct 모드는 기존대로 변환 시각(now) 기준. 수집기·저장 스키마는 변경 없음.
 
 ## 이 계약의 저장소 사본
 `docs/realtime-arrival-contract.md` (레인 A-FIX2가 커밋). 코드 주석은 이 경로를 가리킨다.
