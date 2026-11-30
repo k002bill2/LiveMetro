@@ -3,7 +3,7 @@
  *
  * Reads the server-collected realtime arrival cache (Firestore
  * `realtimeArrivals/{bucketId}`) so the app does not spend the shared Seoul
- * API daily quota per user. Data contract: docs/realtime-arrival-contract.md (v1.1).
+ * API daily quota per user. Data contract: docs/realtime-arrival-contract.md (v1.2).
  *
  * Error contract (error-handling rule): never throws — any missing doc,
  * missing station key or read/listen error surfaces as `null`, which callers
@@ -58,11 +58,28 @@ export function normalizeStationKey(name: string): string {
 }
 
 /**
- * Server lookup key: normalizeStationKey on the raw app station name. The
- * direct path's realtime alias resolution is deliberately not used here.
+ * Contract v1.2 app-side aliases (server-key lookup only): normalized app
+ * station name → the key the collector stores (Seoul API statnNm, normalized).
+ * Measured from the first collection on 2026-11-30. The collector and
+ * normalizeStationKey are unchanged.
+ */
+export const SERVER_KEY_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  '4·19민주묘지': '4.19 민주묘지',
+  '응암': '응암순환',
+  '이수': '총신대입구',
+  '자양': '뚝섬유원지',
+  '평택지제': '지제',
+  '세종대왕릉': '세종왕릉',
+});
+
+/**
+ * Server lookup key: normalizeStationKey on the raw app station name, then the
+ * v1.2 alias table. The direct path's realtime alias resolution is
+ * deliberately not used here.
  */
 export function toServerStationKey(stationName: string): string {
-  return normalizeStationKey(stationName);
+  const key = normalizeStationKey(stationName);
+  return Object.prototype.hasOwnProperty.call(SERVER_KEY_ALIASES, key) ? SERVER_KEY_ALIASES[key] ?? key : key;
 }
 
 const hasToDate = (value: unknown): value is { toDate: () => Date } =>

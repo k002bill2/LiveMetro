@@ -1,4 +1,4 @@
-# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1)
+# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1 + v1.2)
 
 > 이 문서는 `dev/active/arrival-collector-fix2/CONTRACT.md`(v1)와 `CONTRACT-v1.1.md`(v1.1) 본문을 내용 변경 없이 합친 저장소 사본이다. 두 판이 겹치는 부분은 v1.1이 우선한다(stations 키 정규화).
 
@@ -77,6 +77,24 @@ export function normalizeStationKey(name: string): string {
   | `오목교(목동운동장앞)` | `오목교` | b26 |
 - v1 버킷 테스트 벡터 7개(강남 b08, 서울 b25, 잠실 b01, 홍대입구 b01, 시청 b02, 신도림 b39, 김포공항 b27)는 그대로 유지.
 - schemaVersion은 1 그대로 둔다(아직 배포 전이라 호환 이슈 없음).
+
+## v1.2 — 앱 측 별칭(서버 키 조회 전용)
+
+v1.1과 같다. **수집기(functions)와 `normalizeStationKey` 본문은 바꾸지 않는다**(양쪽 동일성 유지). 앱의 서버 조회 키만 `toServerStationKey(앱 역명) = SERVER_KEY_ALIASES[normalizeStationKey(앱 역명)] ?? normalizeStationKey(앱 역명)`로 바뀐다. direct 경로·`resolveRealtimeStationQueryName`은 변경 없음.
+
+| 앱 정규화 키 | 서버 키(수집기 저장 키) |
+|---|---|
+| `4·19민주묘지` | `4.19 민주묘지` |
+| `응암` | `응암순환` |
+| `이수` | `총신대입구` |
+| `자양` | `뚝섬유원지` |
+| `평택지제` | `지제` |
+| `세종대왕릉` | `세종왕릉` |
+
+- 근거: 2026-11-30 17:48 KST 첫 수집 실측 — 64개 버킷의 역 키 557개(`src/services/arrival/__tests__/fixtures/serverKeys.20261130.txt`). 앱 역명 656개 중 정규화만으로 일치하지 않는 103개 가운데 서울 실시간 API가 실제로 데이터를 주는 역이 위 6개.
+- 나머지 97개(인천·김포·용인·의정부 경전철 등 서울시 API 미제공 구간)는 별칭 대상이 아니다. 서버 키가 없으면 앱은 기존처럼 direct 호출로 폴백한다.
+- 버킷은 별칭 적용 후 키로 계산한다(`bucketOf(toServerStationKey(앱 역명))`).
+- 회귀 테스트: `src/services/arrival/__tests__/serverArrivalSource.alias.test.ts` — 별칭 6개, 그리고 "미제공 97개(명시 배열·개수 고정)를 뺀 모든 앱 역명이 실측 서버 키로 해석된다".
 
 ## 이 계약의 저장소 사본
 `docs/realtime-arrival-contract.md` (레인 A-FIX2가 커밋). 코드 주석은 이 경로를 가리킨다.
