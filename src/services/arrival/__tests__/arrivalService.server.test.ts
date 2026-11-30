@@ -162,6 +162,40 @@ describe('ArrivalService (server source)', () => {
     expect(secs).toBeLessThanOrEqual(120);
   });
 
+  it('server ETA (lastUpdated + arrivalSeconds) stays recptnDt + barvlDt across re-conversions', async () => {
+    // Field repro 2026-11-30: each re-conversion of the same bucket subtracted
+    // (now − recptnDt) on top of the fetchedAt anchor, so the countdown jumped
+    // −30s per poll and +71s when the next bucket landed.
+    const T0 = Date.UTC(2026, 10, 30, 13, 44, 3);
+    const recptnMs = T0 - 20_000;
+    const recptnKst = new Date(recptnMs + 9 * 3600_000).toISOString().slice(0, 19).replace('T', ' ');
+    const row = { ...ROWS[1], barvlDt: '600', recptnDt: recptnKst };
+    const expectedEta = recptnMs + 600_000;
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(T0);
+      mockOnSnapshot.mockReturnValue(jest.fn());
+      mockGetDoc.mockResolvedValue(missingSnap);
+      const cb = jest.fn();
+      const stop = service.subscribe('강남', cb);
+      await jest.advanceTimersByTimeAsync(0);
+      const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
+
+      const etas = [30_000, 60_000, 120_000].map((offset) => {
+        jest.setSystemTime(T0 + offset);
+        onNext(bucketSnap(new Date(T0), { 강남: [row] }));
+        const pushed = cb.mock.calls[cb.mock.calls.length - 1][0] as ArrivalInfo;
+        const secs = pushed.arrivals[0]?.arrivalSeconds as number;
+        return pushed.lastUpdated.getTime() + secs * 1000;
+      });
+
+      expect(etas).toEqual([expectedEta, expectedEta, expectedEta]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('direct mode never touches Firestore', async () => {
     process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'direct';
     const stop = service.subscribe('강남', jest.fn());
