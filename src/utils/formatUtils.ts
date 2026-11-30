@@ -135,6 +135,18 @@ export const normalizeSeoulLineId = (rawLineId: string): string => {
 };
 
 /**
+ * App lineId → every Seoul realtime `subwayId` of that line (inverse of the
+ * subwayId table; '경의선' → ['1061', '1063']). Empty for unknown lines.
+ */
+export const toSeoulSubwayIds = (lineId: string): readonly string[] => {
+  if (!lineId.trim()) return [];
+  const canonical = normalizeSeoulLineId(lineId);
+  return Object.keys(SEOUL_REALTIME_SUBWAY_ID_TO_LINE_ID).filter(
+    (subwayId) => SEOUL_REALTIME_SUBWAY_ID_TO_LINE_ID[subwayId] === canonical
+  );
+};
+
+/**
  * App lineId → Seoul `realtimePosition` API official line name.
  *
  * The app's Korean lineId universe (Station.lineId, e.g. '경의선', '인천2')

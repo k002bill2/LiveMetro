@@ -198,5 +198,9 @@ global.console = {
   warn: console.warn,
 };
 
+// Realtime source default is 'server' (contract v1.4). Suites that do not
+// mock Firestore run the direct path; server-mode suites set 'server' themselves.
+process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = process.env.EXPO_PUBLIC_ARRIVAL_SOURCE ?? 'direct';
+
 // Set test timeout
 jest.setTimeout(10000);

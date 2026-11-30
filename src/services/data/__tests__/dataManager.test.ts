@@ -7,7 +7,7 @@ import { dataManager } from '../dataManager';
 import { seoulSubwayApi } from '../../api/seoulSubwayApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Train, TrainStatus } from '../../../models/train';
-import { arrivalService } from '@/services/arrival/arrivalService';
+import { arrivalService, type ArrivalInfo } from '@/services/arrival/arrivalService';
 
 // Use mocks from setup.ts
 jest.mock('../../firebase/config');
@@ -92,35 +92,6 @@ describe('DataManager', () => {
 
         // API should be called
         expect(mockSeoulApi.getRealtimeArrival).toHaveBeenCalled();
-      });
-
-      it('should carry raw updnLine onto Train.directionLabel (내선 → 내선순환)', async () => {
-        const mockSeoulResponse = [
-          {
-            statnNm: '시청',
-            trainLineNm: '2호선',
-            arvlMsg2: '2분 후 도착',
-            btrainSttus: '일반',
-            btrainNo: '2438',
-            statnId: '0201',
-            updnLine: '내선',
-          },
-          {
-            statnNm: '시청',
-            trainLineNm: '2호선',
-            arvlMsg2: '4분 후 도착',
-            btrainSttus: '일반',
-            btrainNo: '2445',
-            statnId: '0201',
-            updnLine: '외선',
-          },
-        ] as never;
-        mockSeoulApi.getRealtimeArrival.mockResolvedValue(mockSeoulResponse);
-
-        const result = await dataManager.getRealtimeTrains('시청');
-
-        expect(result?.trains[0]?.directionLabel).toBe('내선순환');
-        expect(result?.trains[1]?.directionLabel).toBe('외선순환');
       });
 
       it('should invalidate cache after TTL expires', async () => {
@@ -573,20 +544,53 @@ describe('DataManager', () => {
   });
 
   describe('detectServiceDisruptions', () => {
-    it('should detect suspension keywords', async () => {
-      const mockArrival = {
-        statnNm: '강남',
-        trainLineNm: '2호선',
-        arvlMsg2: '운행중단',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '상행',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0222',
-      };
+    // arrivalService.getArrivals(서버 캐시 우선 + direct 폴백)가 주는 ArrivalInfo를 판정한다.
+    // 원시 행의 arvlMsg3·btrainSttus·updnLine은 ArrivalInfo에 없으므로 arrivalMessage·direction만 본다.
+    const T0 = new Date('2026-12-01T08:00:00.000Z').getTime();
+    const disruptionInfo = (
+      arrivalMessage: string,
+      direction: 'up' | 'down' = 'up',
+      stationName = '강남',
+    ): ArrivalInfo => ({
+      stationName,
+      stationId: '0222',
+      arrivals: [
+        {
+          trainId: 'train_2001_0222',
+          lineId: '2',
+          direction,
+          destination: '성수',
+          arrivalSeconds: null,
+          arrivalMessage,
+          trainNumber: '2001',
+        },
+      ],
+      lastUpdated: new Date(T0),
+      source: 'api',
+    });
 
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('calls arrivalService.getArrivals and never seoulSubwayApi.getRealtimeArrival', async () => {
+      const spy = jest
+        .spyOn(arrivalService, 'getArrivals')
+        .mockResolvedValue(disruptionInfo('운행중단'));
+
+      const disruptions = await dataManager.detectServiceDisruptions('강남');
+
+      expect(spy).toHaveBeenCalledWith('강남');
+      expect(mockSeoulApi.getRealtimeArrival).not.toHaveBeenCalled();
+      expect(disruptions).toHaveLength(1);
+      expect(disruptions[0]?.lineId).toBe('2');
+      expect(disruptions[0]?.lineName).toBe('2호선');
+      expect(disruptions[0]?.stationName).toBe('강남');
+      expect(disruptions[0]?.reportedAt.getTime()).toBe(T0);
+    });
+
+    it('should detect suspension keywords', async () => {
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(disruptionInfo('운행중단'));
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
@@ -595,19 +599,7 @@ describe('DataManager', () => {
     });
 
     it('should detect incident keywords', async () => {
-      const mockArrival = {
-        statnNm: '강남',
-        trainLineNm: '2호선',
-        arvlMsg2: '장애 발생',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '하행',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0222',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(disruptionInfo('장애 발생', 'down'));
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
@@ -615,100 +607,36 @@ describe('DataManager', () => {
       expect(disruptions[0]?.status).toBe('emergency');
     });
 
-    it('should map 상행 disruption to up direction only', async () => {
-      const mockArrival = {
-        statnNm: '강남',
-        trainLineNm: '2호선',
-        arvlMsg2: '운행중단',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '상행',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0222',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+    it('should map an up-direction disruption to up only', async () => {
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(disruptionInfo('운행중단', 'up'));
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
       expect(disruptions[0]?.affectedDirections).toEqual(['up']);
     });
 
-    it('should map 내선 disruption to up direction (Line 2 circular)', async () => {
-      const mockArrival = {
-        statnNm: '시청',
-        trainLineNm: '2호선',
-        arvlMsg2: '운행중단',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '내선',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0201',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
-
-      const disruptions = await dataManager.detectServiceDisruptions('시청');
-
-      expect(disruptions[0]?.affectedDirections).toEqual(['up']);
-    });
-
-    it('should map 외선 disruption to down direction (Line 2 circular)', async () => {
-      const mockArrival = {
-        statnNm: '시청',
-        trainLineNm: '2호선',
-        arvlMsg2: '장애 발생',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '외선',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0201',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+    it('should map a down-direction disruption to down only (외선 → down via convertToAppTrain)', async () => {
+      jest
+        .spyOn(arrivalService, 'getArrivals')
+        .mockResolvedValue(disruptionInfo('장애 발생', 'down', '시청'));
 
       const disruptions = await dataManager.detectServiceDisruptions('시청');
 
       expect(disruptions[0]?.affectedDirections).toEqual(['down']);
     });
 
-    it('should affect both directions when updnLine is missing', async () => {
-      const mockArrival = {
-        statnNm: '강남',
-        trainLineNm: '2호선',
-        arvlMsg2: '운행중단',
-        arvlMsg3: '',
-        btrainSttus: '',
-        subwayId: '1002',
-        updnLine: '',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0222',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+    it('should return empty array for normal arrivals', async () => {
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(disruptionInfo('3분후 도착'));
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
-      expect(disruptions[0]?.affectedDirections).toEqual(['up', 'down']);
+      expect(disruptions).toEqual([]);
     });
 
-    it('should return empty array for normal arrivals', async () => {
-      const mockArrival = {
-        statnNm: '강남',
-        trainLineNm: '2호선',
-        arvlMsg2: '3분후 도착',
-        arvlMsg3: '',
-        btrainSttus: '일반',
-        subwayId: '1002',
-        updnLine: '상행',
-        recptnDt: '2024-01-01 12:00:00',
-        statnId: '0222',
-      };
-
-      mockSeoulApi.getRealtimeArrival.mockResolvedValue([mockArrival] as never);
+    it('should return empty array when there are no arrivals', async () => {
+      jest
+        .spyOn(arrivalService, 'getArrivals')
+        .mockResolvedValue({ ...disruptionInfo(''), arrivals: [] });
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
@@ -716,11 +644,83 @@ describe('DataManager', () => {
     });
 
     it('should handle errors gracefully', async () => {
-      mockSeoulApi.getRealtimeArrival.mockRejectedValue(new Error('API error'));
+      jest.spyOn(arrivalService, 'getArrivals').mockRejectedValue(new Error('API error'));
 
       const disruptions = await dataManager.detectServiceDisruptions('강남');
 
       expect(disruptions).toEqual([]);
+    });
+  });
+
+  describe('getRealtimeTrains via arrivalService (server-first, contract v1.3)', () => {
+    const T0 = new Date('2026-12-01T08:00:00.000Z').getTime();
+    const trainsInfo = (fetchedAtMs: number, arrivalSeconds: number | null): ArrivalInfo => ({
+      stationName: '강남',
+      stationId: '0222',
+      arrivals: [
+        {
+          trainId: 'train_2001_0222',
+          lineId: '2',
+          direction: 'up',
+          destination: '성수',
+          arrivalSeconds,
+          arrivalMessage: '2분 후 도착',
+          trainNumber: '2001',
+          trainType: 'normal',
+        },
+      ],
+      lastUpdated: new Date(fetchedAtMs),
+      source: 'api',
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+    });
+
+    it('calls arrivalService.getArrivals (throwOnError) and never seoulSubwayApi.getRealtimeArrival', async () => {
+      const spy = jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(trainsInfo(Date.now(), 90));
+
+      const data = await dataManager.getRealtimeTrains('강남');
+
+      expect(spy).toHaveBeenCalledWith('강남', { throwOnError: true });
+      expect(mockSeoulApi.getRealtimeArrival).not.toHaveBeenCalled();
+      expect(data?.stationId).toBe('강남');
+      expect(data?.trains).toHaveLength(1);
+      expect(data?.trains[0]?.id).toBe('train_2001_0222');
+      expect(data?.trains[0]?.trainType).toBe('normal');
+    });
+
+    it('anchors arrivalTime to lastUpdated (server fetchedAt), not to now', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(T0));
+      const fetchedAt = T0 - 60_000;
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(trainsInfo(fetchedAt, 180));
+
+      const data = await dataManager.getRealtimeTrains('강남');
+
+      expect(data?.trains[0]?.arrivalTime?.getTime()).toBe(fetchedAt + 180_000);
+      expect(data?.lastUpdated.getTime()).toBe(fetchedAt);
+    });
+
+    it('keeps a 0-second (arriving) ETA instead of treating it as unknown', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(T0));
+      jest.spyOn(arrivalService, 'getArrivals').mockResolvedValue(trainsInfo(T0, 0));
+
+      const data = await dataManager.getRealtimeTrains('강남');
+
+      expect(data?.trains[0]?.arrivalTime?.getTime()).toBe(T0);
+    });
+
+    it('returns null and marks offline when getArrivals rejects', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      jest.spyOn(arrivalService, 'getArrivals').mockRejectedValue(new Error('quota'));
+
+      const data = await dataManager.getRealtimeTrains('강남');
+
+      expect(data).toBeNull();
+      expect(dataManager.getSyncStatus().isOnline).toBe(false);
     });
   });
 
