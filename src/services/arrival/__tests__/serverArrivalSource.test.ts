@@ -60,6 +60,12 @@ describe('isFresh', () => {
   it('honors a custom maxAge', () => {
     expect(isFresh(fetchedAt, now + 61_000, 60_000)).toBe(false);
   });
+  it('rejects fetchedAt more than 60s in the future (clock skew cap)', () => {
+    expect(isFresh(new Date(now + 5 * 60_000), now)).toBe(false);
+  });
+  it('accepts fetchedAt up to 60s in the future', () => {
+    expect(isFresh(new Date(now + 30_000), now)).toBe(true);
+  });
 });
 
 describe('normalizeStationKey (contract v1.1 test vectors)', () => {
@@ -151,6 +157,25 @@ describe('fetchServerStation', () => {
     );
     await expect(fetchServerStation('강남')).resolves.toEqual({ rows: [row], fetchedAt });
     expect(mockDoc).toHaveBeenCalledWith({ __db: true }, 'realtimeArrivals', 'b08');
+  });
+
+  it('drops malformed rows (non-object, non-string fields) and keeps valid ones', async () => {
+    const bad = [{ ...row, arvlMsg2: 123 }, null, { ...row, btrainSttus: 1 }, 'x'];
+    mockGetDoc.mockResolvedValue(
+      makeSnap({ schemaVersion: 1, fetchedAt: { toDate: () => fetchedAt }, stations: { 강남: [bad[0], row, bad[1], bad[2], bad[3]] } }),
+    );
+    await expect(fetchServerStation('강남')).resolves.toEqual({ rows: [row], fetchedAt });
+  });
+
+  it('returns null when every row is malformed (→ direct fallback)', async () => {
+    mockGetDoc.mockResolvedValue(
+      makeSnap({
+        schemaVersion: 1,
+        fetchedAt: { toDate: () => fetchedAt },
+        stations: { 강남: [{ ...row, arvlMsg2: 123 }, null, { ...row, trainLineNm: {} }] },
+      }),
+    );
+    await expect(fetchServerStation('강남')).resolves.toBeNull();
   });
 
   it('returns null (no throw) when the read fails', async () => {

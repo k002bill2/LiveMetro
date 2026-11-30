@@ -250,6 +250,74 @@ describe('ArrivalService (server source)', () => {
     }
   });
 
+  it('fetch path: server conversion throwing falls back to the direct call once', async () => {
+    mockGetDoc.mockResolvedValue(bucketSnap(new Date(), { 강남: ROWS }));
+    const convertSpy = jest.spyOn(seoulSubwayApi, 'convertToAppTrain').mockImplementationOnce(() => {
+      throw new TypeError('boom');
+    });
+    try {
+      const info = await service.getArrivals('강남');
+      expect(apiSpy).toHaveBeenCalledTimes(1);
+      expect(info.arrivals).toHaveLength(2);
+    } finally {
+      convertSpy.mockRestore();
+    }
+  });
+
+  it('listener: a snapshot whose conversion throws does not throw, and the next poll goes direct', async () => {
+    jest.useFakeTimers();
+    const convertSpy = jest.spyOn(seoulSubwayApi, 'convertToAppTrain');
+    try {
+      mockOnSnapshot.mockReturnValue(jest.fn());
+      mockGetDoc.mockResolvedValue(missingSnap);
+      const stop = service.subscribe('강남', jest.fn());
+      await jest.advanceTimersByTimeAsync(0);
+      expect(apiSpy).toHaveBeenCalledTimes(1);
+
+      convertSpy.mockImplementationOnce(() => {
+        throw new TypeError('boom');
+      });
+      const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
+      expect(() => onNext(bucketSnap(new Date(), { 강남: ROWS }))).not.toThrow();
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(apiSpy).toHaveBeenCalledTimes(2);
+      stop();
+    } finally {
+      convertSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('onSnapshot calling onError synchronously does not throw; the next tick resubscribes', async () => {
+    jest.useFakeTimers();
+    try {
+      const release1 = jest.fn();
+      const release2 = jest.fn();
+      mockOnSnapshot
+        .mockImplementationOnce((_ref: unknown, _next: unknown, onError: (e: Error) => void) => {
+          onError(new Error('unavailable'));
+          return release1;
+        })
+        .mockReturnValueOnce(release2);
+      mockGetDoc.mockResolvedValue(missingSnap);
+      let stop: () => void = () => undefined;
+      expect(() => {
+        stop = service.subscribe('강남', jest.fn());
+      }).not.toThrow();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+      expect(release1).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+      stop();
+      expect(release2).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('idle tick releases the listener; user wake resubscribes', async () => {
     jest.useFakeTimers();
     try {

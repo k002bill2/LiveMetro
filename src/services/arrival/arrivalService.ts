@@ -426,9 +426,9 @@ class ArrivalService {
       getArrivalSource() === 'server' ? await this.readFreshServerSnapshot(stationName) : null;
     // Fresh server rows skip the Seoul API entirely; otherwise the direct path
     // runs exactly as in direct mode.
-    const arrivals = server
-      ? this.convertServerSnapshot(stationName, server)
-      : this.convertToArrivalInfo(stationName, await seoulSubwayApi.getRealtimeArrival(stationName));
+    const arrivals =
+      (server && this.tryConvertServerSnapshot(stationName, server)) ??
+      this.convertToArrivalInfo(stationName, await seoulSubwayApi.getRealtimeArrival(stationName));
     this.lastFetchTime.set(stationName, startedAt);
 
     // Cache the result — but skip empty arrivals so the next call re-fetches
@@ -468,20 +468,39 @@ class ArrivalService {
     return this.convertToArrivalInfo(stationName, rows, snapshot.fetchedAt);
   }
 
+  /** Server conversion that never throws: null (→ direct call) on failure. */
+  private tryConvertServerSnapshot(stationName: string, snapshot: ServerStationSnapshot): ArrivalInfo | null {
+    try {
+      return this.convertServerSnapshot(stationName, snapshot);
+    } catch {
+      console.warn(`[arrivalService] server rows conversion failed for "${stationName}"`);
+      return null;
+    }
+  }
+
   private attachServerListener(stationName: string): void {
     if (getArrivalSource() !== 'server' || this.serverListeners.has(stationName)) return;
     let released = false;
+    // Declared before release so an onError fired synchronously inside
+    // onSnapshot cannot hit the temporal dead zone.
+    let unsubscribe: (() => void) | null = null;
     // Idempotent: the error path and a later detach may both release it.
     const release = (): void => {
       if (released) return;
       released = true;
-      unsubscribe();
+      unsubscribe?.();
     };
-    const unsubscribe = subscribeServerStation(
+    unsubscribe = subscribeServerStation(
       stationName,
       (snapshot) => this.handleServerSnapshot(stationName, snapshot),
       () => this.handleServerListenerError(stationName, release),
     );
+    if (released) {
+      // Errored synchronously: the listener already ended. Finish the release
+      // and stay unregistered so the next poll tick resubscribes.
+      unsubscribe();
+      return;
+    }
     this.serverListeners.set(stationName, release);
   }
 
@@ -507,15 +526,21 @@ class ArrivalService {
   /** Push fresh server data to subscribers; stale/missing waits for the next poll (→ direct). */
   private handleServerSnapshot(stationName: string, snapshot: ServerStationSnapshot | null): void {
     if (!this.serverListeners.has(stationName)) return;
-    this.serverSnapshots.set(stationName, snapshot);
-    const fresh = this.freshSnapshot(snapshot);
-    if (!fresh) return;
-    const info = this.convertServerSnapshot(stationName, fresh);
-    this.lastFetchTime.set(stationName, Date.now());
-    if (info.arrivals.length > 0) {
-      void this.setCachedArrivals(stationName, info);
+    // Runs inside the Firestore callback: an exception here must not escape.
+    try {
+      this.serverSnapshots.set(stationName, snapshot);
+      const fresh = this.freshSnapshot(snapshot);
+      if (!fresh) return;
+      const info = this.convertServerSnapshot(stationName, fresh);
+      this.lastFetchTime.set(stationName, Date.now());
+      if (info.arrivals.length > 0) {
+        void this.setCachedArrivals(stationName, info);
+      }
+      this.notifySubscribers(stationName, info);
+    } catch {
+      this.serverSnapshots.set(stationName, null);
+      console.warn(`[arrivalService] server snapshot handling failed for "${stationName}"`);
     }
-    this.notifySubscribers(stationName, info);
   }
 
   /**

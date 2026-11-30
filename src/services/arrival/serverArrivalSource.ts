@@ -38,8 +38,12 @@ export function bucketOf(stationName: string): string {
   return 'b' + String(h % 64).padStart(2, '0');
 }
 
+/** Tolerated device-clock skew for fetchedAt in the future. */
+const FUTURE_SKEW_MS = 60_000;
+
 export function isFresh(fetchedAt: Date, now: number, maxAgeMs = SERVER_FRESHNESS_MS): boolean {
-  return now - fetchedAt.getTime() <= maxAgeMs;
+  const age = now - fetchedAt.getTime();
+  return age >= -FUTURE_SKEW_MS && age <= maxAgeMs;
 }
 
 /**
@@ -72,13 +76,31 @@ const toDate = (value: unknown): Date | null => {
   return null;
 };
 
+/** Fields the converter reads as strings; each must be absent or a string. */
+const STRING_FIELDS = [
+  'arvlMsg2', 'arvlMsg3', 'arvlCd', 'barvlDt', 'btrainSttus', 'recptnDt',
+  'updnLine', 'btrainNo', 'statnId', 'subwayId', 'trainLineNm',
+] as const;
+
+const isValidRow = (row: unknown): row is ServerArrivalRow =>
+  typeof row === 'object' &&
+  row !== null &&
+  !Array.isArray(row) &&
+  STRING_FIELDS.every((f) => {
+    const v = (row as Record<string, unknown>)[f];
+    return v === undefined || typeof v === 'string';
+  });
+
 function extractStation(snap: DocumentSnapshot, key: string): ServerStationSnapshot | null {
   if (!snap.exists()) return null;
   const data = snap.data() as { fetchedAt?: unknown; stations?: Record<string, unknown> } | undefined;
   const fetchedAt = toDate(data?.fetchedAt);
-  const rows = data?.stations?.[key];
-  if (!fetchedAt || !Array.isArray(rows) || rows.length === 0) return null;
-  return { rows: rows as ServerArrivalRow[], fetchedAt };
+  const raw = data?.stations?.[key];
+  if (!fetchedAt || !Array.isArray(raw)) return null;
+  // Malformed rows would throw in the converter for every subscriber of the
+  // bucket; keep only well-typed rows, and none left → null (direct fallback).
+  const rows = raw.filter(isValidRow);
+  return rows.length > 0 ? { rows, fetchedAt } : null;
 }
 
 const bucketRef = (key: string): ReturnType<typeof doc> => doc(firestore, COLLECTION, bucketOf(key));
