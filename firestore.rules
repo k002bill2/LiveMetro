@@ -402,5 +402,12 @@ service cloud.firestore {
     match /realtimeArrivalsMeta/{docId} {
       allow read, write: if false;
     }
+
+    // Collector-derived train positions (realtimePositions/all, positions contract v1):
+    // public read, written only by the collector (Admin SDK bypasses rules).
+    match /realtimePositions/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
 }
 }
