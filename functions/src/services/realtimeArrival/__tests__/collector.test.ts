@@ -183,6 +183,30 @@ describe('runCollectorTick', () => {
     expect(logged).not.toContain(STUB);
   });
 
+  it('offset throw → status.lastErrorCode FIRESTORE is recorded (not left stale)', async () => {
+    const { deps, commits } = setup(kst(10, 0), okBody);
+    deps.writer.commit = async (w) => {
+      if (w.some((x) => x.collection === 'realtimeArrivals')) throw new Error('bucket commit down');
+      commits.push([...w]);
+    };
+    const outcomes = await runCollectorTick(deps);
+    expect(outcomes).toEqual([{ error: 'FIRESTORE' }]);
+    expect(commits).toEqual([[{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'FIRESTORE', lastErrorAt: kst(10, 0) },
+    }]]);
+  });
+
+  it('offset throw and failing status write → still FIRESTORE outcome, no throw, code-only log', async () => {
+    const { deps, logs } = setup(kst(8, 0), okBody);
+    deps.writer.commit = async () => { throw new Error('down ' + STUB); };
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'FIRESTORE' }, { error: 'FIRESTORE' }]);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('FIRESTORE');
+    expect(logged).not.toContain('down');
+    expect(logged).not.toContain(STUB);
+  });
+
   it('aborted fetch (timeout) → TIMEOUT error code', async () => {
     const { deps, fetchMock, commits } = setup(kst(10, 0), okBody);
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
@@ -378,7 +402,12 @@ describe('realtimePositions/all (positions contract v1)', () => {
     const seen: DocWrite[][] = [];
     deps.writer.commit = async (w) => { seen.push([...w]); throw new Error('down'); };
     await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'FIRESTORE' }]);
-    expect(seen).toHaveLength(1);
+    // 1st: bucket commit (throws); 2nd: best-effort FIRESTORE status record (also throws).
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toEqual([{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'FIRESTORE', lastErrorAt: expect.any(Date) },
+    }]);
     expect(positionsWrite(seen)).toBeUndefined();
   });
 

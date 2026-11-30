@@ -205,6 +205,12 @@ async function collectOnceSafely(deps: CollectorDeps): Promise<OffsetOutcome> {
   } catch {
     // Log the code only: the exception message may carry the URL (API key) or doc data.
     deps.logger.warn('collectRealtimeArrivals: offset failed', { code: OFFSET_FAILURE_CODE });
+    try {
+      // Record the failure so status does not keep a stale success across repeated write failures.
+      await deps.writer.commit([errorWrite(toPublicErrorCode(OFFSET_FAILURE_CODE), deps.now())]);
+    } catch {
+      deps.logger.warn('collectRealtimeArrivals: offset failure status write failed', { code: OFFSET_FAILURE_CODE });
+    }
     return { error: OFFSET_FAILURE_CODE };
   }
 }
