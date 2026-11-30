@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
 import { toSeoulApiLineName } from '@/utils/formatUtils';
+import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActivity';
 import type { TrainPosition } from '@/models/trainPosition';
 
 interface UseTrainPositionsState {
@@ -88,7 +89,9 @@ export const useTrainPositions = (
   }, [fetchPositions, apiLineName]);
 
   // Polling lifecycle — gated on `enabled` (screen focus) per the inactive
-  // screen polling rule; interval + mounted flag cleaned up on unmount.
+  // screen polling rule. The interval stops in background ('inactive' is
+  // ignored, same rule as arrivalService) and ticks are skipped while the user
+  // is idle; foreground resume / wake refetch once with the burst guard.
   useEffect(() => {
     mountedRef.current = true;
     if (!enabled || !lineId || apiLineName === null) {
@@ -99,34 +102,51 @@ export const useTrainPositions = (
     setState((prev) => ({ ...prev, loading: true, error: null }));
     void fetchPositions();
 
-    const intervalId = setInterval(() => {
-      void fetchPositions();
-    }, pollInterval);
-
-    return () => {
-      mountedRef.current = false;
-      clearInterval(intervalId);
-    };
-  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions]);
-
-  // Foreground-resume refetch with burst guard (mirrors useRealtimeTrains).
-  useEffect(() => {
-    if (!enabled) return undefined;
-
-    const appStateRef = { current: AppState.currentState };
-    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      const prev = appStateRef.current;
-      appStateRef.current = nextState;
-      if ((prev === 'background' || prev === 'inactive') && nextState === 'active') {
-        if (Date.now() - lastFetchAtRef.current < BURST_GUARD_MS) return;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const startInterval = (): void => {
+      if (intervalId !== null) return;
+      intervalId = setInterval(() => {
+        if (isUserIdle()) return;
         void fetchPositions();
+      }, pollInterval);
+    };
+    const stopInterval = (): void => {
+      if (intervalId === null) return;
+      clearInterval(intervalId);
+      intervalId = null;
+    };
+    const refetchGuarded = (): void => {
+      if (Date.now() - lastFetchAtRef.current < BURST_GUARD_MS) return;
+      void fetchPositions();
+    };
+
+    let appState: AppStateStatus = AppState.currentState;
+    if (appState !== 'background') startInterval();
+
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      const prev = appState;
+      appState = nextState;
+      if (nextState === 'background') {
+        stopInterval();
+        return;
       }
+      if ((prev === 'background' || prev === 'inactive') && nextState === 'active') {
+        startInterval();
+        refetchGuarded();
+      }
+    });
+    const unsubscribeWake = subscribeUserActivity(() => {
+      if (appState === 'background') return;
+      refetchGuarded();
     });
 
     return () => {
+      mountedRef.current = false;
+      stopInterval();
       subscription.remove();
+      unsubscribeWake();
     };
-  }, [enabled, fetchPositions]);
+  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions]);
 
   return { ...state, unsupported: apiLineName === null && lineId !== '', refetch };
 };

@@ -74,8 +74,10 @@ export class ApiKeyManager {
   constructor(apiKeys: string[], options: ApiKeyManagerOptions = {}) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
 
-    // 유효한 키만 등록
-    const validKeys = apiKeys.filter((key) => key && key.trim() !== '');
+    // 유효한 키만 등록 — trim 후 중복 제거(같은 키가 env에 두 번 들어가면 라운드로빈 비중이 왜곡된다)
+    const validKeys = Array.from(
+      new Set(apiKeys.map((key) => (key ?? '').trim()).filter((key) => key !== ''))
+    );
 
     if (validKeys.length === 0) {
       console.warn('ApiKeyManager: No valid API keys provided');

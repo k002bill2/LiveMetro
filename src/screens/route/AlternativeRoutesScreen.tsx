@@ -56,7 +56,8 @@ export const AlternativeRoutesScreen: React.FC = () => {
   // Hooks
   // 비포커스 시 9개 대표역 폴링 중단 — rate-limit 예산 보호 + per-station 키
   // 교차 오염 방지(StationDetail 굶주림 회귀와 동일 원인).
-  const { delays } = useDelayDetection({ enabled: isFocused });
+  // 지연감지 주기 5분 — 대표역 9곳 조회의 일일 한도 소모 억제.
+  const { delays } = useDelayDetection({ enabled: isFocused, pollingInterval: 300_000 });
   const {
     originalRoute,
     alternatives,

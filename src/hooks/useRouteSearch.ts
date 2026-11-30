@@ -100,8 +100,15 @@ function enrichRoute(route: Route, index: number, delayedLineIds: Set<string>): 
   };
 }
 
+const DELAY_POLL_INTERVAL_MS = 300_000;
+
 export function useRouteSearch(input: UseRouteSearchInput): UseRouteSearchResult {
-  const { delays } = useDelayDetection({ enabled: input.enabled ?? true });
+  // 출발·도착이 모두 정해졌을 때만 9개 대표역 지연감지를 돌린다(미입력 경로 탭이
+  // 대표역을 계속 조회해 일일 한도를 소진하던 누수 차단). 주기 5분.
+  const { delays } = useDelayDetection({
+    enabled: (input.enabled ?? true) && Boolean(input.fromId) && Boolean(input.toId),
+    pollingInterval: DELAY_POLL_INTERVAL_MS,
+  });
   const delayedLineIds = useMemo(
     () => new Set(delays.map((d: { lineId: string }) => d.lineId)),
     [delays]

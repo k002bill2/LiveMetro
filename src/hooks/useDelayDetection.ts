@@ -4,6 +4,8 @@
  */
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
+import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActivity';
 import { arrivalService } from '@/services/arrival/arrivalService';
 import type { DelayInfo } from '@/components/delays/DelayAlertBanner';
 
@@ -228,19 +230,48 @@ export function useDelayDetection(
     // 초기 조회
     fetchDelays();
 
-    // 자동 폴링 설정
-    if (autoPolling && pollingInterval >= 30000) { // 최소 30초
+    const canPoll = autoPolling && pollingInterval >= 30000; // 최소 30초
+    // 유휴(IDLE_PAUSE_MS 무조작) 중에는 tick을 건너뛰고, background에서는 interval을
+    // 멈춘다('inactive'는 무시 — arrivalService와 같은 규칙).
+    const startPolling = (): void => {
+      if (!canPoll || pollingTimerRef.current) return;
       pollingTimerRef.current = setInterval(() => {
+        if (isUserIdle()) return;
         fetchDelays();
       }, pollingInterval);
-    }
+    };
+    const stopPolling = (): void => {
+      if (!pollingTimerRef.current) return;
+      clearInterval(pollingTimerRef.current);
+      pollingTimerRef.current = null;
+    };
+
+    let appState: AppStateStatus = AppState.currentState;
+    if (appState !== 'background') startPolling();
+
+    const subscription = AppState.addEventListener('change', (next: AppStateStatus) => {
+      const prev = appState;
+      appState = next;
+      if (next === 'background') {
+        stopPolling();
+        return;
+      }
+      if (prev === 'background' && next === 'active') {
+        startPolling();
+        fetchDelays();
+      }
+    });
+    // 유휴 후 첫 터치: 즉시 1회 갱신 (fetch 중이면 loadingRef가 중복을 막는다)
+    const unsubscribeWake = subscribeUserActivity(() => {
+      if (appState === 'background') return;
+      fetchDelays();
+    });
 
     return () => {
       isMountedRef.current = false;
-      if (pollingTimerRef.current) {
-        clearInterval(pollingTimerRef.current);
-        pollingTimerRef.current = null;
-      }
+      stopPolling();
+      subscription.remove();
+      unsubscribeWake();
     };
   }, [enabled, autoPolling, pollingInterval, fetchDelays]);
 
