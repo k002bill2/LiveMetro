@@ -343,6 +343,86 @@ describe('useRouteSearch', () => {
       ]);
     });
 
+    it('subtracts data age (now - lastUpdated) from arrivalSeconds', async () => {
+      mockGetStationById.mockReturnValue({ id: 'a', name: '강남', lines: ['2'] });
+      mockGetArrivals.mockResolvedValue({
+        stationName: '강남',
+        stationId: '0222',
+        arrivals: [
+          { trainId: 't1', lineId: '2', direction: 'up', destination: '잠실', arrivalSeconds: 300, arrivalMessage: '', trainNumber: '' },
+        ],
+        lastUpdated: new Date(Date.now() - 90 * 1000),
+        source: 'api',
+      });
+      const { result } = renderHook(() =>
+        useRouteSearch({ fromId: 'a', toId: 'b', departureTime: null, departureMode: 'now' })
+      );
+      await waitFor(() => expect(result.current.routes.length).toBeGreaterThan(0));
+      expect(mockApplyRealtimeBoardingWait).toHaveBeenCalledWith(expect.any(Array), [
+        { lineId: '2', secondsUntilArrival: 210 },
+      ]);
+    });
+
+    it('keeps arrivalSeconds as-is when lastUpdated is now', async () => {
+      mockGetStationById.mockReturnValue({ id: 'a', name: '강남', lines: ['2'] });
+      mockGetArrivals.mockResolvedValue({
+        stationName: '강남',
+        stationId: '0222',
+        arrivals: [
+          { trainId: 't1', lineId: '2', direction: 'up', destination: '잠실', arrivalSeconds: 300, arrivalMessage: '', trainNumber: '' },
+        ],
+        lastUpdated: new Date(Date.now() - 0 * 1000),
+        source: 'api',
+      });
+      const { result } = renderHook(() =>
+        useRouteSearch({ fromId: 'a', toId: 'b', departureTime: null, departureMode: 'now' })
+      );
+      await waitFor(() => expect(result.current.routes.length).toBeGreaterThan(0));
+      expect(mockApplyRealtimeBoardingWait).toHaveBeenCalledWith(expect.any(Array), [
+        { lineId: '2', secondsUntilArrival: 300 },
+      ]);
+    });
+
+    it('clamps to 0 when data age exceeds arrivalSeconds', async () => {
+      mockGetStationById.mockReturnValue({ id: 'a', name: '강남', lines: ['2'] });
+      mockGetArrivals.mockResolvedValue({
+        stationName: '강남',
+        stationId: '0222',
+        arrivals: [
+          { trainId: 't1', lineId: '2', direction: 'up', destination: '잠실', arrivalSeconds: 60, arrivalMessage: '', trainNumber: '' },
+        ],
+        lastUpdated: new Date(Date.now() - 90 * 1000),
+        source: 'api',
+      });
+      const { result } = renderHook(() =>
+        useRouteSearch({ fromId: 'a', toId: 'b', departureTime: null, departureMode: 'now' })
+      );
+      await waitFor(() => expect(result.current.routes.length).toBeGreaterThan(0));
+      expect(mockApplyRealtimeBoardingWait).toHaveBeenCalledWith(expect.any(Array), [
+        { lineId: '2', secondsUntilArrival: 0 },
+      ]);
+    });
+
+    it('does not subtract for a future lastUpdated (clock skew)', async () => {
+      mockGetStationById.mockReturnValue({ id: 'a', name: '강남', lines: ['2'] });
+      mockGetArrivals.mockResolvedValue({
+        stationName: '강남',
+        stationId: '0222',
+        arrivals: [
+          { trainId: 't1', lineId: '2', direction: 'up', destination: '잠실', arrivalSeconds: 300, arrivalMessage: '', trainNumber: '' },
+        ],
+        lastUpdated: new Date(Date.now() - -30 * 1000),
+        source: 'api',
+      });
+      const { result } = renderHook(() =>
+        useRouteSearch({ fromId: 'a', toId: 'b', departureTime: null, departureMode: 'now' })
+      );
+      await waitFor(() => expect(result.current.routes.length).toBeGreaterThan(0));
+      expect(mockApplyRealtimeBoardingWait).toHaveBeenCalledWith(expect.any(Array), [
+        { lineId: '2', secondsUntilArrival: 300 },
+      ]);
+    });
+
     it('skips realtime fetch when the origin station id is unknown', async () => {
       mockGetStationById.mockReturnValue(undefined);
       const { result } = renderHook(() =>
