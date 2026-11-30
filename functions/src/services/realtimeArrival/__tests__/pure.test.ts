@@ -152,6 +152,25 @@ describe('groupRowsByBucket', () => {
     const map = groupRowsByBucket([{ subwayId: '1' }, { statnNm: '   ' }, null, 'x']);
     expect(map.size).toBe(0);
   });
+  it('inherited Object property names as statnNm do not throw or leak (F-1)', () => {
+    const inherited = ['constructor', '__proto__', 'toString', 'hasOwnProperty'];
+    const rows = [
+      ...inherited.map((statnNm) => ({ statnNm, subwayId: '1002' })),
+      { statnNm: '강남', subwayId: '1002', barvlDt: '60' },
+    ];
+    const map = groupRowsByBucket(rows);
+    expect(map.get('b08')).toEqual(expect.objectContaining({ 강남: [{ statnNm: '강남', subwayId: '1002', barvlDt: '60' }] }));
+    const own = new Map<string, unknown>();
+    map.forEach((stations) => Object.keys(stations).forEach((k) => own.set(k, stations[k])));
+    expect([...own.keys()].sort()).toEqual(['constructor', 'hasOwnProperty', 'toString', '강남'].sort());
+    for (const name of ['constructor', 'toString', 'hasOwnProperty']) {
+      expect(own.get(name)).toEqual([{ statnNm: name, subwayId: '1002' }]);
+    }
+  });
+  it('skips Firestore-reserved __name__ style keys', () => {
+    const map = groupRowsByBucket([{ statnNm: '__name__', subwayId: '1' }, { statnNm: '__x__', subwayId: '1' }]);
+    expect(map.size).toBe(0);
+  });
 });
 
 describe('budget guard', () => {
