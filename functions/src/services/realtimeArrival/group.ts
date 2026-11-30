@@ -10,6 +10,9 @@ const PAGING_KEYS: ReadonlySet<string> = new Set([
 /** Firestore reserves field names matching __.*__ (e.g. __name__). */
 const RESERVED_KEY = /^__.*__$/;
 
+/** Firestore caps a field name (map key) at 1,500 UTF-8 bytes; longer keys are dropped, never truncated. */
+const MAX_FIELD_NAME_BYTES = 1500;
+
 function stripPaging(row: Record<string, unknown>): ArrivalRow {
   return Object.fromEntries(Object.entries(row).filter(([k]) => !PAGING_KEYS.has(k)));
 }
@@ -29,6 +32,7 @@ export function groupRowsByBucket(rows: readonly unknown[]): Map<string, Station
     const rec = row as Record<string, unknown>;
     const name = typeof rec.statnNm === 'string' ? normalizeStationKey(rec.statnNm) : '';
     if (!name || RESERVED_KEY.test(name)) continue;
+    if (Buffer.byteLength(name, 'utf8') > MAX_FIELD_NAME_BYTES) continue;
     const bucketId = bucketOf(name);
     const stations = acc.get(bucketId) ?? new Map<string, ArrivalRow[]>();
     stations.set(name, [...(stations.get(name) ?? []), stripPaging(rec)]);

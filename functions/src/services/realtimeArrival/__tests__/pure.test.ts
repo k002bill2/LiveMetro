@@ -167,6 +167,23 @@ describe('groupRowsByBucket', () => {
       expect(own.get(name)).toEqual([{ statnNm: name, subwayId: '1002' }]);
     }
   });
+  it('drops keys over 1,500 UTF-8 bytes, keeps the boundary and normal stations (R-1)', () => {
+    const ascii1500 = 'a'.repeat(1500);
+    const ascii1501 = 'a'.repeat(1501);
+    const hangul500 = '가'.repeat(500);
+    const hangul501 = '가'.repeat(501);
+    const map = groupRowsByBucket([
+      { statnNm: ascii1500, subwayId: '1' },
+      { statnNm: ascii1501, subwayId: '1' },
+      { statnNm: hangul500, subwayId: '1' },
+      { statnNm: hangul501, subwayId: '1' },
+      { statnNm: '강남', subwayId: '1002' },
+    ]);
+    const keys: string[] = [];
+    map.forEach((stations) => keys.push(...Object.keys(stations)));
+    expect(keys.sort()).toEqual([ascii1500, hangul500, '강남'].sort());
+    expect(map.get('b08')).toEqual(expect.objectContaining({ 강남: [{ statnNm: '강남', subwayId: '1002' }] }));
+  });
   it('skips Firestore-reserved __name__ style keys', () => {
     const map = groupRowsByBucket([{ statnNm: '__name__', subwayId: '1' }, { statnNm: '__x__', subwayId: '1' }]);
     expect(map.size).toBe(0);
