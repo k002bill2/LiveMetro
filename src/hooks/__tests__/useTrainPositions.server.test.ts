@@ -52,21 +52,27 @@ const flush = async (): Promise<void> => {
 describe('useTrainPositions (server mode)', () => {
   const ORIGINAL = process.env.EXPO_PUBLIC_ARRIVAL_SOURCE;
   let emit: ((snap: unknown) => void) | null;
+  let emitError: ((error: Error) => void) | null;
+  let warnSpy: jest.SpyInstance;
   const unsubscribe = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'server';
     emit = null;
-    mockOnSnapshot.mockImplementation((_ref, onNext) => {
+    emitError = null;
+    mockOnSnapshot.mockImplementation((_ref, onNext, onError) => {
       emit = onNext;
+      emitError = onError;
       return unsubscribe;
     });
     mockApi.getRealtimePosition.mockResolvedValue([]);
   });
 
   afterEach(() => {
+    warnSpy.mockRestore();
     jest.useRealTimers();
     process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = ORIGINAL;
   });
@@ -159,6 +165,96 @@ describe('useTrainPositions (server mode)', () => {
     const { unmount } = renderHook(() => useTrainPositions('7'));
     unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('reattaches on the next tick after a listen error and returns to server data', async () => {
+    const { result } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emitError?.(new Error('permission-denied'));
+      jest.advanceTimersByTime(29_999);
+    });
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+
+    const fetchedAt = new Date();
+    await act(async () => {
+      emit?.(docSnap(fetchedAt, { '1007': [row('1007', '7009')] }));
+    });
+    expect(result.current.positions.map((p) => p.trainNo)).toEqual(['7009']);
+
+    mockApi.getRealtimePosition.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(mockApi.getRealtimePosition).not.toHaveBeenCalled();
+  });
+
+  it('repeated listen errors retry at most once per 30s tick', async () => {
+    renderHook(() => useTrainPositions('7', { refetchInterval: 1_000 }));
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      await act(async () => {
+        emitError?.(new Error('permission-denied'));
+        jest.advanceTimersByTime(29_999);
+      });
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(attempt);
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(attempt + 1);
+    }
+  });
+
+  it('releases synchronously failed listeners and retries only on ticks', async () => {
+    mockOnSnapshot.mockImplementation((_ref, _onNext, onError) => {
+      onError(new Error('permission-denied'));
+      return unsubscribe;
+    });
+    const { unmount } = renderHook(() => useTrainPositions('7'));
+    await flush();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
+
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not reattach or fetch after unmount with a failed listener', async () => {
+    const { unmount } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emitError?.(new Error('permission-denied'));
+    });
+    unmount();
+    mockApi.getRealtimePosition.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockApi.getRealtimePosition).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the replacement listener on unmount', async () => {
+    const replacementUnsubscribe = jest.fn();
+    const { unmount } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emitError?.(new Error('permission-denied'));
+    });
+    mockOnSnapshot.mockReturnValueOnce(replacementUnsubscribe);
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(replacementUnsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('direct kill switch never subscribes to Firestore', async () => {

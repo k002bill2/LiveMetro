@@ -171,14 +171,36 @@ export const useTrainPositions = (
 
     setState((prev) => ({ ...prev, loading: true, error: null }));
     const serverMode = getArrivalSource() === 'server';
-    // Server mode waits for the first snapshot (it decides server vs direct);
-    // the listener fires once immediately from cache or on the first read.
-    const unsubscribeServer = serverMode
-      ? subscribeServerPositions((snapshot) => {
+    let unsubscribeServer: (() => void) | null = null;
+    const attachServerListener = (): void => {
+      if (getArrivalSource() !== 'server' || unsubscribeServer !== null) return;
+      let released = false;
+      let unsubscribe: (() => void) | null = null;
+      const release = (): void => {
+        if (released) return;
+        released = true;
+        unsubscribe?.();
+        if (unsubscribeServer === release) unsubscribeServer = null;
+      };
+      unsubscribe = subscribeServerPositions(
+        (snapshot) => {
+          if (released) return;
           serverSnapshotRef.current = snapshot;
           syncPositions();
-        })
-      : null;
+        },
+        release,
+      );
+      // Match arrivalService: a synchronous error must not retain a dead
+      // handle, and its unsubscribe only becomes available after subscribe.
+      if (released) {
+        unsubscribe();
+        return;
+      }
+      unsubscribeServer = release;
+    };
+    // Server mode waits for the first snapshot (it decides server vs direct);
+    // the listener fires once immediately from cache or on the first read.
+    if (serverMode) attachServerListener();
     if (!serverMode) void fetchPositions();
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
@@ -189,6 +211,8 @@ export const useTrainPositions = (
         // Server mode: a fresh doc needs no tick (the listener pushes); an
         // aged-out or missing one falls back to the direct call here.
         if (serverMode) {
+          // Retry ended listeners only here: at most once per >=30s tick.
+          attachServerListener();
           syncPositions();
           return;
         }
