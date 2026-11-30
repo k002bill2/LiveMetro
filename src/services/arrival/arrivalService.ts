@@ -422,12 +422,13 @@ class ArrivalService {
 
   private async fetchArrivals(stationName: string): Promise<ArrivalInfo> {
     const startedAt = Date.now();
-    const serverRows =
-      getArrivalSource() === 'server' ? await this.readFreshServerRows(stationName) : null;
+    const server =
+      getArrivalSource() === 'server' ? await this.readFreshServerSnapshot(stationName) : null;
     // Fresh server rows skip the Seoul API entirely; otherwise the direct path
     // runs exactly as in direct mode.
-    const seoulData = serverRows ?? (await seoulSubwayApi.getRealtimeArrival(stationName));
-    const arrivals = this.convertToArrivalInfo(stationName, seoulData);
+    const arrivals = server
+      ? this.convertServerSnapshot(stationName, server)
+      : this.convertToArrivalInfo(stationName, await seoulSubwayApi.getRealtimeArrival(stationName));
     this.lastFetchTime.set(stationName, startedAt);
 
     // Cache the result — but skip empty arrivals so the next call re-fetches
@@ -445,18 +446,26 @@ class ArrivalService {
    * Fresh server rows for a station, or null (→ direct call). Uses the live
    * listener's snapshot when one has arrived; otherwise a one-shot read.
    */
-  private async readFreshServerRows(stationName: string): Promise<SeoulRealtimeArrival[] | null> {
+  private async readFreshServerSnapshot(stationName: string): Promise<ServerStationSnapshot | null> {
     const snapshot = this.serverSnapshots.has(stationName)
       ? this.serverSnapshots.get(stationName) ?? null
       : await fetchServerStation(stationName);
-    return this.freshRows(snapshot);
+    return this.freshSnapshot(snapshot);
   }
 
-  private freshRows(snapshot: ServerStationSnapshot | null): SeoulRealtimeArrival[] | null {
-    if (!snapshot || !isFresh(snapshot.fetchedAt, Date.now())) return null;
-    // Contract v1: stored rows are the API rows minus paging meta keys, values
-    // unchanged — the same input convertToArrivalInfo takes from the direct call.
-    return snapshot.rows.map((row) => ({ ...row }) as unknown as SeoulRealtimeArrival);
+  private freshSnapshot(snapshot: ServerStationSnapshot | null): ServerStationSnapshot | null {
+    return snapshot && isFresh(snapshot.fetchedAt, Date.now()) ? snapshot : null;
+  }
+
+  /**
+   * Contract v1: stored rows are the API rows minus paging meta keys, values
+   * unchanged — the same input convertToArrivalInfo takes from the direct call.
+   * lastUpdated is the collector's fetchedAt (up to 180s old), not "now", so
+   * server data never looks freshly fetched.
+   */
+  private convertServerSnapshot(stationName: string, snapshot: ServerStationSnapshot): ArrivalInfo {
+    const rows = snapshot.rows.map((row) => ({ ...row }) as unknown as SeoulRealtimeArrival);
+    return this.convertToArrivalInfo(stationName, rows, snapshot.fetchedAt);
   }
 
   private attachServerListener(stationName: string): void {
@@ -478,9 +487,9 @@ class ArrivalService {
   private handleServerSnapshot(stationName: string, snapshot: ServerStationSnapshot | null): void {
     if (!this.serverListeners.has(stationName)) return;
     this.serverSnapshots.set(stationName, snapshot);
-    const rows = this.freshRows(snapshot);
-    if (!rows) return;
-    const info = this.convertToArrivalInfo(stationName, rows);
+    const fresh = this.freshSnapshot(snapshot);
+    if (!fresh) return;
+    const info = this.convertServerSnapshot(stationName, fresh);
     this.lastFetchTime.set(stationName, Date.now());
     if (info.arrivals.length > 0) {
       void this.setCachedArrivals(stationName, info);
@@ -502,7 +511,8 @@ class ArrivalService {
    */
   private convertToArrivalInfo(
     stationName: string,
-    seoulData: SeoulRealtimeArrival[]
+    seoulData: SeoulRealtimeArrival[],
+    lastUpdated: Date = new Date(),
   ): ArrivalInfo {
     const arrivals: TrainArrival[] = seoulData
       .filter((arrival) => arrival.arvlCd !== '2')
@@ -538,7 +548,7 @@ class ArrivalService {
       stationName,
       stationId: seoulData[0]?.statnId ?? stationName,
       arrivals,
-      lastUpdated: new Date(),
+      lastUpdated,
       source: 'api',
     };
   }

@@ -127,6 +127,41 @@ describe('ArrivalService (server source)', () => {
     expect(stripTime(fromServer)).toEqual(stripTime(fromApi));
   });
 
+  it('server-converted lastUpdated is the bucket fetchedAt, not the conversion time', async () => {
+    const fetchedAt = new Date(Date.now() - 90_000);
+    mockGetDoc.mockResolvedValue(bucketSnap(fetchedAt, { 강남: ROWS }));
+    const info = await service.getArrivals('강남');
+    expect(apiSpy).not.toHaveBeenCalled();
+    expect(info.lastUpdated.getTime()).toBe(fetchedAt.getTime());
+  });
+
+  it('listener-pushed lastUpdated is the bucket fetchedAt', async () => {
+    mockOnSnapshot.mockReturnValue(jest.fn());
+    mockGetDoc.mockResolvedValue(missingSnap);
+    const cb = jest.fn();
+    const stop = service.subscribe('강남', cb);
+    await flush();
+    const fetchedAt = new Date(Date.now() - 120_000);
+    const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
+    onNext(bucketSnap(fetchedAt, { 강남: ROWS }));
+    const pushed = cb.mock.calls[cb.mock.calls.length - 1][0] as ArrivalInfo;
+    expect(pushed.lastUpdated.getTime()).toBe(fetchedAt.getTime());
+    stop();
+  });
+
+  it('server rows with recptnDt get the elapsed-seconds correction (barvlDt − age)', async () => {
+    // recptnDt is KST wall-clock "YYYY-MM-DD HH:MM:SS", 60s before now.
+    const kst = new Date(Date.now() - 60_000 + 9 * 3600_000).toISOString().slice(0, 19).replace('T', ' ');
+    const row = { ...ROWS[1], recptnDt: kst };
+    mockGetDoc.mockResolvedValue(bucketSnap(new Date(), { 강남: [row] }));
+    const info = await service.getArrivals('강남');
+    expect(apiSpy).not.toHaveBeenCalled();
+    const secs = info.arrivals[0]?.arrivalSeconds as number;
+    // 180 − 60 (±1s for the second boundary / test runtime)
+    expect(secs).toBeGreaterThanOrEqual(118);
+    expect(secs).toBeLessThanOrEqual(120);
+  });
+
   it('direct mode never touches Firestore', async () => {
     process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'direct';
     const stop = service.subscribe('강남', jest.fn());
