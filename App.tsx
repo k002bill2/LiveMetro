@@ -29,7 +29,10 @@ import { hydrateGuidanceSession } from './src/services/guidance/guidanceSessionS
 import './src/services/guidance/guidanceBackgroundLocationTask';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { installWebAlertPolyfill } from './src/utils/webAlertPolyfill';
-import { recordUserActivity } from './src/services/activity/userActivity';
+import {
+  recordUserActivity,
+  startUserActivityTracking,
+} from './src/services/activity/userActivity';
 
 // react-native-web's `Alert.alert` is a no-op, so every confirm/notification
 // in the app silently fails on Expo Web. Patch it once, before any screen can
@@ -116,6 +119,10 @@ const App: React.FC = () => {
       console.warn('[App] Pretendard font load failed; falling back to system fonts.', fontError);
     }
   }, [fontError]);
+
+  // Foreground return (background → active) counts as user activity for the
+  // idle auto-pause, so polling resumes for a user who just watches the screen.
+  useEffect(() => startUserActivityTracking(), []);
 
   if (!fontsLoaded && !fontError) {
     return null;
