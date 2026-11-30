@@ -498,7 +498,7 @@ const REALTIME_STATION_NAME_ALIASES: Record<string, string> = {
   군자: '군자(능동)',
 };
 
-const resolveRealtimeStationQueryName = (stationName: string): string => {
+export const resolveRealtimeStationQueryName = (stationName: string): string => {
   const trimmed = stationName.trim();
   const withoutStationSuffix = trimmed.replace(/역$/, '');
   return REALTIME_STATION_NAME_ALIASES[withoutStationSuffix] ?? trimmed;

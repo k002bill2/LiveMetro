@@ -1,0 +1,137 @@
+/**
+ * serverArrivalSource tests — Firestore 서버 캐시(realtimeArrivals/{bucket}) 읽기
+ * 계약: dev/active/arrival-client/CONTRACT.md (v1)
+ */
+
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import {
+  bucketOf,
+  isFresh,
+  toServerStationKey,
+  subscribeServerStation,
+  fetchServerStation,
+  SERVER_FRESHNESS_MS,
+} from '@/services/arrival/serverArrivalSource';
+
+jest.mock('@/services/firebase/config', () => ({ firestore: { __db: true } }));
+
+jest.mock('firebase/firestore', () => ({
+  doc: jest.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
+  getDoc: jest.fn(),
+  onSnapshot: jest.fn(),
+}));
+
+jest.mock('@/services/api/seoulSubwayApi', () => ({
+  resolveRealtimeStationQueryName: jest.requireActual('@/services/api/seoulSubwayApi')
+    .resolveRealtimeStationQueryName,
+}));
+
+const mockDoc = doc as jest.Mock;
+const mockGetDoc = getDoc as jest.Mock;
+const mockOnSnapshot = onSnapshot as jest.Mock;
+
+const row = { subwayId: '1002', statnNm: '강남', statnId: '1002000222', arvlMsg2: '전역 도착' };
+const fetchedAt = new Date('2026-11-30T07:00:00Z');
+
+const makeSnap = (data: unknown): { exists: () => boolean; data: () => unknown } => ({
+  exists: () => data !== undefined,
+  data: () => data,
+});
+
+describe('bucketOf (contract test vectors)', () => {
+  it.each([
+    ['강남', 'b08'],
+    ['서울', 'b25'],
+    ['잠실', 'b01'],
+    ['홍대입구', 'b01'],
+    ['시청', 'b02'],
+    ['신도림', 'b39'],
+    ['김포공항', 'b27'],
+  ])('%s → %s', (name, bucket) => {
+    expect(bucketOf(name)).toBe(bucket);
+  });
+});
+
+describe('isFresh', () => {
+  const now = fetchedAt.getTime();
+  it('treats data up to 180s old as fresh', () => {
+    expect(SERVER_FRESHNESS_MS).toBe(180_000);
+    expect(isFresh(fetchedAt, now + 180_000)).toBe(true);
+  });
+  it('treats data older than 180s as stale', () => {
+    expect(isFresh(fetchedAt, now + 180_001)).toBe(false);
+  });
+  it('honors a custom maxAge', () => {
+    expect(isFresh(fetchedAt, now + 61_000, 60_000)).toBe(false);
+  });
+});
+
+describe('toServerStationKey (= API statnNm)', () => {
+  it('strips the 역 suffix the URL path keeps', () => {
+    expect(toServerStationKey('강남역')).toBe('강남');
+    expect(toServerStationKey(' 강남 ')).toBe('강남');
+  });
+  it('maps display names to the parenthesized official statnNm', () => {
+    expect(toServerStationKey('오목교')).toBe('오목교(목동운동장앞)');
+    expect(toServerStationKey('군자역')).toBe('군자(능동)');
+  });
+});
+
+describe('subscribeServerStation', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('listens to realtimeArrivals/{bucketOf(key)} and passes the station rows + fetchedAt', () => {
+    const unsubscribe = jest.fn();
+    mockOnSnapshot.mockReturnValue(unsubscribe);
+    const cb = jest.fn();
+
+    const stop = subscribeServerStation('강남역', cb);
+
+    expect(mockDoc).toHaveBeenCalledWith({ __db: true }, 'realtimeArrivals', 'b08');
+    const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
+    onNext(makeSnap({ schemaVersion: 1, fetchedAt: { toDate: () => fetchedAt }, stations: { 강남: [row] } }));
+    expect(cb).toHaveBeenCalledWith({ rows: [row], fetchedAt });
+
+    stop();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits null when the doc or the station key is missing', () => {
+    mockOnSnapshot.mockReturnValue(jest.fn());
+    const cb = jest.fn();
+    subscribeServerStation('강남', cb);
+    const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
+
+    onNext(makeSnap(undefined));
+    onNext(makeSnap({ schemaVersion: 1, fetchedAt: { toDate: () => fetchedAt }, stations: { 서울: [row] } }));
+    expect(cb.mock.calls).toEqual([[null], [null]]);
+  });
+
+  it('emits null on a listener error (e.g. permission-denied)', () => {
+    mockOnSnapshot.mockReturnValue(jest.fn());
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const cb = jest.fn();
+    subscribeServerStation('강남', cb);
+    const onError = mockOnSnapshot.mock.calls[0][2] as (e: Error) => void;
+    onError(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+    expect(cb).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('fetchServerStation', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('reads the bucket doc once and returns the station snapshot', async () => {
+    mockGetDoc.mockResolvedValue(
+      makeSnap({ schemaVersion: 1, fetchedAt: { toDate: () => fetchedAt }, stations: { 강남: [row] } }),
+    );
+    await expect(fetchServerStation('강남')).resolves.toEqual({ rows: [row], fetchedAt });
+    expect(mockDoc).toHaveBeenCalledWith({ __db: true }, 'realtimeArrivals', 'b08');
+  });
+
+  it('returns null (no throw) when the read fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockGetDoc.mockRejectedValue(new Error('permission-denied'));
+    await expect(fetchServerStation('강남')).resolves.toBeNull();
+  });
+});
