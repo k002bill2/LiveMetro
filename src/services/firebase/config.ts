@@ -15,6 +15,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFirestore, Firestore } from 'firebase/firestore';
 import { getFunctions, Functions } from 'firebase/functions';
+import { registerAppCheck } from '@/services/firebase/appCheck';
 
 // Firebase configuration interface
 interface FirebaseConfig {
@@ -41,6 +42,10 @@ export const firebaseConfig: FirebaseConfig = {
 
 // Initialize Firebase
 const app: FirebaseApp = initializeApp(firebaseConfig);
+
+// App Check는 Auth·Firestore·Functions 인스턴스 생성 전에 동기 등록해야 이후 요청에
+// 토큰이 붙는다. 실패해도 null만 돌려주고 기동은 계속된다(모니터링 단계, fail-open).
+registerAppCheck(app);
 
 /**
  * Initialize Auth with platform-appropriate persistence so the session
