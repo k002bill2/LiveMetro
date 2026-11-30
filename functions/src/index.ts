@@ -87,7 +87,7 @@ export {
   unregisterFcmToken,
 } from './triggers/notificationTriggers';
 
-// Server-side Seoul realtime arrival collector (dev/active/arrival-collector/CONTRACT.md)
+// Server-side Seoul realtime arrival collector (docs/realtime-arrival-contract.md)
 export { collectRealtimeArrivals } from './triggers/realtimeArrivalCollector';
 
 /**

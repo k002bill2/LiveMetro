@@ -101,6 +101,13 @@ function successWrites(rows: readonly unknown[], fetchedAt: Date): DocWrite[] {
   return [...buckets, status];
 }
 
+/** Codes allowed on the public status doc: Seoul API shape or internal codes; else UNKNOWN. */
+const PUBLIC_ERROR_CODE = /^(?:(?:INFO|ERROR)-\d{3}|TIMEOUT|NETWORK|MALFORMED|FIRESTORE|HTTP-\d{3})$/;
+export const UNKNOWN_ERROR_CODE = 'UNKNOWN';
+
+export const toPublicErrorCode = (code: string): string =>
+  PUBLIC_ERROR_CODE.test(code) ? code : UNKNOWN_ERROR_CODE;
+
 const errorWrite = (code: string, at: Date): DocWrite => ({
   collection: META_COLLECTION,
   id: 'status',
@@ -123,7 +130,7 @@ async function collectOnce(deps: CollectorDeps): Promise<OffsetOutcome> {
     return 'ok';
   }
 
-  const code = parsed ? parsed.code : 'error' in fetched ? fetched.error : 'UNKNOWN';
+  const code = toPublicErrorCode(parsed ? parsed.code : 'error' in fetched ? fetched.error : UNKNOWN_ERROR_CODE);
   if (code === QUOTA_EXCEEDED_CODE) await blockBudgetForDay(deps.budget, dateKey);
   await deps.writer.commit([errorWrite(code, deps.now())]);
   deps.logger.warn('collectRealtimeArrivals: realtime ALL fetch failed', { code, dateKey });

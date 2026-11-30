@@ -4,7 +4,7 @@
  * counters are server-only (no read, no write).
  */
 import { after, beforeEach, describe, it } from 'node:test';
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { assertDenied, assertSucceeds, cleanup, clearData, dbAs, seed } from './helpers.mjs';
 
 const bucket = () => ({
@@ -55,6 +55,28 @@ describe('realtimeArrivals rules', () => {
   it('budget document read is denied (anonymous and signed-in)', async () => {
     await assertDenied(getDoc(doc(dbAs(null), 'realtimeArrivalsMeta/budget-20261130')));
     await assertDenied(getDoc(doc(dbAs('alice'), 'realtimeArrivalsMeta/budget-20261130')));
+  });
+
+  it('listing the realtimeArrivalsMeta collection is denied (budget docs not enumerable)', async () => {
+    await assertDenied(getDocs(collection(dbAs(null), 'realtimeArrivalsMeta')));
+    await assertDenied(getDocs(collection(dbAs('alice'), 'realtimeArrivalsMeta')));
+  });
+
+  it('status delete is denied', async () => {
+    await assertDenied(deleteDoc(doc(dbAs(null), 'realtimeArrivalsMeta/status')));
+    await assertDenied(deleteDoc(doc(dbAs('alice'), 'realtimeArrivalsMeta/status')));
+  });
+
+  it('unauthenticated write of status and budget is denied', async () => {
+    const db = dbAs(null);
+    await assertDenied(setDoc(doc(db, 'realtimeArrivalsMeta/status'), status()));
+    await assertDenied(setDoc(doc(db, 'realtimeArrivalsMeta/budget-20261130'), { calls: 0 }));
+  });
+
+  it('read of a subcollection under a bucket is denied', async () => {
+    await seed('realtimeArrivals/b08/x/y', { v: 1 });
+    await assertDenied(getDoc(doc(dbAs(null), 'realtimeArrivals/b08/x/y')));
+    await assertDenied(getDoc(doc(dbAs('alice'), 'realtimeArrivals/b08/x/y')));
   });
 
   it('budget document write is denied', async () => {

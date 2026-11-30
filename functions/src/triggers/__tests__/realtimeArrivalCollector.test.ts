@@ -1,5 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import {
+  COLLECTOR_SCHEDULE_OPTIONS,
   createFirestoreArrivalWriter,
   createFirestoreBudgetStore,
 } from '../realtimeArrivalCollector';
@@ -80,5 +81,12 @@ describe('createFirestoreArrivalWriter', () => {
       { path: 'realtimeArrivalsMeta/status', data: { lastErrorCode: 'NETWORK' }, opts: { merge: true } },
     ]);
     expect(f.commits()).toBe(1);
+  });
+});
+
+describe('collectRealtimeArrivals schedule options', () => {
+  it('runs one request at a time on a single instance (no overlapping ticks)', () => {
+    expect(COLLECTOR_SCHEDULE_OPTIONS.concurrency).toBe(1);
+    expect(COLLECTOR_SCHEDULE_OPTIONS.maxInstances).toBe(1);
   });
 });

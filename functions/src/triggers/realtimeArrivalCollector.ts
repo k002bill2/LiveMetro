@@ -8,7 +8,7 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { Firestore, getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { defineSecret } from 'firebase-functions/params';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { ScheduleOptions, onSchedule } from 'firebase-functions/v2/scheduler';
 import { BudgetStore, BudgetTx, budgetDocId } from '../services/realtimeArrival/budget';
 import {
   ArrivalWriter,
@@ -54,16 +54,23 @@ export function createFirestoreArrivalWriter(db: Firestore): ArrivalWriter {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * maxInstances 1 alone does not serialize 2nd-gen runs (one instance may serve
+ * concurrent requests); concurrency 1 keeps a late tick from overlapping the next.
+ */
+export const COLLECTOR_SCHEDULE_OPTIONS = {
+  schedule: 'every 1 minutes',
+  timeZone: 'Asia/Seoul',
+  region: 'asia-northeast3',
+  secrets: [seoulSubwayApiKey],
+  timeoutSeconds: 90,
+  retryCount: 0,
+  maxInstances: 1,
+  concurrency: 1,
+} as const satisfies ScheduleOptions;
+
 export const collectRealtimeArrivals = onSchedule(
-  {
-    schedule: 'every 1 minutes',
-    timeZone: 'Asia/Seoul',
-    region: 'asia-northeast3',
-    secrets: [seoulSubwayApiKey],
-    timeoutSeconds: 90,
-    retryCount: 0,
-    maxInstances: 1,
-  },
+  COLLECTOR_SCHEDULE_OPTIONS,
   async (event) => {
     const apiKey = seoulSubwayApiKey.value();
     if (!apiKey) {

@@ -201,3 +201,30 @@ describe('runCollectorTick', () => {
     }
   });
 });
+
+describe('lastErrorCode allow-list (public status doc)', () => {
+  const lastCode = (commits: DocWrite[][]): unknown =>
+    commits.flat().find((w) => w.id === 'status')?.data.lastErrorCode;
+
+  it('an arbitrary long upstream code is recorded as UNKNOWN', async () => {
+    const body = { errorMessage: { status: 500, code: 'x'.repeat(500), message: 'm' } };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await runCollectorTick(deps);
+    expect(lastCode(commits)).toBe('UNKNOWN');
+  });
+
+  it('a Seoul API code shape (ERROR-337) is kept', async () => {
+    const { deps, commits } = setup(kst(7, 10), quotaBody);
+    await runCollectorTick(deps);
+    expect(lastCode(commits)).toBe('ERROR-337');
+  });
+
+  it('an internal HTTP-<3 digits> code is kept', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), null);
+    fetchMock.mockImplementation(async () => ({
+      ok: false, status: 503, json: async () => { throw new Error('not json'); },
+    }));
+    await runCollectorTick(deps);
+    expect(lastCode(commits)).toBe('HTTP-503');
+  });
+});
