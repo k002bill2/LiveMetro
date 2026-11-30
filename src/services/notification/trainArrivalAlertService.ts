@@ -4,7 +4,12 @@
  */
 
 import { notificationService, NotificationType } from './notificationService';
-import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
+import {
+  arrivalService,
+  type ArrivalInfo,
+  type TrainArrival,
+} from '@/services/arrival/arrivalService';
+import { normalizeSeoulLineId } from '@/utils/formatUtils';
 import { modelService } from '@/services/ml';
 import { commuteLogService } from '@/services/pattern/commuteLogService';
 import { getDayOfWeek, parseTimeToMinutes, formatMinutesToTime } from '@/models/pattern';
@@ -195,15 +200,11 @@ class TrainArrivalAlertService {
       const dayOfWeek = getDayOfWeek(date);
       const prediction = await modelService.predict(logs, dayOfWeek);
 
-      // Get real-time arrivals
-      const arrivals = await seoulSubwayApi.getRealtimeArrival(stationName);
+      // Get real-time arrivals (server cache first, direct fallback)
+      const info = await arrivalService.getArrivals(stationName);
 
       // Filter by line and direction
-      const filteredArrivals = arrivals.filter((arr) => {
-        const isCorrectLine = arr.subwayId === lineId || arr.trainLineNm?.includes(lineId);
-        const isCorrectDirection = this.matchesDirection(arr.updnLine, direction);
-        return isCorrectLine && isCorrectDirection;
-      });
+      const filteredArrivals = this.filterArrivals(info, lineId, direction);
 
       if (filteredArrivals.length === 0) {
         // Fallback to prediction time
@@ -221,7 +222,7 @@ class TrainArrivalAlertService {
       let minDiff = Infinity;
 
       for (const arrival of filteredArrivals) {
-        const arrivalMinutes = this.extractArrivalMinutes(arrival.arvlMsg2 || '');
+        const arrivalMinutes = this.remainingMinutes(arrival, info.lastUpdated);
         const arrivalTime = this.addMinutesToNow(arrivalMinutes);
         const arrivalTimeMinutes = arrivalTime.getHours() * 60 + arrivalTime.getMinutes();
         const diff = Math.abs(arrivalTimeMinutes - targetMinutes);
@@ -233,7 +234,9 @@ class TrainArrivalAlertService {
       }
 
       // Extract optimal train info
-      const optimalMinutes = this.extractArrivalMinutes(optimalArrival?.arvlMsg2 || '');
+      const optimalMinutes = optimalArrival
+        ? this.remainingMinutes(optimalArrival, info.lastUpdated)
+        : 0;
       const optimalTime = this.addMinutesToNow(optimalMinutes);
       const optimalTimeStr = formatMinutesToTime(
         optimalTime.getHours() * 60 + optimalTime.getMinutes()
@@ -244,7 +247,7 @@ class TrainArrivalAlertService {
         .filter((arr) => arr !== optimalArrival)
         .slice(0, 3)
         .map((arr) => {
-          const minutes = this.extractArrivalMinutes(arr.arvlMsg2 || '');
+          const minutes = this.remainingMinutes(arr, info.lastUpdated);
           const time = this.addMinutesToNow(minutes);
           const timeStr = formatMinutesToTime(time.getHours() * 60 + time.getMinutes());
           const diff = minutes - optimalMinutes;
@@ -257,7 +260,7 @@ class TrainArrivalAlertService {
 
       return {
         scheduledTime: optimalTimeStr,
-        trainNumber: optimalArrival?.btrainNo,
+        trainNumber: optimalArrival?.trainNumber || undefined,
         direction,
         confidence: prediction.confidence,
         alternativeTrains: alternatives,
@@ -276,29 +279,24 @@ class TrainArrivalAlertService {
     direction: 'up' | 'down'
   ): Promise<TrainArrivalStatus[]> {
     try {
-      const arrivals = await seoulSubwayApi.getRealtimeArrival(stationName);
+      const info = await arrivalService.getArrivals(stationName);
 
-      return arrivals
-        .filter((arr) => {
-          const isCorrectLine = arr.subwayId === lineId || arr.trainLineNm?.includes(lineId);
-          const isCorrectDirection = this.matchesDirection(arr.updnLine, direction);
-          return isCorrectLine && isCorrectDirection;
-        })
+      return this.filterArrivals(info, lineId, direction)
         .map((arr) => {
-          const minutes = this.extractArrivalMinutes(arr.arvlMsg2 || '');
+          const minutes = this.remainingMinutes(arr, info.lastUpdated);
           const arrivalTime = this.addMinutesToNow(minutes);
-          const status = this.determineStatus(arr.arvlMsg2 || '', minutes);
+          const status = this.determineStatus(arr.arrivalMessage, minutes);
 
           return {
             stationName,
             lineId,
             direction,
-            trainNumber: arr.btrainNo || 'unknown',
+            trainNumber: arr.trainNumber || 'unknown',
             arrivalTime: formatMinutesToTime(
               arrivalTime.getHours() * 60 + arrivalTime.getMinutes()
             ),
             arrivalMinutes: minutes,
-            finalDestination: arr.bstatnNm || '',
+            finalDestination: arr.destination,
             status,
           };
         });
@@ -401,21 +399,36 @@ class TrainArrivalAlertService {
   }
 
   /**
-   * Match direction string to up/down
+   * Arrivals on the requested line and direction. ArrivalInfo.lineId is
+   * normalized ('1002' → '2') and direction is already mapped from updnLine
+   * (Line 2 circular: 내선 → up, 외선 → down) by convertToAppTrain.
    */
-  private matchesDirection(updnLine: string | undefined, direction: 'up' | 'down'): boolean {
-    if (!updnLine) return true; // No direction info, include all
+  private filterArrivals(
+    info: ArrivalInfo,
+    lineId: string,
+    direction: 'up' | 'down'
+  ): TrainArrival[] {
+    const targetLine = normalizeSeoulLineId(lineId);
+    return info.arrivals.filter(
+      (arrival) => arrival.lineId === targetLine && arrival.direction === direction
+    );
+  }
 
-    // Line 2 circular: 내선(inner) runs as up, 외선(outer) as down — mirrors
-    // the canonical mapping in seoulSubwayApi.convertToAppTrain.
-    const upKeywords = ['상행', '내선'];
-    const downKeywords = ['하행', '외선'];
-
-    if (direction === 'up') {
-      return upKeywords.some((kw) => updnLine.includes(kw));
-    } else {
-      return downKeywords.some((kw) => updnLine.includes(kw));
+  /**
+   * Remaining whole minutes until arrival, as of now.
+   *
+   * arrivalSeconds is relative to info.lastUpdated (server mode: fetchedAt —
+   * contract v1.3), so subtract the time elapsed since then (floored at 0).
+   * A 0-second ETA is a real value ("arriving"); only null falls back to
+   * parsing the arrival message.
+   */
+  private remainingMinutes(arrival: TrainArrival, lastUpdated: Date): number {
+    if (arrival.arrivalSeconds === null) {
+      return this.extractArrivalMinutes(arrival.arrivalMessage);
     }
+    const elapsedSeconds = Math.max(0, (Date.now() - lastUpdated.getTime()) / 1000);
+    const remainingSeconds = Math.max(0, arrival.arrivalSeconds - elapsedSeconds);
+    return Math.ceil(remainingSeconds / 60);
   }
 
   /**

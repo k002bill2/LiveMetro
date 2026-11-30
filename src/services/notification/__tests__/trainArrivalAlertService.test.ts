@@ -5,6 +5,7 @@
 
 import { trainArrivalAlertService } from '../trainArrivalAlertService';
 import { TrainArrivalConfig } from '@/models/ml';
+import type { ArrivalInfo } from '@/services/arrival/arrivalService';
 
 // Mock dependencies
 jest.mock('../notificationService', () => ({
@@ -19,6 +20,14 @@ jest.mock('../notificationService', () => ({
 jest.mock('@/services/api/seoulSubwayApi', () => ({
   seoulSubwayApi: {
     getRealtimeArrival: jest.fn(),
+  },
+}));
+
+// Arrivals come from arrivalService (server cache first, direct fallback).
+// seoulSubwayApi stays mocked only to prove it is never called directly.
+jest.mock('@/services/arrival/arrivalService', () => ({
+  arrivalService: {
+    getArrivals: jest.fn(),
   },
 }));
 
@@ -41,7 +50,38 @@ jest.mock('@/models/ml', () => ({
 
 const mockNotificationService = require('../notificationService').notificationService;
 const mockSeoulSubwayApi = require('@/services/api/seoulSubwayApi').seoulSubwayApi;
+const mockGetArrivals = require('@/services/arrival/arrivalService').arrivalService
+  .getArrivals as jest.Mock;
 const mockModelService = require('@/services/ml').modelService;
+
+interface ArrivalFixture {
+  lineId?: string;
+  direction: 'up' | 'down';
+  arrivalSeconds: number | null;
+  arrivalMessage: string;
+  trainNumber: string;
+  destination: string;
+}
+
+/** ArrivalInfo as arrivalService.getArrivals returns it (lineId normalized, 내선→up/외선→down). */
+const arrivalInfo = (
+  fixtures: readonly ArrivalFixture[],
+  lastUpdated: Date = new Date(),
+): ArrivalInfo => ({
+  stationName: '강남',
+  stationId: '0222',
+  arrivals: fixtures.map((f) => ({
+    trainId: `train_${f.trainNumber}_0222`,
+    lineId: f.lineId ?? '2',
+    direction: f.direction,
+    destination: f.destination,
+    arrivalSeconds: f.arrivalSeconds,
+    arrivalMessage: f.arrivalMessage,
+    trainNumber: f.trainNumber,
+  })),
+  lastUpdated,
+  source: 'api',
+});
 const mockCommuteLogService = require('@/services/pattern/commuteLogService').commuteLogService;
 
 describe('TrainArrivalAlertService', () => {
@@ -69,7 +109,7 @@ describe('TrainArrivalAlertService', () => {
     };
 
     it('should start monitoring and return success with alertId', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       const result = await trainArrivalAlertService.startMonitoring('user-123', mockConfig);
 
@@ -79,7 +119,7 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should enforce minimum polling interval of 30 seconds', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       const configWithShortInterval: TrainArrivalConfig = {
         ...mockConfig,
@@ -95,15 +135,16 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should perform initial poll on start', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       await trainArrivalAlertService.startMonitoring('user-123', mockConfig);
 
-      expect(mockSeoulSubwayApi.getRealtimeArrival).toHaveBeenCalledWith('강남');
+      expect(mockGetArrivals).toHaveBeenCalledWith('강남');
+      expect(mockSeoulSubwayApi.getRealtimeArrival).not.toHaveBeenCalled();
     });
 
     it('should add session to active sessions', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       await trainArrivalAlertService.startMonitoring('user-123', mockConfig);
 
@@ -115,7 +156,7 @@ describe('TrainArrivalAlertService', () => {
 
   describe('stopMonitoring', () => {
     it('should stop monitoring for a specific alert', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       const result = await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -143,7 +184,7 @@ describe('TrainArrivalAlertService', () => {
 
   describe('stopAllMonitoring', () => {
     it('should stop all monitoring sessions for a user', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       // Start multiple sessions for same user
       await trainArrivalAlertService.startMonitoring('user-123', {
@@ -173,7 +214,7 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should not affect other users sessions', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -202,7 +243,7 @@ describe('TrainArrivalAlertService', () => {
 
   describe('destroy', () => {
     it('should clean up all sessions regardless of user', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -230,29 +271,32 @@ describe('TrainArrivalAlertService', () => {
 
   describe('getTrainArrivalStatus', () => {
     it('should return filtered train arrivals by line and direction', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '3분 후 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 180,
+          arrivalMessage: '3분 후 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
         {
-          subwayId: '2',
-          updnLine: '하행',
-          arvlMsg2: '5분 후 도착',
-          btrainNo: '2002',
-          bstatnNm: '강남',
+          lineId: '2',
+          direction: 'down',
+          arrivalSeconds: 300,
+          arrivalMessage: '5분 후 도착',
+          trainNumber: '2002',
+          destination: '강남',
         },
         {
-          subwayId: '3',
-          updnLine: '상행',
-          arvlMsg2: '2분 후 도착',
-          btrainNo: '3001',
-          bstatnNm: '대화',
+          lineId: '3',
+          direction: 'up',
+          arrivalSeconds: 120,
+          arrivalMessage: '2분 후 도착',
+          trainNumber: '3001',
+          destination: '대화',
         },
-      ]);
+      ]));
 
       const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
 
@@ -263,15 +307,16 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should parse arrival messages correctly', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '곧 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 30,
+          arrivalMessage: '곧 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
-      ]);
+      ]));
 
       const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
 
@@ -280,15 +325,16 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should handle "도착" status', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 0,
+          arrivalMessage: '도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
-      ]);
+      ]));
 
       const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
 
@@ -297,7 +343,7 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should return empty array on API error', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockRejectedValue(new Error('API error'));
+      mockGetArrivals.mockRejectedValue(new Error('API error'));
 
       const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
 
@@ -305,25 +351,27 @@ describe('TrainArrivalAlertService', () => {
     });
 
     describe('Line 2 circular direction filtering (내선/외선)', () => {
-      const circularArrivals = [
+      const circularArrivals: ArrivalFixture[] = [
         {
-          subwayId: '2',
-          updnLine: '내선',
-          arvlMsg2: '3분 후 도착',
-          btrainNo: '2438',
-          bstatnNm: '성수',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 180,
+          arrivalMessage: '3분 후 도착',
+          trainNumber: '2438',
+          destination: '성수',
         },
         {
-          subwayId: '2',
-          updnLine: '외선',
-          arvlMsg2: '5분 후 도착',
-          btrainNo: '2445',
-          bstatnNm: '성수',
+          lineId: '2',
+          direction: 'down',
+          arrivalSeconds: 300,
+          arrivalMessage: '5분 후 도착',
+          trainNumber: '2445',
+          destination: '성수',
         },
       ];
 
       it('matches 내선 trains to up direction only', async () => {
-        mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue(circularArrivals);
+        mockGetArrivals.mockResolvedValue(arrivalInfo(circularArrivals));
 
         const statuses = await trainArrivalAlertService.getTrainArrivalStatus('시청', '2', 'up');
 
@@ -333,7 +381,7 @@ describe('TrainArrivalAlertService', () => {
       });
 
       it('matches 외선 trains to down direction (regression: 외선 was in up keywords)', async () => {
-        mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue(circularArrivals);
+        mockGetArrivals.mockResolvedValue(arrivalInfo(circularArrivals));
 
         const statuses = await trainArrivalAlertService.getTrainArrivalStatus('시청', '2', 'down');
 
@@ -366,15 +414,16 @@ describe('TrainArrivalAlertService', () => {
         predictedDepartureTime: '08:30',
         confidence: 0.8,
       });
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '5분 후 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 300,
+          arrivalMessage: '5분 후 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
-      ]);
+      ]));
 
       const result = await trainArrivalAlertService.calculateOptimalTrain(
         'user-123',
@@ -396,7 +445,7 @@ describe('TrainArrivalAlertService', () => {
         predictedDepartureTime: '08:30',
         confidence: 0.8,
       });
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       const result = await trainArrivalAlertService.calculateOptimalTrain(
         'user-123',
@@ -413,7 +462,7 @@ describe('TrainArrivalAlertService', () => {
 
   describe('getActiveSessions', () => {
     it('should return all active monitoring sessions', async () => {
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([]);
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -435,15 +484,16 @@ describe('TrainArrivalAlertService', () => {
   describe('notification triggering', () => {
     it('should send notification when train arrives within alert threshold', async () => {
       // Train already within alert threshold on initial poll
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '2분 후 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 120,
+          arrivalMessage: '2분 후 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
-      ]);
+      ]));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -462,17 +512,18 @@ describe('TrainArrivalAlertService', () => {
     });
 
     it('should not send duplicate notifications for same train', async () => {
-      const trainData = [
+      const trainData: ArrivalFixture[] = [
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '2분 후 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 120,
+          arrivalMessage: '2분 후 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
       ];
 
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue(trainData);
+      mockGetArrivals.mockResolvedValue(arrivalInfo(trainData));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -494,15 +545,16 @@ describe('TrainArrivalAlertService', () => {
   describe('alertsSent cleanup (no leak over time)', () => {
     it('releases the sent-alert marker when a session stops after firing', async () => {
       // Train within threshold → initial poll fires an alert and auto-stops.
-      mockSeoulSubwayApi.getRealtimeArrival.mockResolvedValue([
+      mockGetArrivals.mockResolvedValue(arrivalInfo([
         {
-          subwayId: '2',
-          updnLine: '상행',
-          arvlMsg2: '2분 후 도착',
-          btrainNo: '2001',
-          bstatnNm: '신도림',
+          lineId: '2',
+          direction: 'up',
+          arrivalSeconds: 120,
+          arrivalMessage: '2분 후 도착',
+          trainNumber: '2001',
+          destination: '신도림',
         },
-      ]);
+      ]));
 
       await trainArrivalAlertService.startMonitoring('user-123', {
         userId: 'user-123',
@@ -523,6 +575,138 @@ describe('TrainArrivalAlertService', () => {
       // composite key — leaking one entry per fired alert and slowing the app
       // over a long session.
       expect(trainArrivalAlertService.getSentAlertKeys()).toHaveLength(0);
+    });
+  });
+  describe('arrivalService migration (server-first, contract v1.3)', () => {
+    it('getTrainArrivalStatus calls arrivalService.getArrivals, never seoulSubwayApi.getRealtimeArrival', async () => {
+      mockGetArrivals.mockResolvedValue(arrivalInfo([]));
+
+      await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
+
+      expect(mockGetArrivals).toHaveBeenCalledWith('강남');
+      expect(mockSeoulSubwayApi.getRealtimeArrival).not.toHaveBeenCalled();
+    });
+
+    it('calculateOptimalTrain calls arrivalService.getArrivals, never seoulSubwayApi.getRealtimeArrival', async () => {
+      mockCommuteLogService.getRecentLogsForAnalysis.mockResolvedValue([
+        { departureTime: '08:30', dayOfWeek: 1 },
+      ]);
+      mockModelService.predict.mockResolvedValue({ predictedDepartureTime: '08:30', confidence: 0.8 });
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo([
+          {
+            direction: 'up',
+            arrivalSeconds: 300,
+            arrivalMessage: '5분 후 도착',
+            trainNumber: '2001',
+            destination: '신도림',
+          },
+        ]),
+      );
+
+      const result = await trainArrivalAlertService.calculateOptimalTrain('user-123', '강남', '2', 'up');
+
+      expect(mockGetArrivals).toHaveBeenCalledWith('강남');
+      expect(mockSeoulSubwayApi.getRealtimeArrival).not.toHaveBeenCalled();
+      expect(result?.trainNumber).toBe('2001');
+    });
+
+    it('matches a Seoul subwayId-style lineId ("1002") against the normalized ArrivalInfo lineId', async () => {
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo([
+          {
+            direction: 'up',
+            arrivalSeconds: 180,
+            arrivalMessage: '3분 후 도착',
+            trainNumber: '2001',
+            destination: '성수',
+          },
+        ]),
+      );
+
+      const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '1002', 'up');
+
+      expect(statuses).toHaveLength(1);
+    });
+
+    it('subtracts the time elapsed since lastUpdated (fetchedAt) from arrivalSeconds', async () => {
+      const lastUpdated = new Date(Date.now() - 60_000); // server snapshot 60s old
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo(
+          [
+            {
+              direction: 'up',
+              arrivalSeconds: 180,
+              arrivalMessage: '3분 후 도착',
+              trainNumber: '2001',
+              destination: '성수',
+            },
+          ],
+          lastUpdated,
+        ),
+      );
+
+      const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
+
+      expect(statuses[0]?.arrivalMinutes).toBe(2);
+    });
+
+    it('floors the remaining time at 0 when the snapshot is older than the ETA', async () => {
+      const lastUpdated = new Date(Date.now() - 120_000);
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo(
+          [
+            {
+              direction: 'up',
+              arrivalSeconds: 60,
+              arrivalMessage: '1분 후 도착',
+              trainNumber: '2001',
+              destination: '성수',
+            },
+          ],
+          lastUpdated,
+        ),
+      );
+
+      const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
+
+      expect(statuses[0]?.arrivalMinutes).toBe(0);
+    });
+
+    it('treats arrivalSeconds 0 as "arrived", not as unknown (no message fallback)', async () => {
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo([
+          {
+            direction: 'up',
+            arrivalSeconds: 0,
+            arrivalMessage: '5분 후 도착',
+            trainNumber: '2001',
+            destination: '성수',
+          },
+        ]),
+      );
+
+      const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
+
+      expect(statuses[0]?.arrivalMinutes).toBe(0);
+    });
+
+    it('falls back to the arrival message when arrivalSeconds is null', async () => {
+      mockGetArrivals.mockResolvedValue(
+        arrivalInfo([
+          {
+            direction: 'up',
+            arrivalSeconds: null,
+            arrivalMessage: '4분 후 도착',
+            trainNumber: '2001',
+            destination: '성수',
+          },
+        ]),
+      );
+
+      const statuses = await trainArrivalAlertService.getTrainArrivalStatus('강남', '2', 'up');
+
+      expect(statuses[0]?.arrivalMinutes).toBe(4);
     });
   });
 });
