@@ -10,6 +10,12 @@ import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActiv
 import { seoulSubwayApi, SeoulRealtimeArrival } from '@/services/api/seoulSubwayApi';
 import type { TrainType } from '@/models/train';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import {
+  fetchServerStation,
+  isFresh,
+  subscribeServerStation,
+  type ServerStationSnapshot,
+} from '@/services/arrival/serverArrivalSource';
 
 // ============================================================================
 // Types
@@ -102,6 +108,18 @@ const DEFAULT_OPTIONS: Required<ArrivalServiceOptions> = {
 
 const CACHE_PREFIX = '@livemetro_arrival_';
 
+export type ArrivalSource = 'direct' | 'server';
+
+/**
+ * `EXPO_PUBLIC_ARRIVAL_SOURCE`: `server` reads the server-collected Firestore
+ * cache first (falls back to the direct Seoul API when it is missing, stale or
+ * unreadable); anything else — including unset — is the direct path.
+ * Read per call so the flag is the only switch (Expo inlines it at bundle time).
+ */
+export function getArrivalSource(): ArrivalSource {
+  return process.env.EXPO_PUBLIC_ARRIVAL_SOURCE === 'server' ? 'server' : 'direct';
+}
+
 // ============================================================================
 // ArrivalService Class
 // ============================================================================
@@ -138,6 +156,10 @@ class ArrivalService {
   private appStateSubscription: { remove: () => void } | null = null;
   // Idle auto-pause wake listener (see services/activity/userActivity).
   private userActivityUnsubscribe: (() => void) | null = null;
+  // Server source mode: per-station Firestore listener + its latest snapshot.
+  // The listener follows the polling lifecycle (idle / background / unsubscribe).
+  private serverListeners: Map<string, () => void> = new Map();
+  private serverSnapshots: Map<string, ServerStationSnapshot | null> = new Map();
 
   constructor(options?: ArrivalServiceOptions) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -356,6 +378,9 @@ class ArrivalService {
     this.pausedStations.clear();
     this.isInBackground = false;
     this.removeAppStateListener();
+    Array.from(this.serverListeners.keys()).forEach((station) =>
+      this.detachServerListener(station),
+    );
 
     // Clear subscriptions
     this.activeSubscriptions.clear();
@@ -397,7 +422,11 @@ class ArrivalService {
 
   private async fetchArrivals(stationName: string): Promise<ArrivalInfo> {
     const startedAt = Date.now();
-    const seoulData = await seoulSubwayApi.getRealtimeArrival(stationName);
+    const serverRows =
+      getArrivalSource() === 'server' ? await this.readFreshServerRows(stationName) : null;
+    // Fresh server rows skip the Seoul API entirely; otherwise the direct path
+    // runs exactly as in direct mode.
+    const seoulData = serverRows ?? (await seoulSubwayApi.getRealtimeArrival(stationName));
     const arrivals = this.convertToArrivalInfo(stationName, seoulData);
     this.lastFetchTime.set(stationName, startedAt);
 
@@ -410,6 +439,53 @@ class ArrivalService {
     }
 
     return arrivals;
+  }
+
+  /**
+   * Fresh server rows for a station, or null (→ direct call). Uses the live
+   * listener's snapshot when one has arrived; otherwise a one-shot read.
+   */
+  private async readFreshServerRows(stationName: string): Promise<SeoulRealtimeArrival[] | null> {
+    const snapshot = this.serverSnapshots.has(stationName)
+      ? this.serverSnapshots.get(stationName) ?? null
+      : await fetchServerStation(stationName);
+    return this.freshRows(snapshot);
+  }
+
+  private freshRows(snapshot: ServerStationSnapshot | null): SeoulRealtimeArrival[] | null {
+    if (!snapshot || !isFresh(snapshot.fetchedAt, Date.now())) return null;
+    // Contract v1: stored rows are the API rows minus paging meta keys, values
+    // unchanged — the same input convertToArrivalInfo takes from the direct call.
+    return snapshot.rows.map((row) => ({ ...row }) as unknown as SeoulRealtimeArrival);
+  }
+
+  private attachServerListener(stationName: string): void {
+    if (getArrivalSource() !== 'server' || this.serverListeners.has(stationName)) return;
+    const unsubscribe = subscribeServerStation(stationName, (snapshot) =>
+      this.handleServerSnapshot(stationName, snapshot),
+    );
+    this.serverListeners.set(stationName, unsubscribe);
+  }
+
+  private detachServerListener(stationName: string): void {
+    const unsubscribe = this.serverListeners.get(stationName);
+    this.serverListeners.delete(stationName);
+    this.serverSnapshots.delete(stationName);
+    unsubscribe?.();
+  }
+
+  /** Push fresh server data to subscribers; stale/missing waits for the next poll (→ direct). */
+  private handleServerSnapshot(stationName: string, snapshot: ServerStationSnapshot | null): void {
+    if (!this.serverListeners.has(stationName)) return;
+    this.serverSnapshots.set(stationName, snapshot);
+    const rows = this.freshRows(snapshot);
+    if (!rows) return;
+    const info = this.convertToArrivalInfo(stationName, rows);
+    this.lastFetchTime.set(stationName, Date.now());
+    if (info.arrivals.length > 0) {
+      void this.setCachedArrivals(stationName, info);
+    }
+    this.notifySubscribers(stationName, info);
   }
 
   /**
@@ -530,6 +606,7 @@ class ArrivalService {
           clearInterval(interval);
           this.pollingIntervals.delete(stationName);
         }
+        this.detachServerListener(stationName);
         this.activeSubscriptions.delete(stationName);
         this.pollingConfigs.delete(stationName);
         this.keepAliveCallbacks.delete(stationName);
@@ -557,7 +634,10 @@ class ArrivalService {
       // Idle auto-pause: no touch for IDLE_PAUSE_MS → skip the network fetch
       // (an app left open untouched must not drain the daily quota). Guidance
       // keep-alive subscriptions keep polling (lock-screen departure detection).
-      if (isUserIdle() && !this.isKeepAlive(stationName)) return;
+      if (isUserIdle() && !this.isKeepAlive(stationName)) {
+        this.detachServerListener(stationName);
+        return;
+      }
       await this.pollAndNotify(stationName, config.options);
     }, config.intervalMs);
 
@@ -567,6 +647,7 @@ class ArrivalService {
     (interval as { unref?: () => void }).unref?.();
 
     this.pollingIntervals.set(stationName, interval);
+    this.attachServerListener(stationName);
   }
 
   private pauseStation(stationName: string): void {
@@ -575,6 +656,7 @@ class ArrivalService {
       clearInterval(interval);
       this.pollingIntervals.delete(stationName);
     }
+    this.detachServerListener(stationName);
     this.pausedStations.add(stationName);
   }
 
@@ -603,6 +685,7 @@ class ArrivalService {
   private handleUserWake = (): void => {
     Array.from(this.pollingIntervals.keys()).forEach((station) => {
       if (this.isKeepAlive(station)) return;
+      this.attachServerListener(station);
       void this.pollAndNotify(station, this.pollingConfigs.get(station)?.options);
     });
   };
