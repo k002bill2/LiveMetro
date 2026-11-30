@@ -10,6 +10,12 @@ import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActiv
 import { seoulSubwayApi, SeoulRealtimeArrival } from '@/services/api/seoulSubwayApi';
 import type { TrainType } from '@/models/train';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import {
+  fetchServerStation,
+  isFresh,
+  subscribeServerStation,
+  type ServerStationSnapshot,
+} from '@/services/arrival/serverArrivalSource';
 
 // ============================================================================
 // Types
@@ -102,6 +108,18 @@ const DEFAULT_OPTIONS: Required<ArrivalServiceOptions> = {
 
 const CACHE_PREFIX = '@livemetro_arrival_';
 
+export type ArrivalSource = 'direct' | 'server';
+
+/**
+ * `EXPO_PUBLIC_ARRIVAL_SOURCE`: `server` reads the server-collected Firestore
+ * cache first (falls back to the direct Seoul API when it is missing, stale or
+ * unreadable); anything else — including unset — is the direct path.
+ * Read per call so the flag is the only switch (Expo inlines it at bundle time).
+ */
+export function getArrivalSource(): ArrivalSource {
+  return process.env.EXPO_PUBLIC_ARRIVAL_SOURCE === 'server' ? 'server' : 'direct';
+}
+
 // ============================================================================
 // ArrivalService Class
 // ============================================================================
@@ -138,6 +156,10 @@ class ArrivalService {
   private appStateSubscription: { remove: () => void } | null = null;
   // Idle auto-pause wake listener (see services/activity/userActivity).
   private userActivityUnsubscribe: (() => void) | null = null;
+  // Server source mode: per-station Firestore listener + its latest snapshot.
+  // The listener follows the polling lifecycle (idle / background / unsubscribe).
+  private serverListeners: Map<string, () => void> = new Map();
+  private serverSnapshots: Map<string, ServerStationSnapshot | null> = new Map();
 
   constructor(options?: ArrivalServiceOptions) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -356,6 +378,9 @@ class ArrivalService {
     this.pausedStations.clear();
     this.isInBackground = false;
     this.removeAppStateListener();
+    Array.from(this.serverListeners.keys()).forEach((station) =>
+      this.detachServerListener(station),
+    );
 
     // Clear subscriptions
     this.activeSubscriptions.clear();
@@ -397,8 +422,13 @@ class ArrivalService {
 
   private async fetchArrivals(stationName: string): Promise<ArrivalInfo> {
     const startedAt = Date.now();
-    const seoulData = await seoulSubwayApi.getRealtimeArrival(stationName);
-    const arrivals = this.convertToArrivalInfo(stationName, seoulData);
+    const server =
+      getArrivalSource() === 'server' ? await this.readFreshServerSnapshot(stationName) : null;
+    // Fresh server rows skip the Seoul API entirely; otherwise the direct path
+    // runs exactly as in direct mode.
+    const arrivals =
+      (server && this.tryConvertServerSnapshot(stationName, server)) ??
+      this.convertToArrivalInfo(stationName, await seoulSubwayApi.getRealtimeArrival(stationName));
     this.lastFetchTime.set(stationName, startedAt);
 
     // Cache the result — but skip empty arrivals so the next call re-fetches
@@ -410,6 +440,107 @@ class ArrivalService {
     }
 
     return arrivals;
+  }
+
+  /**
+   * Fresh server rows for a station, or null (→ direct call). Uses the live
+   * listener's snapshot when one has arrived; otherwise a one-shot read.
+   */
+  private async readFreshServerSnapshot(stationName: string): Promise<ServerStationSnapshot | null> {
+    const snapshot = this.serverSnapshots.has(stationName)
+      ? this.serverSnapshots.get(stationName) ?? null
+      : await fetchServerStation(stationName);
+    return this.freshSnapshot(snapshot);
+  }
+
+  private freshSnapshot(snapshot: ServerStationSnapshot | null): ServerStationSnapshot | null {
+    return snapshot && isFresh(snapshot.fetchedAt, Date.now()) ? snapshot : null;
+  }
+
+  /**
+   * Contract v1: stored rows are the API rows minus paging meta keys, values
+   * unchanged — the same input convertToArrivalInfo takes from the direct call.
+   * lastUpdated is the collector's fetchedAt (up to 180s old), not "now", so
+   * server data never looks freshly fetched.
+   */
+  private convertServerSnapshot(stationName: string, snapshot: ServerStationSnapshot): ArrivalInfo {
+    const rows = snapshot.rows.map((row) => ({ ...row }) as unknown as SeoulRealtimeArrival);
+    return this.convertToArrivalInfo(stationName, rows, snapshot.fetchedAt);
+  }
+
+  /** Server conversion that never throws: null (→ direct call) on failure. */
+  private tryConvertServerSnapshot(stationName: string, snapshot: ServerStationSnapshot): ArrivalInfo | null {
+    try {
+      return this.convertServerSnapshot(stationName, snapshot);
+    } catch {
+      console.warn(`[arrivalService] server rows conversion failed for "${stationName}"`);
+      return null;
+    }
+  }
+
+  private attachServerListener(stationName: string): void {
+    if (getArrivalSource() !== 'server' || this.serverListeners.has(stationName)) return;
+    let released = false;
+    // Declared before release so an onError fired synchronously inside
+    // onSnapshot cannot hit the temporal dead zone.
+    let unsubscribe: (() => void) | null = null;
+    // Idempotent: the error path and a later detach may both release it.
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      unsubscribe?.();
+    };
+    unsubscribe = subscribeServerStation(
+      stationName,
+      (snapshot) => this.handleServerSnapshot(stationName, snapshot),
+      () => this.handleServerListenerError(stationName, release),
+    );
+    if (released) {
+      // Errored synchronously: the listener already ended. Finish the release
+      // and stay unregistered so the next poll tick resubscribes.
+      unsubscribe();
+      return;
+    }
+    this.serverListeners.set(stationName, release);
+  }
+
+  /**
+   * A listen error ends the Firestore listener. Drop the registration (only if
+   * it is still this listener's) so the next poll tick / attach resubscribes;
+   * the null snapshot already stored keeps the direct fallback until then.
+   */
+  private handleServerListenerError(stationName: string, release: () => void): void {
+    if (this.serverListeners.get(stationName) === release) {
+      this.serverListeners.delete(stationName);
+    }
+    release();
+  }
+
+  private detachServerListener(stationName: string): void {
+    const unsubscribe = this.serverListeners.get(stationName);
+    this.serverListeners.delete(stationName);
+    this.serverSnapshots.delete(stationName);
+    unsubscribe?.();
+  }
+
+  /** Push fresh server data to subscribers; stale/missing waits for the next poll (→ direct). */
+  private handleServerSnapshot(stationName: string, snapshot: ServerStationSnapshot | null): void {
+    if (!this.serverListeners.has(stationName)) return;
+    // Runs inside the Firestore callback: an exception here must not escape.
+    try {
+      this.serverSnapshots.set(stationName, snapshot);
+      const fresh = this.freshSnapshot(snapshot);
+      if (!fresh) return;
+      const info = this.convertServerSnapshot(stationName, fresh);
+      this.lastFetchTime.set(stationName, Date.now());
+      if (info.arrivals.length > 0) {
+        void this.setCachedArrivals(stationName, info);
+      }
+      this.notifySubscribers(stationName, info);
+    } catch {
+      this.serverSnapshots.set(stationName, null);
+      console.warn(`[arrivalService] server snapshot handling failed for "${stationName}"`);
+    }
   }
 
   /**
@@ -426,7 +557,8 @@ class ArrivalService {
    */
   private convertToArrivalInfo(
     stationName: string,
-    seoulData: SeoulRealtimeArrival[]
+    seoulData: SeoulRealtimeArrival[],
+    lastUpdated: Date = new Date(),
   ): ArrivalInfo {
     const arrivals: TrainArrival[] = seoulData
       .filter((arrival) => arrival.arvlCd !== '2')
@@ -462,7 +594,7 @@ class ArrivalService {
       stationName,
       stationId: seoulData[0]?.statnId ?? stationName,
       arrivals,
-      lastUpdated: new Date(),
+      lastUpdated,
       source: 'api',
     };
   }
@@ -530,6 +662,7 @@ class ArrivalService {
           clearInterval(interval);
           this.pollingIntervals.delete(stationName);
         }
+        this.detachServerListener(stationName);
         this.activeSubscriptions.delete(stationName);
         this.pollingConfigs.delete(stationName);
         this.keepAliveCallbacks.delete(stationName);
@@ -557,7 +690,12 @@ class ArrivalService {
       // Idle auto-pause: no touch for IDLE_PAUSE_MS → skip the network fetch
       // (an app left open untouched must not drain the daily quota). Guidance
       // keep-alive subscriptions keep polling (lock-screen departure detection).
-      if (isUserIdle() && !this.isKeepAlive(stationName)) return;
+      if (isUserIdle() && !this.isKeepAlive(stationName)) {
+        this.detachServerListener(stationName);
+        return;
+      }
+      // Re-attach a listener dropped by a listen error (no-op when present).
+      this.attachServerListener(stationName);
       await this.pollAndNotify(stationName, config.options);
     }, config.intervalMs);
 
@@ -567,6 +705,7 @@ class ArrivalService {
     (interval as { unref?: () => void }).unref?.();
 
     this.pollingIntervals.set(stationName, interval);
+    this.attachServerListener(stationName);
   }
 
   private pauseStation(stationName: string): void {
@@ -575,6 +714,7 @@ class ArrivalService {
       clearInterval(interval);
       this.pollingIntervals.delete(stationName);
     }
+    this.detachServerListener(stationName);
     this.pausedStations.add(stationName);
   }
 
@@ -603,6 +743,7 @@ class ArrivalService {
   private handleUserWake = (): void => {
     Array.from(this.pollingIntervals.keys()).forEach((station) => {
       if (this.isKeepAlive(station)) return;
+      this.attachServerListener(station);
       void this.pollAndNotify(station, this.pollingConfigs.get(station)?.options);
     });
   };
