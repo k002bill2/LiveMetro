@@ -3,7 +3,7 @@
  *
  * Reads the server-collected realtime arrival cache (Firestore
  * `realtimeArrivals/{bucketId}`) so the app does not spend the shared Seoul
- * API daily quota per user. Data contract: dev/active/arrival-client/CONTRACT.md (v1).
+ * API daily quota per user. Data contract: docs/realtime-arrival-contract.md (v1.1).
  *
  * Error contract (error-handling rule): never throws — any missing doc,
  * missing station key or read/listen error surfaces as `null`, which callers
@@ -12,7 +12,6 @@
 
 import { doc, getDoc, onSnapshot, type DocumentSnapshot } from 'firebase/firestore';
 import { firestore } from '@/services/firebase/config';
-import { resolveRealtimeStationQueryName } from '@/services/api/seoulSubwayApi';
 
 /** A stored row: the API row minus paging meta keys, values kept as strings. */
 export type ServerArrivalRow = Readonly<Record<string, unknown>>;
@@ -44,12 +43,22 @@ export function isFresh(fetchedAt: Date, now: number, maxAgeMs = SERVER_FRESHNES
 }
 
 /**
- * Station key as the API's `statnNm` (what the collector keys by). Reuses the
- * realtime URL name resolution (aliases such as 오목교 → 오목교(목동운동장앞)),
- * after dropping the "역" suffix the URL path tolerates but statnNm never has.
+ * Contract v1.1 station key. Must stay identical to the collector: drops a
+ * trailing parenthesized sub-name (군자(능동) → 군자) and a trailing "역" on
+ * names of 3+ chars (서울역 → 서울, but 역삼 stays).
+ */
+export function normalizeStationKey(name: string): string {
+  let t = name.trim().replace(/\s*\(.*\)\s*$/, '').trim();
+  if (t.length >= 3 && t.endsWith('역')) t = t.slice(0, -1);
+  return t;
+}
+
+/**
+ * Server lookup key: normalizeStationKey on the raw app station name. The
+ * direct path's realtime alias resolution is deliberately not used here.
  */
 export function toServerStationKey(stationName: string): string {
-  return resolveRealtimeStationQueryName(stationName.trim().replace(/역$/, '')).trim();
+  return normalizeStationKey(stationName);
 }
 
 const hasToDate = (value: unknown): value is { toDate: () => Date } =>
@@ -76,9 +85,15 @@ const bucketRef = (key: string): ReturnType<typeof doc> => doc(firestore, COLLEC
 
 /**
  * Listen to the station's bucket doc. Returns the unsubscribe function —
- * callers must call it on cleanup (subscription-cleanup rule).
+ * callers must call it on cleanup (subscription-cleanup rule). A listen error
+ * ends the Firestore listener: cb(null) fires, then the optional onError so
+ * the caller can drop its registration and resubscribe later.
  */
-export function subscribeServerStation(stationName: string, cb: ServerStationCallback): () => void {
+export function subscribeServerStation(
+  stationName: string,
+  cb: ServerStationCallback,
+  onError?: () => void,
+): () => void {
   const key = toServerStationKey(stationName);
   return onSnapshot(
     bucketRef(key),
@@ -86,6 +101,7 @@ export function subscribeServerStation(stationName: string, cb: ServerStationCal
     (error) => {
       console.warn(`[serverArrivalSource] listen failed for "${key}":`, error);
       cb(null);
+      onError?.();
     },
   );
 }

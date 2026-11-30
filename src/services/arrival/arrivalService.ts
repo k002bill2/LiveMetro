@@ -470,10 +470,31 @@ class ArrivalService {
 
   private attachServerListener(stationName: string): void {
     if (getArrivalSource() !== 'server' || this.serverListeners.has(stationName)) return;
-    const unsubscribe = subscribeServerStation(stationName, (snapshot) =>
-      this.handleServerSnapshot(stationName, snapshot),
+    let released = false;
+    // Idempotent: the error path and a later detach may both release it.
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      unsubscribe();
+    };
+    const unsubscribe = subscribeServerStation(
+      stationName,
+      (snapshot) => this.handleServerSnapshot(stationName, snapshot),
+      () => this.handleServerListenerError(stationName, release),
     );
-    this.serverListeners.set(stationName, unsubscribe);
+    this.serverListeners.set(stationName, release);
+  }
+
+  /**
+   * A listen error ends the Firestore listener. Drop the registration (only if
+   * it is still this listener's) so the next poll tick / attach resubscribes;
+   * the null snapshot already stored keeps the direct fallback until then.
+   */
+  private handleServerListenerError(stationName: string, release: () => void): void {
+    if (this.serverListeners.get(stationName) === release) {
+      this.serverListeners.delete(stationName);
+    }
+    release();
   }
 
   private detachServerListener(stationName: string): void {
@@ -648,6 +669,8 @@ class ArrivalService {
         this.detachServerListener(stationName);
         return;
       }
+      // Re-attach a listener dropped by a listen error (no-op when present).
+      this.attachServerListener(stationName);
       await this.pollAndNotify(stationName, config.options);
     }, config.intervalMs);
 

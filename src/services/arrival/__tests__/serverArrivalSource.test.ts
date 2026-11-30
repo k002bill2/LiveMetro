@@ -1,6 +1,6 @@
 /**
  * serverArrivalSource tests — Firestore 서버 캐시(realtimeArrivals/{bucket}) 읽기
- * 계약: dev/active/arrival-client/CONTRACT.md (v1)
+ * 계약: docs/realtime-arrival-contract.md (v1.1)
  */
 
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
@@ -8,6 +8,7 @@ import {
   bucketOf,
   isFresh,
   toServerStationKey,
+  normalizeStationKey,
   subscribeServerStation,
   fetchServerStation,
   SERVER_FRESHNESS_MS,
@@ -19,11 +20,6 @@ jest.mock('firebase/firestore', () => ({
   doc: jest.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
   getDoc: jest.fn(),
   onSnapshot: jest.fn(),
-}));
-
-jest.mock('@/services/api/seoulSubwayApi', () => ({
-  resolveRealtimeStationQueryName: jest.requireActual('@/services/api/seoulSubwayApi')
-    .resolveRealtimeStationQueryName,
 }));
 
 const mockDoc = doc as jest.Mock;
@@ -66,14 +62,32 @@ describe('isFresh', () => {
   });
 });
 
-describe('toServerStationKey (= API statnNm)', () => {
-  it('strips the 역 suffix the URL path keeps', () => {
+describe('normalizeStationKey (contract v1.1 test vectors)', () => {
+  it.each([
+    ['천호(풍납토성)', '천호', 'b25'],
+    ['군자(능동)', '군자', 'b45'],
+    ['서울역', '서울', 'b25'],
+    ['서울', '서울', 'b25'],
+    [' 시청 ', '시청', 'b02'],
+    ['강남역', '강남', 'b08'],
+    ['역삼', '역삼', 'b12'],
+    ['총신대입구(이수)', '총신대입구', 'b33'],
+    ['오목교(목동운동장앞)', '오목교', 'b26'],
+  ])('%s → %s (%s)', (input, key, bucket) => {
+    expect(normalizeStationKey(input)).toBe(key);
+    expect(bucketOf(normalizeStationKey(input))).toBe(bucket);
+  });
+});
+
+describe('toServerStationKey (contract v1.1: normalizeStationKey on the raw app name)', () => {
+  it('contract v1.1: strips the 역 suffix and surrounding spaces (강남역 → 강남)', () => {
     expect(toServerStationKey('강남역')).toBe('강남');
     expect(toServerStationKey(' 강남 ')).toBe('강남');
   });
-  it('maps display names to the parenthesized official statnNm', () => {
-    expect(toServerStationKey('오목교')).toBe('오목교(목동운동장앞)');
-    expect(toServerStationKey('군자역')).toBe('군자(능동)');
+  it('contract v1.1: no realtime alias resolution — parenthesized names collapse (군자역 → 군자)', () => {
+    expect(toServerStationKey('오목교')).toBe('오목교');
+    expect(toServerStationKey('군자역')).toBe('군자');
+    expect(toServerStationKey('군자(능동)')).toBe('군자');
   });
 });
 
@@ -115,6 +129,16 @@ describe('subscribeServerStation', () => {
     const onError = mockOnSnapshot.mock.calls[0][2] as (e: Error) => void;
     onError(Object.assign(new Error('denied'), { code: 'permission-denied' }));
     expect(cb).toHaveBeenCalledWith(null);
+  });
+
+  it('reports a listener error through the optional onError hook (after cb(null))', () => {
+    mockOnSnapshot.mockReturnValue(jest.fn());
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const order: string[] = [];
+    subscribeServerStation('강남', () => order.push('cb'), () => order.push('onError'));
+    const onError = mockOnSnapshot.mock.calls[0][2] as (e: Error) => void;
+    onError(new Error('unavailable'));
+    expect(order).toEqual(['cb', 'onError']);
   });
 });
 

@@ -219,6 +219,37 @@ describe('ArrivalService (server source)', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
+  it('listener error drops the registration; the next poll tick resubscribes once, direct fallback in between', async () => {
+    jest.useFakeTimers();
+    try {
+      const release1 = jest.fn();
+      const release2 = jest.fn();
+      mockOnSnapshot.mockReturnValueOnce(release1).mockReturnValueOnce(release2);
+      mockGetDoc.mockResolvedValue(missingSnap);
+      const stop = service.subscribe('강남', jest.fn());
+      await jest.advanceTimersByTimeAsync(0);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+      expect(apiSpy).toHaveBeenCalledTimes(1);
+
+      const onError = mockOnSnapshot.mock.calls[0][2] as (e: Error) => void;
+      onError(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+      expect(apiSpy).toHaveBeenCalledTimes(2);
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+
+      stop();
+      expect(release1).toHaveBeenCalledTimes(1);
+      expect(release2).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('idle tick releases the listener; user wake resubscribes', async () => {
     jest.useFakeTimers();
     try {
