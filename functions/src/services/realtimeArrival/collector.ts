@@ -11,7 +11,7 @@ import { allBucketIds } from './bucket';
 import { BudgetStore, DEFAULT_DAILY_LIMIT, blockBudgetForDay, tryConsumeBudget } from './budget';
 import { groupRowsByBucket } from './group';
 import { parseAllResponse } from './parse';
-import { MAX_POSITIONS_DOC_BYTES, derivePositions, estimateDocBytes } from './positions';
+import { MAX_POSITIONS_DOC_BYTES, PositionLines, derivePositions, estimateDocBytes } from './positions';
 import { kstDateKey, planFetchOffsetsSec } from './schedule';
 
 export const ARRIVALS_COLLECTION = 'realtimeArrivals';
@@ -100,6 +100,7 @@ function successWrites(rows: readonly unknown[], fetchedAt: Date): DocWrite[] {
   const status: DocWrite = {
     collection: META_COLLECTION,
     id: 'status',
+    merge: true,
     data: { fetchedAt, rowCount, stationCount, lastErrorCode: null, lastErrorAt: null },
   };
   return [...buckets, status];
@@ -112,7 +113,7 @@ export const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 export const toPublicErrorCode = (code: string): string =>
   PUBLIC_ERROR_CODE.test(code) ? code : UNKNOWN_ERROR_CODE;
 
-/** Status fields for the positions doc; merged so the bucket status write stays unchanged. */
+/** Status fields for the positions doc; both writers merge to preserve each other's fields. */
 const positionsStatusWrite = (ok: boolean, code: string | null): DocWrite => ({
   collection: META_COLLECTION,
   id: 'status',
@@ -121,6 +122,7 @@ const positionsStatusWrite = (ok: boolean, code: string | null): DocWrite => ({
 });
 
 export const POSITIONS_TOO_LARGE_CODE = 'TOO_LARGE';
+export const POSITIONS_DERIVE_CODE = 'DERIVE';
 
 /**
  * Positions contract v1 rule 6: after the bucket commit succeeded, write
@@ -128,9 +130,22 @@ export const POSITIONS_TOO_LARGE_CODE = 'TOO_LARGE';
  * offset outcome; failures land in status.positionsOk / positionsErrorCode.
  */
 async function writePositions(deps: CollectorDeps, rows: readonly unknown[], fetchedAt: Date): Promise<void> {
-  const data = { schemaVersion: SCHEMA_VERSION, fetchedAt, lines: derivePositions(rows) };
-  const bytes = estimateDocBytes(data);
   try {
+    let data: { schemaVersion: number; fetchedAt: Date; lines: PositionLines };
+    let bytes: number;
+    try {
+      data = {
+        schemaVersion: SCHEMA_VERSION, fetchedAt,
+        lines: derivePositions(rows, (count) => {
+          deps.logger.warn('collectRealtimeArrivals: invalid positions subwayIds skipped', { count });
+        }),
+      };
+      bytes = estimateDocBytes(data);
+    } catch {
+      deps.logger.warn('collectRealtimeArrivals: positions derivation failed', { code: POSITIONS_DERIVE_CODE });
+      await deps.writer.commit([positionsStatusWrite(false, POSITIONS_DERIVE_CODE)]);
+      return;
+    }
     if (bytes > MAX_POSITIONS_DOC_BYTES) {
       deps.logger.warn('collectRealtimeArrivals: positions doc too large, skipped', {
         code: POSITIONS_TOO_LARGE_CODE, bytes,

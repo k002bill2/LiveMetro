@@ -38,6 +38,7 @@ const AT_STATION_STATUS: ReadonlyMap<string, Sttus> = new Map([['0', '0'], ['1',
 /** arvlCd about the previous station: 3 전역출발 → 2, 4 전역진입 → 0, 5 전역도착 → 1. */
 const PREV_STATION_STATUS: ReadonlyMap<string, Sttus> = new Map([['3', '2'], ['4', '0'], ['5', '1']]);
 const EXPRESS = /급행|특급|ITX/i;
+const SUBWAY_ID = /^\d{4}$/;
 
 /** 0 = (a) at its own station, 1 = (b) previous-station state, 2 = (c) other. */
 function rankOf(r: Rec): number {
@@ -91,30 +92,38 @@ function toPositionRow(r: Rec): PositionRow | null {
   };
 }
 
-/** Best row per (subwayId, btrainNo); rows without either are ignored. */
-function representatives(rows: readonly unknown[]): Rec[] {
+/** Best row per (valid subwayId, btrainNo); external keys are accumulated in a Map. */
+function representatives(rows: readonly unknown[], onInvalidSubwayIds?: (count: number) => void): Rec[] {
   const best = new Map<string, Rec>();
+  let invalidSubwayIds = 0;
   for (const r of rows) {
     if (!isRecord(r)) continue;
     const subwayId = str(r.subwayId).trim();
     const trainNo = str(r.btrainNo).trim();
-    if (!subwayId || !trainNo) continue;
+    if (!SUBWAY_ID.test(subwayId)) {
+      invalidSubwayIds += 1;
+      continue;
+    }
+    if (!trainNo) continue;
     const key = subwayId + '|' + trainNo;
     const cur = best.get(key);
     if (!cur || compareRows(r, cur) < 0) best.set(key, r);
   }
+  if (invalidSubwayIds > 0) onInvalidSubwayIds?.(invalidSubwayIds);
   return [...best.values()];
 }
 
 /** subwayId → trains sorted by trainNo (code-unit order). Lines with no train are absent. */
-export function derivePositions(rows: readonly unknown[]): PositionLines {
-  const lines: PositionLines = {};
-  for (const rep of representatives(rows)) {
+export function derivePositions(
+  rows: readonly unknown[], onInvalidSubwayIds?: (count: number) => void,
+): PositionLines {
+  const lines = new Map<string, PositionRow[]>();
+  for (const rep of representatives(rows, onInvalidSubwayIds)) {
     const pos = toPositionRow(rep);
-    if (pos) lines[pos.subwayId] = [...(lines[pos.subwayId] ?? []), pos];
+    if (pos) lines.set(pos.subwayId, [...(lines.get(pos.subwayId) ?? []), pos]);
   }
   return Object.fromEntries(
-    Object.entries(lines).map(([id, list]) => [
+    [...lines].map(([id, list]) => [
       id,
       [...list].sort((a, b) => (a.trainNo < b.trainNo ? -1 : a.trainNo > b.trainNo ? 1 : 0)),
     ]),

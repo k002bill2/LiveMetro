@@ -12,6 +12,46 @@ const row = (o: Record<string, unknown>): Record<string, unknown> => ({
 });
 
 describe('derivePositions', () => {
+  it('excludes prototype-like subwayIds while preserving valid lines', () => {
+    const out = derivePositions([
+      row({}),
+      ...['constructor', '__proto__', 'toString'].map((subwayId) => row({ subwayId })),
+    ]);
+    expect(Object.keys(out)).toEqual(['1007']);
+    expect(out['1007']).toHaveLength(1);
+    for (const key of ['constructor', '__proto__', 'toString']) {
+      expect(Object.prototype.hasOwnProperty.call(out, key)).toBe(false);
+    }
+  });
+
+  it.each(['123', '12345', '10a7', '１００７', '', undefined, 1007])(
+    'excludes subwayId outside the four ASCII digit format: %s', (subwayId) => {
+      expect(derivePositions([row({ subwayId })])).toEqual({});
+    },
+  );
+
+  it('accepts every measured subwayId', () => {
+    const ids = [
+      '1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008', '1009',
+      '1032', '1061', '1063', '1065', '1067', '1071', '1075', '1077', '1081', '1092', '1093', '1094',
+    ];
+    const out = derivePositions(ids.map((subwayId) => row({ subwayId })));
+    expect(Object.keys(out).sort()).toEqual(ids);
+    expect(Object.values(out).every((trains) => trains.length === 1)).toBe(true);
+  });
+
+  it('keeps prototype-like train numbers as independent Map keys', () => {
+    const trainNos = ['__proto__', 'constructor', 'toString'];
+    const out = derivePositions(trainNos.map((btrainNo) => row({ btrainNo })));
+    expect(out['1007'].map((train) => train.trainNo)).toEqual(trainNos);
+  });
+
+  it('reports only the count of rejected subwayIds', () => {
+    const report = jest.fn();
+    derivePositions([row({}), row({ subwayId: 'constructor' }), row({ subwayId: '__proto__' })], report);
+    expect(report.mock.calls).toEqual([[2]]);
+  });
+
   it('collapses rows of the same train across stations into one row', () => {
     const out = derivePositions([
       row({ statnNm: '노원', arvlMsg3: '노원', arvlCd: '1' }),
