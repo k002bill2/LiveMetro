@@ -1,4 +1,4 @@
-# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1 + v1.2 + v1.3)
+# 실시간 도착 서버 수집 — 데이터 계약 (v1 + v1.1 + v1.2 + v1.3 + v1.4)
 
 > 이 문서는 `dev/active/arrival-collector-fix2/CONTRACT.md`(v1)와 `CONTRACT-v1.1.md`(v1.1) 본문을 내용 변경 없이 합친 저장소 사본이다. 두 판이 겹치는 부분은 v1.1이 우선한다(stations 키 정규화).
 
@@ -99,6 +99,13 @@ v1.1과 같다. **수집기(functions)와 `normalizeStationKey` 본문은 바꾸
 ## v1.3 — 서버 모드 ETA 기준 시각 = fetchedAt (앱 전용)
 
 - 서버 모드 ETA 기준 시각 = `fetchedAt`: 행 변환의 recptnDt 지연 보정은 `fetchedAt − recptnDt`만 빼고(`convertToAppTrain(row, fetchedAt)`), `lastUpdated = fetchedAt`이므로 `ETA = fetchedAt + arrivalSeconds = recptnDt + barvlDt`가 재변환 시각과 무관하게 고정된다. direct 모드는 기존대로 변환 시각(now) 기준. 수집기·저장 스키마는 변경 없음.
+
+## v1.4 — 기본값 server · 킬 스위치 · 열차 위치 문서 (앱 전용, 2026-12-01 영환님 승인)
+
+- `getArrivalSource()`(`src/services/arrival/arrivalSource.ts`, `arrivalService`가 재수출) 기본값 = `'server'`. `EXPO_PUBLIC_ARRIVAL_SOURCE === 'direct'`일 때만 direct(킬 스위치). 그 외 값·미설정은 모두 server.
+- 서버 모드의 폴백 규칙은 v1~v1.3과 같다: 문서 없음·180초(`SERVER_FRESHNESS_MS`) 초과·읽기 실패 → 기존 direct 호출(30초 최소 간격).
+- 킬 스위치 사용법: `.github/workflows/preview-ota.yml` publish job env에 `EXPO_PUBLIC_ARRIVAL_SOURCE: direct`를 추가해 재발행(번들 타임 inline이라 재발행 필수). EAS 빌드는 EAS 환경 변수에 같은 값을 넣고 재빌드. 워크플로는 이제 이 값을 지정하지 않는다(채널 무관 기본 server).
+- 열차 위치: 서버 파생 문서 `realtimePositions/all`(스키마·파생 규칙 = `dev/active/positions-client/CONTRACT.md` 위치 계약 v1). 앱 `useTrainPositions`는 서버 모드에서 이 문서를 구독(`serverPositionSource.subscribeServerPositions`)해 자기 노선 subwayId 행(`toSeoulSubwayIds`, 경의중앙 1061+1063·수인분당 1071+1075)만 `convertToTrainPosition`에 넣는다. "마지막 갱신" = `fetchedAt`. 신선한 문서에 노선 키가 없으면 빈 상태(폴백 안 함), 문서 없음·낡음·변환 실패면 direct `realtimePosition` 폴백. direct가 원래 지원하지 않던 노선(`toSeoulApiLineName` = null)은 기존대로 구독 없이 `unsupported`.
 
 ## 이 계약의 저장소 사본
 `docs/realtime-arrival-contract.md` (레인 A-FIX2가 커밋). 코드 주석은 이 경로를 가리킨다.

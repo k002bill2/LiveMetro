@@ -1,6 +1,6 @@
 /**
  * realtimeArrivals buckets and realtimeArrivalsMeta (arrival-collector contract v1):
- * buckets and status are publicly readable and never client-writable; budget
+ * buckets and status are readable by signed-in users only (FIX1) and never client-writable; budget
  * counters are server-only (no read, no write).
  */
 import { after, beforeEach, describe, it } from 'node:test';
@@ -25,8 +25,8 @@ describe('realtimeArrivals rules', () => {
   });
   after(cleanup);
 
-  it('unauthenticated read of a bucket is allowed', async () => {
-    await assertSucceeds(getDoc(doc(dbAs(null), 'realtimeArrivals/b08')));
+  it('unauthenticated read of a bucket is denied (FIX1)', async () => {
+    await assertDenied(getDoc(doc(dbAs(null), 'realtimeArrivals/b08')));
   });
 
   it('signed-in read of a bucket is allowed', async () => {
@@ -44,8 +44,8 @@ describe('realtimeArrivals rules', () => {
     await assertDenied(setDoc(doc(dbAs(null), 'realtimeArrivals/b08'), bucket()));
   });
 
-  it('unauthenticated read of status is allowed', async () => {
-    await assertSucceeds(getDoc(doc(dbAs(null), 'realtimeArrivalsMeta/status')));
+  it('unauthenticated read of status is denied (FIX1)', async () => {
+    await assertDenied(getDoc(doc(dbAs(null), 'realtimeArrivalsMeta/status')));
   });
 
   it('signed-in write of status is denied', async () => {

@@ -4,12 +4,10 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { seoulSubwayApi, SeoulRealtimeArrival } from '../api/seoulSubwayApi';
+import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
 import { arrivalService, ArrivalInfo } from '../arrival/arrivalService';
 import { Train, Station, TrainDelay, DelaySeverity, TrainStatus, ServiceDisruption } from '../../models/train';
-import { updnLineToDisplay } from '@/models/route';
 import { getLocalStationByName } from './stationsDataService';
-import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
 interface CachedData<T> {
   data: T;
@@ -71,34 +69,30 @@ class DataManager {
   }
 
   /**
-   * Fetch fresh data from Seoul API and update cache
+   * Fetch fresh data via arrivalService (server cache first, direct Seoul API
+   * fallback built in) and update cache.
+   *
+   * `throwOnError` keeps the legacy failure contract here: an API failure
+   * returns null and marks the sync status offline instead of being masked by
+   * arrivalService's cache/empty fallback. Departed trains (arvlCd '2') are
+   * already filtered by arrivalService.convertToArrivalInfo, and arrivalTime is
+   * anchored to info.lastUpdated (server: fetchedAt — contract v1.3).
    */
   private async fetchFromSeoulApi(stationName: string, cacheKey: string): Promise<RealtimeTrainData | null> {
     try {
-      const seoulData = await seoulSubwayApi.getRealtimeArrival(stationName);
+      const info = await arrivalService.getArrivals(stationName, { throwOnError: true });
+      const trains = this.adaptArrivalInfoToRealtimeData(info)?.trains ?? [];
+      const result: RealtimeTrainData = {
+        stationId: stationName,
+        trains,
+        lastUpdated: info.lastUpdated,
+      };
 
-      if (seoulData.length > 0) {
-        // Filter arvlCd '2' (당역 출발) — already-departed trains have no
-        // meaningful arrival time and would render as info-less rows.
-        // Mirrors the filter in arrivalService.convertToArrivalInfo so both
-        // paths agree on what is "currently approaching".
-        const trains: Train[] = seoulData
-          .filter(arrival => arrival.arvlCd !== '2')
-          .map(arrival => this.convertSeoulToTrain(arrival));
-        const result: RealtimeTrainData = {
-          stationId: stationName,
-          trains,
-          lastUpdated: new Date()
-        };
-
+      if (trains.length > 0) {
         await this.setCachedData(cacheKey, result, this.DEFAULT_CACHE_DURATION);
-        this.updateSyncStatus(true);
-        return result;
       }
-
-      // API returned empty data
       this.updateSyncStatus(true);
-      return { stationId: stationName, trains: [], lastUpdated: new Date() };
+      return result;
     } catch (error) {
       console.warn('Seoul API failed:', error);
       this.updateSyncStatus(false, error instanceof Error ? error.message : 'Seoul API error');
@@ -206,30 +200,30 @@ class DataManager {
   }
 
   /**
-   * Detect service disruptions and suspensions from realtime feeds
+   * Detect service disruptions and suspensions from realtime feeds.
+   *
+   * Reads arrivalService.getArrivals (server cache first, direct fallback).
+   * ArrivalInfo carries one message per train (arvlMsg2, else arvlMsg3) and an
+   * up/down direction already mapped from updnLine (내선 → up, 외선 → down), so
+   * those are what this checks. reportedAt is the snapshot time (lastUpdated).
    */
   async detectServiceDisruptions(stationName: string): Promise<ServiceDisruption[]> {
     try {
-      const arrivals = await seoulSubwayApi.getRealtimeArrival(stationName);
-      if (!arrivals || arrivals.length === 0) {
+      const info = await arrivalService.getArrivals(stationName);
+      if (info.arrivals.length === 0) {
         return [];
       }
 
       const suspensionKeywords = ['운행중단', '운행 중단', '운행중지', '운행 중지', '전면중단', '전면 중단', '운행불가', '운행 불가'];
       const incidentKeywords = ['장애', '고장', '사고', '탈선', '화재', '정전'];
 
-      const normalize = (value: string) => value.replace(/\s+/g, '').toLowerCase();
+      const normalize = (value: string): string => value.replace(/\s+/g, '').toLowerCase();
 
       const disruptions: ServiceDisruption[] = [];
-      const now = new Date();
+      const reportedAt = info.lastUpdated;
 
-      for (const arrival of arrivals) {
-        const messageParts = [arrival.arvlMsg2, arrival.arvlMsg3, arrival.btrainSttus].filter(Boolean) as string[];
-        if (messageParts.length === 0) {
-          continue;
-        }
-
-        const combinedMessage = messageParts.join(' ').trim();
+      for (const arrival of info.arrivals) {
+        const combinedMessage = arrival.arrivalMessage.trim();
         if (!combinedMessage) {
           continue;
         }
@@ -245,32 +239,18 @@ class DataManager {
 
         const status = isSuspension ? TrainStatus.SUSPENDED : TrainStatus.EMERGENCY;
         const severity = isSuspension ? DelaySeverity.SEVERE : DelaySeverity.MAJOR;
-
-        const reportedAt = arrival.recptnDt ? new Date(arrival.recptnDt) : now;
-
-        // Line 2 circular: 내선 runs as up, 외선 as down — mirrors the
-        // canonical mapping in seoulSubwayApi.convertToAppTrain.
-        let affectedDirections: ('up' | 'down')[] = [];
-        if (arrival.updnLine === '상행' || arrival.updnLine === '내선') {
-          affectedDirections = ['up'];
-        } else if (arrival.updnLine === '하행' || arrival.updnLine === '외선') {
-          affectedDirections = ['down'];
-        } else {
-          affectedDirections = ['up', 'down'];
-        }
-
-        const disruptionId = `${arrival.subwayId || arrival.trainLineNm || 'line'}_${arrival.statnId || arrival.statnNm}_${status}_${reportedAt.getTime()}`;
+        const lineId = arrival.lineId || 'line';
 
         disruptions.push({
-          id: disruptionId,
-          lineId: arrival.subwayId || arrival.trainLineNm,
-          lineName: arrival.trainLineNm || arrival.subwayId || '',
-          stationName: arrival.statnNm,
+          id: `${lineId}_${info.stationId || info.stationName}_${status}_${reportedAt.getTime()}`,
+          lineId: arrival.lineId,
+          lineName: /^[1-9]$/.test(arrival.lineId) ? `${arrival.lineId}호선` : arrival.lineId,
+          stationName: info.stationName,
           status,
           message: combinedMessage,
           severity,
           reportedAt,
-          affectedDirections
+          affectedDirections: [arrival.direction]
         });
       }
 
@@ -486,32 +466,6 @@ class DataManager {
       console.error('Error getting cached data:', error);
       return null;
     }
-  }
-
-  private convertSeoulToTrain(arrival: SeoulRealtimeArrival): Train {
-    const converted = seoulSubwayApi.convertToAppTrain(arrival);
-
-    // Stable id matching arrivalService.convertToArrivalInfo. Both paths must
-    // produce the same id for the same train so React keys stay stable when a
-    // screen mixes one-shot fetches (getRealtimeTrains) with subscriptions
-    // (subscribeToRealtimeUpdates → arrivalService).
-    const stableKey = arrival.btrainNo || arrival.ordkey || arrival.statnId;
-    return {
-      id: `train_${stableKey}_${arrival.statnId}`,
-      lineId: normalizeSeoulLineId(converted.lineId),
-      currentStationId: converted.stationId,
-      nextStationId: null,
-      finalDestination: converted.destinationStation || '종착역 미확인',
-      direction: converted.direction === 'up' ? 'up' : 'down',
-      directionLabel: updnLineToDisplay(arrival.updnLine),
-      arrivalTime: converted.arrivalTime !== null
-        ? new Date(Date.now() + converted.arrivalTime * 1000)
-        : null,
-      status: TrainStatus.NORMAL,
-      lastUpdated: converted.lastUpdated,
-      delayMinutes: 0, // Seoul API doesn't provide schedule deviation; use detectDelays() separately
-      trainType: converted.trainType,
-    };
   }
 
   private updateSyncStatus(isOnline: boolean, error?: string): void {

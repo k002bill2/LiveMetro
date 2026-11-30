@@ -1,7 +1,8 @@
 /**
  * One scheduler tick of the realtime arrival collector (pure logic, injected I/O).
  * Plan offsets for the KST minute → per offset: wait → budget guard → fetch ALL →
- * success: 64 bucket docs + status in one batch; failure: status.lastErrorCode.
+ * success: 64 bucket docs + status in one batch, then realtimePositions/all derived from the
+ * same rows (separate commit, failure isolated → status.positionsOk); failure: status.lastErrorCode.
  * No retries inside a tick (the next tick tries again). The API key is never logged.
  * A throw while handling one offset (budget tx, fetch, commit) is recorded as
  * { error: 'FIRESTORE' } and the next offset still runs; consumed budget is not refunded.
@@ -10,17 +11,20 @@ import { allBucketIds } from './bucket';
 import { BudgetStore, DEFAULT_DAILY_LIMIT, blockBudgetForDay, tryConsumeBudget } from './budget';
 import { groupRowsByBucket } from './group';
 import { parseAllResponse } from './parse';
+import { MAX_POSITIONS_DOC_BYTES, PositionLines, derivePositions, estimateDocBytes } from './positions';
 import { kstDateKey, planFetchOffsetsSec } from './schedule';
 
 export const ARRIVALS_COLLECTION = 'realtimeArrivals';
 export const META_COLLECTION = 'realtimeArrivalsMeta';
+export const POSITIONS_COLLECTION = 'realtimePositions';
+export const POSITIONS_DOC_ID = 'all';
 export const SCHEMA_VERSION = 1;
 export const FETCH_TIMEOUT_MS = 10_000;
 export const QUOTA_EXCEEDED_CODE = 'ERROR-337';
 export const OFFSET_FAILURE_CODE = 'FIRESTORE';
 
 export interface DocWrite {
-  readonly collection: typeof ARRIVALS_COLLECTION | typeof META_COLLECTION;
+  readonly collection: typeof ARRIVALS_COLLECTION | typeof META_COLLECTION | typeof POSITIONS_COLLECTION;
   readonly id: string;
   readonly data: Record<string, unknown>;
   readonly merge?: boolean;
@@ -96,6 +100,7 @@ function successWrites(rows: readonly unknown[], fetchedAt: Date): DocWrite[] {
   const status: DocWrite = {
     collection: META_COLLECTION,
     id: 'status',
+    merge: true,
     data: { fetchedAt, rowCount, stationCount, lastErrorCode: null, lastErrorAt: null },
   };
   return [...buckets, status];
@@ -107,6 +112,61 @@ export const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 
 export const toPublicErrorCode = (code: string): string =>
   PUBLIC_ERROR_CODE.test(code) ? code : UNKNOWN_ERROR_CODE;
+
+/** Status fields for the positions doc; both writers merge to preserve each other's fields. */
+const positionsStatusWrite = (ok: boolean, code: string | null): DocWrite => ({
+  collection: META_COLLECTION,
+  id: 'status',
+  merge: true,
+  data: { positionsOk: ok, positionsErrorCode: code },
+});
+
+export const POSITIONS_TOO_LARGE_CODE = 'TOO_LARGE';
+export const POSITIONS_DERIVE_CODE = 'DERIVE';
+
+/**
+ * Positions contract v1 rule 6: after the bucket commit succeeded, write
+ * realtimePositions/all (same fetchedAt). Never throws and never changes the
+ * offset outcome; failures land in status.positionsOk / positionsErrorCode.
+ */
+async function writePositions(deps: CollectorDeps, rows: readonly unknown[], fetchedAt: Date): Promise<void> {
+  try {
+    let data: { schemaVersion: number; fetchedAt: Date; lines: PositionLines };
+    let bytes: number;
+    try {
+      data = {
+        schemaVersion: SCHEMA_VERSION, fetchedAt,
+        lines: derivePositions(rows, (count) => {
+          deps.logger.warn('collectRealtimeArrivals: invalid positions subwayIds skipped', { count });
+        }),
+      };
+      bytes = estimateDocBytes(data);
+    } catch {
+      deps.logger.warn('collectRealtimeArrivals: positions derivation failed', { code: POSITIONS_DERIVE_CODE });
+      await deps.writer.commit([positionsStatusWrite(false, POSITIONS_DERIVE_CODE)]);
+      return;
+    }
+    if (bytes > MAX_POSITIONS_DOC_BYTES) {
+      deps.logger.warn('collectRealtimeArrivals: positions doc too large, skipped', {
+        code: POSITIONS_TOO_LARGE_CODE, bytes,
+      });
+      await deps.writer.commit([positionsStatusWrite(false, POSITIONS_TOO_LARGE_CODE)]);
+      return;
+    }
+    try {
+      await deps.writer.commit([
+        { collection: POSITIONS_COLLECTION, id: POSITIONS_DOC_ID, data },
+        positionsStatusWrite(true, null),
+      ]);
+    } catch {
+      deps.logger.warn('collectRealtimeArrivals: positions write failed', { code: OFFSET_FAILURE_CODE });
+      await deps.writer.commit([positionsStatusWrite(false, OFFSET_FAILURE_CODE)]);
+    }
+  } catch {
+    // Status write failed too; the bucket result already stands. Code only (no message: may carry data).
+    deps.logger.warn('collectRealtimeArrivals: positions status write failed', { code: OFFSET_FAILURE_CODE });
+  }
+}
 
 const errorWrite = (code: string, at: Date): DocWrite => ({
   collection: META_COLLECTION,
@@ -126,7 +186,9 @@ async function collectOnce(deps: CollectorDeps): Promise<OffsetOutcome> {
   const fetched = await fetchAll(deps);
   const parsed = 'body' in fetched ? parseAllResponse(fetched.body) : null;
   if (parsed?.ok) {
-    await deps.writer.commit(successWrites(parsed.rows, deps.now()));
+    const fetchedAt = deps.now();
+    await deps.writer.commit(successWrites(parsed.rows, fetchedAt));
+    await writePositions(deps, parsed.rows, fetchedAt);
     return 'ok';
   }
 

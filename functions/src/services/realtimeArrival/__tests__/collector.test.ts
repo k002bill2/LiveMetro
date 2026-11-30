@@ -1,5 +1,8 @@
 import { runCollectorTick, CollectorDeps, DocWrite, FetchLike } from '../collector';
 import { createMemoryBudgetStore } from '../budget';
+import * as positions from '../positions';
+
+afterEach(() => jest.restoreAllMocks());
 
 const kst = (h: number, mi: number, s = 0): Date => new Date(Date.UTC(2026, 10, 30, h - 9, mi, s));
 /** Stand-in for the secret value; must never reach the logs. */
@@ -39,7 +42,7 @@ function setup(scheduleTime: Date, body: unknown, budgetInit: Record<string, num
 }
 
 describe('runCollectorTick', () => {
-  it('(a) success → 64 bucket docs + 1 status doc in one commit', async () => {
+  it('(a) success → 64 bucket docs + 1 status doc in the first commit', async () => {
     const { deps, commits, fetchMock, budget } = setup(kst(10, 0), okBody);
     await runCollectorTick(deps);
 
@@ -48,7 +51,7 @@ describe('runCollectorTick', () => {
       'http://swopenapi.seoul.go.kr/api/subway/' + STUB + '/json/realtimeStationArrival/ALL',
     );
     expect(budget.peek('20261130')).toBe(1);
-    expect(commits).toHaveLength(1);
+    expect(commits).toHaveLength(2); // buckets+status, then positions (contract positions v1)
     const writes = commits[0];
     expect(writes).toHaveLength(65);
     const buckets = writes.filter((w) => w.collection === 'realtimeArrivals');
@@ -72,6 +75,7 @@ describe('runCollectorTick', () => {
     expect(status).toEqual({
       collection: 'realtimeArrivalsMeta',
       id: 'status',
+      merge: true,
       data: { fetchedAt: kst(10, 0), rowCount: 3, stationCount: 2, lastErrorCode: null, lastErrorAt: null },
     });
   });
@@ -98,7 +102,7 @@ describe('runCollectorTick', () => {
     await runCollectorTick(deps);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(commits).toHaveLength(1);
+    expect(commits).toHaveLength(2);
     const writes = commits[0];
     expect(writes).toHaveLength(65);
     const buckets = writes.filter((w) => w.collection === 'realtimeArrivals');
@@ -109,6 +113,7 @@ describe('runCollectorTick', () => {
     expect(writes.find((w) => w.collection === 'realtimeArrivalsMeta')).toEqual({
       collection: 'realtimeArrivalsMeta',
       id: 'status',
+      merge: true,
       data: { fetchedAt: kst(23, 40), rowCount: 0, stationCount: 0, lastErrorCode: null, lastErrorAt: null },
     });
   });
@@ -144,7 +149,7 @@ describe('runCollectorTick', () => {
     await runCollectorTick(deps);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchTimes).toEqual([kst(8, 0).getTime(), kst(8, 0, 30).getTime()]);
-    expect(commits).toHaveLength(2);
+    expect(commits).toHaveLength(4);
     expect(budget.peek('20261130')).toBe(2);
   });
 
@@ -226,5 +231,182 @@ describe('lastErrorCode allow-list (public status doc)', () => {
     }));
     await runCollectorTick(deps);
     expect(lastCode(commits)).toBe('HTTP-503');
+  });
+});
+
+describe('realtimePositions/all (positions contract v1)', () => {
+  const trainRow = (o: Record<string, unknown>): Record<string, unknown> => ({
+    subwayId: '1007', updnLine: '하행', statnNm: '노원', btrainSttus: '급행', barvlDt: '0', btrainNo: '7016',
+    bstatnNm: '석남', recptnDt: '2026-11-30 10:00:00', arvlMsg3: '노원', arvlCd: '1', lstcarAt: '0', ...o,
+  });
+  const trainBody = (rows: unknown[]): unknown => ({
+    errorMessage: { status: 200, code: 'INFO-000', message: '정상 처리되었습니다.', total: rows.length },
+    realtimeArrivalList: rows,
+  });
+  const positionsWrite = (commits: DocWrite[][]): DocWrite | undefined =>
+    commits.flat().find((w) => w.collection === 'realtimePositions');
+  const statusMerges = (commits: DocWrite[][]): DocWrite[] =>
+    commits.flat().filter((w) => w.id === 'status' && w.merge === true && 'positionsOk' in w.data);
+
+  it('mixed valid and prototype-like subwayIds preserve the valid position and log only a count', async () => {
+    const { deps, commits, logs } = setup(kst(10, 0), trainBody([
+      trainRow({}),
+      ...['constructor', '__proto__', 'toString'].map((subwayId) => trainRow({ subwayId })),
+    ]));
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    expect(positionsWrite(commits)?.data.lines).toEqual({
+      '1007': [expect.objectContaining({ subwayId: '1007', trainNo: '7016' })],
+    });
+    expect(logs).toEqual([['collectRealtimeArrivals: invalid positions subwayIds skipped', { count: 3 }]]);
+  });
+
+  it.each(['derivePositions', 'estimateDocBytes'] as const)(
+    '%s throwing is isolated as DERIVE while buckets stay ok', async (method) => {
+      const { deps, commits, logs } = setup(kst(10, 0), trainBody([trainRow({})]));
+      jest.spyOn(positions, method).mockImplementation(() => { throw new Error('boom ' + STUB); });
+      await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+      expect(commits[0].filter((w) => w.collection === 'realtimeArrivals')).toHaveLength(64);
+      expect(positionsWrite(commits)).toBeUndefined();
+      expect(statusMerges(commits)).toEqual([
+        { collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+          data: { positionsOk: false, positionsErrorCode: 'DERIVE' } },
+      ]);
+      expect(JSON.stringify(logs)).not.toMatch(/boom|stub-value-0000/);
+    },
+  );
+
+  it.each([true, false])('bucket status preserves previous positionsOk=%s until positions finishes', async (ok) => {
+    const { deps } = setup(kst(10, 0), trainBody([trainRow({})]));
+    let status: Record<string, unknown> = {
+      positionsOk: ok, positionsErrorCode: ok ? null : 'FIRESTORE', lastErrorCode: 'NETWORK',
+    };
+    let afterBuckets: Record<string, unknown> = {};
+    deps.writer.commit = async (writes) => {
+      for (const write of writes.filter((w) => w.id === 'status')) {
+        status = write.merge ? { ...status, ...write.data } : { ...write.data };
+      }
+      if (writes.some((w) => w.collection === 'realtimeArrivals')) afterBuckets = { ...status };
+    };
+    await runCollectorTick(deps);
+    expect(afterBuckets).toMatchObject({
+      positionsOk: ok, positionsErrorCode: ok ? null : 'FIRESTORE',
+      lastErrorCode: null, lastErrorAt: null, fetchedAt: kst(10, 0), rowCount: 1, stationCount: 1,
+    });
+    expect(status).toMatchObject({ positionsOk: true, positionsErrorCode: null });
+  });
+
+  it('DERIVE status write failing still preserves both peak bucket outcomes', async () => {
+    const { deps } = setup(kst(8, 0), trainBody([trainRow({})]));
+    jest.spyOn(positions, 'derivePositions').mockImplementation(() => { throw new Error('derive failed'); });
+    const bucketWrites: DocWrite[] = [];
+    deps.writer.commit = async (writes) => {
+      if (writes.some((w) => 'positionsOk' in w.data)) throw new Error('status down');
+      bucketWrites.push(...writes.filter((w) => w.collection === 'realtimeArrivals'));
+    };
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok', 'ok']);
+    expect(bucketWrites).toHaveLength(128);
+  });
+
+  it('after the bucket commit, writes realtimePositions/all with the same fetchedAt + positionsOk true', async () => {
+    const body = trainBody([trainRow({}), trainRow({ statnNm: '상계', arvlMsg3: '노원', arvlCd: '99', barvlDt: '120' })]);
+    const { deps, commits } = setup(kst(10, 0), body);
+    const outcomes = await runCollectorTick(deps);
+
+    expect(outcomes).toEqual(['ok']);
+    expect(commits).toHaveLength(2);
+    expect(commits[0].some((w) => w.collection === 'realtimePositions')).toBe(false);
+    const bucketFetchedAt = commits[0].find((w) => w.collection === 'realtimeArrivals')?.data.fetchedAt;
+    expect(commits[1]).toEqual([
+      {
+        collection: 'realtimePositions',
+        id: 'all',
+        data: {
+          schemaVersion: 1,
+          fetchedAt: bucketFetchedAt,
+          lines: {
+            '1007': [{
+              subwayId: '1007', subwayNm: '', trainNo: '7016', statnNm: '노원', statnTnm: '석남', updnLine: '1',
+              trainSttus: '1', directAt: '1', lstcarAt: '0', recptnDt: '2026-11-30 10:00:00',
+            }],
+          },
+        },
+      },
+      {
+        collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+        data: { positionsOk: true, positionsErrorCode: null },
+      },
+    ]);
+  });
+
+  it('INFO-200 → realtimePositions/all written with lines: {}', async () => {
+    const noData = { status: 200, code: 'INFO-200', message: '해당하는 데이터가 없습니다.', total: 0 };
+    const { deps, commits } = setup(kst(23, 40), noData);
+    await runCollectorTick(deps);
+    expect(positionsWrite(commits)?.data).toEqual({ schemaVersion: 1, fetchedAt: kst(23, 40), lines: {} });
+  });
+
+  it('positions write failure does not change the bucket result (outcome ok, positionsOk false)', async () => {
+    const { deps, commits, logs } = setup(kst(10, 0), trainBody([trainRow({})]));
+    const written: DocWrite[][] = [];
+    deps.writer.commit = async (w) => {
+      if (w.some((x) => x.collection === 'realtimePositions')) throw new Error('boom ' + STUB);
+      written.push([...w]);
+    };
+    const outcomes = await runCollectorTick(deps);
+
+    expect(outcomes).toEqual(['ok']);
+    expect(written[0].filter((w) => w.collection === 'realtimeArrivals')).toHaveLength(64);
+    expect(statusMerges(written)).toEqual([
+      { collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+        data: { positionsOk: false, positionsErrorCode: 'FIRESTORE' } },
+    ]);
+    expect(commits).toHaveLength(0);
+    const logged = JSON.stringify(logs);
+    expect(logged).not.toContain('boom');
+    expect(logged).not.toContain(STUB);
+  });
+
+  it('positions write and the follow-up status write both failing → still ok, no throw', async () => {
+    const { deps } = setup(kst(10, 0), trainBody([trainRow({})]));
+    let n = 0;
+    deps.writer.commit = async () => { n += 1; if (n > 1) throw new Error('down'); };
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+  });
+
+  it('bucket commit failure → positions doc is not written', async () => {
+    const { deps } = setup(kst(10, 0), trainBody([trainRow({})]));
+    const seen: DocWrite[][] = [];
+    deps.writer.commit = async (w) => { seen.push([...w]); throw new Error('down'); };
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'FIRESTORE' }]);
+    expect(seen).toHaveLength(1);
+    expect(positionsWrite(seen)).toBeUndefined();
+  });
+
+  it('doc over 900KB → not written, status records positionsOk false + TOO_LARGE', async () => {
+    const long = '가'.repeat(2000);
+    const rows = Array.from({ length: 200 }, (_, i) =>
+      trainRow({ btrainNo: String(9000 + i), statnNm: long, arvlMsg3: long, bstatnNm: long }));
+    const { deps, commits, logs } = setup(kst(10, 0), trainBody(rows));
+    const outcomes = await runCollectorTick(deps);
+
+    expect(outcomes).toEqual(['ok']);
+    expect(positionsWrite(commits)).toBeUndefined();
+    expect(commits[0].filter((w) => w.collection === 'realtimeArrivals')).toHaveLength(64);
+    expect(statusMerges(commits)).toEqual([
+      { collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+        data: { positionsOk: false, positionsErrorCode: 'TOO_LARGE' } },
+    ]);
+    expect(JSON.stringify(logs)).toContain('TOO_LARGE');
+  });
+
+  it('Seoul API call count is unchanged by positions: peak tick = 2 fetches, even when positions writes fail', async () => {
+    const { deps, fetchMock, budget } = setup(kst(8, 0), trainBody([trainRow({})]));
+    deps.writer.commit = async (w) => {
+      if (w.some((x) => x.collection === 'realtimePositions')) throw new Error('down');
+    };
+    const outcomes = await runCollectorTick(deps);
+    expect(outcomes).toEqual(['ok', 'ok']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(budget.peek('20261130')).toBe(2);
   });
 });

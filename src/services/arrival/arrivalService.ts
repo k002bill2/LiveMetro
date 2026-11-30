@@ -10,6 +10,7 @@ import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActiv
 import { seoulSubwayApi, SeoulRealtimeArrival } from '@/services/api/seoulSubwayApi';
 import type { TrainType } from '@/models/train';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import { getArrivalSource } from '@/services/arrival/arrivalSource';
 import {
   fetchServerStation,
   isFresh,
@@ -108,17 +109,9 @@ const DEFAULT_OPTIONS: Required<ArrivalServiceOptions> = {
 
 const CACHE_PREFIX = '@livemetro_arrival_';
 
-export type ArrivalSource = 'direct' | 'server';
-
-/**
- * `EXPO_PUBLIC_ARRIVAL_SOURCE`: `server` reads the server-collected Firestore
- * cache first (falls back to the direct Seoul API when it is missing, stale or
- * unreadable); anything else — including unset — is the direct path.
- * Read per call so the flag is the only switch (Expo inlines it at bundle time).
- */
-export function getArrivalSource(): ArrivalSource {
-  return process.env.EXPO_PUBLIC_ARRIVAL_SOURCE === 'server' ? 'server' : 'direct';
-}
+// Source switch lives in its own module (hooks read it without this service);
+// re-exported so existing imports keep working. Default: server (contract v1.4).
+export { getArrivalSource, type ArrivalSource } from '@/services/arrival/arrivalSource';
 
 // ============================================================================
 // ArrivalService Class
