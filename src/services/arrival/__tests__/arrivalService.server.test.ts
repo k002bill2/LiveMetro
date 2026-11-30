@@ -167,6 +167,8 @@ describe('ArrivalService (server source)', () => {
     expect(release).toHaveBeenCalledTimes(1);
     appStateHandler?.('active');
     expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(apiSpy).not.toHaveBeenCalled();
     stop();
   });
 
@@ -198,6 +200,8 @@ describe('ArrivalService (server source)', () => {
       mockIsUserIdle.mockReturnValue(false);
       wakeUser?.();
       expect(mockOnSnapshot).toHaveBeenCalledTimes(2);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(apiSpy).not.toHaveBeenCalled();
       stop();
     } finally {
       jest.useRealTimers();
