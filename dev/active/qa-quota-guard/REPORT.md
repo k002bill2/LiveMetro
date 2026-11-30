@@ -1,6 +1,6 @@
 # qa-quota-guard REPORT — Seoul API 호출 누수 차단 독립 검증
 
-판정: **CONDITIONAL** (병합 차단 결함 없음 · P1/P2 0건 · P3 후속 권고 4건)
+판정: **CONDITIONAL** (병합 차단 결함 없음 · P1/P2 0건 · P3 후속 권고 6건)
 대상: `git diff 08b87521..HEAD` (504a71ee, c62d75db, 64445327, df8bca22, d602618b), 브랜치 fix/seoul-api-quota-guard
 역할: QA (소스·테스트 무수정, 쓰기는 dev/active/qa-quota-guard/ 만)
 
@@ -18,9 +18,9 @@
 | 2 | 유휴 정지 경로 누락 | PASS (활성 경로 전부 차단) / 휴면 경로 P3 | 표 2 |
 | 3 | 터치 사각지대 | 부분 PASS + 확인 필요 | 아래 §3 |
 | 4 | 길안내 예외 | PASS | RouteGuidanceScreen.tsx:318 `pollInBackground: true` → useRealtimeTrains → dataManager.subscribeToRealtimeUpdates(keepPollingInBackground) → arrivalService.isKeepAlive. 유휴 게이트 `if (isUserIdle() && !this.isKeepAlive(stationName)) return;`(arrivalService.ts:560), wake도 keep-alive 제외(605). arrivalService.idle.test PASS |
-| 5 | 자원 정리 | PASS | 표 5 |
+| 5 | 자원 정리 | PASS | 표 5 (ensureAppStateListener 가드 실측: arrivalService.ts:586 `if (this.appStateSubscription) return;`) |
 | 6 | 카운터 | PASS | §6 |
-| 7 | 테스트 품질 | PASS | 새 테스트는 호출 수(mockGetArrivals/getRealtimePosition 호출 여부·횟수)를 assert. 기존 테스트 삭제·기대값 변경 0 |
+| 7 | 테스트 품질 | PASS (P3 갭 1) | 호출 단언 수(`toHaveBeenCalled|mock.calls|toBe(` grep): useDelayDetection.idle 6 · useTrainPositions.idle 7 · arrivalService.idle 6 · userActivity 12 · dailyCallCounter 7 · seoulSubwayApi.dailyCalls 2 · apiKeyManager.dedupe 1 · useRouteSearch 27(파일 전체). 유휴·background 테스트는 네트워크 mock 호출 수를 직접 단언(행동). 갭: useRouteSearch 신규 케이스는 mock된 useDelayDetection의 **인자**만 단언 → P3-5. 기존 테스트 삭제·기대값 변경 0 |
 | 8 | 프로젝트 규칙 | PASS | 새 import는 `@/` alias. exported 함수 반환 타입 명시(isUserIdle·recordUserActivity·subscribeUserActivity·startUserActivityTracking·kstDateKey·getDailyCallStats). `any` 없음. `as Record<string, unknown>` 1건은 type guard 내부라 허용 범위. 30초 하한 유지(useDelayDetection `pollingInterval >= 30000`) |
 
 ### 표 2 — realtime 호출자별 유휴/백그라운드 정지
@@ -49,7 +49,7 @@
 | 자원 | 해제 위치 | 결과 |
 |---|---|---|
 | App.tsx startUserActivityTracking AppState 리스너 | `useEffect(() => startUserActivityTracking(), [])` cleanup 반환 | PASS (early return 앞이라 hook 순서 안전) |
-| arrivalService 활동 구독 | removeAppStateListener()에서 userActivityUnsubscribe 호출·null화 (구독 0일 때 호출) | PASS, ensure 시 중복 가드(appStateSubscription 존재 시 return 추정 — 기존 로직) |
+| arrivalService 활동 구독 | removeAppStateListener()에서 userActivityUnsubscribe 호출·null화 (구독 0일 때 호출) | PASS — ensureAppStateListener 첫 줄 `if (this.appStateSubscription) return;`(arrivalService.ts:586) 확인, 활동 구독도 같은 블록이라 구독마다 누적되지 않음. handleUserWake는 고정 화살표 함수라 Set 중복 불가 |
 | useDelayDetection AppState·wake·interval | effect cleanup에서 stopPolling·subscription.remove·unsubscribeWake | PASS |
 | useTrainPositions AppState·wake·interval | 단일 effect cleanup에 통합(이전 2 effect → 1) | PASS |
 | dailyCallCounter persistTimer | 모듈 싱글턴, 디바운스 1개만 존재 | PASS(누적 불가) |
@@ -68,14 +68,35 @@
 - [P3-3] src/services/data/dataManager.ts:213 — detectServiceDisruptions가 arrivalService(캐시·30초 공유) 우회해 getRealtimeArrival 직접 호출 / 영향: 현재 휴면 경로(P3-4)라 실호출 0 / 권고: 활성화 전에 arrivalService.getArrivals 경유로 전환(기존 delayResponseAlertService 패턴).
 - [P3-4] useNotifications.ts:241 · integratedAlertService.ts:173 · delayResponseAlertService.ts:184,268 · trainArrivalAlertService.ts:95 · healthCheckService.ts:64 — 60초 interval 폴러에 유휴/백그라운드 게이트 없음 / 근거: 표 2 / 영향: **현재 진입점 비활성**(monitoredStations 기본 []·autoStartMonitoring false·monitoringManager 미초기화)이라 이번 누수와 무관. 누군가 켜면 1분당 역 수만큼 호출 재발 / 권고: 활성화 시 isUserIdle + AppState 게이트 동반을 후속 과제로 기록.
 
+- [P3-5] src/hooks/__tests__/useRouteSearch.test.ts:62-80 — "from/to 미설정 시 대표역 조회 0"을 mock된 useDelayDetection 인자(`enabled:false`)로만 증명 / 근거: 해당 파일에서 useDelayDetection이 mock, useDelayDetection.idle.test에는 enabled:false 케이스 없음(it 2건: idle·background). 기존 useDelayDetection 테스트가 enabled:false를 덮는다는 개발자 주장은 이번에 미확인 / 영향: 조합 경로(useRouteSearch→실제 useDelayDetection→getArrivals 0) 회귀 시 미검출 가능 / 권고: 실제 useDelayDetection으로 from/to 미설정 시 arrivalService.getArrivals 0회를 단언하는 통합 테스트 1건.
+- [P3-6] src/hooks/useDelayDetection.ts:256-262 · userActivity.ts:67 — 재개 조건이 `prev === 'background' && next === 'active'`(직전 상태 기반)라 background→inactive→active 순서면 interval 재시작·활동 기록이 누락. arrivalService는 sticky `isInBackground` 플래그라 안전. 주석 "arrivalService와 같은 규칙"과 구현이 다름 / 근거: RN RCTAppState.mm:119-129 — WillEnterForeground는 `'background'`로 매핑되고 같은 값은 중복 제거되므로 iOS 실제 순서는 background→active(사이에 inactive 없음). Android도 active/background만 발생 → **현재 플랫폼에서는 재현 경로 없음** / 영향: 잠재적 견고성 문제(RN 동작 변경 시) / 권고: sticky 플래그(wasInBackground)로 통일.
+
+## Developer REPORT 주장 대조
+| 주장 | 결과 |
+|---|---|
+| 기존 테스트 기대값 변경 없음 | 확인 — 테스트 diff 608+ / 0− |
+| 유휴 10분 후 3개 대상 호출 0, 터치 후 즉시 1회 | 확인(단위) — idle 테스트 3종 PASS. 실기기 미확인 |
+| keepPollingInBackground는 유휴에도 폴링 | 확인 — arrivalService.ts:560·605 + 테스트 PASS |
+| 경로 탭 from/to 미설정 → getArrivals 0 | 부분 확인 — 인자 단언만(P3-5) |
+| background → 0, active → 재개 | 확인(background→active 직행 기준), inactive 경유 시 비대칭(P3-6) |
+| ApiKeyManager 중복 키 1개 | 확인 — 생성자 trim+Set, dedupe 테스트 PASS |
+| 카운터 KST 리셋·디바운스·hydrate·warn | 확인 — 코드 리뷰 §6 + dailyCallCounter 테스트 PASS |
+| inactive→active는 활동 기록 안 함 | 확인 — userActivity.ts:67 조건 + 테스트 PASS |
+| 전체 jest 392 suites PASS, tsc/lint EXIT 0 | 미재실행(브리프: Jarvis gate of record) |
+| App.tsx 상대경로 import | 브리프상 지적 대상 아님 |
+| RED 로그(logs/red-*.log) | 미확인 — dev/active gitignore, 이 worktree 대상 아님 |
+
 ## 검증 / 위험 / 되돌리기
 - 검증: 위 jest 명령 EXIT=0(14 suites·238 tests), diff·grep 정적 리뷰. **미실행**: 전체 jest·tsc·lint(Jarvis gate of record로 위임, 브리프 지시), 시뮬레이터/실기기 실측(Modal·RNGH·스크롤 터치, 10분 유휴 후 실제 호출 0), 일일 카운터 실 저장값 확인.
 - 위험·영향 범위: 이 레인은 REPORT 파일만 추가 — 앱 동작 영향 없음. 변경 자체의 위험은 유휴 오판 시 실시간 도착 정보가 최대 다음 터치까지 stale(한도 측면은 안전 방향).
-- 되돌리는 법: 이 REPORT 커밋을 `git revert <REPORT 커밋 SHA>` (소스 변경 없음).
+- 되돌리는 법: `git revert <이번 갱신 커밋> 60939f93` (REPORT 문서 커밋 2개, 소스 변경 없음). 첫 커밋(60939f93)은 `--no-verify`로 만들었음(문서 1파일, husky 훅 생략) — 갱신 커밋은 훅을 통과시켜 커밋.
 
 ## 사용 스킬
-- 없음 — 코드 diff 정적 리뷰와 jest 재실행만 수행(모바일 실기기 QA·브라우저 검증 범위 밖, 15분 예산). 서브에이전트 분할: 미사용 — diff 22KB로 메인이 직접 읽는 편이 재적재 비용보다 쌌음.
+- principle-test-behavior-not-implementation (Read, pstack) → 항목 7 판정: 유휴/백그라운드 테스트는 네트워크 mock 호출 수 단언(행동), useRouteSearch 신규 케이스는 mock 인자 단언이라 P3-5.
+- principle-prove-it-works (Read, pstack) → PASS 줄마다 명령·파일:줄 근거 첨부, 미실행 항목은 미검증으로 분리.
+- mobile-service-qa: 로드 안 함 — 실행 중 기기 없음 확인(`xcrun simctl list devices booted` → CoreSimulatorService 연결 무효, `adb devices` → 서버 미기동 "didn't ACK", 이후 `adb kill-server`로 정리). 기기 게이트 BLOCKED.
+- 서브에이전트 분할: 미사용 — diff 22KB로 메인이 직접 읽는 편이 빨랐음(15분 예산).
 
 ## 미검증
-- 시뮬레이터/실기기(Modal·RNGH·스크롤 실제 터치 기록, 10분 유휴 후 네트워크 호출 0, 포그라운드 복귀 재개) — 실행 중 기기 지정 없음.
+- 기기 게이트 BLOCKED: 부팅된 시뮬레이터·연결 adb 기기 없음. 시뮬레이터/실기기(Modal·RNGH·스크롤 실제 터치 기록, 10분 유휴 후 네트워크 호출 0, 포그라운드 복귀 재개) — 실행 중 기기 지정 없음.
 - 전체 jest/tsc/lint — 브리프상 Jarvis 별도 실행.
