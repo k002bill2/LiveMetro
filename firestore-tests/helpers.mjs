@@ -29,6 +29,20 @@ export function dbAs(uid) {
   return db;
 }
 
+/**
+ * Firestore instance signed in anonymously as `uid` (Firebase anonymous auth:
+ * the token carries sign_in_provider "anonymous"). The app lets guests in this way.
+ */
+export function dbAsAnonymous(uid) {
+  const app = initializeApp({ projectId: PROJECT_ID }, `app-anon-${uid}-${opened.length}`);
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, host, port, {
+    mockUserToken: { user_id: uid, firebase: { sign_in_provider: 'anonymous', identities: {} } },
+  });
+  opened.push({ app, db });
+  return db;
+}
+
 export async function cleanup() {
   for (const { app, db } of opened.splice(0)) {
     await terminate(db);

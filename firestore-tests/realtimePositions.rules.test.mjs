@@ -1,5 +1,5 @@
 /**
- * realtimePositions/all (positions contract v1): publicly readable, never
+ * realtimePositions/all (positions contract v1): readable by signed-in users only (FIX1), never
  * client-writable. Adding it must not open neighbouring collector paths.
  */
 import { after, beforeEach, describe, it } from 'node:test';
@@ -25,8 +25,8 @@ describe('realtimePositions rules', () => {
   });
   after(cleanup);
 
-  it('unauthenticated read is allowed', async () => {
-    await assertSucceeds(getDoc(doc(dbAs(null), 'realtimePositions/all')));
+  it('unauthenticated read is denied (FIX1)', async () => {
+    await assertDenied(getDoc(doc(dbAs(null), 'realtimePositions/all')));
   });
 
   it('signed-in read is allowed', async () => {

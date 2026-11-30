@@ -157,37 +157,37 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Stations - public read, admin write
+    // Stations - signed-in read (FIX1), admin write
     match /stations/{stationId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Subway lines - public read, admin write
+    // Subway lines - signed-in read (FIX1), admin write
     match /subwayLines/{lineId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Trains - public read, admin write
+    // Trains - signed-in read (FIX1), admin write
     match /trains/{trainId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Train delays - public read, admin write
+    // Train delays - signed-in read (FIX1), admin write
     match /trainDelays/{delayId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Congestion data - public read, admin write
+    // Congestion data - signed-in read (FIX1), admin write
     match /congestionData/{congestionId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Crowdsourced congestion reports - public read, authenticated create.
+    // Crowdsourced congestion reports - signed-in read (FIX1), authenticated create.
     // Reports carry `reporterId`; expired-report cleanup runs server-side
     // (Cloud Functions / Admin SDK, which bypasses rules), so clients never
     // update or delete.
@@ -196,7 +196,7 @@ service cloud.firestore {
     // (REPORT_EXPIRATION_MINUTES) so a report cannot stay inside the
     // `expiresAt >= now` aggregation window indefinitely.
     match /congestionReports/{reportId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.keys().hasOnly([
@@ -227,7 +227,7 @@ service cloud.firestore {
     // check that the numbers match the live reports; moving this aggregate to
     // a Cloud Function trigger on congestionReports remains a follow-up.
     match /congestionSummary/{summaryId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create, update: if request.auth != null
         && request.resource.data.keys().hasOnly([
           'trainId', 'lineId', 'direction', 'cars', 'overallLevel',
@@ -264,7 +264,7 @@ service cloud.firestore {
 
     // Delay Reports - granular update rules
     match /delayReports/{reportId} {
-      allow read: if true;
+      allow read: if request.auth != null;
 
       // Only authenticated users can create, must set own userId.
       // Field allowlist mirrors delayReportService.submitReport(); a client can
@@ -316,11 +316,11 @@ service cloud.firestore {
     // Report comments - per-report subcollection (delayReports/{reportId}/comments).
     // reportCommentService.ts: collection(reportRef, 'comments'). Firestore rules
     // do NOT cascade from the parent delayReports match, so this needs its own
-    // block. Public read; authenticated users create with own userId (and a
+    // block. Signed-in read (FIX1); authenticated users create with own userId (and a
     // reportId matching the path); like-toggle (any auth user) may touch only
     // like fields; no client deletes (no client delete path exists).
     match /delayReports/{reportId}/comments/{commentId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       // Field allowlist mirrors reportCommentService.addComment(); like/reply
       // counters start at zero (F-03).
       allow create: if request.auth != null
@@ -385,16 +385,16 @@ service cloud.firestore {
     }
 
     // Realtime arrival buckets - written only by the collectRealtimeArrivals
-    // Cloud Function (Admin SDK). Public, non-personal data: anyone may read.
+    // Cloud Function (Admin SDK). Non-personal data: any signed-in user may read (FIX1).
     // Contract: docs/realtime-arrival-contract.md (bucketId = b00..b63).
     match /realtimeArrivals/{bucketId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Collector status (fetchedAt / lastErrorCode) - public read, server write.
+    // Collector status (fetchedAt / lastErrorCode) - signed-in read (FIX1), server write.
     match /realtimeArrivalsMeta/status {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 
@@ -404,9 +404,9 @@ service cloud.firestore {
     }
 
     // Collector-derived train positions (realtimePositions/all, positions contract v1):
-    // public read, written only by the collector (Admin SDK bypasses rules).
+    // signed-in read (FIX1), written only by the collector (Admin SDK bypasses rules).
     match /realtimePositions/{docId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow write: if false;
     }
 }
