@@ -6,11 +6,12 @@
  *   JS Firestore·`httpsCallable`이 토큰을 자동 첨부한다.
  * - 모니터링 단계(집행 없음): 어떤 실패도 앱 기동을 막지 않는다(fail-open). getToken 실패는
  *   rejected Promise로 JS SDK에 넘기며, JS SDK는 이를 잡아 토큰 없이 요청을 진행한다.
- * - 토큰 값은 절대 로그·에러 메시지에 넣지 않는다. debug 토큰 값도 코드·env에 두지 않는다
- *   (기기가 생성해 네이티브 로그로 출력 → 소유자가 콘솔에 등록).
+ * - JS 브리지는 토큰·원본 오류를 전달/출력하지 않는다(네이티브 SDK 로그와 debug secret
+ *   안내 로그는 별개). debug secret 값은 코드·env에 두지 않는다.
  * - 네이티브 모듈이 없는 환경(Jest, Expo Go, 웹, 구 바이너리)에서는 아무것도 등록하지 않는다.
  */
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
+import type { TurboModule } from 'react-native';
 import type { FirebaseApp } from 'firebase/app';
 import { CustomProvider, initializeAppCheck } from 'firebase/app-check';
 import type { AppCheck, AppCheckToken } from 'firebase/app-check';
@@ -30,30 +31,31 @@ export interface NativeTokenSource {
 
 /** RNFB 모듈 중 이 브리지가 쓰는 부분만 (lazy require 결과의 형태). */
 interface RnfbAppModule {
-  getApp(): unknown;
+  getApp(): { readonly name: string };
 }
-interface RnfbAppCheckModule {
-  initializeAppCheck(
-    app: unknown,
-    options: { provider: { providerOptions: NativeProviderOptions }; isTokenAutoRefreshEnabled: boolean },
-  ): unknown;
-  getToken(appCheck: unknown, forceRefresh?: boolean): Promise<{ token: string }>;
+
+/** RNFB 26.4.2 specs/NativeRNFBTurboAppCheck.ts의 원시 네이티브 계약. */
+interface RnfbNativeAppCheck extends TurboModule {
+  configureProvider(appName: string, provider: AndroidAppCheckProvider | AppleAppCheckProvider, debugToken: null): Promise<void>;
+  setTokenAutoRefreshEnabled(appName: string, enabled: boolean): void;
+  getToken(appName: string, forceRefresh: boolean): Promise<{ token: string }>;
 }
 
 const APP_CHECK_ERROR = 'App Check native token unavailable';
 
-/**
- * 빌드 시 env와 __DEV__로 네이티브 프로바이더를 고른다.
- * Android 기본값은 debug(preview: Play Console 미연결이라 Play Integrity 불가).
- * 허용 값 밖이면 debug. __DEV__면 양 플랫폼 모두 debug.
- */
+/** release는 명시적 Android 값만 허용한다. __DEV__는 양 플랫폼 모두 debug. */
 export const resolveNativeProviderOptions = (
   androidEnv: string | undefined,
   isDev: boolean,
-): NativeProviderOptions => ({
-  android: { provider: !isDev && androidEnv === 'playIntegrity' ? 'playIntegrity' : 'debug' },
-  apple: { provider: isDev ? 'debug' : 'appAttestWithDeviceCheckFallback' },
-});
+): NativeProviderOptions | null => {
+  if (!isDev && androidEnv !== 'debug' && androidEnv !== 'playIntegrity') {
+    return null;
+  }
+  return {
+    android: { provider: !isDev && androidEnv === 'playIntegrity' ? 'playIntegrity' : 'debug' },
+    apple: { provider: isDev ? 'debug' : 'appAttestWithDeviceCheckFallback' },
+  };
+};
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -132,22 +134,39 @@ export const createTokenGetter =
 
 /**
  * RNFB 네이티브 App Check를 한 번만 초기화하고 토큰 소스를 돌려준다.
- * 모듈 부재·초기화 실패는 null (throw 없음). top-level import를 쓰지 않는 이유:
+ * 모듈 부재·동기 실패는 null, 비동기 실패는 토큰 요청 시 고정 오류로 처리한다.
+ * RNFB top-level import를 쓰지 않는 이유:
  * 네이티브 모듈이 없는 환경에서 import 시점 크래시를 막기 위해서다.
  */
-const loadNativeTokenSource = (options: NativeProviderOptions): NativeTokenSource | null => {
+const loadNativeTokenSource = (
+  options: NativeProviderOptions,
+  platform: 'ios' | 'android',
+): NativeTokenSource | null => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const appModule = require('@react-native-firebase/app') as RnfbAppModule;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const appCheckModule = require('@react-native-firebase/app-check') as RnfbAppCheckModule;
-    const nativeAppCheck = appCheckModule.initializeAppCheck(appModule.getApp(), {
-      provider: { providerOptions: options },
-      isTokenAutoRefreshEnabled: true,
-    });
+    const native = TurboModuleRegistry.get<RnfbNativeAppCheck>('NativeRNFBTurboAppCheck');
+    if (!native) {
+      return null;
+    }
+    const appName = appModule.getApp().name;
+    const provider = platform === 'ios' ? options.apple.provider : options.android.provider;
+    // modular initializeAppCheck는 동기 반환하며 완료 Promise를 공개하지 않는다.
+    // 같은 SDK의 네이티브 설정 API를 한 번 호출하고 모든 getToken이 준비 Promise를 공유한다.
+    const ready = native.configureProvider(appName, provider, null)
+      .then(() => {
+        native.setTokenAutoRefreshEnabled(appName, true);
+        return true;
+      })
+      // 등록 직후 실패해도 unhandled rejection·원문 로그를 남기지 않는다.
+      .catch(() => false);
     return {
-      getToken: async (): Promise<string> =>
-        (await appCheckModule.getToken(nativeAppCheck, false)).token,
+      getToken: async (): Promise<string> => {
+        if (!await ready) {
+          throw new Error(APP_CHECK_ERROR);
+        }
+        return (await native.getToken(appName, false)).token;
+      },
     };
   } catch {
     return null;
@@ -173,13 +192,22 @@ export const registerAppCheck = (
   if (platform !== 'ios' && platform !== 'android') {
     return null;
   }
+  // iOS는 Android env와 독립적이다. 미사용 Android 필드만 명시적 값으로 채운다.
   const options = resolveNativeProviderOptions(
-    'androidProviderEnv' in deps
+    platform === 'ios' ? 'debug' : ('androidProviderEnv' in deps
       ? deps.androidProviderEnv
-      : process.env.EXPO_PUBLIC_APPCHECK_ANDROID_PROVIDER,
+      : process.env.EXPO_PUBLIC_APPCHECK_ANDROID_PROVIDER),
     deps.isDev ?? __DEV__,
   );
-  const source = (deps.loadSource ?? loadNativeTokenSource)(options);
+  if (!options) {
+    if (__DEV__) {
+      console.warn('[firebase] App Check registration skipped: invalid Android provider');
+    }
+    return null;
+  }
+  const source = deps.loadSource
+    ? deps.loadSource(options)
+    : loadNativeTokenSource(options, platform);
   if (!source) {
     return null;
   }

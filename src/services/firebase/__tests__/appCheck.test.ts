@@ -6,6 +6,11 @@ import {
 } from '@/services/firebase/appCheck';
 import type { NativeTokenSource } from '@/services/firebase/appCheck';
 import type { FirebaseApp } from 'firebase/app';
+import { TurboModuleRegistry } from 'react-native';
+
+jest.mock('@react-native-firebase/app', () => ({
+  getApp: (): { name: string } => ({ name: '[DEFAULT]' }),
+}));
 
 const mockInitializeAppCheck = jest.fn();
 const mockCustomProvider = jest.fn();
@@ -47,20 +52,19 @@ describe('decodeJwtExpMillis', () => {
 });
 
 describe('resolveNativeProviderOptions', () => {
-  it('release: iOS appAttest+DeviceCheck, Android 기본 debug', () => {
-    expect(resolveNativeProviderOptions(undefined, false)).toEqual({
-      android: { provider: 'debug' },
+  it.each([undefined, '', 'safetyNet', 'playintegrity', ' debug '])(
+    'release: 미설정·오타 %s 는 등록 후보 없음', (value) => {
+      expect(resolveNativeProviderOptions(value, false)).toBeNull();
+    },
+  );
+  it.each(['debug', 'playIntegrity'])('release: 명시값 %s 사용', (value) => {
+    expect(resolveNativeProviderOptions(value, false)).toEqual({
+      android: { provider: value },
       apple: { provider: 'appAttestWithDeviceCheckFallback' },
     });
   });
-  it('release + env playIntegrity면 Android playIntegrity', () => {
-    expect(resolveNativeProviderOptions('playIntegrity', false).android.provider).toBe('playIntegrity');
-  });
-  it('허용 밖 env 값은 debug', () => {
-    expect(resolveNativeProviderOptions('safetyNet', false).android.provider).toBe('debug');
-  });
-  it('__DEV__면 양 플랫폼 debug', () => {
-    expect(resolveNativeProviderOptions('playIntegrity', true)).toEqual({
+  it.each([undefined, 'typo', 'debug', 'playIntegrity'])('__DEV__면 env %s와 무관하게 양 플랫폼 debug', (value) => {
+    expect(resolveNativeProviderOptions(value, true)).toEqual({
       android: { provider: 'debug' },
       apple: { provider: 'debug' },
     });
@@ -105,7 +109,7 @@ describe('createTokenGetter', () => {
     await expect(result).rejects.toThrow('App Check native token unavailable');
   });
 
-  it('토큰 값을 console에 남기지 않는다', async () => {
+  it('JS 브리지는 토큰 값을 console에 남기지 않는다', async () => {
     const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((m) =>
       jest.spyOn(console, m).mockImplementation(() => undefined),
     );
@@ -125,6 +129,8 @@ describe('registerAppCheck', () => {
     mockInitializeAppCheck.mockReset().mockReturnValue({ app: fakeApp });
     mockCustomProvider.mockReset();
   });
+
+  afterEach(() => { jest.restoreAllMocks(); });
 
   it('네이티브 모듈이 없으면 아무것도 등록하지 않는다(no-op)', () => {
     expect(registerAppCheck(fakeApp, { platform: 'ios', loadSource: () => null })).toBeNull();
@@ -160,6 +166,87 @@ describe('registerAppCheck', () => {
       expect.objectContaining({ isTokenAutoRefreshEnabled: true }),
     );
     expect(mockCustomProvider).toHaveBeenCalledWith({ getToken: expect.any(Function) });
+  });
+
+  it.each([undefined, '', 'typo'])('release Android %s이면 네이티브·JS 등록 생략', (value) => {
+    const loadSource = jest.fn();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(registerAppCheck(fakeApp, {
+      platform: 'android', isDev: false, androidProviderEnv: value, loadSource,
+    })).toBeNull();
+    expect(loadSource).not.toHaveBeenCalled();
+    expect(mockInitializeAppCheck).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('[firebase] App Check registration skipped: invalid Android provider');
+    warn.mockRestore();
+  });
+
+  it('release iOS는 Android env가 없어도 등록한다', () => {
+    const loadSource = jest.fn(() => ({ getToken: async (): Promise<string> => 'x' }));
+    expect(registerAppCheck(fakeApp, {
+      platform: 'ios', isDev: false, androidProviderEnv: undefined, loadSource,
+    })).toEqual({ app: fakeApp });
+    expect(loadSource).toHaveBeenCalledWith(expect.objectContaining({
+      apple: { provider: 'appAttestWithDeviceCheckFallback' },
+    }));
+  });
+
+  it.each(['ios', 'android'])('%s: 첫·동시 토큰은 한 번의 네이티브 설정 완료를 기다린다', async (platform) => {
+    let finish: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => { finish = resolve; });
+    const token = jwt({ exp: Date.now() / 1000 + 600 });
+    const native = {
+      getConstants: (): Record<string, never> => ({}),
+      configureProvider: jest.fn(() => ready),
+      setTokenAutoRefreshEnabled: jest.fn(),
+      getToken: jest.fn(async (): Promise<{ token: string }> => ({ token })),
+    };
+    const registry = jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue(native);
+    registerAppCheck(fakeApp, { platform, isDev: false, androidProviderEnv: 'playIntegrity' });
+    const getter = mockCustomProvider.mock.calls[0][0].getToken as () => Promise<unknown>;
+    const first = getter();
+    const second = getter();
+    await Promise.resolve();
+    expect(native.getToken).not.toHaveBeenCalled();
+    expect(native.setTokenAutoRefreshEnabled).not.toHaveBeenCalled();
+    finish();
+    await Promise.all([first, second]);
+    await getter();
+    expect(native.configureProvider).toHaveBeenCalledTimes(1);
+    expect(native.configureProvider).toHaveBeenCalledWith('[DEFAULT]',
+      platform === 'ios' ? 'appAttestWithDeviceCheckFallback' : 'playIntegrity', null);
+    expect(native.getToken).toHaveBeenCalledWith('[DEFAULT]', false);
+    expect(native.setTokenAutoRefreshEnabled).toHaveBeenCalledTimes(1);
+    registry.mockRestore();
+  });
+
+  it('네이티브 설정 비동기 실패는 fail-open이며 JS 오류 원문을 버린다', async () => {
+    const native = {
+      getConstants: (): Record<string, never> => ({}),
+      configureProvider: jest.fn(async (): Promise<void> => { throw new Error('native secret'); }),
+      setTokenAutoRefreshEnabled: jest.fn(),
+      getToken: jest.fn(),
+    };
+    const registry = jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue(native);
+    expect(registerAppCheck(fakeApp, { platform: 'ios', isDev: false })).toEqual({ app: fakeApp });
+    // JS SDK가 토큰을 즉시 요청하지 않아도 rejected Promise가 유출되지 않는다.
+    await Promise.resolve();
+    await Promise.resolve();
+    const getter = mockCustomProvider.mock.calls[0][0].getToken as () => Promise<unknown>;
+    await expect(getter()).rejects.toThrow('App Check native token unavailable');
+    expect(native.getToken).not.toHaveBeenCalled();
+    registry.mockRestore();
+  });
+
+  it('네이티브 설정 동기 실패도 기동을 막지 않는다', () => {
+    const native = {
+      getConstants: (): Record<string, never> => ({}),
+      configureProvider: jest.fn((): never => { throw new Error('native secret'); }),
+      setTokenAutoRefreshEnabled: jest.fn(),
+      getToken: jest.fn(),
+    };
+    jest.spyOn(TurboModuleRegistry, 'get').mockReturnValue(native);
+    expect(registerAppCheck(fakeApp, { platform: 'ios', isDev: false })).toBeNull();
+    expect(mockInitializeAppCheck).not.toHaveBeenCalled();
   });
 
   it('JS 등록이 throw해도 기동을 막지 않고 null', () => {

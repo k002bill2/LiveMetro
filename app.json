@@ -137,7 +137,8 @@
       "@react-native-community/datetimepicker",
       "expo-font",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/withFirebaseConfigureGuard"
     ],
     "extra": {
       "eas": {
