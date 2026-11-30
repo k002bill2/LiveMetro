@@ -5,6 +5,7 @@
 
 import { Platform } from 'react-native';
 import { createSeoulApiKeyManager, createPublicDataApiKeyManager, ApiKeyManager } from './apiKeyManager';
+import { DailyCallCounter, type DailyCallStats } from '@/services/api/dailyCallCounter';
 import { formatStationName } from '../../utils/formatUtils';
 import type { TrainType } from '@/models/train';
 import type { TrainPosition, TrainPositionStatus } from '@/models/trainPosition';
@@ -631,6 +632,7 @@ class SeoulSubwayApiService {
       try {
         const url = `${this.baseUrl}/${apiKey}/json/realtimeStationArrival/0/10/${encodeURIComponent(stationName)}`;
 
+        dailyCallCounter.record('realtimeStationArrival');
         const data = await this.fetchJsonWithTimeout<SeoulApiResponse<SeoulRealtimeArrival>>(url);
 
         // Seoul API delivers both success and failure over HTTP 200, in two
@@ -771,6 +773,7 @@ class SeoulSubwayApiService {
       try {
         const url = `${this.baseUrl}/${apiKey}/json/realtimePosition/0/100/${encodeURIComponent(lineName)}`;
 
+        dailyCallCounter.record('realtimePosition');
         const data = await this.fetchJsonWithTimeout<SeoulApiResponse<SeoulRealtimePosition>>(url);
 
         const apiError = extractSeoulApiErrorCode(data);
@@ -1357,6 +1360,14 @@ class SeoulSubwayApiService {
 
 // Export singleton instance
 export const seoulSubwayApi = new SeoulSubwayApiService();
+
+/** Realtime (arrival·position) requests that went to the network, per KST day. */
+const dailyCallCounter = new DailyCallCounter();
+void dailyCallCounter.hydrate();
+
+export function getDailyCallStats(): DailyCallStats {
+  return dailyCallCounter.getStats();
+}
 
 // Export utilities for external use
 export { RateLimiter, withRetry };
