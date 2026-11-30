@@ -383,5 +383,24 @@ service cloud.firestore {
     match /verifiedDelays/{reportId} {
       allow read, write: if false;
     }
+
+    // Realtime arrival buckets - written only by the collectRealtimeArrivals
+    // Cloud Function (Admin SDK). Public, non-personal data: anyone may read.
+    // Contract: dev/active/arrival-collector/CONTRACT.md (bucketId = b00..b63).
+    match /realtimeArrivals/{bucketId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Collector status (fetchedAt / lastErrorCode) - public read, server write.
+    match /realtimeArrivalsMeta/status {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Other collector meta (budget-YYYYMMDD call counters) - server only.
+    match /realtimeArrivalsMeta/{docId} {
+      allow read, write: if false;
+    }
 }
 }
