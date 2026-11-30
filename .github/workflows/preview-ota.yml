@@ -98,6 +98,10 @@ jobs:
       EXPO_PUBLIC_DATA_PORTAL_API_KEY: ${{ secrets.EXPO_PUBLIC_DATA_PORTAL_API_KEY }}
       EXPO_PUBLIC_DATA_PORTAL_API_KEY_2: ${{ secrets.EXPO_PUBLIC_DATA_PORTAL_API_KEY_2 }}
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      # 실시간 도착정보 소스(비밀 아님). preview 채널만 서버 캐시(Firestore realtimeArrivals,
+      # functions/collectRealtimeArrivals) 우선, production 수동 발행은 기존 direct 유지.
+      # 계약: docs/realtime-arrival-contract.md. 되돌리려면 이 줄을 지우거나 'direct'로.
+      EXPO_PUBLIC_ARRIVAL_SOURCE: ${{ (inputs.channel || 'preview') == 'preview' && 'server' || 'direct' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
