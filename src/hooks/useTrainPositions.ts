@@ -1,6 +1,12 @@
 /**
- * Real-time train positions hook (Seoul `realtimePosition` API).
+ * Real-time train positions hook.
  *
+ * Server mode (default, contract v1.4 + positions v1): subscribes to the
+ * server-derived `realtimePositions/all` doc and keeps only this line's
+ * subwayId rows — zero Seoul API calls. A missing/stale (>180s)/unconvertible
+ * doc falls back to the direct path below; "last updated" is the doc fetchedAt.
+ *
+ * Direct path (Seoul `realtimePosition` API):
  * Polls the whole-line position feed at a 30s minimum interval (the service
  * layer's RateLimiter is the second line of defense), with AppState
  * foreground-resume refetch + burst guard, and a module-level last-success
@@ -11,6 +17,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
 import { toSeoulApiLineName } from '@/utils/formatUtils';
+import { getArrivalSource } from '@/services/arrival/arrivalSource';
+import { isFresh } from '@/services/arrival/serverArrivalSource';
+import {
+  subscribeServerPositions,
+  subwayIdsForLine,
+  type ServerPositionsSnapshot,
+} from '@/services/arrival/serverPositionSource';
 import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActivity';
 import type { TrainPosition } from '@/models/trainPosition';
 
@@ -32,6 +45,38 @@ interface UseTrainPositionsOptions {
 
 const MIN_POLL_INTERVAL_MS = 30000;
 const BURST_GUARD_MS = 5000;
+const FETCH_ERROR_MESSAGE = '열차 위치를 불러오지 못했습니다';
+const QUOTA_ERROR_MESSAGE = '오늘 실시간 조회 한도를 모두 사용했습니다 (자정에 초기화)';
+
+/** Duck-typed SeoulApiError.dailyQuotaExhausted (every key hit ERROR-337). */
+const isDailyQuotaExhausted = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { dailyQuotaExhausted?: unknown }).dailyQuotaExhausted === true;
+
+/**
+ * This line's positions from a fresh server snapshot. null = not usable
+ * (stale, or a row the converter could not handle) → direct fallback. A fresh
+ * doc without this line's key is a valid empty result (no trains in the ALL
+ * feed), not a fallback trigger (positions contract v1).
+ */
+const positionsFromServer = (
+  snapshot: ServerPositionsSnapshot | null,
+  subwayIds: readonly string[],
+  now: number
+): TrainPosition[] | null => {
+  if (!snapshot || !isFresh(snapshot.fetchedAt, now)) return null;
+  try {
+    return subwayIds.flatMap((id) =>
+      (snapshot.lines[id] ?? []).map((row) =>
+        seoulSubwayApi.convertToTrainPosition({ ...row, statnId: '', statnTid: '' })
+      )
+    );
+  } catch (error) {
+    console.warn('Server train positions conversion failed:', error);
+    return null;
+  }
+};
 
 /** Last successful result per lineId — survives unmount for cache fallback. */
 const lastSuccessCache = new Map<string, { positions: TrainPosition[]; at: Date }>();
@@ -57,9 +102,26 @@ export const useTrainPositions = (
 
   const mountedRef = useRef(true);
   const lastFetchAtRef = useRef(0);
+  /** Start of the last direct call (success or not) — 30s minimum spacing. */
+  const lastDirectAttemptRef = useRef(0);
+  const serverSnapshotRef = useRef<ServerPositionsSnapshot | null>(null);
+
+  /** Applies the latest server snapshot; false = not usable, use the direct path. */
+  const applyServer = useCallback((): boolean => {
+    if (getArrivalSource() !== 'server') return false;
+    const positions = positionsFromServer(serverSnapshotRef.current, subwayIdsForLine(lineId), Date.now());
+    const fetchedAt = serverSnapshotRef.current?.fetchedAt;
+    if (positions === null || !fetchedAt) return false;
+    lastSuccessCache.set(lineId, { positions, at: fetchedAt });
+    if (mountedRef.current) {
+      setState({ positions, loading: false, error: null, lastUpdated: fetchedAt, isStale: false });
+    }
+    return true;
+  }, [lineId]);
 
   const fetchPositions = useCallback(async (): Promise<void> => {
     if (apiLineName === null) return;
+    lastDirectAttemptRef.current = Date.now();
     try {
       const rows = await seoulSubwayApi.getRealtimePosition(apiLineName);
       const positions = rows.map((row) => seoulSubwayApi.convertToTrainPosition(row));
@@ -75,18 +137,26 @@ export const useTrainPositions = (
       setState({
         positions: cached?.positions ?? [],
         loading: false,
-        error: '열차 위치를 불러오지 못했습니다',
+        error: isDailyQuotaExhausted(error) ? QUOTA_ERROR_MESSAGE : FETCH_ERROR_MESSAGE,
         lastUpdated: cached?.at ?? null,
         isStale: cached != null,
       });
     }
   }, [lineId, apiLineName]);
 
+  /** Server first; direct only when the server data is unusable and 30s have passed. */
+  const syncPositions = useCallback((): void => {
+    if (applyServer()) return;
+    if (Date.now() - lastDirectAttemptRef.current < MIN_POLL_INTERVAL_MS) return;
+    void fetchPositions();
+  }, [applyServer, fetchPositions]);
+
   const refetch = useCallback(() => {
     if (apiLineName === null) return;
     setState((prev) => ({ ...prev, loading: true, error: null }));
+    if (applyServer()) return;
     void fetchPositions();
-  }, [fetchPositions, apiLineName]);
+  }, [applyServer, fetchPositions, apiLineName]);
 
   // Polling lifecycle — gated on `enabled` (screen focus) per the inactive
   // screen polling rule. The interval stops in background ('inactive' is
@@ -100,13 +170,28 @@ export const useTrainPositions = (
     }
 
     setState((prev) => ({ ...prev, loading: true, error: null }));
-    void fetchPositions();
+    const serverMode = getArrivalSource() === 'server';
+    // Server mode waits for the first snapshot (it decides server vs direct);
+    // the listener fires once immediately from cache or on the first read.
+    const unsubscribeServer = serverMode
+      ? subscribeServerPositions((snapshot) => {
+          serverSnapshotRef.current = snapshot;
+          syncPositions();
+        })
+      : null;
+    if (!serverMode) void fetchPositions();
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
     const startInterval = (): void => {
       if (intervalId !== null) return;
       intervalId = setInterval(() => {
         if (isUserIdle()) return;
+        // Server mode: a fresh doc needs no tick (the listener pushes); an
+        // aged-out or missing one falls back to the direct call here.
+        if (serverMode) {
+          syncPositions();
+          return;
+        }
         void fetchPositions();
       }, pollInterval);
     };
@@ -116,6 +201,7 @@ export const useTrainPositions = (
       intervalId = null;
     };
     const refetchGuarded = (): void => {
+      if (serverMode && applyServer()) return;
       if (Date.now() - lastFetchAtRef.current < BURST_GUARD_MS) return;
       void fetchPositions();
     };
@@ -142,11 +228,13 @@ export const useTrainPositions = (
 
     return () => {
       mountedRef.current = false;
+      unsubscribeServer?.();
+      serverSnapshotRef.current = null;
       stopInterval();
       subscription.remove();
       unsubscribeWake();
     };
-  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions]);
+  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions, syncPositions, applyServer]);
 
   return { ...state, unsupported: apiLineName === null && lineId !== '', refetch };
 };

@@ -1,0 +1,182 @@
+/**
+ * useTrainPositions — server mode (realtimePositions/all, positions contract v1).
+ * Fresh doc → 0 Seoul API calls; stale/missing doc → direct fallback (30s min).
+ */
+import { renderHook, act } from '@testing-library/react-native';
+import { onSnapshot } from 'firebase/firestore';
+import { useTrainPositions } from '@/hooks/useTrainPositions';
+
+jest.mock('@/services/firebase/config', () => ({ firestore: {} }));
+jest.mock('firebase/firestore', () => ({
+  doc: jest.fn(() => ({ path: 'realtimePositions/all' })),
+  getDoc: jest.fn(),
+  onSnapshot: jest.fn(),
+}));
+jest.mock('@/services/api/seoulSubwayApi', () => ({
+  seoulSubwayApi: {
+    getRealtimePosition: jest.fn(),
+    convertToTrainPosition: jest.fn((row: { trainNo: string; subwayId: string; statnNm: string; updnLine: string }) => ({
+      trainNo: row.trainNo,
+      subwayId: row.subwayId,
+      stationId: '',
+      stationName: row.statnNm,
+      direction: row.updnLine === '0' ? 'up' : 'down',
+      terminalName: '장암',
+      status: 'arrived',
+      isExpress: false,
+      isLastTrain: false,
+      receivedAt: null,
+    })),
+  },
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const mockApi = require('@/services/api/seoulSubwayApi').seoulSubwayApi;
+const mockOnSnapshot = onSnapshot as jest.Mock;
+
+const row = (subwayId: string, trainNo: string): Record<string, string> => ({
+  subwayId, subwayNm: '', trainNo, statnNm: '강남구청', statnTnm: '장암',
+  updnLine: '0', trainSttus: '1', directAt: '0', lstcarAt: '0', recptnDt: '2026-12-01 16:00:00',
+});
+const docSnap = (fetchedAt: Date, lines: Record<string, unknown>): unknown => ({
+  exists: () => true,
+  data: () => ({ schemaVersion: 1, fetchedAt, lines }),
+});
+
+const flush = async (): Promise<void> => {
+  await act(async () => {
+    await Promise.resolve();
+  });
+};
+
+describe('useTrainPositions (server mode)', () => {
+  const ORIGINAL = process.env.EXPO_PUBLIC_ARRIVAL_SOURCE;
+  let emit: ((snap: unknown) => void) | null;
+  const unsubscribe = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'server';
+    emit = null;
+    mockOnSnapshot.mockImplementation((_ref, onNext) => {
+      emit = onNext;
+      return unsubscribe;
+    });
+    mockApi.getRealtimePosition.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = ORIGINAL;
+  });
+
+  it('fresh doc → only this line\'s subwayId rows, lastUpdated = fetchedAt, 0 API calls', async () => {
+    const fetchedAt = new Date(Date.now() - 60_000);
+    const { result } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emit?.(docSnap(fetchedAt, { '1007': [row('1007', '7001'), row('1007', '7003')], '1002': [row('1002', '2001')] }));
+    });
+
+    expect(result.current.positions.map((p) => p.trainNo)).toEqual(['7001', '7003']);
+    expect(result.current.lastUpdated).toEqual(fetchedAt);
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).not.toHaveBeenCalled();
+  });
+
+  it('merges every subwayId of a multi-id line (경의선 1061 + 1063)', async () => {
+    const { result } = renderHook(() => useTrainPositions('경의선'));
+    await act(async () => {
+      emit?.(docSnap(new Date(), { '1061': [row('1061', 'K1')], '1063': [row('1063', 'K2')] }));
+    });
+    expect(result.current.positions.map((p) => p.trainNo).sort()).toEqual(['K1', 'K2']);
+  });
+
+  it('fresh doc without this line → empty, no error, no direct fallback', async () => {
+    const { result } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emit?.(docSnap(new Date(), {}));
+    });
+    expect(result.current.positions).toEqual([]);
+    expect(result.current.error).toBeNull();
+    expect(mockApi.getRealtimePosition).not.toHaveBeenCalled();
+  });
+
+  it('stale doc (>180s) → direct fallback with the Seoul line name', async () => {
+    mockApi.getRealtimePosition.mockResolvedValue([{ trainNo: 'D1', subwayId: '1007', statnNm: '논현', updnLine: '1' }]);
+    const { result } = renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emit?.(docSnap(new Date(Date.now() - 181_000), { '1007': [row('1007', '7001')] }));
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledWith('7호선');
+    expect(result.current.positions.map((p) => p.trainNo)).toEqual(['D1']);
+  });
+
+  it('missing doc → direct fallback, then 30s minimum between direct calls', async () => {
+    renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emit?.({ exists: () => false, data: () => undefined });
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(1);
+
+    // a second unusable snapshot 5s later must not call again (<30s)
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+      emit?.({ exists: () => false, data: () => undefined });
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(25_000);
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(2);
+  });
+
+  it('a doc that ages out while open → the next 30s tick falls back to direct', async () => {
+    renderHook(() => useTrainPositions('7'));
+    await act(async () => {
+      emit?.(docSnap(new Date(Date.now() - 170_000), { '1007': [row('1007', '7001')] }));
+    });
+    expect(mockApi.getRealtimePosition).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await flush();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(1);
+  });
+
+  it('unsubscribes the Firestore listener on unmount', async () => {
+    const { unmount } = renderHook(() => useTrainPositions('7'));
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('direct kill switch never subscribes to Firestore', async () => {
+    process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'direct';
+    renderHook(() => useTrainPositions('7'));
+    await flush();
+    expect(mockOnSnapshot).not.toHaveBeenCalled();
+    expect(mockApi.getRealtimePosition).toHaveBeenCalledWith('7호선');
+  });
+
+  it('every key at the daily cap → quota message instead of the generic error (11/30 bug)', async () => {
+    process.env.EXPO_PUBLIC_ARRIVAL_SOURCE = 'direct';
+    const quotaError = Object.assign(new Error('Seoul API Error (Code: ERROR-337)'), { dailyQuotaExhausted: true });
+    mockApi.getRealtimePosition.mockRejectedValue(quotaError);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useTrainPositions('7'));
+    await flush();
+    expect(result.current.error).toBe('오늘 실시간 조회 한도를 모두 사용했습니다 (자정에 초기화)');
+    spy.mockRestore();
+  });
+});
