@@ -161,6 +161,23 @@ describe('runCollectorTick', () => {
     ]);
   });
 
+  it('a throw while handling one offset (commit) → FIRESTORE outcome, next offset still runs', async () => {
+    const { deps, fetchMock, logs } = setup(kst(8, 0), okBody);
+    let calls = 0;
+    const secretMsg = 'boom ' + STUB;
+    deps.writer.commit = async () => {
+      calls += 1;
+      if (calls === 1) throw new Error(secretMsg);
+    };
+    const outcomes = await runCollectorTick(deps);
+    expect(outcomes).toEqual([{ error: 'FIRESTORE' }, 'ok']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('FIRESTORE');
+    expect(logged).not.toContain('boom');
+    expect(logged).not.toContain(STUB);
+  });
+
   it('aborted fetch (timeout) → TIMEOUT error code', async () => {
     const { deps, fetchMock, commits } = setup(kst(10, 0), okBody);
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });

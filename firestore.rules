@@ -386,7 +386,7 @@ service cloud.firestore {
 
     // Realtime arrival buckets - written only by the collectRealtimeArrivals
     // Cloud Function (Admin SDK). Public, non-personal data: anyone may read.
-    // Contract: dev/active/arrival-collector/CONTRACT.md (bucketId = b00..b63).
+    // Contract: docs/realtime-arrival-contract.md (bucketId = b00..b63).
     match /realtimeArrivals/{bucketId} {
       allow read: if true;
       allow write: if false;

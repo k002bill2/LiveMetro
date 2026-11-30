@@ -2,6 +2,7 @@ import { bucketOf } from '../bucket';
 import { planFetchOffsetsSec, kstDateKey } from '../schedule';
 import { parseAllResponse } from '../parse';
 import { groupRowsByBucket } from '../group';
+import { normalizeStationKey } from '../stationKey';
 import { tryConsumeBudget, blockBudgetForDay, createMemoryBudgetStore } from '../budget';
 
 /** Build a Date for a KST wall-clock time (KST = UTC+9, no DST). */
@@ -19,6 +20,23 @@ describe('bucketOf (contract v1 test vectors)', () => {
     ['김포공항', 'b27'],
   ])('%s → %s', (name, bucket) => {
     expect(bucketOf(name)).toBe(bucket);
+  });
+});
+
+describe('normalizeStationKey (contract v1.1 test vectors)', () => {
+  it.each([
+    ['천호(풍납토성)', '천호', 'b25'],
+    ['군자(능동)', '군자', 'b45'],
+    ['서울역', '서울', 'b25'],
+    ['서울', '서울', 'b25'],
+    [' 시청 ', '시청', 'b02'],
+    ['강남역', '강남', 'b08'],
+    ['역삼', '역삼', 'b12'],
+    ['총신대입구(이수)', '총신대입구', 'b33'],
+    ['오목교(목동운동장앞)', '오목교', 'b26'],
+  ])('%s → %s (%s)', (input, key, bucket) => {
+    expect(normalizeStationKey(input)).toBe(key);
+    expect(bucketOf(normalizeStationKey(input))).toBe(bucket);
   });
 });
 
@@ -116,6 +134,19 @@ describe('groupRowsByBucket', () => {
     });
     expect(map.get('b01')).toEqual({ 잠실: [{ statnNm: '잠실', subwayId: '1008' }] });
     expect(map.size).toBe(2);
+  });
+  it('merges 천호(풍납토성) and 천호 rows under one normalized key, keeping order', () => {
+    const map = groupRowsByBucket([
+      { statnNm: '천호(풍납토성)', subwayId: '1008', barvlDt: '60' },
+      { statnNm: '천호', subwayId: '1005', barvlDt: '120' },
+    ]);
+    expect(map.get('b25')).toEqual({
+      천호: [
+        { statnNm: '천호(풍납토성)', subwayId: '1008', barvlDt: '60' },
+        { statnNm: '천호', subwayId: '1005', barvlDt: '120' },
+      ],
+    });
+    expect(map.size).toBe(1);
   });
   it('skips rows without a usable statnNm', () => {
     const map = groupRowsByBucket([{ subwayId: '1' }, { statnNm: '   ' }, null, 'x']);

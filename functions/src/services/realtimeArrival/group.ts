@@ -1,4 +1,5 @@
 import { bucketOf } from './bucket';
+import { normalizeStationKey } from './stationKey';
 import { ArrivalRow, StationRows } from './types';
 
 /** Paging metadata the API repeats on every row; not part of the contract Row. */
@@ -11,15 +12,16 @@ function stripPaging(row: Record<string, unknown>): ArrivalRow {
 }
 
 /**
- * Group API rows into bucketId → { [statnNm.trim()]: Row[] }.
- * Rows without a non-empty string statnNm are dropped. Only non-empty buckets appear.
+ * Group API rows into bucketId → { [normalizeStationKey(statnNm)]: Row[] } (contract v1.1).
+ * Rows whose names normalize to the same key are merged in input order.
+ * Rows without a non-empty normalized statnNm are dropped. Only non-empty buckets appear.
  */
 export function groupRowsByBucket(rows: readonly unknown[]): Map<string, StationRows> {
   const out = new Map<string, StationRows>();
   for (const row of rows) {
     if (typeof row !== 'object' || row === null || Array.isArray(row)) continue;
     const rec = row as Record<string, unknown>;
-    const name = typeof rec.statnNm === 'string' ? rec.statnNm.trim() : '';
+    const name = typeof rec.statnNm === 'string' ? normalizeStationKey(rec.statnNm) : '';
     if (!name) continue;
     const bucketId = bucketOf(name);
     const stations = out.get(bucketId) ?? {};

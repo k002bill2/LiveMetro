@@ -2,7 +2,7 @@
  * collectRealtimeArrivals — server-side Seoul realtime arrival collector.
  * Calls realtimeStationArrival/ALL on a KST schedule (945 calls/day max, guarded at
  * 950 by realtimeArrivalsMeta/budget-YYYYMMDD) and fans rows out to 64 bucket docs
- * (realtimeArrivals/bNN) per dev/active/arrival-collector/CONTRACT.md.
+ * (realtimeArrivals/bNN) per docs/realtime-arrival-contract.md.
  */
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { Firestore, getFirestore } from 'firebase-admin/firestore';

@@ -3,6 +3,8 @@
  * Plan offsets for the KST minute → per offset: wait → budget guard → fetch ALL →
  * success: 64 bucket docs + status in one batch; failure: status.lastErrorCode.
  * No retries inside a tick (the next tick tries again). The API key is never logged.
+ * A throw while handling one offset (budget tx, fetch, commit) is recorded as
+ * { error: 'FIRESTORE' } and the next offset still runs; consumed budget is not refunded.
  */
 import { allBucketIds } from './bucket';
 import { BudgetStore, DEFAULT_DAILY_LIMIT, blockBudgetForDay, tryConsumeBudget } from './budget';
@@ -15,6 +17,7 @@ export const META_COLLECTION = 'realtimeArrivalsMeta';
 export const SCHEMA_VERSION = 1;
 export const FETCH_TIMEOUT_MS = 10_000;
 export const QUOTA_EXCEEDED_CODE = 'ERROR-337';
+export const OFFSET_FAILURE_CODE = 'FIRESTORE';
 
 export interface DocWrite {
   readonly collection: typeof ARRIVALS_COLLECTION | typeof META_COLLECTION;
@@ -127,13 +130,23 @@ async function collectOnce(deps: CollectorDeps): Promise<OffsetOutcome> {
   return { error: code };
 }
 
+async function collectOnceSafely(deps: CollectorDeps): Promise<OffsetOutcome> {
+  try {
+    return await collectOnce(deps);
+  } catch {
+    // Log the code only: the exception message may carry the URL (API key) or doc data.
+    deps.logger.warn('collectRealtimeArrivals: offset failed', { code: OFFSET_FAILURE_CODE });
+    return { error: OFFSET_FAILURE_CODE };
+  }
+}
+
 export async function runCollectorTick(deps: CollectorDeps): Promise<OffsetOutcome[]> {
   const base = deps.scheduleTime.getTime();
   const outcomes: OffsetOutcome[] = [];
   for (const offsetSec of planFetchOffsetsSec(deps.scheduleTime)) {
     const waitMs = base + offsetSec * 1000 - deps.now().getTime();
     if (waitMs > 0) await deps.sleep(waitMs);
-    outcomes.push(await collectOnce(deps));
+    outcomes.push(await collectOnceSafely(deps));
   }
   return outcomes;
 }
