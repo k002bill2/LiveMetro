@@ -5,17 +5,25 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v : fallback);
 
+/** Seoul API "해당하는 데이터가 없습니다" — empty result, not an error (seoul-api-limits.md). */
+const NO_DATA_CODE = 'INFO-200';
+
 const malformed = (message: string): ParseResult => ({ ok: false, code: 'MALFORMED', message });
 
 /**
  * Classify a realtimeStationArrival/ALL response body.
  * Success: errorMessage.code === 'INFO-000' with a realtimeArrivalList array.
+ * No data (e.g. end of service): 'INFO-200', top-level or in errorMessage → ok with no rows.
  * Quota exhausted: top-level code 'ERROR-337' (no errorMessage). Anything else → ok:false.
  */
 export function parseAllResponse(json: unknown): ParseResult {
   if (!isRecord(json)) return malformed('response is not an object');
 
   const em = json.errorMessage;
+  if (json.code === NO_DATA_CODE || (isRecord(em) && em.code === NO_DATA_CODE)) {
+    return { ok: true, rows: [] };
+  }
+
   if (isRecord(em)) {
     const code = str(em.code, '');
     if (code !== 'INFO-000') {

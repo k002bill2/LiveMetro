@@ -76,8 +76,18 @@ describe('parseAllResponse', () => {
     expect(res).toEqual({ ok: false, code: 'ERROR-337', message: expect.stringContaining('1000') });
   });
   it('errorMessage with non INFO-000 code → ok:false', () => {
-    const res = parseAllResponse({ errorMessage: { code: 'INFO-200', message: '데이터 없음' } });
-    expect(res).toEqual({ ok: false, code: 'INFO-200', message: '데이터 없음' });
+    const res = parseAllResponse({ errorMessage: { code: 'ERROR-500', message: '서버 오류' } });
+    expect(res).toEqual({ ok: false, code: 'ERROR-500', message: '서버 오류' });
+  });
+  it('errorMessage INFO-200 (no data, e.g. end of service) → ok with empty rows', () => {
+    const res = parseAllResponse({
+      errorMessage: { status: 200, code: 'INFO-200', message: '해당하는 데이터가 없습니다.', total: 0 },
+    });
+    expect(res).toEqual({ ok: true, rows: [] });
+  });
+  it('top-level INFO-200 → ok with empty rows', () => {
+    const res = parseAllResponse({ status: 200, code: 'INFO-200', message: '해당하는 데이터가 없습니다.', total: 0 });
+    expect(res).toEqual({ ok: true, rows: [] });
   });
   it.each([null, 'x', 42, {}, { errorMessage: { code: 'INFO-000' } }, { realtimeArrivalList: [] }])(
     'unexpected shape %p → ok:false MALFORMED',

@@ -92,6 +92,27 @@ describe('runCollectorTick', () => {
     ]);
   });
 
+  it('INFO-200 (no data) → 65 docs written, empty stations, lastErrorCode null', async () => {
+    const noData = { status: 200, code: 'INFO-200', message: '해당하는 데이터가 없습니다.', total: 0 };
+    const { deps, commits, fetchMock } = setup(kst(23, 40), noData);
+    await runCollectorTick(deps);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(commits).toHaveLength(1);
+    const writes = commits[0];
+    expect(writes).toHaveLength(65);
+    const buckets = writes.filter((w) => w.collection === 'realtimeArrivals');
+    expect(buckets).toHaveLength(64);
+    for (const b of buckets) {
+      expect(b.data).toEqual({ schemaVersion: 1, fetchedAt: kst(23, 40), stations: {} });
+    }
+    expect(writes.find((w) => w.collection === 'realtimeArrivalsMeta')).toEqual({
+      collection: 'realtimeArrivalsMeta',
+      id: 'status',
+      data: { fetchedAt: kst(23, 40), rowCount: 0, stationCount: 0, lastErrorCode: null, lastErrorAt: null },
+    });
+  });
+
   it('(c) budget at 950 → fetch is never called', async () => {
     const { deps, commits, fetchMock, budget } = setup(kst(7, 0), okBody, { '20261130': 950 });
     await runCollectorTick(deps);
