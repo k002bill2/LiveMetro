@@ -59,6 +59,26 @@ describe('useRouteSearch', () => {
     ]);
   });
 
+  it('disables delay detection (no getArrivals) until both fromId and toId are set, 5-min interval', () => {
+    const { rerender } = renderHook(
+      (props: { fromId?: string; toId?: string }) =>
+        useRouteSearch({ ...props, departureTime: null, departureMode: 'now', enabled: true }),
+      { initialProps: {} as { fromId?: string; toId?: string } }
+    );
+    expect(mockUseDelayDetection).toHaveBeenLastCalledWith({ enabled: false, pollingInterval: 300_000 });
+    expect(mockGetArrivals).not.toHaveBeenCalled();
+
+    rerender({ fromId: 'a', toId: 'b' });
+    expect(mockUseDelayDetection).toHaveBeenLastCalledWith({ enabled: true, pollingInterval: 300_000 });
+  });
+
+  it('keeps delay detection off when the tab is unfocused even with fromId/toId', () => {
+    renderHook(() =>
+      useRouteSearch({ fromId: 'a', toId: 'b', departureTime: null, departureMode: 'now', enabled: false })
+    );
+    expect(mockUseDelayDetection).toHaveBeenLastCalledWith({ enabled: false, pollingInterval: 300_000 });
+  });
+
   it('returns idle when fromId or toId missing', async () => {
     jest.useFakeTimers();
     try {

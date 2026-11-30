@@ -29,6 +29,7 @@ import { hydrateGuidanceSession } from './src/services/guidance/guidanceSessionS
 import './src/services/guidance/guidanceBackgroundLocationTask';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { installWebAlertPolyfill } from './src/utils/webAlertPolyfill';
+import { recordUserActivity } from './src/services/activity/userActivity';
 
 // react-native-web's `Alert.alert` is a no-op, so every confirm/notification
 // in the app silently fails on Expo Web. Patch it once, before any screen can
@@ -81,6 +82,13 @@ const AppContent: React.FC = () => {
   );
 };
 
+// Records every touch for the idle auto-pause of realtime polling. Always
+// returns false so it never steals the responder from the actual target.
+const handleTouchCapture = (): boolean => {
+  recordUserActivity();
+  return false;
+};
+
 const App: React.FC = () => {
   const [fontsLoaded, fontError] = useFonts({
     'Pretendard-Thin': require('./assets/fonts/Pretendard-Thin.otf'),
@@ -115,7 +123,7 @@ const App: React.FC = () => {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }} onLayout={onLayoutRootView}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }} onStartShouldSetResponderCapture={handleTouchCapture}>
         <ErrorBoundary>
           <I18nProvider>
             <AccessibilityProvider>

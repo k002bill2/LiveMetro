@@ -6,6 +6,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, type AppStateStatus } from 'react-native';
+import { isUserIdle, subscribeUserActivity } from '@/services/activity/userActivity';
 import { seoulSubwayApi, SeoulRealtimeArrival } from '@/services/api/seoulSubwayApi';
 import type { TrainType } from '@/models/train';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
@@ -135,6 +136,8 @@ class ArrivalService {
   private pausedStations: Set<string> = new Set();
   private isInBackground = false;
   private appStateSubscription: { remove: () => void } | null = null;
+  // Idle auto-pause wake listener (see services/activity/userActivity).
+  private userActivityUnsubscribe: (() => void) | null = null;
 
   constructor(options?: ArrivalServiceOptions) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -551,6 +554,10 @@ class ArrivalService {
     if (!config || this.pollingIntervals.has(stationName)) return;
 
     const interval = setInterval(async () => {
+      // Idle auto-pause: no touch for IDLE_PAUSE_MS → skip the network fetch
+      // (an app left open untouched must not drain the daily quota). Guidance
+      // keep-alive subscriptions keep polling (lock-screen departure detection).
+      if (isUserIdle() && !this.isKeepAlive(stationName)) return;
       await this.pollAndNotify(stationName, config.options);
     }, config.intervalMs);
 
@@ -581,12 +588,24 @@ class ArrivalService {
     // in that gap are missed — resync from the current state before use.
     this.isInBackground = AppState.currentState === 'background';
     this.appStateSubscription = AppState.addEventListener('change', this.handleAppStateChange);
+    this.userActivityUnsubscribe = subscribeUserActivity(this.handleUserWake);
   }
 
   private removeAppStateListener(): void {
     this.appStateSubscription?.remove();
     this.appStateSubscription = null;
+    this.userActivityUnsubscribe?.();
+    this.userActivityUnsubscribe = null;
   }
+
+  // First touch after idle: refresh idle-paused stations right away. Keep-alive
+  // stations never paused; background-paused stations resume via AppState.
+  private handleUserWake = (): void => {
+    Array.from(this.pollingIntervals.keys()).forEach((station) => {
+      if (this.isKeepAlive(station)) return;
+      void this.pollAndNotify(station, this.pollingConfigs.get(station)?.options);
+    });
+  };
 
   // 'inactive' (iOS transient: control center, app switcher peek) is ignored —
   // pausing on it would churn intervals. Only a real background pauses.
