@@ -39,7 +39,7 @@ function setup(scheduleTime: Date, body: unknown, budgetInit: Record<string, num
 }
 
 describe('runCollectorTick', () => {
-  it('(a) success → 64 bucket docs + 1 status doc in one commit', async () => {
+  it('(a) success → 64 bucket docs + 1 status doc in the first commit', async () => {
     const { deps, commits, fetchMock, budget } = setup(kst(10, 0), okBody);
     await runCollectorTick(deps);
 
