@@ -12,6 +12,7 @@ import {
   getStationsWithLineInfo,
   searchStationsWithLineInfo,
   findStationCdByNameAndLine,
+  getLocalLineIdsByStationName,
 } from '../stationsDataService';
 
 describe('stationsDataService', () => {
@@ -236,6 +237,28 @@ describe('stationsDataService', () => {
       expect(wangsimni).not.toBeNull();
       const unique = new Set(wangsimni!.transfers);
       expect(unique.size).toBe(wangsimni!.transfers.length);
+    });
+  });
+
+  describe('getLocalLineIdsByStationName', () => {
+    it('returns every bundled line of a transfer station in bundle order', () => {
+      expect(getLocalLineIdsByStationName('선릉')).toEqual(['2', '수인분당선']);
+      expect(getLocalLineIdsByStationName('강남')).toEqual(['2', '신분당선']);
+    });
+
+    it('returns a single line for a non-transfer station', () => {
+      expect(getLocalLineIdsByStationName('역삼')).toEqual(['2']);
+    });
+
+    it('returns an empty array for unknown or partial names (exact match only)', () => {
+      expect(getLocalLineIdsByStationName('없는역')).toEqual([]);
+      expect(getLocalLineIdsByStationName('선')).toEqual([]);
+    });
+
+    it('returns a fresh array the caller may not mutate back into the index', () => {
+      const first = getLocalLineIdsByStationName('선릉');
+      first.push('X');
+      expect(getLocalLineIdsByStationName('선릉')).toEqual(['2', '수인분당선']);
     });
   });
 });

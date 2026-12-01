@@ -46,7 +46,12 @@ import type { Station, Train } from '@/models/train';
 import { directionToDisplay } from '@/models/route';
 import type { LineId } from '@/components/design';
 import { mapCacheService, type CachedStation } from '@/services/map/mapCacheService';
-import { findStationCdByNameAndLine, getLocalStationsByLine } from '@/services/data/stationsDataService';
+import {
+  findStationCdByNameAndLine,
+  getLocalLineIdsByStationName,
+  getLocalStationsByLine,
+} from '@/services/data/stationsDataService';
+import { buildStationHeaderLines, canonicalLineId } from '@/screens/station/stationHeaderLines';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 import { isServiceEndWindow } from '@/utils/serviceEndWindow';
 import { getArrivalSource } from '@/services/arrival/arrivalSource';
@@ -71,29 +76,6 @@ const toAlertLineName = (lineId: string): string =>
  * names like `인천2`.
  */
 const normalizeStationDetailLineId = normalizeSeoulLineId;
-
-/**
- * Header badge ids (mapCacheService `lineIds`, LineBadge short keys) that
- * `normalizeSeoulLineId` does not cover — e.g. 선릉 `['2', '분당']`. Mapped to
- * the app's canonical line name so '분당' / '수인분당선' / realtime '1075'
- * compare equal.
- */
-const HEADER_LINE_ALIASES: Readonly<Record<string, string>> = {
-  '분당': '수인분당선',
-  bd: '수인분당선',
-  sb: '신분당선',
-  '경의': '경의선',
-  gj: '경의선',
-  '공항': '공항철도',
-  gx: '공항철도',
-};
-const canonicalLineId = (line: string): string => {
-  const trimmed = line.trim();
-  const alias = Object.prototype.hasOwnProperty.call(HEADER_LINE_ALIASES, trimmed)
-    ? HEADER_LINE_ALIASES[trimmed]
-    : undefined;
-  return alias ?? normalizeStationDetailLineId(trimmed);
-};
 
 type StationDetailRouteProp = RouteProp<AppStackParamList, 'StationDetail'>;
 type StationDetailNavProp = NativeStackNavigationProp<AppStackParamList>;
@@ -380,14 +362,13 @@ const StationDetailScreen: React.FC = () => {
     return nameEn || code || undefined;
   }, [localStation, stationMeta]);
 
-  const headerLines = useMemo<readonly LineId[]>(() => {
-    const ids = stationMeta?.lineIds ?? [];
-    if (ids.length === 0) return [lineId as LineId];
-    // route 노선이 메타 목록에 없으면 맨 앞에 넣어 선택 배지가 항상 보이게 한다.
-    const routeCanonical = canonicalLineId(lineId);
-    const hasRouteLine = ids.some((id) => canonicalLineId(id) === routeCanonical);
-    return (hasRouteLine ? ids : [lineId, ...ids]) as readonly LineId[];
-  }, [stationMeta, lineId]);
+  // 환승 노선 목록은 번들 역 데이터(전 노선) 우선 — mapCacheService 메타는
+  // 예시 역 일부만 담고 있어 번들에 역이 없을 때만 폴백으로 쓴다.
+  const bundleLineIds = useMemo(() => getLocalLineIdsByStationName(stationName), [stationName]);
+  const headerLines = useMemo<readonly LineId[]>(
+    () => buildStationHeaderLines(lineId, bundleLineIds, stationMeta?.lineIds ?? []),
+    [lineId, bundleLineIds, stationMeta],
+  );
 
   const selectedHeaderLine = useMemo<LineId>(() => {
     const target = canonicalLineId(selectedLineId);
@@ -421,7 +402,9 @@ const StationDetailScreen: React.FC = () => {
     [trainsByDirection.down, selectedLineId]
   );
 
-  const favoriteLineId = useMemo(() => canonicalLineId(selectedLineId), [selectedLineId]);
+  // 즐겨찾기 키는 변경 전 계산(normalizeSeoulLineId)을 유지한다 — canonicalLineId는
+  // '분당' 등을 '수인분당선'으로 바꿔 기존 사용자 즐겨찾기 키를 달라지게 만든다.
+  const favoriteLineId = useMemo(() => normalizeStationDetailLineId(selectedLineId), [selectedLineId]);
   const favoriteStationId = useMemo(
     () =>
       findStationCdByNameAndLine(stationName, favoriteLineId)

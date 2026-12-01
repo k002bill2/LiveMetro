@@ -9,6 +9,9 @@ import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { mapCacheService } from '@/services/map/mapCacheService';
 import { useAutoCommuteLog } from '@/hooks/useAutoCommuteLog';
+import { useFavorites } from '@/hooks/useFavorites';
+import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
+import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
 const mockNavigate = jest.fn();
 const mockTimetableProps: { lineId: string; direction: string }[] = [];
@@ -191,5 +194,39 @@ describe('StationDetailScreen — transfer line switch', () => {
       await Promise.resolve();
     });
     expect(lastTimetable().lineId).toBe('2');
+  });
+
+  // FIX1-P1: mapCacheService 메타는 예시 10개 역뿐 — 환승 노선은 번들 역 데이터에서.
+  it('derives transfer lines from bundled station data when mapCache meta lacks them (강남)', async () => {
+    mockedUseRoute.mockReturnValue({ params: { stationId: '0222', stationName: '강남', lineId: '2' } });
+    mockedSearchStations.mockResolvedValue([{ ...seolleungMeta, id: '222', name: '강남', lineIds: ['2'] }]);
+    const { getByTestId } = await renderSeolleung();
+    expect(getByTestId('station-detail-header-line-tab-0').props.accessibilityLabel).toBe('2호선 선택');
+    expect(getByTestId('station-detail-header-line-tab-1').props.accessibilityLabel).toBe('신분당선 선택');
+  });
+
+  it('renders a single non-interactive badge for a single-line station (역삼)', async () => {
+    mockedUseRoute.mockReturnValue({ params: { stationId: '0221', stationName: '역삼', lineId: '2' } });
+    mockedSearchStations.mockResolvedValue([]);
+    const { getByTestId, queryByTestId } = await renderSeolleung();
+    expect(getByTestId('station-detail-header-line-0')).toBeTruthy();
+    expect(queryByTestId('station-detail-header-line-tab-0')).toBeNull();
+    expect(queryByTestId('station-detail-header-line-1')).toBeNull();
+  });
+
+  // FIX1-P2: 즐겨찾기 id는 변경 전 계산(normalizeSeoulLineId(lineId))을 그대로 써야
+  // 기존 사용자 즐겨찾기가 풀리지 않는다.
+  it.each([
+    ['2', '0220'],
+    ['분당', 'legacy-seolleung'],
+  ])('keeps the pre-switch favorite id for route lineId %s', async (routeLineId, expectedId) => {
+    const isFavorite = jest.fn(() => false);
+    (useFavorites as jest.Mock).mockReturnValue({ isFavorite, toggleFavorite: jest.fn() });
+    mockedUseRoute.mockReturnValue({ params: { stationId: 'legacy-seolleung', stationName: '선릉', lineId: routeLineId } });
+    await renderSeolleung();
+    const legacyId =
+      findStationCdByNameAndLine('선릉', normalizeSeoulLineId(routeLineId)) ?? 'legacy-seolleung';
+    expect(legacyId).toBe(expectedId);
+    expect(isFavorite).toHaveBeenLastCalledWith(expectedId);
   });
 });

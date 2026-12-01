@@ -427,6 +427,19 @@ export const searchStationsWithLineInfo = (query: string): StationWithLineInfo[]
 };
 
 /**
+ * 역명(정확 일치)으로 번들 데이터의 모든 노선 id를 번들 순서대로 반환한다.
+ * 환승 노선 목록용 — 동명이역(같은 이름·다른 위치)도 한 목록으로 합쳐진다.
+ * 반환 배열은 새 복사본이라 호출부가 변경해도 인덱스는 오염되지 않는다.
+ */
+export const getLocalLineIdsByStationName = (stationName: string): string[] => {
+  try {
+    return [...(getLinesByName().get(stationName) ?? [])];
+  } catch {
+    return [];
+  }
+};
+
+/**
  * Find station_cd by station name and lineId
  * Useful for migrating old IDs (station name) to new IDs (station_cd)
  */
