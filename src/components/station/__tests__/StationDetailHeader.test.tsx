@@ -72,3 +72,57 @@ describe('StationDetailHeader', () => {
     expect(getByTestId('hdr-favorite').props.accessibilityState.selected).toBe(true);
   });
 });
+
+
+describe('StationDetailHeader — line switch tabs', () => {
+  const base = {
+    stationName: '선릉',
+    isFavorite: false,
+    onBack: jest.fn(),
+    onShare: jest.fn(),
+    onToggleFavorite: jest.fn(),
+    testID: 'hdr',
+  };
+
+  it('renders transfer-station badges as selectable tabs with a11y state', () => {
+    const onSelectLine = jest.fn();
+    const { getByTestId } = render(
+      <StationDetailHeader
+        {...base}
+        lines={['2', '분당']}
+        selectedLine="2"
+        onSelectLine={onSelectLine}
+        getLineName={(l) => (l === '2' ? '2호선' : '수인분당선')}
+      />
+    );
+    const tab0 = getByTestId('hdr-line-tab-0');
+    const tab1 = getByTestId('hdr-line-tab-1');
+    expect(tab0.props.accessibilityRole).toBe('tab');
+    expect(tab0.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(tab1.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    expect(tab0.props.accessibilityLabel).toBe('2호선 선택');
+    expect(tab1.props.accessibilityLabel).toBe('수인분당선 선택');
+    fireEvent.press(tab1);
+    expect(onSelectLine).toHaveBeenCalledWith('분당');
+  });
+
+  it('dims unselected badges (opacity 0.4) and keeps the selected one opaque', () => {
+    const { getByTestId } = render(
+      <StationDetailHeader {...base} lines={['2', '분당']} selectedLine="분당" onSelectLine={jest.fn()} />
+    );
+    const flat = (id: string) => {
+      const s = getByTestId(id).props.style;
+      return Object.assign({}, ...(Array.isArray(s) ? s.flat() : [s]));
+    };
+    expect(flat('hdr-line-tab-0').opacity).toBe(0.4);
+    expect(flat('hdr-line-tab-1').opacity).toBe(1);
+  });
+
+  it('keeps single-line stations as non-interactive badges', () => {
+    const { queryByTestId, getByTestId } = render(
+      <StationDetailHeader {...base} lines={['2']} selectedLine="2" onSelectLine={jest.fn()} />
+    );
+    expect(queryByTestId('hdr-line-tab-0')).toBeNull();
+    expect(getByTestId('hdr-line-0')).toBeTruthy();
+  });
+});

@@ -1,0 +1,171 @@
+/**
+ * StationDetailScreen — 환승역 노선 전환 (선릉 2호선 ↔ 수인분당선).
+ */
+import React from 'react';
+import { render, fireEvent, act } from '@testing-library/react-native';
+import StationDetailScreen from '../StationDetailScreen';
+import { useRoute } from '@react-navigation/native';
+import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
+import { usePublicDataForStation } from '@/hooks/usePublicData';
+import { mapCacheService } from '@/services/map/mapCacheService';
+
+const mockNavigate = jest.fn();
+const mockTimetableProps: Array<{ lineId: string; direction: string }> = [];
+
+jest.mock('@/services/arrival/arrivalSource', () => ({
+  getArrivalSource: jest.fn(() => 'server'),
+}));
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: jest.fn(() => true),
+  useNavigation: jest.fn(() => ({
+    navigate: mockNavigate,
+    push: jest.fn(),
+    goBack: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  })),
+  useRoute: jest.fn(),
+}));
+jest.mock('@/services/theme/themeContext', () => ({
+  useTheme: jest.fn(() => ({ isDark: false })),
+}));
+jest.mock('@/hooks/useRealtimeTrains', () => ({ useRealtimeTrains: jest.fn() }));
+jest.mock('@/hooks/usePublicData', () => ({
+  usePublicDataForStation: jest.fn(() => ({ accessibility: null, exitInfo: [], alerts: [], loading: false })),
+}));
+jest.mock('@/hooks/useFavorites', () => ({
+  useFavorites: jest.fn(() => ({ isFavorite: jest.fn(() => false), toggleFavorite: jest.fn() })),
+}));
+jest.mock('@/hooks/useAutoCommuteLog', () => ({ useAutoCommuteLog: jest.fn() }));
+jest.mock('@/hooks/useWeatherAlert', () => ({ useWeatherAlert: jest.fn(() => null) }));
+jest.mock('@/services/map/mapCacheService', () => ({
+  mapCacheService: { searchStations: jest.fn() },
+}));
+jest.mock('@/components/common/AlertBanner', () => {
+  const { View } = jest.requireActual('react-native');
+  return { AlertBanner: ({ testID }: { testID?: string }) => <View testID={testID} /> };
+});
+jest.mock('@/components/station/StationTimetableSection', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    StationTimetableSection: (props: { lineId: string; direction: string; testID?: string }) => {
+      mockTimetableProps.push({ lineId: props.lineId, direction: props.direction });
+      return <View testID={props.testID} />;
+    },
+  };
+});
+
+const mockedUseRoute = useRoute as jest.Mock;
+const mockedUseRealtimeTrains = useRealtimeTrains as jest.Mock;
+const mockedUsePublicData = usePublicDataForStation as jest.Mock;
+const mockedSearchStations = mapCacheService.searchStations as jest.Mock;
+
+const buildTrain = (id: string, lineId: string, direction: 'up' | 'down', finalDestination: string) => ({
+  id,
+  lineId,
+  direction,
+  currentStationId: 'X',
+  nextStationId: 'Y',
+  finalDestination,
+  status: 'normal',
+  arrivalTime: new Date(Date.now() + 120_000),
+  delayMinutes: 0,
+  lastUpdated: new Date(),
+});
+
+const seolleungMeta = { id: '224', name: '선릉', nameEn: 'Seolleung', lineIds: ['2', '분당'], coordinates: { x: 0, y: 0 } };
+
+const renderSeolleung = async () => {
+  const utils = render(<StationDetailScreen />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return utils;
+};
+
+describe('StationDetailScreen — transfer line switch', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockTimetableProps.length = 0;
+    mockedUseRoute.mockReturnValue({ params: { stationId: '0220', stationName: '선릉', lineId: '2' } });
+    mockedSearchStations.mockResolvedValue([seolleungMeta]);
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [
+        buildTrain('l2-up', '1002', 'up', '성수'),
+        buildTrain('bd-up', '1075', 'up', '왕십리'),
+        buildTrain('bd-down', '1075', 'down', '인천'),
+      ],
+      loading: false,
+      error: null,
+      refetch: jest.fn(),
+    });
+  });
+
+  it('renders the line badges as tabs with the route line selected', async () => {
+    const { getByTestId } = await renderSeolleung();
+    expect(getByTestId('station-detail-header-line-tab-0').props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+    expect(getByTestId('station-detail-header-line-tab-1').props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: false }),
+    );
+    expect(getByTestId('station-detail-header-line-tab-1').props.accessibilityLabel).toBe('수인분당선 선택');
+  });
+
+  it('switching to 수인분당선 filters arrivals, timetable lineId, alerts and navigation to that line', async () => {
+    const { getByTestId, getByText, queryByText } = await renderSeolleung();
+    expect(getByText('성수 방면')).toBeTruthy();
+    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('2');
+
+    fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
+
+    expect(queryByText('성수 방면')).toBeNull();
+    expect(getByText('왕십리 방면')).toBeTruthy();
+    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('수인분당선');
+    expect(mockedUsePublicData).toHaveBeenLastCalledWith(
+      '선릉',
+      expect.objectContaining({ lineName: '수인분당선' }),
+    );
+    expect(getByTestId('station-detail-header-line-tab-1').props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+
+    fireEvent.press(getByTestId('station-detail-train-position'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainPosition', expect.objectContaining({ lineId: '수인분당선' }));
+    fireEvent.press(getByTestId('station-detail-train-select'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainSelection', expect.objectContaining({ lineId: '수인분당선' }));
+  });
+
+  it('resets a manually selected direction when the line changes', async () => {
+    const { getByTestId, getByText } = await renderSeolleung();
+    fireEvent.press(getByTestId('station-detail-direction-down'));
+    expect(mockTimetableProps[mockTimetableProps.length - 1].direction).toBe('down');
+
+    fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
+
+    expect(mockTimetableProps[mockTimetableProps.length - 1].direction).toBe('up');
+    expect(getByText('왕십리 방면')).toBeTruthy();
+  });
+
+  it('prepends the route line when station meta does not list it', async () => {
+    mockedSearchStations.mockResolvedValue([{ ...seolleungMeta, lineIds: ['분당'] }]);
+    const { getByTestId } = await renderSeolleung();
+    expect(getByTestId('station-detail-header-line-tab-0').props.accessibilityLabel).toBe('2호선 선택');
+    expect(getByTestId('station-detail-header-line-tab-0').props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+  });
+
+  it('resets the selected line to the new route lineId on navigation', async () => {
+    const utils = await renderSeolleung();
+    fireEvent.press(utils.getByTestId('station-detail-header-line-tab-1'));
+    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('수인분당선');
+
+    mockedUseRoute.mockReturnValue({ params: { stationId: '0222', stationName: '강남', lineId: '2' } });
+    mockedSearchStations.mockResolvedValue([]);
+    utils.rerender(<StationDetailScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('2');
+  });
+});
