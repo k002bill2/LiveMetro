@@ -182,6 +182,20 @@ async function writePositions(deps: CollectorDeps, rows: readonly unknown[], fet
   }
 }
 
+/**
+ * Same measure as positions' estimateDocBytes, kept separate on purpose: a failure in the
+ * positions size estimate must stay isolated from the bucket path (positions contract v1).
+ */
+const bucketDocBytes = (data: unknown): number => Buffer.byteLength(JSON.stringify(data), 'utf8');
+
+/** Bucket docs over the 900KB doc cap, as { id, bytes } only (never doc values). */
+function oversizedBuckets(writes: readonly DocWrite[]): { id: string; bytes: number }[] {
+  return writes
+    .filter((w) => w.collection === ARRIVALS_COLLECTION)
+    .map((w) => ({ id: w.id, bytes: bucketDocBytes(w.data) }))
+    .filter((b) => b.bytes > MAX_POSITIONS_DOC_BYTES);
+}
+
 const errorWrite = (code: string, at: Date): DocWrite => ({
   collection: META_COLLECTION,
   id: 'status',
@@ -201,7 +215,17 @@ async function collectOnce(deps: CollectorDeps): Promise<OffsetOutcome> {
   const parsed = 'body' in fetched ? parseAllResponse(fetched.body) : null;
   if (parsed?.ok) {
     const fetchedAt = deps.now();
-    await deps.writer.commit(successWrites(parsed.rows, fetchedAt));
+    const writes = successWrites(parsed.rows, fetchedAt);
+    const oversized = oversizedBuckets(writes);
+    if (oversized.length > 0) {
+      // Fail closed: no bucket/positions writes this offset, so the batch never half-fails.
+      deps.logger.warn('collectRealtimeArrivals: bucket doc too large, offset skipped', {
+        code: TOO_LARGE_CODE, buckets: oversized,
+      });
+      await deps.writer.commit([errorWrite(TOO_LARGE_CODE, deps.now())]);
+      return { error: TOO_LARGE_CODE };
+    }
+    await deps.writer.commit(writes);
     await writePositions(deps, parsed.rows, fetchedAt);
     return 'ok';
   }

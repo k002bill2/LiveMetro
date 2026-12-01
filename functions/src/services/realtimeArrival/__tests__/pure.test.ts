@@ -1,7 +1,8 @@
 import { bucketOf } from '../bucket';
 import { planFetchOffsetsSec, kstDateKey } from '../schedule';
 import { MAX_ROWS, parseAllResponse } from '../parse';
-import { groupRowsByBucket } from '../group';
+import { ROW_FIELDS, groupRowsByBucket } from '../group';
+import { CONSUMER_ROW_FIELDS } from './consumerRowFields';
 import { normalizeStationKey } from '../stationKey';
 import { tryConsumeBudget, blockBudgetForDay, createMemoryBudgetStore } from '../budget';
 
@@ -123,6 +124,16 @@ describe('parseAllResponse', () => {
       if (!res.ok) expect(res.code).toBe('MALFORMED');
     },
   );
+});
+
+describe('bucket row allow-list (#467)', () => {
+  it('ROW_FIELDS ⊇ every field a consumer reads', () => {
+    expect(CONSUMER_ROW_FIELDS.filter((f) => !ROW_FIELDS.has(f))).toEqual([]);
+  });
+  it('drops fields outside the allow-list (paging keys and unknown upstream keys)', () => {
+    const out = groupRowsByBucket([{ statnNm: '강남', subwayId: '1002', rowNum: 1, junk: 'x', __proto__x: 'y' }]);
+    expect(out.get('b08')).toEqual({ 강남: [{ statnNm: '강남', subwayId: '1002' }] });
+  });
 });
 
 describe('groupRowsByBucket', () => {

@@ -1,5 +1,6 @@
 import { runCollectorTick, CollectorDeps, DocWrite, FetchLike, MAX_RESPONSE_BYTES } from '../collector';
 import { MAX_ROWS } from '../parse';
+import { CONSUMER_ROW_FIELDS } from './consumerRowFields';
 import { createMemoryBudgetStore } from '../budget';
 import * as positions from '../positions';
 
@@ -478,5 +479,36 @@ describe('response size limits (#467)', () => {
     await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
     expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
     expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+});
+
+describe('bucket doc size guard (#467)', () => {
+  it('a bucket over 900KB → nothing but status TOO_LARGE committed (no buckets, no positions)', async () => {
+    const long = 'x'.repeat(4000);
+    const rows = Array.from({ length: 300 }, (_, i) =>
+      ({ statnNm: '강남', subwayId: '1002', btrainNo: String(i), arvlMsg2: long, arvlMsg3: long }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits, logs } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits).toEqual([[{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'TOO_LARGE', lastErrorAt: kst(10, 0) },
+    }]]);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('TOO_LARGE');
+    expect(logged).toContain('b08');
+    expect(logged).not.toContain(long);
+  });
+
+  it('normal fixture → bucket rows keep every consumer field, drop non-contract fields', async () => {
+    const full: Record<string, unknown> = Object.fromEntries(CONSUMER_ROW_FIELDS.map((f) => [f, f === 'statnNm' ? '강남' : 'v']));
+    const body = {
+      errorMessage: { status: 200, code: 'INFO-000', message: 'ok' },
+      realtimeArrivalList: [{ ...full, totalCount: 1, rowNum: 1, injected: 'y'.repeat(10) }],
+    };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    const b08 = commits[0].find((w) => w.id === 'b08');
+    expect(b08?.data.stations).toEqual({ 강남: [full] });
   });
 });
