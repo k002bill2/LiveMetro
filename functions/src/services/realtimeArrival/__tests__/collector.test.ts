@@ -513,6 +513,36 @@ describe('bucket doc size guard (#467)', () => {
     expect(logged).not.toContain(long);
   });
 
+  it('security counterexample: 10,000 three-field 강남 rows (JSON 900,082 B, Firestore 1,080,157 B) → TOO_LARGE, nothing but status', async () => {
+    const msg = 'M'.repeat(37);
+    const rows = Array.from({ length: MAX_ROWS }, () => ({ statnNm: '강남', subwayId: '1002', arvlMsg2: msg }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits, logs } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits).toEqual([[{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'TOO_LARGE', lastErrorAt: kst(10, 0) },
+    }]]);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('{"id":"b08","bytes":1080157}');
+    expect(logged).not.toContain(msg);
+  });
+
+  it('normal scale: 2,959 full 24-field rows over 559 stations → every bucket committed (no false TOO_LARGE)', async () => {
+    const fullRow = (statnNm: string, i: number): Record<string, string> => ({
+      subwayId: '1002', subwayNm: '2호선', updnLine: '외선', trainLineNm: '성수행 - 역삼방면', subwayHeading: '오른쪽',
+      statnFid: '1002000221', statnTid: '1002000223', statnId: '1002000222', statnNm, trainCo: '서울교통공사',
+      trnsitCo: '2', ordkey: '01000성수0', subwayList: '1002,1007,1077', statnList: '1002000222,1007000730,1077000016',
+      btrainSttus: '일반', barvlDt: '120', btrainNo: String(2000 + i), bstatnId: '211', bstatnNm: '성수',
+      recptnDt: '2026-11-30 10:00:00', arvlMsg2: '[3]번째 전역 (선릉)', arvlMsg3: '선릉', arvlCd: '99', lstcarAt: '0',
+    });
+    const rows = Array.from({ length: 2959 }, (_, i) => fullRow('역' + String(i % 559), i));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    expect(commits[0].filter((w) => w.collection === 'realtimeArrivals')).toHaveLength(64);
+  });
+
   it('arvlMsg2 as an array of 140,000 integers → that field is not stored, bucket commit succeeds', async () => {
     const huge = new Array<number>(140_000).fill(0);
     const body = {

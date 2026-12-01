@@ -25,7 +25,8 @@ const MAX_FIELD_NAME_BYTES = 1500;
  * Allowed fields whose value is a string (#467 R1). Every realtimeStationArrival row value is a
  * string and the app accepts strings only (serverArrivalSource STRING_FIELDS), so a non-string value
  * (number, boolean, null, array, object) drops that field alone; the row stays. Strings are never
- * truncated. This keeps the JSON-based bucket size guard a conservative bound (see collector.ts).
+ * truncated. This stops non-string values (e.g. an integer array, 8 B per element in Firestore) from
+ * inflating a doc; the bucket size cap itself is Firestore's storage-size measure (docSize.ts).
  */
 function pickRowFields(row: Record<string, unknown>): ArrivalRow {
   return Object.fromEntries(Object.entries(row).filter(([k, v]) => ROW_FIELDS.has(k) && typeof v === 'string'));

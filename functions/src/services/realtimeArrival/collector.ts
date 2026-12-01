@@ -9,6 +9,7 @@
  */
 import { allBucketIds } from './bucket';
 import { BudgetStore, DEFAULT_DAILY_LIMIT, blockBudgetForDay, tryConsumeBudget } from './budget';
+import { firestoreDocBytes } from './docSize';
 import { groupRowsByBucket } from './group';
 import { TOO_LARGE_CODE, parseAllResponse } from './parse';
 import { MAX_POSITIONS_DOC_BYTES, PositionLines, derivePositions, estimateDocBytes } from './positions';
@@ -187,26 +188,19 @@ async function writePositions(deps: CollectorDeps, rows: readonly unknown[], fet
 }
 
 /**
- * Same measure as positions' estimateDocBytes, kept separate on purpose: a failure in the
- * positions size estimate must stay isolated from the bucket path (positions contract v1).
- *
- * Why JSON bytes bound the Firestore doc size (#467 R1): pickRowFields stores string values only,
- * so a bucket doc is stations map → row arrays → row maps of strings. Firestore counts a string
- * value as UTF-8 bytes + 1 and a field name (map key) as UTF-8 bytes + 1; JSON spends ≥ 2 more
- * (quotes, plus ':' / ',' / escapes) on each, and arrays/maps cost Firestore only the sum of their
- * parts. The top-level schemaVersion (integer, 8 B) and fetchedAt (timestamp, 8 B) are within a few
- * bytes of their JSON form (fetchedAt's ISO string is longer). The rest — document name
- * ("realtimeArrivals/bNN" ≈ 40 B) + 32 B per doc — fits in the 900 KiB vs 1 MiB margin
- * (1,048,576 − 921,600 = 126,976 B ≈ 124 KiB). Non-string values (an integer is 8 B in Firestore
- * but 1–2 B in JSON) would break this bound, which is why they are dropped before grouping.
+ * Bucket doc size in Firestore's own storage-size measure (#467 R2, docSize.ts), kept apart from
+ * positions' estimateDocBytes on purpose: a failure in the positions size estimate must stay
+ * isolated from the bucket path (positions contract v1). JSON bytes are not an upper bound: each
+ * row map costs Firestore 32 B more than its JSON braces, so many few-field rows exceed JSON size.
+ * The cap stays MAX_POSITIONS_DOC_BYTES (900 KiB) under Firestore's 1 MiB doc limit.
  */
-const bucketDocBytes = (data: unknown): number => Buffer.byteLength(JSON.stringify(data), 'utf8');
+const bucketDocBytes = (w: DocWrite): number => firestoreDocBytes(`${w.collection}/${w.id}`, w.data);
 
 /** Bucket docs over the 900KB doc cap, as { id, bytes } only (never doc values). */
 function oversizedBuckets(writes: readonly DocWrite[]): { id: string; bytes: number }[] {
   return writes
     .filter((w) => w.collection === ARRIVALS_COLLECTION)
-    .map((w) => ({ id: w.id, bytes: bucketDocBytes(w.data) }))
+    .map((w) => ({ id: w.id, bytes: bucketDocBytes(w) }))
     .filter((b) => b.bytes > MAX_POSITIONS_DOC_BYTES);
 }
 
