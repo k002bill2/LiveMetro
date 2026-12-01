@@ -152,6 +152,28 @@ describe('useTrainPositions — direct fallback backoff (#468)', () => {
     expect(gaps(callTimes)).toEqual([30_000]);
   });
 
+  it('refocus (enabled false → true) restarts the backoff at the 30s first fallback', async () => {
+    const { rerender } = renderHook(({ enabled }: { enabled: boolean }) => useTrainPositions('7', { enabled }), {
+      initialProps: { enabled: true },
+    });
+    await act(async () => {
+      emit?.(staleDoc());
+    });
+    for (let elapsed = 0; elapsed < 180_000; elapsed += 30_000) {
+      await tick(30_000);
+    }
+    expect(gaps(callTimes)).toEqual([30_000, 120_000]); // 3rd call at 150s, next wait 300s
+
+    rerender({ enabled: false });
+    rerender({ enabled: true });
+    callTimes = [];
+    await act(async () => {
+      emit?.(staleDoc());
+    });
+    await tick(30_000);
+    expect(callTimes.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('jitter stretches the backoff but each gap stays a 30s-tick multiple ≥ the delay', async () => {
     randomSpy.mockReturnValue(0.999); // ×1.1996 → 35.99s, 143.95s, 359.88s → next 30s tick
     renderHook(() => useTrainPositions('7'));

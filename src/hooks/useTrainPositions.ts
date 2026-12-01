@@ -293,6 +293,10 @@ export const useTrainPositions = (
 
     return () => {
       mountedRef.current = false;
+      // Refocus / line change is user-driven, so it restarts the backoff at the
+      // 30s first fallback; lastDirectAttemptRef keeps the 30s floor.
+      directStreakRef.current = 0;
+      directDelayRef.current = MIN_POLL_INTERVAL_MS;
       unsubscribeServer?.();
       serverSnapshotRef.current = null;
       stopInterval();
