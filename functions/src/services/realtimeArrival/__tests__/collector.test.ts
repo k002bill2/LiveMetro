@@ -1,4 +1,5 @@
-import { runCollectorTick, CollectorDeps, DocWrite, FetchLike } from '../collector';
+import { runCollectorTick, CollectorDeps, DocWrite, FetchLike, MAX_RESPONSE_BYTES } from '../collector';
+import { MAX_ROWS } from '../parse';
 import { createMemoryBudgetStore } from '../budget';
 import * as positions from '../positions';
 
@@ -25,7 +26,7 @@ function setup(scheduleTime: Date, body: unknown, budgetInit: Record<string, num
   const commits: DocWrite[][] = [];
   const logs: unknown[] = [];
   const fetchMock = jest.fn<ReturnType<FetchLike>, Parameters<FetchLike>>(async () => ({
-    ok: true, status: 200, json: async () => body,
+    ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body),
   }));
   const budget = createMemoryBudgetStore(budgetInit);
   const deps: CollectorDeps = {
@@ -144,7 +145,7 @@ describe('runCollectorTick', () => {
     const fetchTimes: number[] = [];
     fetchMock.mockImplementation(async () => {
       fetchTimes.push(deps.now().getTime());
-      return { ok: true, status: 200, json: async () => okBody };
+      return { ok: true, status: 200, text: async () => JSON.stringify(okBody) };
     });
     await runCollectorTick(deps);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -251,7 +252,7 @@ describe('lastErrorCode allow-list (public status doc)', () => {
   it('an internal HTTP-<3 digits> code is kept', async () => {
     const { deps, commits, fetchMock } = setup(kst(10, 0), null);
     fetchMock.mockImplementation(async () => ({
-      ok: false, status: 503, json: async () => { throw new Error('not json'); },
+      ok: false, status: 503, text: async () => '<html>not json</html>',
     }));
     await runCollectorTick(deps);
     expect(lastCode(commits)).toBe('HTTP-503');
@@ -437,5 +438,45 @@ describe('realtimePositions/all (positions contract v1)', () => {
     expect(outcomes).toEqual(['ok', 'ok']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(budget.peek('20261130')).toBe(2);
+  });
+});
+
+describe('response size limits (#467)', () => {
+  const statusCode = (commits: DocWrite[][]): unknown =>
+    commits.flat().find((w) => w.id === 'status')?.data.lastErrorCode;
+
+  it('content-length over the cap → body is never read, TOO_LARGE recorded, no bucket writes', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    const text = jest.fn(async () => JSON.stringify(okBody));
+    fetchMock.mockImplementation(async () => ({
+      ok: true, status: 200,
+      headers: { get: (n: string) => (n.toLowerCase() === 'content-length' ? String(MAX_RESPONSE_BYTES + 1) : null) },
+      text,
+    }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(text).not.toHaveBeenCalled();
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+
+  it('body over the cap in UTF-8 bytes (no content-length) → TOO_LARGE without parsing', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    // '가' is 3 UTF-8 bytes: the string length is under the cap, its byte length is over it.
+    const huge = '가'.repeat(Math.floor(MAX_RESPONSE_BYTES / 3) + 1);
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, text: async () => huge }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(parseSpy).not.toHaveBeenCalledWith(huge);
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+
+  it('row count over MAX_ROWS → TOO_LARGE kept as public code, nothing but status written', async () => {
+    const rows = Array.from({ length: MAX_ROWS + 1 }, () => ({ statnNm: '강남', subwayId: '1002' }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
   });
 });

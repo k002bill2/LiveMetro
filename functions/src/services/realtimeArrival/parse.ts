@@ -10,11 +10,21 @@ const NO_DATA_CODE = 'INFO-200';
 
 const malformed = (message: string): ParseResult => ({ ok: false, code: 'MALFORMED', message });
 
+/** Public error code for an oversized response, row list or document (#467). */
+export const TOO_LARGE_CODE = 'TOO_LARGE';
+
+/**
+ * Row-count cap for one ALL response. Observed max: 2,959 rows (2026-11-30, contract doc);
+ * 10,000 leaves ≥3x headroom while bounding memory and the 64 bucket docs (#467).
+ */
+export const MAX_ROWS = 10_000;
+
 /**
  * Classify a realtimeStationArrival/ALL response body.
  * Success: errorMessage.code === 'INFO-000' with a realtimeArrivalList array.
  * No data (e.g. end of service): 'INFO-200', top-level or in errorMessage → ok with no rows.
- * Quota exhausted: top-level code 'ERROR-337' (no errorMessage). Anything else → ok:false.
+ * Quota exhausted: top-level code 'ERROR-337' (no errorMessage). More than MAX_ROWS rows → TOO_LARGE.
+ * Anything else → ok:false.
  */
 export function parseAllResponse(json: unknown): ParseResult {
   if (!isRecord(json)) return malformed('response is not an object');
@@ -32,7 +42,10 @@ export function parseAllResponse(json: unknown): ParseResult {
         : malformed('errorMessage without code');
     }
     const list = json.realtimeArrivalList;
-    return Array.isArray(list) ? { ok: true, rows: list } : malformed('realtimeArrivalList missing');
+    if (!Array.isArray(list)) return malformed('realtimeArrivalList missing');
+    return list.length > MAX_ROWS
+      ? { ok: false, code: TOO_LARGE_CODE, message: 'too many rows' }
+      : { ok: true, rows: list };
   }
 
   if (typeof json.code === 'string' && json.code) {

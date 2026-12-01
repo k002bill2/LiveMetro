@@ -1,6 +1,6 @@
 import { bucketOf } from '../bucket';
 import { planFetchOffsetsSec, kstDateKey } from '../schedule';
-import { parseAllResponse } from '../parse';
+import { MAX_ROWS, parseAllResponse } from '../parse';
 import { groupRowsByBucket } from '../group';
 import { normalizeStationKey } from '../stationKey';
 import { tryConsumeBudget, blockBudgetForDay, createMemoryBudgetStore } from '../budget';
@@ -106,6 +106,14 @@ describe('parseAllResponse', () => {
   it('top-level INFO-200 → ok with empty rows', () => {
     const res = parseAllResponse({ status: 200, code: 'INFO-200', message: '해당하는 데이터가 없습니다.', total: 0 });
     expect(res).toEqual({ ok: true, rows: [] });
+  });
+  it('row count at MAX_ROWS → ok; one over → ok:false TOO_LARGE (#467)', () => {
+    const body = (n: number): unknown => ({
+      errorMessage: { status: 200, code: 'INFO-000', message: 'ok' },
+      realtimeArrivalList: Array.from({ length: n }, () => ({ statnNm: '강남' })),
+    });
+    expect(parseAllResponse(body(MAX_ROWS)).ok).toBe(true);
+    expect(parseAllResponse(body(MAX_ROWS + 1))).toEqual({ ok: false, code: 'TOO_LARGE', message: expect.any(String) });
   });
   it.each([null, 'x', 42, {}, { errorMessage: { code: 'INFO-000' } }, { realtimeArrivalList: [] }])(
     'unexpected shape %p → ok:false MALFORMED',
