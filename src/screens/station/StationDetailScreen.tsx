@@ -220,7 +220,9 @@ const StationDetailScreen: React.FC = () => {
   useAutoCommuteLog({
     stationId,
     stationName,
-    lineId: selectedLineId,
+    // 노선 탭 전환은 "보기" 전환일 뿐 이동이 아니다 — route lineId로 고정해
+    // 탭을 누를 때마다 출퇴근 자동 로깅이 재실행되지 않게 한다.
+    lineId,
     enabled: isFocused,
   });
 
@@ -654,6 +656,8 @@ const StationDetailScreen: React.FC = () => {
       </View>
 
       <StationTimetableSection
+        // 노선 전환 시 재마운트 — 방면 필터·펼침·스케줄 상태가 이전 노선 값으로 남지 않게.
+        key={selectedLineId}
         stationName={stationName}
         lineId={selectedLineId}
         direction={direction}

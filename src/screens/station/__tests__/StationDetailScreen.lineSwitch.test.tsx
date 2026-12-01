@@ -8,9 +8,11 @@ import { useRoute } from '@react-navigation/native';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { mapCacheService } from '@/services/map/mapCacheService';
+import { useAutoCommuteLog } from '@/hooks/useAutoCommuteLog';
 
 const mockNavigate = jest.fn();
 const mockTimetableProps: { lineId: string; direction: string }[] = [];
+const mockTimetableMounts: string[] = [];
 const lastTimetable = (): { lineId?: string; direction?: string } =>
   mockTimetableProps[mockTimetableProps.length - 1] ?? {};
 
@@ -48,8 +50,13 @@ jest.mock('@/components/common/AlertBanner', () => {
 });
 jest.mock('@/components/station/StationTimetableSection', () => {
   const { View } = jest.requireActual('react-native');
+  const { useEffect } = jest.requireActual('react');
   return {
     StationTimetableSection: (props: { lineId: string; direction: string; testID?: string }) => {
+      useEffect(() => {
+        mockTimetableMounts.push(props.lineId);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
       mockTimetableProps.push({ lineId: props.lineId, direction: props.direction });
       return <View testID={props.testID} />;
     },
@@ -92,6 +99,7 @@ describe('StationDetailScreen — transfer line switch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockTimetableProps.length = 0;
+    mockTimetableMounts.length = 0;
     mockedUseRoute.mockReturnValue({ params: { stationId: '0220', stationName: '선릉', lineId: '2' } });
     mockedSearchStations.mockResolvedValue([seolleungMeta]);
     mockedUseRealtimeTrains.mockReturnValue({
@@ -139,6 +147,16 @@ describe('StationDetailScreen — transfer line switch', () => {
     expect(mockNavigate).toHaveBeenCalledWith('TrainPosition', expect.objectContaining({ lineId: '수인분당선' }));
     fireEvent.press(getByTestId('station-detail-train-select'));
     expect(mockNavigate).toHaveBeenCalledWith('TrainSelection', expect.objectContaining({ lineId: '수인분당선' }));
+  });
+
+  // 시간표 섹션 내부 상태(방면 필터·펼침·스케줄)가 이전 노선 값으로 남지 않도록
+  // 노선 전환 시 섹션을 새로 마운트한다.
+  it('remounts the timetable section on line switch so 2호선 filter state does not leak', async () => {
+    const { getByTestId } = await renderSeolleung();
+    fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
+    expect(mockTimetableMounts).toEqual(['2', '수인분당선']);
+    // 탭 전환은 이동이 아니므로 출퇴근 자동 로깅은 route 노선 그대로.
+    expect(useAutoCommuteLog).toHaveBeenLastCalledWith(expect.objectContaining({ lineId: '2' }));
   });
 
   it('resets a manually selected direction when the line changes', async () => {
