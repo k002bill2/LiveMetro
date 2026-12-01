@@ -26,12 +26,20 @@ import { DirectionSegment, type DirectionValue } from '@/components/station/Dire
 import { StationTimelineRow, TIMELINE_ROW_HEIGHT } from '@/components/station/StationTimelineRow';
 import { TrainMarkerOverlay, type OverlayTrain } from '@/components/station/TrainMarkerOverlay';
 import { LineBadge, type LineId } from '@/components/design';
-import { getLineBranches, buildStationNameToIdMap, resolveStationIdForPosition, resolveLineKey, STATIONS, LINE_COLORS, type LineBranch } from '@/utils/subwayMapData';
+import { getLineBranches, buildStationNameToIdMap, resolveStationIdForPosition, resolveLineKey, STATIONS, LINE_COLORS, type LineBranch, type PositionStationKeyRules } from '@/utils/subwayMapData';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
 import { directionToDisplay } from '@/models/route';
 import type { TrainPosition } from '@/models/trainPosition';
+import { normalizeStationKey, SERVER_KEY_ALIASES } from '@/services/arrival/serverArrivalSource';
 
 type TrainPositionRouteProp = RouteProp<AppStackParamList, 'TrainPosition'>;
+
+// Server-key join rules (contract v1.1 normalize + v1.2 aliases), shared with
+// the arrival path; one object so the helper's reverse-alias cache hits.
+const POSITION_KEY_RULES: PositionStationKeyRules = Object.freeze({
+  normalizeServerKey: normalizeStationKey,
+  aliases: SERVER_KEY_ALIASES,
+});
 
 const formatClock = (date: Date): string =>
   date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
@@ -79,7 +87,7 @@ const TrainPositionScreen: React.FC = () => {
     const map = new Map<string, TrainPosition[]>();
     for (const pos of positions) {
       if (pos.direction !== direction) continue;
-      const stationId = resolveStationIdForPosition(pos.stationName, nameToId);
+      const stationId = resolveStationIdForPosition(pos.stationName, nameToId, POSITION_KEY_RULES);
       if (!stationId) continue; // name join failed — skip defensively
       const list = map.get(stationId);
       if (list) {

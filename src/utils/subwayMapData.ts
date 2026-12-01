@@ -23,10 +23,6 @@
 // Import JSON data
 import stationsData from '../data/stations.json';
 import linesData from '../data/lines.json';
-import {
-  normalizeStationKey as normalizeServerStationKey,
-  SERVER_KEY_ALIASES,
-} from '@/services/arrival/serverArrivalSource';
 
 // ============================================================================
 // Type Definitions
@@ -242,12 +238,32 @@ export const buildStationNameToIdMap = (
 };
 
 /**
- * Reverse of the contract v1.2 SERVER_KEY_ALIASES (server key → app station
- * name), computed once at module load.
+ * Server-key rules for {@link resolveStationIdForPosition}. Injected by the
+ * caller (serverArrivalSource's normalizeStationKey + SERVER_KEY_ALIASES) so
+ * this data module stays free of Firebase/react-native imports — Node scripts
+ * under scripts/ import it directly.
  */
-const APP_NAME_BY_SERVER_KEY: ReadonlyMap<string, string> = new Map(
-  Object.entries(SERVER_KEY_ALIASES).map(([appName, serverKey]) => [serverKey, appName])
-);
+export interface PositionStationKeyRules {
+  /** Contract v1.1 key: drops a trailing parenthesized sub-name. */
+  readonly normalizeServerKey: (name: string) => string;
+  /** Contract v1.2 aliases: app station name → server key. */
+  readonly aliases: Readonly<Record<string, string>>;
+}
+
+/** Reverse alias maps (server key → app name), built once per rules object. */
+const reverseAliasCache = new WeakMap<object, ReadonlyMap<string, string>>();
+
+const getAppNameByServerKey = (
+  aliases: Readonly<Record<string, string>>
+): ReadonlyMap<string, string> => {
+  const cached = reverseAliasCache.get(aliases);
+  if (cached) return cached;
+  const built: ReadonlyMap<string, string> = new Map(
+    Object.entries(aliases).map(([appName, serverKey]) => [serverKey, appName])
+  );
+  reverseAliasCache.set(aliases, built);
+  return built;
+};
 
 /**
  * Resolve a realtime position row's station name (`statnNm`) onto a branch
@@ -262,14 +278,15 @@ const APP_NAME_BY_SERVER_KEY: ReadonlyMap<string, string> = new Map(
  */
 export const resolveStationIdForPosition = (
   stationName: string,
-  nameToId: ReadonlyMap<string, string>
+  nameToId: ReadonlyMap<string, string>,
+  rules: PositionStationKeyRules
 ): string | undefined => {
   const direct = nameToId.get(normalizeStationKey(stationName));
   if (direct) return direct;
-  const serverKey = normalizeServerStationKey(stationName);
+  const serverKey = rules.normalizeServerKey(stationName);
   const normalized = nameToId.get(normalizeStationKey(serverKey));
   if (normalized) return normalized;
-  const appName = APP_NAME_BY_SERVER_KEY.get(serverKey);
+  const appName = getAppNameByServerKey(rules.aliases).get(serverKey);
   return appName ? nameToId.get(normalizeStationKey(appName)) : undefined;
 };
 
