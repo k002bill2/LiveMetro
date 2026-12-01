@@ -59,11 +59,15 @@ describe('kricTimetableApi', () => {
       ['9:05', '09:05:00'],
       ['24:30', '00:30:00'],
       ['250500', '01:05:00'],
-    ])('%s → %s', (raw, expected) => {
+      [53000, '05:30:00'],
+      ['53000', '05:30:00'],
+      [930, '09:30:00'],
+      [235959, '23:59:59'],
+    ])('%p → %s', (raw, expected) => {
       expect(normalizeKricTime(raw)).toBe(expected);
     });
 
-    it.each([[''], [null], [undefined], ['abc'], ['99:99'], ['12:61:00']])('invalid %p → null', (raw) => {
+    it.each([[''], [null], [undefined], ['abc'], ['99:99'], ['12:61:00'], ['28:00'], ['1234567']])('invalid %p → null', (raw) => {
       expect(normalizeKricTime(raw)).toBeNull();
     });
   });

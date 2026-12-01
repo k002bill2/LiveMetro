@@ -101,19 +101,22 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 /**
  * KRIC 시각 → "HH:MM:SS". HHMMSS / HHMM / HH:MM:SS / HH:MM 지원.
- * 24시 이후 표기(24:30, 250500)는 0~3시로 접는다 — 훅의 자정 롤오버 로직
+ * 24~27시 표기(24:30, 250500)는 0~3시로 접는다 — 훅의 자정 롤오버 로직
  * (00~03시는 같은 운행일의 막차)과 같은 표기 규칙이다. 형식 이상은 null.
  */
 export const normalizeKricTime = (raw: unknown): string | null => {
   if (typeof raw !== 'string' && typeof raw !== 'number') return null;
-  const text = String(raw).trim();
+  const trimmed = String(raw).trim();
+  // 숫자형(53000)이나 앞자리 0이 빠진 문자열('930')도 HHMMSS/HHMM로 복원
+  const text = /^\d{3}$|^\d{5}$/.test(trimmed) ? `0${trimmed}` : trimmed;
   const match =
     text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/) ?? text.match(/^(\d{2})(\d{2})(\d{2})?$/);
   if (!match) return null;
   const h = Number(match[1]);
   const m = Number(match[2]);
   const s = Number(match[3] ?? 0);
-  if (h >= 30 || m >= 60 || s >= 60) return null;
+  // 24~27시만 0~3시로 접는다 — 28시 이상을 접으면 04시대가 되어 첫차로 오인된다
+  if (h >= 28 || m >= 60 || s >= 60) return null;
   return `${pad2(h % 24)}:${pad2(m)}:${pad2(s)}`;
 };
 
