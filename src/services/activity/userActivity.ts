@@ -8,7 +8,7 @@
  * Returning to the foreground (background → active) also counts as activity.
  */
 
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Keyboard, type AppStateStatus } from 'react-native';
 
 /** No touch for this long → realtime polling pauses. */
 export const IDLE_PAUSE_MS = 10 * 60_000;
@@ -68,9 +68,29 @@ export function startUserActivityTracking(): () => void {
     }
     previous = next;
   });
+  // Typing counts as activity: a user filling a search box never touches the
+  // root responder after the first tap. keyboardDidShow fires once per keyboard
+  // open (not per keystroke), so there is no notify storm and no throttle is
+  // needed; it wakes idle pollers like a touch would. Holding the keyboard open
+  // for >10 min without touching anything still goes idle — acceptable, the
+  // root responder records the next tap.
+  const keyboardSubscription = Keyboard.addListener('keyboardDidShow', () => {
+    recordUserActivity(Date.now());
+  });
   return () => {
     subscription.remove();
+    keyboardSubscription.remove();
   };
+}
+
+/**
+ * Tick guard for periodic Seoul API pollers (#451 follow-up): skip the network
+ * call while the app is not in the foreground or the user is idle. Timers stay
+ * registered (same as useDelayDetection / useTrainPositions); only the tick is
+ * a no-op, so resuming needs no re-subscription.
+ */
+export function shouldSkipBackgroundPoll(now: number = Date.now()): boolean {
+  return AppState.currentState !== 'active' || isUserIdle(now);
 }
 
 export function __resetUserActivityForTests(now: number = Date.now()): void {

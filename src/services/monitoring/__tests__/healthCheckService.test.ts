@@ -4,9 +4,13 @@
 
 // Must mock before imports
 import { healthCheckService } from '../healthCheckService';
+import { AppState, type AppStateStatus } from 'react-native';
+import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
+import { IDLE_PAUSE_MS, __resetUserActivityForTests } from '@/services/activity/userActivity';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios', Version: '17.0' },
+  AppState: { currentState: 'active' },
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -155,6 +159,51 @@ describe('HealthCheckService', () => {
       await healthCheckService.performHealthCheck();
       // With all mocks resolving successfully, should be healthy
       expect(typeof healthCheckService.isHealthy()).toBe('boolean');
+    });
+  });
+
+  describe('60s tick guard (shouldSkipBackgroundPoll)', () => {
+    const mockGetRealtimeArrival = seoulSubwayApi.getRealtimeArrival as jest.Mock;
+    const setAppState = (state: AppStateStatus): void => {
+      (AppState as { currentState: AppStateStatus }).currentState = state;
+    };
+
+    const startAndClear = async (): Promise<void> => {
+      await healthCheckService.startMonitoring();
+      mockGetRealtimeArrival.mockClear();
+    };
+
+    const tick = async (): Promise<void> => {
+      await jest.advanceTimersByTimeAsync(60000);
+    };
+
+    afterEach(() => {
+      setAppState('active');
+      __resetUserActivityForTests();
+    });
+
+    it('skips the Seoul API health check when the app is in background', async () => {
+      __resetUserActivityForTests(Date.now());
+      await startAndClear();
+      setAppState('background');
+      await tick();
+      expect(mockGetRealtimeArrival).toHaveBeenCalledTimes(0);
+    });
+
+    it('skips the Seoul API health check when the user is idle', async () => {
+      setAppState('active');
+      await startAndClear();
+      __resetUserActivityForTests(Date.now() - IDLE_PAUSE_MS - 1);
+      await tick();
+      expect(mockGetRealtimeArrival).toHaveBeenCalledTimes(0);
+    });
+
+    it('runs the Seoul API health check once when active with recent activity', async () => {
+      setAppState('active');
+      __resetUserActivityForTests(Date.now());
+      await startAndClear();
+      await tick();
+      expect(mockGetRealtimeArrival).toHaveBeenCalledTimes(1);
     });
   });
 });

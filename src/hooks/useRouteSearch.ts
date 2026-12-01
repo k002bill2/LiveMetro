@@ -82,7 +82,8 @@ async function fetchBoardingArrivals(fromId: string): Promise<RealtimeArrival[]>
     const info = await arrivalService.getArrivals(station.name);
     // arrivalSeconds는 lastUpdated 기준(서버 모드=버킷 fetchedAt, 최대 180초 과거)이므로
     // 데이터 나이만큼 차감해 "지금 기준" 대기시간으로 보정. 미래 skew는 차감 안 함.
-    const ageSec = Math.max(0, Math.floor((Date.now() - info.lastUpdated.getTime()) / 1000));
+    const anchorMs = info.lastUpdated?.getTime() ?? Date.now();
+    const ageSec = Math.max(0, Math.floor((Date.now() - anchorMs) / 1000));
     return info.arrivals
       .filter((a) => a.arrivalSeconds !== null)
       .map((a) => ({

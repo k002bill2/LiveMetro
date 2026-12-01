@@ -139,7 +139,7 @@ describe('ArrivalService (server source)', () => {
     mockGetDoc.mockResolvedValue(bucketSnap(fetchedAt, { 강남: ROWS }));
     const info = await service.getArrivals('강남');
     expect(apiSpy).not.toHaveBeenCalled();
-    expect(info.lastUpdated.getTime()).toBe(fetchedAt.getTime());
+    expect(info.lastUpdated?.getTime()).toBe(fetchedAt.getTime());
   });
 
   it('listener-pushed lastUpdated is the bucket fetchedAt', async () => {
@@ -152,7 +152,7 @@ describe('ArrivalService (server source)', () => {
     const onNext = mockOnSnapshot.mock.calls[0][1] as (s: unknown) => void;
     onNext(bucketSnap(fetchedAt, { 강남: ROWS }));
     const pushed = cb.mock.calls[cb.mock.calls.length - 1][0] as ArrivalInfo;
-    expect(pushed.lastUpdated.getTime()).toBe(fetchedAt.getTime());
+    expect(pushed.lastUpdated?.getTime()).toBe(fetchedAt.getTime());
     stop();
   });
 
@@ -193,7 +193,7 @@ describe('ArrivalService (server source)', () => {
         onNext(bucketSnap(new Date(T0), { 강남: [row] }));
         const pushed = cb.mock.calls[cb.mock.calls.length - 1][0] as ArrivalInfo;
         const secs = pushed.arrivals[0]?.arrivalSeconds as number;
-        return pushed.lastUpdated.getTime() + secs * 1000;
+        return (pushed.lastUpdated?.getTime() ?? 0) + secs * 1000;
       });
 
       expect(etas).toEqual([expectedEta, expectedEta, expectedEta]);

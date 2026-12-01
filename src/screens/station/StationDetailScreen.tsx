@@ -48,22 +48,9 @@ import type { LineId } from '@/components/design';
 import { mapCacheService, type CachedStation } from '@/services/map/mapCacheService';
 import { findStationCdByNameAndLine, getLocalStationsByLine } from '@/services/data/stationsDataService';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import { isServiceEndWindow } from '@/utils/serviceEndWindow';
+import { getArrivalSource } from '@/services/arrival/arrivalSource';
 
-/**
- * 서울 지하철 운행 종료 시간대 휴리스틱.
- *
- * 서울 모든 노선의 첫차 ≥ 05:00, 막차 ≤ 01:00(자정 후 약간). 02:00–04:59 KST은
- * 모든 노선 확실히 운행 종료. 그 외 시간에 빈 도착 정보가 오는 경우는 API 일시
- * 빈 응답, 폴링 간격 미스, 또는 진짜 도착 직전 빈 상태 — "운행 종료"가 아닌
- * "잠시 후 다시 확인" 안내가 적절.
- *
- * jest.config의 `process.env.TZ = 'Asia/Seoul'` pin으로 로컬·CI 결정적
- * (메모리: [TZ-naive Date.getHours CI 회귀] 회피).
- */
-const isOperatingEndHours = (now: Date): boolean => {
-  const h = now.getHours();
-  return h >= 2 && h < 5;
-};
 
 /**
  * alerts-by-line 조회용 노선명 파생.
@@ -326,6 +313,9 @@ const StationDetailScreen: React.FC = () => {
 
   // nowMs(1Hz tick)를 deps에 포함 → 매초 재계산되어 초 카운트다운이 흐른다.
   // orderedTrains를 소스로 사용 → boarding 선택 열차가 최상단(isFirst)에 온다.
+  // 렌더마다 KST로 재판정(30초 refetch가 재렌더를 일으킨다).
+  const serviceEnded = isServiceEndWindow(Date.now(), getArrivalSource());
+
   const arrivalViews = useMemo<ArrivalView[]>(
     () => orderedTrains.map((t) => trainToArrival(t, nowMs)),
     [orderedTrains, nowMs]
@@ -534,12 +524,16 @@ const StationDetailScreen: React.FC = () => {
               현재 운행 중인 열차가 없습니다
             </Text>
             <Text style={[styles.stateSub, { color: semantic.labelAlt }]}>
-              {isOperatingEndHours(new Date())
-                ? '운행 종료 시간대입니다'
-                : '잠시 후 다시 확인해주세요'}
+              {serviceEnded ? '운행 종료 시간대입니다' : '잠시 후 다시 확인해주세요'}
             </Text>
+            {serviceEnded && (
+              <Text style={[styles.stateSub, { color: semantic.labelAlt }]}>
+                첫차 시각은 아래 시간표에서 확인해주세요
+              </Text>
+            )}
             {/* 빈 상태는 일시적 API 빈 응답일 수 있어 수동 재시도를 제공한다.
-                에러 상태(위)에만 있던 affordance를 빈 상태에도 추가. */}
+                운행 종료 창에서는 재조회해도 결과가 같고 한도만 쓰므로 숨긴다. */}
+            {!serviceEnded && (
             <Text
               accessible
               accessibilityRole="button"
@@ -550,6 +544,7 @@ const StationDetailScreen: React.FC = () => {
             >
               다시 시도
             </Text>
+            )}
           </View>
         ) : (
           <>

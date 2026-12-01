@@ -8,6 +8,7 @@ import { departureAlertService } from './departureAlertService';
 import { trainArrivalAlertService } from './trainArrivalAlertService';
 import { delayResponseAlertService } from './delayResponseAlertService';
 import { publicDataApi } from '@/services/api';
+import { shouldSkipBackgroundPoll } from '@/services/activity/userActivity';
 import { modelService } from '@/services/ml';
 import { commuteLogService } from '@/services/pattern/commuteLogService';
 import { patternAnalysisService } from '@/services/pattern/patternAnalysisService';
@@ -171,7 +172,11 @@ class IntegratedAlertService {
     // Start new monitoring
     const monitoringId = generateAlertId();
     const intervalId = setInterval(
-      () => this.performMonitoringCheck(userId),
+      () => {
+        // Skip Seoul/public-data API calls while backgrounded or idle (#451).
+        if (shouldSkipBackgroundPoll()) return;
+        void this.performMonitoringCheck(userId);
+      },
       MONITORING_CHECK_INTERVAL_MS
     );
 

@@ -422,11 +422,12 @@ class TrainArrivalAlertService {
    * A 0-second ETA is a real value ("arriving"); only null falls back to
    * parsing the arrival message.
    */
-  private remainingMinutes(arrival: TrainArrival, lastUpdated: Date): number {
+  private remainingMinutes(arrival: TrainArrival, lastUpdated: Date | null): number {
     if (arrival.arrivalSeconds === null) {
       return this.extractArrivalMinutes(arrival.arrivalMessage);
     }
-    const elapsedSeconds = Math.max(0, (Date.now() - lastUpdated.getTime()) / 1000);
+    const anchorMs = lastUpdated?.getTime() ?? Date.now();
+    const elapsedSeconds = Math.max(0, (Date.now() - anchorMs) / 1000);
     const remainingSeconds = Math.max(0, arrival.arrivalSeconds - elapsedSeconds);
     return Math.ceil(remainingSeconds / 60);
   }
