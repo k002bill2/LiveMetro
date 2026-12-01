@@ -125,8 +125,8 @@ jobs:
       # 합성 전에 필수 secrets 를 검증한다 (Codex 리뷰 반영): secret 누락 시에도 빈 값으로
       # 유효한 JSON 이 만들어져 앱이 dev 기본값 백엔드로 조용히 실행될 수 있다 — 명확히
       # 실패시킨다. e2e는 서울 실시간 키 _2/_3 폴백을 아예 주입하지 않는다(개발 키 단일);
-      # DATA_PORTAL _2 는 선택이라 검사하지 않는다. preview-ota.yml 은 운영 키+_2/_3 이라
-      # 필수 키 목록이 같지 않다.
+      # DATA_PORTAL _2 는 선택이라 검사하지 않는다. 필수 검사 키 목록은 preview-ota.yml 과
+      # 변수명이 같고, 서울 실시간 키의 secret 출처만 다르다(e2e=SEOUL_SUBWAY_API_KEY_DEV).
       - name: Validate required secrets
         run: |
           missing=0
