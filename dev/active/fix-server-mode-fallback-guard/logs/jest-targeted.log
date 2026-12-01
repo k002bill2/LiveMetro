@@ -1,0 +1,66 @@
+PASS src/hooks/__tests__/useCongestion.test.ts
+PASS src/hooks/__tests__/useRealtimeTrains.test.ts
+PASS src/hooks/__tests__/useTrainSchedule.test.ts
+PASS src/hooks/__tests__/useDelayDetection.test.ts
+PASS src/hooks/__tests__/useCommuteSetup.test.ts
+PASS src/hooks/__tests__/useNearbyStations.test.ts
+PASS src/hooks/__tests__/useGuidanceCommuteLogSync.test.ts
+PASS src/hooks/__tests__/useNotifications.test.ts
+PASS src/hooks/__tests__/useCommuteHeroEstimate.test.ts
+PASS src/hooks/__tests__/useAdjacentStations.test.ts
+PASS src/hooks/__tests__/useGuidanceProgress.test.ts
+PASS src/hooks/__tests__/useCommuteRouteSummary.test.ts
+PASS src/hooks/__tests__/useMLPrediction.test.ts
+PASS src/hooks/__tests__/useGuidanceAlertCleanupSync.test.ts
+PASS src/hooks/__tests__/useGuidanceBackgroundPermissionPrompt.test.ts
+PASS src/hooks/__tests__/useLocation.test.ts
+PASS src/hooks/__tests__/useFirestoreMorningCommute.test.ts
+PASS src/hooks/__tests__/useCommutePattern.test.ts
+PASS src/hooks/__tests__/useCommuteRouteSteps.test.ts
+PASS src/hooks/__tests__/useIntegratedAlerts.test.ts
+PASS src/hooks/__tests__/useCurrentStationAlert.test.ts
+PASS src/hooks/__tests__/useAlternativeRoutes.test.ts
+PASS src/hooks/__tests__/useDragReorder.test.ts
+PASS src/hooks/__tests__/useCommuteSettingsAutoLog.test.ts
+PASS src/hooks/__tests__/useStartCommuteGuidance.test.ts
+PASS src/hooks/__tests__/useRealtimeTrains.integration.test.ts
+PASS src/hooks/__tests__/useAlerts.test.ts
+PASS src/hooks/__tests__/useFirestoreCommuteLeg.test.ts
+PASS src/hooks/__tests__/useFirestoreCommuteRoutes.test.ts
+PASS src/hooks/__tests__/useCommuteDelayAlerts.test.ts
+PASS src/hooks/__tests__/useStationNavigation.test.ts
+PASS src/hooks/__tests__/useCommuteHeroEstimate.nightAnomaly.test.ts
+PASS src/hooks/__tests__/useGuidanceBackgroundLocationSync.test.ts
+PASS src/hooks/__tests__/useCurrentStationId.test.ts
+PASS src/hooks/__tests__/useDelayDetection.idle.test.ts
+PASS src/hooks/__tests__/useCommuteReminderSync.test.ts
+PASS src/hooks/__tests__/usePublicData.test.ts
+PASS src/hooks/__tests__/useWeatherAlert.test.ts
+PASS src/hooks/__tests__/useAppleAuthAvailability.test.ts
+PASS src/hooks/__tests__/usePushRegistration.test.ts
+PASS src/hooks/__tests__/useGuidanceSession.test.ts
+PASS src/hooks/__tests__/useCommuteRouteSummary.integration.test.ts
+PASS src/hooks/__tests__/useFavorites.test.ts
+PASS src/hooks/__tests__/useWatchedLineIds.test.ts
+PASS src/hooks/__tests__/useSubwayLineSvgXml.test.ts
+PASS src/services/arrival/__tests__/arrivalService.integration.test.ts
+PASS src/services/arrival/__tests__/arrivalService.test.ts
+PASS src/services/arrival/__tests__/arrivalService.idle.test.ts
+PASS src/hooks/__tests__/useTrainPositions.fallbackGuard.test.ts
+PASS src/services/arrival/__tests__/serverArrivalSource.test.ts
+PASS src/services/arrival/__tests__/arrivalService.fallbackGuard.test.ts
+PASS src/hooks/__tests__/useTrainPositions.test.ts
+PASS src/services/arrival/__tests__/arrivalService.server.test.ts
+PASS src/hooks/__tests__/useTrainPositions.server.test.ts
+PASS src/hooks/__tests__/useTrainPositions.idle.test.ts
+PASS src/services/arrival/__tests__/serverArrivalSource.alias.test.ts
+PASS src/services/arrival/__tests__/arrivalSource.test.ts
+PASS src/services/arrival/__tests__/serverFallbackPolicy.test.ts
+PASS src/services/arrival/__tests__/serverPositionSource.test.ts
+PASS src/hooks/__tests__/usePredictionFactors.test.ts
+PASS src/hooks/__tests__/useRouteSearch.test.ts (6.082 s)
+
+Test Suites: 61 passed, 61 total
+Tests:       1024 passed, 1024 total
+Snapshots:   0 total
+Time:        8.287 s
