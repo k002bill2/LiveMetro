@@ -51,6 +51,12 @@ export function usePublicDataForStation(
 
   const mountedRef = useRef(true);
   const abortControllerRef = useRef<AbortController | null>(null);
+  // Monotonic request token: only the latest fetchData call may write state.
+  const requestIdRef = useRef(0);
+  // lineName of the previous fetch (undefined until the first fetch starts).
+  const lastLineRef = useRef<{ lineName: string | undefined } | null>(null);
+  // Station whose accessibility/exit data is already committed to state.
+  const loadedStationRef = useRef<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!stationName || !enabled) {
@@ -58,34 +64,56 @@ export function usePublicDataForStation(
       return;
     }
 
+    const requestId = ++requestIdRef.current;
+    const isLatest = (): boolean =>
+      mountedRef.current && requestId === requestIdRef.current;
+
     // Abort previous request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
     abortControllerRef.current = new AbortController();
 
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    const lineChanged =
+      lastLineRef.current !== null && lastLineRef.current.lineName !== lineName;
+    lastLineRef.current = { lineName };
+    // Only the line changed and this station's data is already loaded → reuse it.
+    const reuseStationData = lineChanged && loadedStationRef.current === stationName;
+
+    setState((prev) => ({
+      ...prev,
+      alerts: lineChanged ? [] : prev.alerts,
+      loading: true,
+      error: null,
+    }));
 
     try {
       // Fetch all data in parallel
       const [accessibilityResult, exitResult, alertsResult] = await Promise.allSettled([
-        publicDataApi.getAccessibilityInfo(stationName),
-        publicDataApi.getExitInfoGrouped(stationName),
+        reuseStationData ? null : publicDataApi.getAccessibilityInfo(stationName),
+        reuseStationData ? null : publicDataApi.getExitInfoGrouped(stationName),
         lineName
           ? publicDataApi.getAlertsByLine(lineName)
           : publicDataApi.getActiveAlerts(),
       ]);
 
-      if (!mountedRef.current) return;
+      if (!isLatest()) return;
+
+      const alerts =
+        alertsResult.status === 'fulfilled' ? alertsResult.value : [];
+
+      if (reuseStationData) {
+        setState((prev) => ({ ...prev, alerts, loading: false, error: null }));
+        return;
+      }
 
       // Extract results with fallbacks
       const accessibility =
         accessibilityResult.status === 'fulfilled' ? accessibilityResult.value : null;
       const exitInfo =
-        exitResult.status === 'fulfilled' ? exitResult.value : [];
-      const alerts =
-        alertsResult.status === 'fulfilled' ? alertsResult.value : [];
+        exitResult.status === 'fulfilled' && exitResult.value ? exitResult.value : [];
 
+      loadedStationRef.current = stationName;
       setState({
         accessibility,
         exitInfo,
@@ -94,7 +122,7 @@ export function usePublicDataForStation(
         error: null,
       });
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!isLatest()) return;
 
       const errorMessage =
         error instanceof Error ? error.message : 'Failed to fetch public data';

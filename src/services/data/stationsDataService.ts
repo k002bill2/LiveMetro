@@ -8,6 +8,7 @@ import seoulStationsData from '../../data/seoulStations.json';
 import stationsJsonData from '../../data/stations.json';
 import stationCoordinates from '../../data/stationCoordinates.json';
 import { Station } from '../../models/train';
+import { haversineDistanceKm } from '@/utils/haversine';
 
 // Type for station coordinates data
 type CoordinateData = Record<string, { latitude: number; longitude: number }>;
@@ -424,6 +425,64 @@ export const searchStationsWithLineInfo = (query: string): StationWithLineInfo[]
     station.name.toLowerCase().includes(searchQuery) ||
     station.nameEn.toLowerCase().includes(searchQuery)
   );
+};
+
+/**
+ * 역명(정확 일치)으로 번들 데이터의 모든 노선 id를 번들 순서대로 반환한다.
+ * 환승 노선 목록용 — 동명이역(같은 이름·다른 위치)도 한 목록으로 합쳐진다.
+ * 반환 배열은 새 복사본이라 호출부가 변경해도 인덱스는 오염되지 않는다.
+ */
+export const getLocalLineIdsByStationName = (stationName: string): string[] => {
+  try {
+    return [...(getLinesByName().get(stationName) ?? [])];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * 동명이역 판정 거리(km). 실제 환승역도 번들 좌표(stationCoordinates.json) 오차로
+ * 노선 행끼리 최대 ~5.1km 벌어진다(오이도 4↔수인분당 5.12km, 능곡 경의↔서해 5.14km).
+ * 진짜 동명이역인 양평(5호선 ↔ 경의중앙선)은 ~53km라 10km면 둘을 가른다.
+ * 신촌(2호선 ↔ 경의선, 0.7km)처럼 가까운 별개 역은 거리로 구분할 수 없다(알려진 한계).
+ */
+const SAME_STATION_MAX_DISTANCE_KM = 10;
+
+const hasCoordinates = (c: { latitude: number; longitude: number } | undefined): c is { latitude: number; longitude: number } =>
+  c !== undefined && !(c.latitude === 0 && c.longitude === 0);
+
+/**
+ * 역명이 같은 노선 행 중 route 노선 역에서 maxDistanceKm 이내인 노선만 반환한다
+ * (양평 5호선 ↔ 경의중앙선 양평 같은 동명이역 합침 방지). route 노선 행이 번들에
+ * 없거나 좌표가 없으면(0,0) 거리 판정 없이 포함한다(getLocalLineIdsByStationName과 동일).
+ */
+export const getLocalLineIdsNearStation = (
+  stationName: string,
+  routeLineId: string,
+  maxDistanceKm: number = SAME_STATION_MAX_DISTANCE_KM,
+): string[] => {
+  try {
+    const coords = stationCoordinates as CoordinateData;
+    const rows = (seoulStationsData as SeoulStationsJson).DATA.filter(
+      (row) => row.station_nm === stationName,
+    );
+    const origin = rows.find((row) => convertLineNumToLineId(row.line_num) === routeLineId);
+    const originCoords = origin ? coords[origin.station_cd] : undefined;
+    const result: string[] = [];
+    for (const row of rows) {
+      const lineId = convertLineNumToLineId(row.line_num);
+      if (result.includes(lineId)) continue;
+      const rowCoords = coords[row.station_cd];
+      const near =
+        !hasCoordinates(originCoords) ||
+        !hasCoordinates(rowCoords) ||
+        haversineDistanceKm(originCoords, rowCoords) <= maxDistanceKm;
+      if (near) result.push(lineId);
+    }
+    return result;
+  } catch {
+    return [];
+  }
 };
 
 /**

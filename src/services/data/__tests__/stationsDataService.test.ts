@@ -12,6 +12,8 @@ import {
   getStationsWithLineInfo,
   searchStationsWithLineInfo,
   findStationCdByNameAndLine,
+  getLocalLineIdsByStationName,
+  getLocalLineIdsNearStation,
 } from '../stationsDataService';
 
 describe('stationsDataService', () => {
@@ -237,5 +239,55 @@ describe('stationsDataService', () => {
       const unique = new Set(wangsimni!.transfers);
       expect(unique.size).toBe(wangsimni!.transfers.length);
     });
+  });
+
+  describe('getLocalLineIdsByStationName', () => {
+    it('returns every bundled line of a transfer station in bundle order', () => {
+      expect(getLocalLineIdsByStationName('선릉')).toEqual(['2', '수인분당선']);
+      expect(getLocalLineIdsByStationName('강남')).toEqual(['2', '신분당선']);
+    });
+
+    it('returns a single line for a non-transfer station', () => {
+      expect(getLocalLineIdsByStationName('역삼')).toEqual(['2']);
+    });
+
+    it('returns an empty array for unknown or partial names (exact match only)', () => {
+      expect(getLocalLineIdsByStationName('없는역')).toEqual([]);
+      expect(getLocalLineIdsByStationName('선')).toEqual([]);
+    });
+
+    it('returns a fresh array the caller may not mutate back into the index', () => {
+      const first = getLocalLineIdsByStationName('선릉');
+      first.push('X');
+      expect(getLocalLineIdsByStationName('선릉')).toEqual(['2', '수인분당선']);
+    });
+  });
+});
+
+// K1: 같은 이름이지만 다른 장소인 역(동명이역)은 환승 노선으로 합치지 않는다.
+describe('getLocalLineIdsNearStation', () => {
+  it('excludes a same-name station on another line far away (양평: 5호선 vs 경의중앙선, ~53km)', () => {
+    expect(getLocalLineIdsNearStation('양평', '5')).toEqual(['5']);
+  });
+
+  it('keeps real transfer stations unchanged', () => {
+    expect(getLocalLineIdsNearStation('선릉', '2')).toEqual(['2', '수인분당선']);
+    expect(getLocalLineIdsNearStation('강남', '2')).toEqual(['2', '신분당선']);
+    expect(getLocalLineIdsNearStation('왕십리', '2')).toEqual(getLocalLineIdsByStationName('왕십리'));
+    expect(getLocalLineIdsNearStation('왕십리', '2')).toHaveLength(4);
+  });
+
+  // 번들 좌표 오차로 실제 환승역도 노선 행끼리 최대 ~5.1km 벌어진다(fix2-k1-pairs.log).
+  it('keeps real transfer stations whose bundled coordinates drift by several km', () => {
+    expect(getLocalLineIdsNearStation('오이도', '4')).toEqual(getLocalLineIdsByStationName('오이도'));
+    expect(getLocalLineIdsNearStation('오이도', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('신길온천', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('정왕', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('능곡', '경의선')).toEqual(getLocalLineIdsByStationName('능곡'));
+  });
+
+  it('falls back to every same-name line when the route line row is not in the bundle', () => {
+    expect(getLocalLineIdsNearStation('양평', '9')).toEqual(['5', '경의선']);
+    expect(getLocalLineIdsNearStation('없는역', '2')).toEqual([]);
   });
 });

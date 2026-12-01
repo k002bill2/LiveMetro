@@ -2,7 +2,7 @@
  * usePublicData Hook Tests
  */
 
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { publicDataApi } from '@/services/api';
 import {
   usePublicDataForStation,
@@ -92,6 +92,119 @@ describe('usePublicDataForStation', () => {
 
     expect(result.current.refetch).toBeDefined();
     expect(typeof result.current.refetch).toBe('function');
+  });
+
+  describe('lineName switching', () => {
+    type Deferred<T> = {
+      promise: Promise<T>;
+      resolve: (value: T) => void;
+    };
+    const createDeferred = <T,>(): Deferred<T> => {
+      let resolve: (value: T) => void = () => undefined;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+
+    it('late response of previous lineName does not overwrite latest', async () => {
+      const deferredA = createDeferred<{ id: string }[]>();
+      const deferredB = createDeferred<{ id: string }[]>();
+      (publicDataApi.getAlertsByLine as jest.Mock).mockImplementation((line: string) =>
+        line === '2호선' ? deferredA.promise : deferredB.promise
+      );
+
+      const { result, rerender } = renderHook(
+        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
+        { initialProps: { line: '2호선' } }
+      );
+      rerender({ line: '수인분당선' });
+
+      await act(async () => {
+        deferredB.resolve([{ id: 'alert-B' }]);
+      });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.alerts).toEqual([{ id: 'alert-B' }]);
+
+      await act(async () => {
+        deferredA.resolve([{ id: 'alert-A' }]);
+      });
+
+      expect(result.current.alerts).toEqual([{ id: 'alert-B' }]);
+      expect(result.current.loading).toBe(false);
+    });
+
+    it('lineName change clears alerts immediately', async () => {
+      const deferredB = createDeferred<{ id: string }[]>();
+      (publicDataApi.getAlertsByLine as jest.Mock).mockImplementation((line: string) =>
+        line === '2호선' ? Promise.resolve([{ id: 'alert-A' }]) : deferredB.promise
+      );
+
+      const { result, rerender } = renderHook(
+        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
+        { initialProps: { line: '2호선' } }
+      );
+      await waitFor(() => expect(result.current.alerts).toEqual([{ id: 'alert-A' }]));
+
+      rerender({ line: '수인분당선' });
+
+      await waitFor(() => expect(result.current.loading).toBe(true));
+      expect(result.current.alerts).toEqual([]);
+      expect(result.current.accessibility).toEqual({ hasElevator: true });
+      expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
+
+      await act(async () => {
+        deferredB.resolve([{ id: 'alert-B' }]);
+      });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.alerts).toEqual([{ id: 'alert-B' }]);
+    });
+
+    it('does not re-call accessibility/exit APIs when only lineName changes', async () => {
+      (publicDataApi.getAlertsByLine as jest.Mock).mockImplementation((line: string) =>
+        Promise.resolve([{ id: `alert-${line}` }])
+      );
+
+      const { result, rerender } = renderHook(
+        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
+        { initialProps: { line: '2호선' } }
+      );
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      rerender({ line: '수인분당선' });
+      await waitFor(() =>
+        expect(result.current.alerts).toEqual([{ id: 'alert-수인분당선' }])
+      );
+
+      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(1);
+      expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(1);
+      expect(result.current.accessibility).toEqual({ hasElevator: true });
+      expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
+      expect(result.current.loading).toBe(false);
+    });
+
+    it('re-fetches station data when the previous station fetch never completed', async () => {
+      const deferredAcc = createDeferred<{ hasElevator: boolean }>();
+      (publicDataApi.getAccessibilityInfo as jest.Mock)
+        .mockImplementationOnce(() => deferredAcc.promise)
+        .mockResolvedValue({ hasElevator: false });
+      (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([]);
+
+      const { result, rerender } = renderHook(
+        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
+        { initialProps: { line: '2호선' } }
+      );
+      rerender({ line: '수인분당선' });
+
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(2);
+      expect(result.current.accessibility).toEqual({ hasElevator: false });
+
+      await act(async () => {
+        deferredAcc.resolve({ hasElevator: true });
+      });
+      expect(result.current.accessibility).toEqual({ hasElevator: false });
+    });
   });
 });
 

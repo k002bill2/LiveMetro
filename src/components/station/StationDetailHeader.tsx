@@ -25,8 +25,20 @@ interface StationDetailHeaderProps {
   onBack: () => void;
   onShare: () => void;
   onToggleFavorite: () => void;
+  /**
+   * Currently selected line (must be one of `lines`). With `onSelectLine`
+   * and 2+ lines, badges become tabs (환승역 노선 전환).
+   */
+  selectedLine?: LineId;
+  onSelectLine?: (line: LineId) => void;
+  /** Spoken line name for the tab a11y label (e.g. '2' → '2호선'). */
+  getLineName?: (line: LineId) => string;
   testID?: string;
 }
+
+// 28pt badge + 8pt hitSlop each side → 44pt touch target.
+const LINE_TAB_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 } as const;
+const UNSELECTED_LINE_OPACITY = 0.4;
 
 const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
   stationName,
@@ -36,6 +48,9 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
   onBack,
   onShare,
   onToggleFavorite,
+  selectedLine,
+  onSelectLine,
+  getLineName,
   testID,
 }) => {
   const semantic = useSemanticTokens();
@@ -116,14 +131,38 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
       </View>
       <View style={heroStyle}>
         <View style={styles.lineRow}>
-          {lines.map((line, idx) => (
-            <LineBadge
-              key={`${line}-${idx}`}
-              line={line}
-              size={28}
-              testID={testID ? `${testID}-line-${idx}` : undefined}
-            />
-          ))}
+          {lines.map((line, idx) => {
+            const badge = (
+              <LineBadge
+                key={`${line}-${idx}`}
+                line={line}
+                size={28}
+                testID={testID ? `${testID}-line-${idx}` : undefined}
+              />
+            );
+            if (!onSelectLine || lines.length < 2) return badge;
+            const selected = line === selectedLine;
+            const name = getLineName ? getLineName(line) : String(line);
+            return (
+              <TouchableOpacity
+                key={`${line}-${idx}`}
+                testID={testID ? `${testID}-line-tab-${idx}` : undefined}
+                onPress={() => onSelectLine(line)}
+                hitSlop={LINE_TAB_HIT_SLOP}
+                accessible
+                accessibilityRole="tab"
+                accessibilityLabel={`${name} 선택`}
+                accessibilityState={{ selected }}
+                style={{ opacity: selected ? 1 : UNSELECTED_LINE_OPACITY }}
+              >
+                <LineBadge
+                  line={line}
+                  size={28}
+                  testID={testID ? `${testID}-line-${idx}` : undefined}
+                />
+              </TouchableOpacity>
+            );
+          })}
         </View>
         <Text style={titleStyle} accessibilityRole="header">
           {stationName}
