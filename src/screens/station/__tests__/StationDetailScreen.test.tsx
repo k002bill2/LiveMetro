@@ -21,6 +21,11 @@ import {
 
 const mockNavigate = jest.fn();
 
+// 운행 종료 판정은 데이터 소스 모드에 따라 갈린다 — .env 값과 무관하게 서버 모드(기본)로 고정.
+jest.mock('@/services/arrival/arrivalSource', () => ({
+  getArrivalSource: jest.fn(() => 'server'),
+}));
+
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: jest.fn(() => true),
   useNavigation: jest.fn(() => ({
@@ -189,10 +194,12 @@ describe('StationDetailScreen', () => {
       expect(queryByText('운행 종료 시간대입니다')).toBeNull();
     });
 
-    it('shows "잠시 후 다시 확인해주세요" at 05:00 KST (operating start boundary)', () => {
-      // 05:00 KST = 20:00 UTC — 첫차 직후, 운행 종료 아님
+    it('shows "잠시 후 다시 확인해주세요" at 05:30 KST (server-mode pause end boundary)', () => {
+      // 서버 모드(기본) 운행 종료 창 = 수집기 정지창 [01:00, 05:30) KST.
+      // 05:30 KST = 20:30 UTC — 정지창 종료, 운행 종료 아님. (구 기대값 05:00은
+      // 기기 TZ 휴리스틱 [02:00,05:00) 기준이었다 — direct 모드는 serviceEndWindow.test가 고정)
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2026-05-19T20:00:00.000Z'));
+      jest.setSystemTime(new Date('2026-05-19T20:30:00.000Z'));
       const { getByText, queryByText } = render(<StationDetailScreen />);
       expect(getByText('잠시 후 다시 확인해주세요')).toBeTruthy();
       expect(queryByText('운행 종료 시간대입니다')).toBeNull();
@@ -204,6 +211,23 @@ describe('StationDetailScreen', () => {
       jest.setSystemTime(new Date('2026-05-19T17:00:00.000Z'));
       const { getByText } = render(<StationDetailScreen />);
       expect(getByText('운행 종료 시간대입니다')).toBeTruthy();
+    });
+
+    it('hides the empty-state retry in the service-end window (01:00 KST, server mode)', () => {
+      // 01:00 KST = 16:00 UTC — 정지창 시작(포함). 재조회는 결과가 같고 한도만 쓴다.
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T16:00:00.000Z'));
+      const { getByText, queryByTestId } = render(<StationDetailScreen />);
+      expect(getByText('운행 종료 시간대입니다')).toBeTruthy();
+      expect(getByText('첫차 시각은 아래 시간표에서 확인해주세요')).toBeTruthy();
+      expect(queryByTestId('station-detail-empty-retry')).toBeNull();
+    });
+
+    it('keeps the empty-state retry outside the service-end window', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T11:26:00.000Z'));
+      const { getByTestId } = render(<StationDetailScreen />);
+      expect(getByTestId('station-detail-empty-retry')).toBeTruthy();
     });
   });
 

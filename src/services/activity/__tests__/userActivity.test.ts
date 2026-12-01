@@ -1,7 +1,7 @@
 /**
  * userActivity — idle detection + wake notification.
  */
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Keyboard, type AppStateStatus } from 'react-native';
 import {
   IDLE_PAUSE_MS,
   startUserActivityTracking,
@@ -9,6 +9,7 @@ import {
   isUserIdle,
   subscribeUserActivity,
   __resetUserActivityForTests,
+  shouldSkipBackgroundPoll,
 } from '@/services/activity/userActivity';
 
 describe('userActivity', () => {
@@ -85,5 +86,45 @@ describe('userActivity', () => {
       expect(isUserIdle()).toBe(true);
       stop();
     });
+  });
+});
+
+describe('userActivity — keyboard + background poll guard', () => {
+  beforeEach(() => {
+    __resetUserActivityForTests(1_000_000);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('records keyboardDidShow as activity and removes the listener on cleanup', () => {
+    const remove = jest.fn();
+    let onShow: (() => void) | undefined;
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, cb: () => void) => {
+      if (event === 'keyboardDidShow') onShow = cb;
+      return { remove } as unknown as ReturnType<typeof Keyboard.addListener>;
+    }) as unknown as typeof Keyboard.addListener);
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>);
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000_000 + IDLE_PAUSE_MS + 5);
+
+    const cleanup = startUserActivityTracking();
+    expect(isUserIdle(1_000_000 + IDLE_PAUSE_MS + 5)).toBe(true);
+    expect(onShow).toBeDefined();
+    onShow?.();
+    expect(isUserIdle(1_000_000 + IDLE_PAUSE_MS + 5)).toBe(false);
+
+    cleanup();
+    expect(remove).toHaveBeenCalled();
+    nowSpy.mockRestore();
+  });
+
+  it('shouldSkipBackgroundPoll: skips when backgrounded or idle, runs when active', () => {
+    const state = jest.replaceProperty(AppState, 'currentState', 'active' as AppStateStatus);
+    expect(shouldSkipBackgroundPoll(1_000_000 + 1)).toBe(false);
+    expect(shouldSkipBackgroundPoll(1_000_000 + IDLE_PAUSE_MS)).toBe(true);
+    state.replaceValue('background' as AppStateStatus);
+    expect(shouldSkipBackgroundPoll(1_000_000 + 1)).toBe(true);
+    state.restore();
   });
 });

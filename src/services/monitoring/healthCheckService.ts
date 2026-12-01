@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seoulSubwayApi } from '../api/seoulSubwayApi';
 import { dataManager } from '../data/dataManager';
 import { performanceMonitor } from '../../utils/performanceUtils';
+import { shouldSkipBackgroundPoll } from '@/services/activity/userActivity';
 
 export interface HealthCheckResult {
   timestamp: string;
@@ -62,6 +63,9 @@ class HealthCheckService {
       
       // Start periodic checks
       this.checkInterval = setInterval(() => {
+        // performHealthCheck hits the Seoul API (getRealtimeArrival('강남역')):
+        // skip the tick while backgrounded/idle to save the daily quota.
+        if (shouldSkipBackgroundPoll()) return;
         this.performHealthCheck().catch(error => {
           console.error('Health check failed:', error);
         });

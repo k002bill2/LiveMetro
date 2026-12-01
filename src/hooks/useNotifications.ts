@@ -10,6 +10,7 @@ import { dataManager } from '../services/data/dataManager';
 import { useAuth } from '../services/auth/AuthContext';
 import { TrainDelay, ServiceDisruption, TrainStatus } from '../models/train';
 import { notificationStorageService } from '../services/notification/notificationStorageService';
+import { shouldSkipBackgroundPoll } from '@/services/activity/userActivity';
 
 interface UseNotificationsState {
   hasPermission: boolean;
@@ -238,7 +239,11 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
     // between them), so concurrent setups for the same station always clear the
     // previous timer first — eliminating the orphan-timer race that arose when
     // registration happened after `await checkDelays()`.
-    const timer = setInterval(checkDelays, 60000) as unknown as NodeJS.Timeout; // Check every minute
+    // Each tick skips the Seoul API call while backgrounded or idle (#451).
+    const timer = setInterval(() => {
+      if (shouldSkipBackgroundPoll()) return;
+      void checkDelays();
+    }, 60000) as unknown as NodeJS.Timeout; // Check every minute
     monitoringRef.current.set(stationName, timer);
 
 
