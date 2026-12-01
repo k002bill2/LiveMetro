@@ -1,4 +1,6 @@
-import { runCollectorTick, CollectorDeps, DocWrite, FetchLike } from '../collector';
+import { runCollectorTick, CollectorDeps, DocWrite, FetchLike, MAX_RESPONSE_BYTES } from '../collector';
+import { MAX_ROWS } from '../parse';
+import { CONSUMER_ROW_FIELDS } from './consumerRowFields';
 import { createMemoryBudgetStore } from '../budget';
 import * as positions from '../positions';
 
@@ -25,7 +27,7 @@ function setup(scheduleTime: Date, body: unknown, budgetInit: Record<string, num
   const commits: DocWrite[][] = [];
   const logs: unknown[] = [];
   const fetchMock = jest.fn<ReturnType<FetchLike>, Parameters<FetchLike>>(async () => ({
-    ok: true, status: 200, json: async () => body,
+    ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body),
   }));
   const budget = createMemoryBudgetStore(budgetInit);
   const deps: CollectorDeps = {
@@ -144,7 +146,7 @@ describe('runCollectorTick', () => {
     const fetchTimes: number[] = [];
     fetchMock.mockImplementation(async () => {
       fetchTimes.push(deps.now().getTime());
-      return { ok: true, status: 200, json: async () => okBody };
+      return { ok: true, status: 200, text: async () => JSON.stringify(okBody) };
     });
     await runCollectorTick(deps);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -251,7 +253,7 @@ describe('lastErrorCode allow-list (public status doc)', () => {
   it('an internal HTTP-<3 digits> code is kept', async () => {
     const { deps, commits, fetchMock } = setup(kst(10, 0), null);
     fetchMock.mockImplementation(async () => ({
-      ok: false, status: 503, json: async () => { throw new Error('not json'); },
+      ok: false, status: 503, text: async () => '<html>not json</html>',
     }));
     await runCollectorTick(deps);
     expect(lastCode(commits)).toBe('HTTP-503');
@@ -437,5 +439,135 @@ describe('realtimePositions/all (positions contract v1)', () => {
     expect(outcomes).toEqual(['ok', 'ok']);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(budget.peek('20261130')).toBe(2);
+  });
+});
+
+describe('response size limits (#467)', () => {
+  const statusCode = (commits: DocWrite[][]): unknown =>
+    commits.flat().find((w) => w.id === 'status')?.data.lastErrorCode;
+
+  it('content-length over the cap → body is never read, TOO_LARGE recorded, no bucket writes', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    const text = jest.fn(async () => JSON.stringify(okBody));
+    fetchMock.mockImplementation(async () => ({
+      ok: true, status: 200,
+      headers: { get: (n: string) => (n.toLowerCase() === 'content-length' ? String(MAX_RESPONSE_BYTES + 1) : null) },
+      text,
+    }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(text).not.toHaveBeenCalled();
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+
+  it('non-ok response (503) with an oversized content-length → HTTP-503, body never read', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    const text = jest.fn(async () => '<html>busy</html>');
+    fetchMock.mockImplementation(async () => ({
+      ok: false, status: 503,
+      headers: { get: (n: string) => (n.toLowerCase() === 'content-length' ? String(MAX_RESPONSE_BYTES + 1) : null) },
+      text,
+    }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'HTTP-503' }]);
+    expect(text).not.toHaveBeenCalled();
+    expect(statusCode(commits)).toBe('HTTP-503');
+  });
+
+  it('body over the cap in UTF-8 bytes (no content-length) → TOO_LARGE without parsing', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    // '가' is 3 UTF-8 bytes: the string length is under the cap, its byte length is over it.
+    const huge = '가'.repeat(Math.floor(MAX_RESPONSE_BYTES / 3) + 1);
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, text: async () => huge }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(parseSpy).not.toHaveBeenCalledWith(huge);
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+
+  it('row count over MAX_ROWS → TOO_LARGE kept as public code, nothing but status written', async () => {
+    const rows = Array.from({ length: MAX_ROWS + 1 }, () => ({ statnNm: '강남', subwayId: '1002' }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits.flat().filter((w) => w.collection !== 'realtimeArrivalsMeta')).toHaveLength(0);
+    expect(statusCode(commits)).toBe('TOO_LARGE');
+  });
+});
+
+describe('bucket doc size guard (#467)', () => {
+  it('a bucket over 900KB → nothing but status TOO_LARGE committed (no buckets, no positions)', async () => {
+    const long = 'x'.repeat(4000);
+    const rows = Array.from({ length: 300 }, (_, i) =>
+      ({ statnNm: '강남', subwayId: '1002', btrainNo: String(i), arvlMsg2: long, arvlMsg3: long }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits, logs } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits).toEqual([[{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'TOO_LARGE', lastErrorAt: kst(10, 0) },
+    }]]);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('TOO_LARGE');
+    expect(logged).toContain('b08');
+    expect(logged).not.toContain(long);
+  });
+
+  it('security counterexample: 10,000 three-field 강남 rows (JSON 900,082 B, Firestore 1,080,157 B) → TOO_LARGE, nothing but status', async () => {
+    const msg = 'M'.repeat(37);
+    const rows = Array.from({ length: MAX_ROWS }, () => ({ statnNm: '강남', subwayId: '1002', arvlMsg2: msg }));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits, logs } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'TOO_LARGE' }]);
+    expect(commits).toEqual([[{
+      collection: 'realtimeArrivalsMeta', id: 'status', merge: true,
+      data: { lastErrorCode: 'TOO_LARGE', lastErrorAt: kst(10, 0) },
+    }]]);
+    const logged = JSON.stringify(logs);
+    expect(logged).toContain('{"id":"b08","bytes":1080157}');
+    expect(logged).not.toContain(msg);
+  });
+
+  it('normal scale: 2,959 full 24-field rows over 559 stations → every bucket committed (no false TOO_LARGE)', async () => {
+    const fullRow = (statnNm: string, i: number): Record<string, string> => ({
+      subwayId: '1002', subwayNm: '2호선', updnLine: '외선', trainLineNm: '성수행 - 역삼방면', subwayHeading: '오른쪽',
+      statnFid: '1002000221', statnTid: '1002000223', statnId: '1002000222', statnNm, trainCo: '서울교통공사',
+      trnsitCo: '2', ordkey: '01000성수0', subwayList: '1002,1007,1077', statnList: '1002000222,1007000730,1077000016',
+      btrainSttus: '일반', barvlDt: '120', btrainNo: String(2000 + i), bstatnId: '211', bstatnNm: '성수',
+      recptnDt: '2026-11-30 10:00:00', arvlMsg2: '[3]번째 전역 (선릉)', arvlMsg3: '선릉', arvlCd: '99', lstcarAt: '0',
+    });
+    const rows = Array.from({ length: 2959 }, (_, i) => fullRow('역' + String(i % 559), i));
+    const body = { errorMessage: { status: 200, code: 'INFO-000', message: 'ok' }, realtimeArrivalList: rows };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    expect(commits[0].filter((w) => w.collection === 'realtimeArrivals')).toHaveLength(64);
+  });
+
+  it('arvlMsg2 as an array of 140,000 integers → that field is not stored, bucket commit succeeds', async () => {
+    const huge = new Array<number>(140_000).fill(0);
+    const body = {
+      errorMessage: { status: 200, code: 'INFO-000', message: 'ok' },
+      realtimeArrivalList: [{ statnNm: '강남', subwayId: '1002', barvlDt: '60', arvlMsg2: huge }],
+    };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    const buckets = commits[0].filter((w) => w.collection === 'realtimeArrivals');
+    expect(buckets).toHaveLength(64);
+    expect(buckets.find((w) => w.id === 'b08')?.data.stations).toEqual({
+      강남: [{ statnNm: '강남', subwayId: '1002', barvlDt: '60' }],
+    });
+    expect(JSON.stringify(buckets.map((w) => w.data))).not.toContain('[0,0');
+  });
+
+  it('normal fixture → bucket rows keep every consumer field, drop non-contract fields', async () => {
+    const full: Record<string, unknown> = Object.fromEntries(CONSUMER_ROW_FIELDS.map((f) => [f, f === 'statnNm' ? '강남' : 'v']));
+    const body = {
+      errorMessage: { status: 200, code: 'INFO-000', message: 'ok' },
+      realtimeArrivalList: [{ ...full, totalCount: 1, rowNum: 1, injected: 'y'.repeat(10) }],
+    };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    const b08 = commits[0].find((w) => w.id === 'b08');
+    expect(b08?.data.stations).toEqual({ 강남: [full] });
   });
 });

@@ -9,8 +9,9 @@
  */
 import { allBucketIds } from './bucket';
 import { BudgetStore, DEFAULT_DAILY_LIMIT, blockBudgetForDay, tryConsumeBudget } from './budget';
+import { firestoreDocBytes } from './docSize';
 import { groupRowsByBucket } from './group';
-import { parseAllResponse } from './parse';
+import { TOO_LARGE_CODE, parseAllResponse } from './parse';
 import { MAX_POSITIONS_DOC_BYTES, PositionLines, derivePositions, estimateDocBytes } from './positions';
 import { kstDateKey, planFetchOffsetsSec } from './schedule';
 
@@ -22,6 +23,12 @@ export const SCHEMA_VERSION = 1;
 export const FETCH_TIMEOUT_MS = 10_000;
 export const QUOTA_EXCEEDED_CODE = 'ERROR-337';
 export const OFFSET_FAILURE_CODE = 'FIRESTORE';
+/**
+ * Response body cap in UTF-8 bytes (#467). Observed max: 2,959 rows (contract doc, 2026-11-30)
+ * at roughly 0.6–0.7 KB per row (estimate from a full sample row) ≈ 2 MB; 10 MiB is MAX_ROWS
+ * (10,000) × ~1 KiB, i.e. ≥3x headroom over the observed size. Checked before JSON parsing.
+ */
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 export interface DocWrite {
   readonly collection: typeof ARRIVALS_COLLECTION | typeof META_COLLECTION | typeof POSITIONS_COLLECTION;
@@ -37,7 +44,8 @@ export interface ArrivalWriter {
 export interface FetchResponseLike {
   readonly ok: boolean;
   readonly status: number;
-  json(): Promise<unknown>;
+  readonly headers?: { get(name: string): string | null };
+  text(): Promise<string>;
 }
 
 export type FetchLike = (url: string, init: { signal: AbortSignal }) => Promise<FetchResponseLike>;
@@ -72,10 +80,21 @@ async function fetchAll(deps: CollectorDeps): Promise<FetchResult> {
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? FETCH_TIMEOUT_MS);
   try {
     const res = await deps.fetch(allUrl(deps.apiKey), { signal: controller.signal });
+    if (!res.ok) {
+      controller.abort(); // a non-ok body is never read (any size); release the connection
+      return { error: `HTTP-${res.status}` };
+    }
+    const declared = Number(res.headers?.get('content-length') ?? NaN);
+    if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+      controller.abort(); // never read the oversized body; release the connection
+      return { error: TOO_LARGE_CODE };
+    }
     try {
-      return { body: await res.json() };
+      const text = await res.text();
+      if (Buffer.byteLength(text, 'utf8') > MAX_RESPONSE_BYTES) return { error: TOO_LARGE_CODE };
+      return { body: JSON.parse(text) as unknown };
     } catch {
-      return { error: res.ok ? 'MALFORMED' : `HTTP-${res.status}` };
+      return { error: 'MALFORMED' };
     }
   } catch (err) {
     const name = err instanceof Error ? err.name : '';
@@ -107,7 +126,7 @@ function successWrites(rows: readonly unknown[], fetchedAt: Date): DocWrite[] {
 }
 
 /** Codes allowed on the public status doc: Seoul API shape or internal codes; else UNKNOWN. */
-const PUBLIC_ERROR_CODE = /^(?:(?:INFO|ERROR)-\d{3}|TIMEOUT|NETWORK|MALFORMED|FIRESTORE|HTTP-\d{3})$/;
+const PUBLIC_ERROR_CODE = /^(?:(?:INFO|ERROR)-\d{3}|TIMEOUT|NETWORK|MALFORMED|FIRESTORE|TOO_LARGE|HTTP-\d{3})$/;
 export const UNKNOWN_ERROR_CODE = 'UNKNOWN';
 
 export const toPublicErrorCode = (code: string): string =>
@@ -121,7 +140,7 @@ const positionsStatusWrite = (ok: boolean, code: string | null): DocWrite => ({
   data: { positionsOk: ok, positionsErrorCode: code },
 });
 
-export const POSITIONS_TOO_LARGE_CODE = 'TOO_LARGE';
+export const POSITIONS_TOO_LARGE_CODE = TOO_LARGE_CODE;
 export const POSITIONS_DERIVE_CODE = 'DERIVE';
 
 /**
@@ -168,6 +187,23 @@ async function writePositions(deps: CollectorDeps, rows: readonly unknown[], fet
   }
 }
 
+/**
+ * Bucket doc size in Firestore's own storage-size measure (#467 R2, docSize.ts), kept apart from
+ * positions' estimateDocBytes on purpose: a failure in the positions size estimate must stay
+ * isolated from the bucket path (positions contract v1). JSON bytes are not an upper bound: each
+ * row map costs Firestore 32 B more than its JSON braces, so many few-field rows exceed JSON size.
+ * The cap stays MAX_POSITIONS_DOC_BYTES (900 KiB) under Firestore's 1 MiB doc limit.
+ */
+const bucketDocBytes = (w: DocWrite): number => firestoreDocBytes(`${w.collection}/${w.id}`, w.data);
+
+/** Bucket docs over the 900KB doc cap, as { id, bytes } only (never doc values). */
+function oversizedBuckets(writes: readonly DocWrite[]): { id: string; bytes: number }[] {
+  return writes
+    .filter((w) => w.collection === ARRIVALS_COLLECTION)
+    .map((w) => ({ id: w.id, bytes: bucketDocBytes(w) }))
+    .filter((b) => b.bytes > MAX_POSITIONS_DOC_BYTES);
+}
+
 const errorWrite = (code: string, at: Date): DocWrite => ({
   collection: META_COLLECTION,
   id: 'status',
@@ -187,7 +223,17 @@ async function collectOnce(deps: CollectorDeps): Promise<OffsetOutcome> {
   const parsed = 'body' in fetched ? parseAllResponse(fetched.body) : null;
   if (parsed?.ok) {
     const fetchedAt = deps.now();
-    await deps.writer.commit(successWrites(parsed.rows, fetchedAt));
+    const writes = successWrites(parsed.rows, fetchedAt);
+    const oversized = oversizedBuckets(writes);
+    if (oversized.length > 0) {
+      // Fail closed: no bucket/positions writes this offset, so the batch never half-fails.
+      deps.logger.warn('collectRealtimeArrivals: bucket doc too large, offset skipped', {
+        code: TOO_LARGE_CODE, buckets: oversized,
+      });
+      await deps.writer.commit([errorWrite(TOO_LARGE_CODE, deps.now())]);
+      return { error: TOO_LARGE_CODE };
+    }
+    await deps.writer.commit(writes);
     await writePositions(deps, parsed.rows, fetchedAt);
     return 'ok';
   }
