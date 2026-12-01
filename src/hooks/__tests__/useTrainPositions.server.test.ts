@@ -133,6 +133,9 @@ describe('useTrainPositions (server mode)', () => {
   });
 
   it('missing doc → direct fallback, then 30s minimum between direct calls', async () => {
+    // #468: the first backoff gap is 30s × jitter [0.8, 1.2) (floored at 30s);
+    // pin jitter ×1.0 so the gap is exactly the 30s minimum asserted here.
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
     renderHook(() => useTrainPositions('7'));
     await act(async () => {
       emit?.({ exists: () => false, data: () => undefined });
@@ -153,6 +156,7 @@ describe('useTrainPositions (server mode)', () => {
     });
     await flush();
     expect(mockApi.getRealtimePosition).toHaveBeenCalledTimes(2);
+    randomSpy.mockRestore();
   });
 
   it('a doc that ages out while open → the next 30s tick falls back to direct', async () => {

@@ -46,6 +46,22 @@ interface UseTrainPositionsOptions {
 
 const MIN_POLL_INTERVAL_MS = 30000;
 const BURST_GUARD_MS = 5000;
+/** Direct-fallback spacing by consecutive attempt count (#468): 30s → 2m → 5m cap. */
+const DIRECT_BACKOFF_STEPS_MS: readonly number[] = [30000, 120000, 300000];
+const JITTER_MIN = 0.8;
+const JITTER_SPAN = 0.4;
+
+/**
+ * Wait before the next direct fallback call after `n` consecutive direct
+ * attempts in the current streak (0 = the first one just happened). Jitter
+ * ×[0.8, 1.2) de-synchronises devices that fell back together; the result is
+ * never below the 30s Seoul API minimum. `rand` is injectable for tests.
+ */
+export const nextDirectDelayMs = (n: number, rand: number = Math.random()): number => {
+  const step = Math.min(Math.max(Math.floor(n), 0), DIRECT_BACKOFF_STEPS_MS.length - 1);
+  const base = DIRECT_BACKOFF_STEPS_MS[step] ?? MIN_POLL_INTERVAL_MS;
+  return Math.max(MIN_POLL_INTERVAL_MS, Math.round(base * (JITTER_MIN + JITTER_SPAN * rand)));
+};
 const FETCH_ERROR_MESSAGE = '열차 위치를 불러오지 못했습니다';
 const QUOTA_ERROR_MESSAGE = '오늘 실시간 조회 한도를 모두 사용했습니다 (자정에 초기화)';
 
@@ -105,6 +121,10 @@ export const useTrainPositions = (
   const lastFetchAtRef = useRef(0);
   /** Start of the last direct call (success or not) — 30s minimum spacing. */
   const lastDirectAttemptRef = useRef(0);
+  /** Server-unusable direct attempts in a row (#468); a usable snapshot resets. */
+  const directStreakRef = useRef(0);
+  /** Required wait after lastDirectAttemptRef, from nextDirectDelayMs. */
+  const directDelayRef = useRef(MIN_POLL_INTERVAL_MS);
   const serverSnapshotRef = useRef<ServerPositionsSnapshot | null>(null);
 
   /** Applies the latest server snapshot; false = not usable, use the direct path. */
@@ -113,6 +133,8 @@ export const useTrainPositions = (
     const positions = positionsFromServer(serverSnapshotRef.current, subwayIdsForLine(lineId), Date.now());
     const fetchedAt = serverSnapshotRef.current?.fetchedAt;
     if (positions === null || !fetchedAt) return false;
+    directStreakRef.current = 0;
+    directDelayRef.current = MIN_POLL_INTERVAL_MS;
     lastSuccessCache.set(lineId, { positions, at: fetchedAt });
     if (mountedRef.current) {
       setState({ positions, loading: false, error: null, lastUpdated: fetchedAt, isStale: false });
@@ -157,10 +179,16 @@ export const useTrainPositions = (
     return true;
   }, []);
 
-  /** Server first; direct only when the server data is unusable and 30s have passed. */
+  /**
+   * Server first; direct only when the server data is unusable and the backoff
+   * wait has passed (30s → 2m → 5m with jitter, #468: devices that fall back
+   * together must not drain the shared key's daily quota at a fixed 30s).
+   */
   const syncPositions = useCallback((): void => {
     if (applyServer() || applyCollectionPause()) return;
-    if (Date.now() - lastDirectAttemptRef.current < MIN_POLL_INTERVAL_MS) return;
+    if (Date.now() - lastDirectAttemptRef.current < directDelayRef.current) return;
+    directDelayRef.current = nextDirectDelayMs(directStreakRef.current);
+    directStreakRef.current += 1;
     void fetchPositions();
   }, [applyServer, applyCollectionPause, fetchPositions]);
 
@@ -265,6 +293,10 @@ export const useTrainPositions = (
 
     return () => {
       mountedRef.current = false;
+      // Refocus / line change is user-driven, so it restarts the backoff at the
+      // 30s first fallback; lastDirectAttemptRef keeps the 30s floor.
+      directStreakRef.current = 0;
+      directDelayRef.current = MIN_POLL_INTERVAL_MS;
       unsubscribeServer?.();
       serverSnapshotRef.current = null;
       stopInterval();
