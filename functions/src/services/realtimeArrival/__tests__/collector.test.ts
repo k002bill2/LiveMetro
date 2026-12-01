@@ -500,6 +500,22 @@ describe('bucket doc size guard (#467)', () => {
     expect(logged).not.toContain(long);
   });
 
+  it('arvlMsg2 as an array of 140,000 integers → that field is not stored, bucket commit succeeds', async () => {
+    const huge = new Array<number>(140_000).fill(0);
+    const body = {
+      errorMessage: { status: 200, code: 'INFO-000', message: 'ok' },
+      realtimeArrivalList: [{ statnNm: '강남', subwayId: '1002', barvlDt: '60', arvlMsg2: huge }],
+    };
+    const { deps, commits } = setup(kst(10, 0), body);
+    await expect(runCollectorTick(deps)).resolves.toEqual(['ok']);
+    const buckets = commits[0].filter((w) => w.collection === 'realtimeArrivals');
+    expect(buckets).toHaveLength(64);
+    expect(buckets.find((w) => w.id === 'b08')?.data.stations).toEqual({
+      강남: [{ statnNm: '강남', subwayId: '1002', barvlDt: '60' }],
+    });
+    expect(JSON.stringify(buckets.map((w) => w.data))).not.toContain('[0,0');
+  });
+
   it('normal fixture → bucket rows keep every consumer field, drop non-contract fields', async () => {
     const full: Record<string, unknown> = Object.fromEntries(CONSUMER_ROW_FIELDS.map((f) => [f, f === 'statnNm' ? '강남' : 'v']));
     const body = {

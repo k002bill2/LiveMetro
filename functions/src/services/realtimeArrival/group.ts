@@ -20,8 +20,14 @@ const RESERVED_KEY = /^__.*__$/;
 /** Firestore caps a field name (map key) at 1,500 UTF-8 bytes; longer keys are dropped, never truncated. */
 const MAX_FIELD_NAME_BYTES = 1500;
 
+/**
+ * Allowed fields whose value is a string (#467 R1). Every realtimeStationArrival row value is a
+ * string and the app accepts strings only (serverArrivalSource STRING_FIELDS), so a non-string value
+ * (number, boolean, null, array, object) drops that field alone; the row stays. Strings are never
+ * truncated. This keeps the JSON-based bucket size guard a conservative bound (see collector.ts).
+ */
 function pickRowFields(row: Record<string, unknown>): ArrivalRow {
-  return Object.fromEntries(Object.entries(row).filter(([k]) => ROW_FIELDS.has(k)));
+  return Object.fromEntries(Object.entries(row).filter(([k, v]) => ROW_FIELDS.has(k) && typeof v === 'string'));
 }
 
 /**

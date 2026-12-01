@@ -134,6 +134,13 @@ describe('bucket row allow-list (#467)', () => {
     const out = groupRowsByBucket([{ statnNm: '강남', subwayId: '1002', rowNum: 1, junk: 'x', __proto__x: 'y' }]);
     expect(out.get('b08')).toEqual({ 강남: [{ statnNm: '강남', subwayId: '1002' }] });
   });
+  it('keeps only string values of allowed fields; drops number/boolean/null/array/object values but keeps the row', () => {
+    const out = groupRowsByBucket([{
+      statnNm: '강남', barvlDt: '60', arvlMsg2: '전역 출발', subwayId: 1002, btrainSttus: true,
+      lstcarAt: null, arvlMsg3: [0, 0], recptnDt: { at: 'x' },
+    }]);
+    expect(out.get('b08')).toEqual({ 강남: [{ statnNm: '강남', barvlDt: '60', arvlMsg2: '전역 출발' }] });
+  });
 });
 
 describe('groupRowsByBucket', () => {
