@@ -17,6 +17,8 @@
  * blacklist보다 안전하다(미래에 새 광역 노선이 추가돼도 버그 오인 없음).
  */
 
+import { normalizeSeoulLineId } from '@/utils/formatUtils';
+
 /**
  * 허용 표기: "1".."9", "1호선".."9호선", "01호선".."09호선".
  * - 선두 0 1개 optional (zero-padded seoulStations.json line_num 대응)
@@ -34,4 +36,48 @@ const SEOUL_METRO_TIMETABLE_LINE = /^0?[1-9](호선)?$/;
  */
 export function isSeoulMetroTimetableLine(line: string): boolean {
   return SEOUL_METRO_TIMETABLE_LINE.test(line.trim());
+}
+
+/**
+ * KRIC(레일포털) 역사별 운행시각표(stationTimetable) 호출에 필요한 노선 식별자.
+ * - railOprIsttCd: 철도운영기관 코드 (KR = 한국철도공사)
+ * - lnCd: KRIC 노선 코드 (K1 = 수인분당선)
+ * - canonicalLineId: 앱 canonical 노선 id = seoulStations.json `line_num`
+ */
+export interface KricTimetableLine {
+  readonly canonicalLineId: string;
+  readonly railOprIsttCd: string;
+  readonly lnCd: string;
+}
+
+/**
+ * canonical 노선 id → KRIC 노선 식별자. 이번 범위는 수인분당선 하나뿐이다
+ * (다른 코레일 노선은 응답 형식·역코드 체계 검증 전까지 추가하지 않는다).
+ */
+const KRIC_TIMETABLE_LINES: Readonly<Record<string, KricTimetableLine>> = Object.freeze({
+  '수인분당선': Object.freeze({ canonicalLineId: '수인분당선', railOprIsttCd: 'KR', lnCd: 'K1' }),
+});
+
+/**
+ * 노선 식별자('수인분당선'·'분당선'·'bundang'·subwayId '1075' 등)를 정규화해
+ * KRIC 시간표 대상 노선이면 식별자를, 아니면 null을 반환한다.
+ */
+export function getKricTimetableLine(line: string): KricTimetableLine | null {
+  if (!line.trim()) return null;
+  const canonical = normalizeSeoulLineId(line);
+  return Object.prototype.hasOwnProperty.call(KRIC_TIMETABLE_LINES, canonical)
+    ? KRIC_TIMETABLE_LINES[canonical] ?? null
+    : null;
+}
+
+export type TimetableProvider = 'seoul-metro' | 'kric' | 'none';
+
+/**
+ * 노선별 시간표 provider 판정 (키 유무와 무관한 순수 노선 판정).
+ * 1~9호선은 기존 서울교통공사 경로가 항상 우선한다.
+ */
+export function getTimetableProvider(line: string): TimetableProvider {
+  if (isSeoulMetroTimetableLine(line)) return 'seoul-metro';
+  if (getKricTimetableLine(line)) return 'kric';
+  return 'none';
 }
