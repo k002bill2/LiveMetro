@@ -458,6 +458,13 @@ describe('useNotifications', () => {
       await tick();
       expect(mockDataManager.detectDelays).toHaveBeenCalledTimes(1);
     });
+
+    it('runs the delay check when the app is inactive (iOS transient state)', async () => {
+      await startMonitoringAndClear();
+      setAppState('inactive');
+      await tick();
+      expect(mockDataManager.detectDelays).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('Batch Monitoring', () => {

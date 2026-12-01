@@ -85,12 +85,15 @@ export function startUserActivityTracking(): () => void {
 
 /**
  * Tick guard for periodic Seoul API pollers (#451 follow-up): skip the network
- * call while the app is not in the foreground or the user is idle. Timers stay
- * registered (same as useDelayDetection / useTrainPositions); only the tick is
- * a no-op, so resuming needs no re-subscription.
+ * call while the app is in background or the user is idle. Only 'background'
+ * skips — 'inactive' (iOS transient: control center, notification center,
+ * incoming call) and 'unknown' still run, the same rule as arrivalService and
+ * useDelayDetection. Timers stay registered (same as useDelayDetection /
+ * useTrainPositions); only the tick is a no-op, so resuming needs no
+ * re-subscription.
  */
 export function shouldSkipBackgroundPoll(now: number = Date.now()): boolean {
-  return AppState.currentState !== 'active' || isUserIdle(now);
+  return AppState.currentState === 'background' || isUserIdle(now);
 }
 
 export function __resetUserActivityForTests(now: number = Date.now()): void {

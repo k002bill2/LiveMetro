@@ -733,5 +733,11 @@ describe('IntegratedAlertService', () => {
       await jest.advanceTimersByTimeAsync(60000);
       expect(checkSpy).toHaveBeenCalledTimes(1);
     });
+
+    it('runs performMonitoringCheck when the app is inactive (iOS transient state)', async () => {
+      setAppState('inactive');
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(checkSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });
