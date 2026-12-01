@@ -36,6 +36,8 @@ describe('findInvalidArrivalSourceValues (pure)', () => {
     expect(findInvalidArrivalSourceValues(`${KEY}: "Direct "`)).toEqual(['Direct ']);
     expect(findInvalidArrivalSourceValues(`${KEY}: dirct`)).toEqual(['dirct']);
     expect(findInvalidArrivalSourceValues(`"${KEY}": "Server",`)).toEqual(['Server']);
+    expect(findInvalidArrivalSourceValues(`${KEY}: Direct`)).toEqual(['Direct']);
+    expect(findInvalidArrivalSourceValues(`${KEY}: DIRECT`)).toEqual(['DIRECT']);
   });
   it('ignores comment lines and unrelated text', () => {
     expect(findInvalidArrivalSourceValues(`# ${KEY}: Direct\nfoo: bar`)).toEqual([]);

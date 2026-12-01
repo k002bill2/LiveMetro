@@ -10,12 +10,12 @@ production 포함 모든 채널의 도착·열차 위치 소스 기본값은 `se
 ```
 EXPO_PUBLIC_ARRIVAL_SOURCE: direct
 ```
-앱은 값을 `trim().toLowerCase()`로 정규화해 `direct`면 direct, 그 외(미설정·빈 값·`server`·알 수 없는 값)는 모두 server로 처리한다. 오타(`dirct`)는 조용히 server가 되므로 철자를 정확히 쓴다. CI(`__tests__/arrivalSourceConfig.test.ts`)가 워크플로·`eas.json`의 설정 값이 `server`/`direct`인지 검사한다.
+앱은 값을 `trim().toLowerCase()`로 정규화해 `direct`면 direct, 그 외(미설정·빈 값·`server`·알 수 없는 값)는 모두 server로 처리한다. 오타(`dirct`)는 조용히 server가 되므로 철자를 정확히 쓴다. 값은 리터럴 `direct`만 쓴다(`${{ secrets.X }}`·변수 참조는 CI 검사에서 거부). CI(`__tests__/arrivalSourceConfig.test.ts`)가 워크플로·`eas.json`의 설정 값이 `server`/`direct`인지 검사한다.
 
 ## 3. 적용
 **OTA**
 1. `.github/workflows/preview-ota.yml` publish job의 env에 위 한 줄을 추가한다(고위험 경로 — 리뷰 필수).
-2. 머지 후 workflow_dispatch로 실행, 채널(preview/production)을 선택한다.
+2. 머지 후 workflow_dispatch로 실행한다. `channel` input은 단일 선택이므로 영향 채널마다 각각 dispatch한다(보통 production → preview).
 
 **EAS 빌드**
 1. EAS 환경 변수에 `EXPO_PUBLIC_ARRIVAL_SOURCE=direct`를 설정한다(`eas env:update`의 `--environment`는 재설정이므로 변경 전 스냅샷).
@@ -26,7 +26,7 @@ EXPO_PUBLIC_ARRIVAL_SOURCE: direct
 
 ## 5. 확인
 - 설정 > OTA 행의 update ID가 방금 발행한 것인지 확인
-- 열차 위치·도착이 direct로 동작하는지(서버 문서 없이 직접 호출) 확인
+- direct 동작 확인: 서버 모드도 문서가 낡으면 direct로 폴백하므로 화면만으로는 구분되지 않는다. 구분 신호는 (a) 서버 문서가 신선한 상태에서도 「마지막 갱신」이 문서 fetchedAt이 아니라 기기 호출 시각으로 바뀜, (b) 네트워크 로그상 swopenapi 직접 호출 발생.
 
 ## 6. 주의
 - 값은 번들 타임에 inline되므로 **재발행 없이는 반영되지 않는다**.
