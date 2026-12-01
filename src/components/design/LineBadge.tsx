@@ -83,6 +83,9 @@ export const getLineShortLabel = (line: LineId): string | null => {
   return meta ? meta.label : null;
 };
 
+/** LineBadge가 라벨을 그릴 수 있는 노선 id인지(LINE_LABELS 등록 여부). */
+export const hasLineBadge = (line: LineId): boolean => LINE_LABELS[String(line)] !== undefined;
+
 interface LineBadgeProps {
   line: LineId;
   size?: number;

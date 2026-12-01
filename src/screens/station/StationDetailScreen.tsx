@@ -48,7 +48,7 @@ import type { LineId } from '@/components/design';
 import { mapCacheService, type CachedStation } from '@/services/map/mapCacheService';
 import {
   findStationCdByNameAndLine,
-  getLocalLineIdsByStationName,
+  getLocalLineIdsNearStation,
   getLocalStationsByLine,
 } from '@/services/data/stationsDataService';
 import { buildStationHeaderLines, canonicalLineId } from '@/screens/station/stationHeaderLines';
@@ -364,7 +364,11 @@ const StationDetailScreen: React.FC = () => {
 
   // 환승 노선 목록은 번들 역 데이터(전 노선) 우선 — mapCacheService 메타는
   // 예시 역 일부만 담고 있어 번들에 역이 없을 때만 폴백으로 쓴다.
-  const bundleLineIds = useMemo(() => getLocalLineIdsByStationName(stationName), [stationName]);
+  // 동명이역(양평 5호선 vs 경의중앙선)은 route 노선 역 좌표 1.0km 밖이면 제외.
+  const bundleLineIds = useMemo(
+    () => getLocalLineIdsNearStation(stationName, canonicalLineId(lineId)),
+    [stationName, lineId],
+  );
   const headerLines = useMemo<readonly LineId[]>(
     () => buildStationHeaderLines(lineId, bundleLineIds, stationMeta?.lineIds ?? []),
     [lineId, bundleLineIds, stationMeta],
@@ -376,7 +380,11 @@ const StationDetailScreen: React.FC = () => {
   }, [headerLines, selectedLineId]);
 
   const handleSelectLine = useCallback((line: LineId) => {
-    setSelectedLineId(canonicalLineId(line));
+    // 이미 선택된 노선 재선택은 무동작 — 비정규 route id('분당')가 canonical로 바뀌면
+    // 즐겨찾기 키·시간표·방향 상태가 리셋된다.
+    setSelectedLineId((prev) =>
+      canonicalLineId(line) === canonicalLineId(prev) ? prev : canonicalLineId(line),
+    );
   }, []);
 
   const getHeaderLineName = useCallback(
@@ -408,9 +416,10 @@ const StationDetailScreen: React.FC = () => {
   const favoriteStationId = useMemo(
     () =>
       findStationCdByNameAndLine(stationName, favoriteLineId)
-      ?? stationId
+      // route 노선 탭만 route stationId로 폴백 — 다른 노선 탭이 route 노선 즐겨찾기를 공유하지 않게.
+      ?? (canonicalLineId(selectedLineId) === canonicalLineId(lineId) ? stationId : undefined)
       ?? `${stationName}-${favoriteLineId}`,
-    [stationId, stationName, favoriteLineId],
+    [stationId, stationName, favoriteLineId, selectedLineId, lineId],
   );
 
   const stationLike: Station = useMemo(
@@ -435,13 +444,13 @@ const StationDetailScreen: React.FC = () => {
     navigation.navigate('TrainSelection', {
       stationId: stationId ?? '',
       stationName,
-      lineId: selectedLineId,
+      lineId: canonicalLineId(selectedLineId),
     });
   }, [navigation, stationId, stationName, selectedLineId]);
 
   const handleOpenTrainPosition = useCallback(() => {
     navigation.navigate('TrainPosition', {
-      lineId: selectedLineId,
+      lineId: canonicalLineId(selectedLineId),
       focusStationId: stationId || undefined,
     });
   }, [navigation, stationId, selectedLineId]);

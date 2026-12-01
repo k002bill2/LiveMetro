@@ -43,4 +43,10 @@ describe('buildStationHeaderLines', () => {
   it('keeps the route line when neither source knows the station', () => {
     expect(buildStationHeaderLines('7', [], [])).toEqual(['7']);
   });
+
+  // K2: LineBadge가 그리지 못하는 노선 id(라벨 미등록)는 빈 탭이 되므로 제외한다.
+  it('drops lines LineBadge cannot label, but always keeps the route line', () => {
+    expect(buildStationHeaderLines('2', ['2', '미등록선'], [])).toEqual(['2']);
+    expect(buildStationHeaderLines('미등록선', ['2', '미등록선'], [])).toEqual(['미등록선', '2']);
+  });
 });

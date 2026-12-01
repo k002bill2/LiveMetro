@@ -10,6 +10,7 @@ import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { mapCacheService } from '@/services/map/mapCacheService';
 import { useAutoCommuteLog } from '@/hooks/useAutoCommuteLog';
 import { useFavorites } from '@/hooks/useFavorites';
+import * as stationsDataService from '@/services/data/stationsDataService';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
@@ -228,5 +229,59 @@ describe('StationDetailScreen — transfer line switch', () => {
       findStationCdByNameAndLine('선릉', normalizeSeoulLineId(routeLineId)) ?? 'legacy-seolleung';
     expect(legacyId).toBe(expectedId);
     expect(isFavorite).toHaveBeenLastCalledWith(expectedId);
+  });
+
+  // FIX2 P2-B: 이미 선택된 탭 재선택은 무동작 — 비정규 route lineId가 canonical로
+  // 바뀌면서 즐겨찾기 키·시간표·방향이 바뀌면 안 된다.
+  it.each(['분당', '02호선', '1002'])(
+    're-pressing the already selected tab is a no-op for route lineId %s',
+    async (routeLineId) => {
+      const isFavorite = jest.fn(() => false);
+      (useFavorites as jest.Mock).mockReturnValue({ isFavorite, toggleFavorite: jest.fn() });
+      mockedUseRoute.mockReturnValue({ params: { stationId: 'legacy-seolleung', stationName: '선릉', lineId: routeLineId } });
+      const { getByTestId } = await renderSeolleung();
+      fireEvent.press(getByTestId('station-detail-direction-down'));
+      const keyBefore = (isFavorite.mock.calls as unknown as string[][]).slice(-1)[0]?.[0];
+      const mountsBefore = [...mockTimetableMounts];
+
+      fireEvent.press(getByTestId('station-detail-header-line-tab-0'));
+
+      expect(isFavorite).toHaveBeenLastCalledWith(keyBefore);
+      expect(mockTimetableMounts).toEqual(mountsBefore);
+      expect(lastTimetable().direction).toBe('down');
+    },
+  );
+
+  // FIX2 P3-B: TrainSelection/TrainPosition은 정규 노선 id를 받는다(탭 미조작 시에도).
+  it('navigates with the canonical line id even before any tab press (route 분당)', async () => {
+    mockedUseRoute.mockReturnValue({ params: { stationId: 'legacy-seolleung', stationName: '선릉', lineId: '분당' } });
+    const { getByTestId } = await renderSeolleung();
+    fireEvent.press(getByTestId('station-detail-train-select'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainSelection', expect.objectContaining({ lineId: '수인분당선' }));
+    fireEvent.press(getByTestId('station-detail-train-position'));
+    expect(mockNavigate).toHaveBeenCalledWith('TrainPosition', expect.objectContaining({ lineId: '수인분당선' }));
+  });
+
+  // FIX2 P3-A: route 노선이 아닌 탭에서 station_cd 조회가 실패하면 route stationId를
+  // 공유하지 않고 노선 포함 키를 쓴다. route 노선 탭은 기존 폴백(stationId) 유지.
+  it('uses a line-scoped favorite key on a non-route tab when station_cd lookup fails', async () => {
+    const spy = jest
+      .spyOn(stationsDataService, 'findStationCdByNameAndLine')
+      .mockImplementation(() => null);
+    try {
+      const isFavorite = jest.fn(() => false);
+      (useFavorites as jest.Mock).mockReturnValue({ isFavorite, toggleFavorite: jest.fn() });
+      mockedUseRoute.mockReturnValue({ params: { stationId: 'legacy-seolleung', stationName: '선릉', lineId: '2' } });
+      const { getByTestId } = await renderSeolleung();
+      expect(isFavorite).toHaveBeenLastCalledWith('legacy-seolleung');
+
+      fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
+      expect(isFavorite).toHaveBeenLastCalledWith('선릉-수인분당선');
+
+      fireEvent.press(getByTestId('station-detail-header-line-tab-0'));
+      expect(isFavorite).toHaveBeenLastCalledWith('legacy-seolleung');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

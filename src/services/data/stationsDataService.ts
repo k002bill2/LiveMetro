@@ -8,6 +8,7 @@ import seoulStationsData from '../../data/seoulStations.json';
 import stationsJsonData from '../../data/stations.json';
 import stationCoordinates from '../../data/stationCoordinates.json';
 import { Station } from '../../models/train';
+import { haversineDistanceKm } from '@/utils/haversine';
 
 // Type for station coordinates data
 type CoordinateData = Record<string, { latitude: number; longitude: number }>;
@@ -434,6 +435,46 @@ export const searchStationsWithLineInfo = (query: string): StationWithLineInfo[]
 export const getLocalLineIdsByStationName = (stationName: string): string[] => {
   try {
     return [...(getLinesByName().get(stationName) ?? [])];
+  } catch {
+    return [];
+  }
+};
+
+/** 동명이역 판정 거리(km). 실제 환승역은 같은 이름 행끼리 수백 m 이내다. */
+const SAME_STATION_MAX_DISTANCE_KM = 1.0;
+
+const hasCoordinates = (c: { latitude: number; longitude: number } | undefined): c is { latitude: number; longitude: number } =>
+  c !== undefined && !(c.latitude === 0 && c.longitude === 0);
+
+/**
+ * 역명이 같은 노선 행 중 route 노선 역에서 maxDistanceKm 이내인 노선만 반환한다
+ * (양평 5호선 ↔ 경의중앙선 양평 같은 동명이역 합침 방지). route 노선 행이 번들에
+ * 없거나 좌표가 없으면(0,0) 거리 판정 없이 포함한다(getLocalLineIdsByStationName과 동일).
+ */
+export const getLocalLineIdsNearStation = (
+  stationName: string,
+  routeLineId: string,
+  maxDistanceKm: number = SAME_STATION_MAX_DISTANCE_KM,
+): string[] => {
+  try {
+    const coords = stationCoordinates as CoordinateData;
+    const rows = (seoulStationsData as SeoulStationsJson).DATA.filter(
+      (row) => row.station_nm === stationName,
+    );
+    const origin = rows.find((row) => convertLineNumToLineId(row.line_num) === routeLineId);
+    const originCoords = origin ? coords[origin.station_cd] : undefined;
+    const result: string[] = [];
+    for (const row of rows) {
+      const lineId = convertLineNumToLineId(row.line_num);
+      if (result.includes(lineId)) continue;
+      const rowCoords = coords[row.station_cd];
+      const near =
+        !hasCoordinates(originCoords) ||
+        !hasCoordinates(rowCoords) ||
+        haversineDistanceKm(originCoords, rowCoords) <= maxDistanceKm;
+      if (near) result.push(lineId);
+    }
+    return result;
   } catch {
     return [];
   }

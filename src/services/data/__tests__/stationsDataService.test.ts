@@ -13,6 +13,7 @@ import {
   searchStationsWithLineInfo,
   findStationCdByNameAndLine,
   getLocalLineIdsByStationName,
+  getLocalLineIdsNearStation,
 } from '../stationsDataService';
 
 describe('stationsDataService', () => {
@@ -260,5 +261,24 @@ describe('stationsDataService', () => {
       first.push('X');
       expect(getLocalLineIdsByStationName('선릉')).toEqual(['2', '수인분당선']);
     });
+  });
+});
+
+// K1: 같은 이름이지만 다른 장소인 역(동명이역)은 환승 노선으로 합치지 않는다.
+describe('getLocalLineIdsNearStation', () => {
+  it('excludes a same-name station on another line farther than 1.0km (양평: 5호선 vs 경의중앙선)', () => {
+    expect(getLocalLineIdsNearStation('양평', '5')).toEqual(['5']);
+  });
+
+  it('keeps real transfer stations unchanged', () => {
+    expect(getLocalLineIdsNearStation('선릉', '2')).toEqual(['2', '수인분당선']);
+    expect(getLocalLineIdsNearStation('강남', '2')).toEqual(['2', '신분당선']);
+    expect(getLocalLineIdsNearStation('왕십리', '2')).toEqual(getLocalLineIdsByStationName('왕십리'));
+    expect(getLocalLineIdsNearStation('왕십리', '2')).toHaveLength(4);
+  });
+
+  it('falls back to every same-name line when the route line row is not in the bundle', () => {
+    expect(getLocalLineIdsNearStation('양평', '9')).toEqual(['5', '경의선']);
+    expect(getLocalLineIdsNearStation('없는역', '2')).toEqual([]);
   });
 });
