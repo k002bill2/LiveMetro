@@ -8,6 +8,8 @@ import {
   IntegratedAlertConfig,
 } from '../integratedAlertService';
 import { IntegratedAlert, AlertPriority } from '@/models/ml';
+import { AppState, type AppStateStatus } from 'react-native';
+import { IDLE_PAUSE_MS, __resetUserActivityForTests } from '@/services/activity/userActivity';
 
 // Mock dependencies
 jest.mock('../notificationService', () => ({
@@ -687,6 +689,49 @@ describe('IntegratedAlertService', () => {
       const sessions = integratedAlertService.getActiveMonitoringSessions();
 
       expect(sessions.length).toBe(2);
+    });
+  });
+
+  describe('60s tick guard (shouldSkipBackgroundPoll)', () => {
+    type CheckSpyTarget = { performMonitoringCheck: (userId: string) => Promise<void> };
+    let checkSpy: jest.SpyInstance<Promise<void>, [string]>;
+    const originalAppState = AppState.currentState;
+    const setAppState = (state: AppStateStatus): void => {
+      (AppState as { currentState: AppStateStatus }).currentState = state;
+    };
+
+    beforeEach(async () => {
+      mockCommuteLogService.getRecentLogsForAnalysis.mockResolvedValue([]);
+      setAppState('active');
+      __resetUserActivityForTests(Date.now());
+      checkSpy = jest
+        .spyOn(integratedAlertService as unknown as CheckSpyTarget, 'performMonitoringCheck')
+        .mockResolvedValue(undefined);
+      await integratedAlertService.scheduleBackgroundMonitoring('user-123');
+      checkSpy.mockClear(); // drop the initial (non-tick) check
+    });
+
+    afterEach(() => {
+      checkSpy.mockRestore();
+      setAppState(originalAppState);
+      __resetUserActivityForTests();
+    });
+
+    it('skips performMonitoringCheck when the app is in background', async () => {
+      setAppState('background');
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(checkSpy).toHaveBeenCalledTimes(0);
+    });
+
+    it('skips performMonitoringCheck when the user is idle', async () => {
+      __resetUserActivityForTests(Date.now() - IDLE_PAUSE_MS - 1);
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(checkSpy).toHaveBeenCalledTimes(0);
+    });
+
+    it('runs performMonitoringCheck once when active with recent activity', async () => {
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(checkSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

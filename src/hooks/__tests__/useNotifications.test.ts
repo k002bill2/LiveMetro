@@ -11,6 +11,8 @@ import { dataManager } from '../../services/data/dataManager';
 import { useAuth } from '../../services/auth/AuthContext';
 import { notificationStorageService } from '../../services/notification/notificationStorageService';
 import { TrainDelay, ServiceDisruption, TrainStatus, DelaySeverity } from '../../models/train';
+import { AppState, type AppStateStatus } from 'react-native';
+import { IDLE_PAUSE_MS, __resetUserActivityForTests } from '@/services/activity/userActivity';
 
 // Mock dependencies
 jest.mock('../../services/notification/notificationService');
@@ -403,6 +405,58 @@ describe('useNotifications', () => {
 
       // Should not have called again
       expect(mockDataManager.detectDelays).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('60s tick guard (shouldSkipBackgroundPoll)', () => {
+    const originalAppState = AppState.currentState;
+    const setAppState = (state: AppStateStatus): void => {
+      (AppState as { currentState: AppStateStatus }).currentState = state;
+    };
+
+    const startMonitoringAndClear = async (): Promise<void> => {
+      const { result } = renderHook(() => useNotifications());
+      await waitFor(() => expect(result.current.hasPermission).toBe(true));
+      await act(async () => {
+        await result.current.monitorStationDelays('강남역');
+      });
+      mockDataManager.detectDelays.mockClear(); // drop the initial (non-tick) check
+    };
+
+    const tick = async (): Promise<void> => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60000);
+      });
+    };
+
+    beforeEach(() => {
+      setAppState('active');
+      __resetUserActivityForTests(Date.now());
+    });
+
+    afterEach(() => {
+      setAppState(originalAppState);
+      __resetUserActivityForTests();
+    });
+
+    it('skips the delay check (Seoul API) when the app is in background', async () => {
+      await startMonitoringAndClear();
+      setAppState('background');
+      await tick();
+      expect(mockDataManager.detectDelays).toHaveBeenCalledTimes(0);
+    });
+
+    it('skips the delay check (Seoul API) when the user is idle', async () => {
+      await startMonitoringAndClear();
+      __resetUserActivityForTests(Date.now() - IDLE_PAUSE_MS - 1);
+      await tick();
+      expect(mockDataManager.detectDelays).toHaveBeenCalledTimes(0);
+    });
+
+    it('runs the delay check once when active with recent activity', async () => {
+      await startMonitoringAndClear();
+      await tick();
+      expect(mockDataManager.detectDelays).toHaveBeenCalledTimes(1);
     });
   });
 
