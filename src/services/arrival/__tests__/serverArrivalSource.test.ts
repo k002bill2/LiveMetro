@@ -116,7 +116,7 @@ describe('subscribeServerStation', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('emits null when the doc or the station key is missing', () => {
+  it('emits null for a missing doc and a station-missing marker for a missing key', () => {
     mockOnSnapshot.mockReturnValue(jest.fn());
     const cb = jest.fn();
     subscribeServerStation('강남', cb);
@@ -124,7 +124,7 @@ describe('subscribeServerStation', () => {
 
     onNext(makeSnap(undefined));
     onNext(makeSnap({ schemaVersion: 1, fetchedAt: { toDate: () => fetchedAt }, stations: { 서울: [row] } }));
-    expect(cb.mock.calls).toEqual([[null], [null]]);
+    expect(cb.mock.calls).toEqual([[null], [{ stationMissing: true, fetchedAt }]]);
   });
 
   it('emits null on a listener error (e.g. permission-denied)', () => {

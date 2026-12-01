@@ -5,9 +5,11 @@
  * `realtimeArrivals/{bucketId}`) so the app does not spend the shared Seoul
  * API daily quota per user. Data contract: docs/realtime-arrival-contract.md (v1.2).
  *
- * Error contract (error-handling rule): never throws — any missing doc,
- * missing station key or read/listen error surfaces as `null`, which callers
- * treat as "fall back to the direct Seoul API call".
+ * Error contract (error-handling rule): never throws — a missing doc, malformed
+ * station rows or a read/listen error surface as `null`, which callers treat
+ * as "fall back to the direct Seoul API call". A readable bucket doc without
+ * this station's key surfaces as {@link ServerStationMissing} so callers can
+ * tell "the collector has no rows for this station" from "no usable data".
  */
 
 import { doc, getDoc, onSnapshot, type DocumentSnapshot } from 'firebase/firestore';
@@ -21,7 +23,18 @@ export interface ServerStationSnapshot {
   readonly fetchedAt: Date;
 }
 
-export type ServerStationCallback = (snapshot: ServerStationSnapshot | null) => void;
+/** The bucket doc was read (fetchedAt valid) but has no key for this station. */
+export interface ServerStationMissing {
+  readonly stationMissing: true;
+  readonly fetchedAt: Date;
+}
+
+export type ServerStationResult = ServerStationSnapshot | ServerStationMissing | null;
+
+export const isServerStationMissing = (value: ServerStationResult): value is ServerStationMissing =>
+  value !== null && 'stationMissing' in value;
+
+export type ServerStationCallback = (snapshot: ServerStationResult) => void;
 
 /** Collector runs every 2 min; 180s leaves room for one late run. */
 export const SERVER_FRESHNESS_MS = 180_000;
@@ -108,12 +121,14 @@ const isValidRow = (row: unknown): row is ServerArrivalRow =>
     return v === undefined || typeof v === 'string';
   });
 
-function extractStation(snap: DocumentSnapshot, key: string): ServerStationSnapshot | null {
+function extractStation(snap: DocumentSnapshot, key: string): ServerStationResult {
   if (!snap.exists()) return null;
   const data = snap.data() as { fetchedAt?: unknown; stations?: Record<string, unknown> } | undefined;
   const fetchedAt = toDate(data?.fetchedAt);
   const raw = data?.stations?.[key];
-  if (!fetchedAt || !Array.isArray(raw)) return null;
+  if (!fetchedAt) return null;
+  if (raw === undefined) return { stationMissing: true, fetchedAt };
+  if (!Array.isArray(raw)) return null;
   // Malformed rows would throw in the converter for every subscriber of the
   // bucket; keep only well-typed rows, and none left → null (direct fallback).
   const rows = raw.filter(isValidRow);
@@ -146,7 +161,7 @@ export function subscribeServerStation(
 }
 
 /** One-shot read for callers without an active listener. */
-export async function fetchServerStation(stationName: string): Promise<ServerStationSnapshot | null> {
+export async function fetchServerStation(stationName: string): Promise<ServerStationResult> {
   const key = toServerStationKey(stationName);
   try {
     return extractStation(await getDoc(bucketRef(key)), key);

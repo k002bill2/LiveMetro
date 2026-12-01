@@ -19,6 +19,7 @@ import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
 import { toSeoulApiLineName } from '@/utils/formatUtils';
 import { getArrivalSource } from '@/services/arrival/arrivalSource';
 import { isFresh } from '@/services/arrival/serverArrivalSource';
+import { isCollectionPausedKst } from '@/services/arrival/serverFallbackPolicy';
 import {
   subscribeServerPositions,
   subwayIdsForLine,
@@ -144,19 +145,31 @@ export const useTrainPositions = (
     }
   }, [lineId, apiLineName]);
 
+  /**
+   * Server mode during the collector's pause window (KST [01:00, 05:30)):
+   * no direct call — show an empty, error-free result. true = handled.
+   */
+  const applyCollectionPause = useCallback((): boolean => {
+    if (getArrivalSource() !== 'server' || !isCollectionPausedKst(Date.now())) return false;
+    if (mountedRef.current) {
+      setState({ positions: [], loading: false, error: null, lastUpdated: null, isStale: false });
+    }
+    return true;
+  }, []);
+
   /** Server first; direct only when the server data is unusable and 30s have passed. */
   const syncPositions = useCallback((): void => {
-    if (applyServer()) return;
+    if (applyServer() || applyCollectionPause()) return;
     if (Date.now() - lastDirectAttemptRef.current < MIN_POLL_INTERVAL_MS) return;
     void fetchPositions();
-  }, [applyServer, fetchPositions]);
+  }, [applyServer, applyCollectionPause, fetchPositions]);
 
   const refetch = useCallback(() => {
     if (apiLineName === null) return;
     setState((prev) => ({ ...prev, loading: true, error: null }));
-    if (applyServer()) return;
+    if (applyServer() || applyCollectionPause()) return;
     void fetchPositions();
-  }, [applyServer, fetchPositions, apiLineName]);
+  }, [applyServer, applyCollectionPause, fetchPositions, apiLineName]);
 
   // Polling lifecycle — gated on `enabled` (screen focus) per the inactive
   // screen polling rule. The interval stops in background ('inactive' is
@@ -225,7 +238,7 @@ export const useTrainPositions = (
       intervalId = null;
     };
     const refetchGuarded = (): void => {
-      if (serverMode && applyServer()) return;
+      if (serverMode && (applyServer() || applyCollectionPause())) return;
       if (Date.now() - lastFetchAtRef.current < BURST_GUARD_MS) return;
       void fetchPositions();
     };
@@ -258,7 +271,7 @@ export const useTrainPositions = (
       subscription.remove();
       unsubscribeWake();
     };
-  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions, syncPositions, applyServer]);
+  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions, syncPositions, applyServer, applyCollectionPause]);
 
   return { ...state, unsupported: apiLineName === null && lineId !== '', refetch };
 };

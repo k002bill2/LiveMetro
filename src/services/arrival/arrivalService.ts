@@ -14,9 +14,15 @@ import { getArrivalSource } from '@/services/arrival/arrivalSource';
 import {
   fetchServerStation,
   isFresh,
+  isServerStationMissing,
   subscribeServerStation,
+  type ServerStationResult,
   type ServerStationSnapshot,
 } from '@/services/arrival/serverArrivalSource';
+import {
+  createStationMissingCache,
+  isCollectionPausedKst,
+} from '@/services/arrival/serverFallbackPolicy';
 
 // ============================================================================
 // Types
@@ -152,7 +158,9 @@ class ArrivalService {
   // Server source mode: per-station Firestore listener + its latest snapshot.
   // The listener follows the polling lifecycle (idle / background / unsubscribe).
   private serverListeners: Map<string, () => void> = new Map();
-  private serverSnapshots: Map<string, ServerStationSnapshot | null> = new Map();
+  private serverSnapshots: Map<string, ServerStationResult> = new Map();
+  // Stations a fresh bucket lacks whose direct call came back empty (6h).
+  private stationMissingCache = createStationMissingCache();
 
   constructor(options?: ArrivalServiceOptions) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -415,13 +423,25 @@ class ArrivalService {
 
   private async fetchArrivals(stationName: string): Promise<ArrivalInfo> {
     const startedAt = Date.now();
-    const server =
-      getArrivalSource() === 'server' ? await this.readFreshServerSnapshot(stationName) : null;
+    const serverMode = getArrivalSource() === 'server';
+    const server = serverMode ? await this.readServerStation(stationName) : null;
     // Fresh server rows skip the Seoul API entirely; otherwise the direct path
-    // runs exactly as in direct mode.
-    const arrivals =
-      (server && this.tryConvertServerSnapshot(stationName, server)) ??
-      this.convertToArrivalInfo(stationName, await seoulSubwayApi.getRealtimeArrival(stationName));
+    // runs as in direct mode unless the fallback policy rules it pointless.
+    const fresh = this.freshSnapshot(server);
+    let arrivals = fresh ? this.tryConvertServerSnapshot(stationName, fresh) : null;
+    if (!arrivals) {
+      const stationMissing =
+        isServerStationMissing(server) && isFresh(server.fetchedAt, Date.now());
+      if (serverMode && this.isDirectFallbackSuppressed(stationName, stationMissing)) {
+        this.lastFetchTime.set(stationName, startedAt);
+        return this.createEmptyArrivalInfo(stationName);
+      }
+      const rows = await seoulSubwayApi.getRealtimeArrival(stationName);
+      if (stationMissing && rows.length === 0) {
+        this.stationMissingCache.mark(stationName, Date.now());
+      }
+      arrivals = this.convertToArrivalInfo(stationName, rows);
+    }
     this.lastFetchTime.set(stationName, startedAt);
 
     // Cache the result — but skip empty arrivals so the next call re-fetches
@@ -436,18 +456,30 @@ class ArrivalService {
   }
 
   /**
-   * Fresh server rows for a station, or null (→ direct call). Uses the live
-   * listener's snapshot when one has arrived; otherwise a one-shot read.
+   * Server result for a station (rows, station-missing marker or null). Uses
+   * the live listener's snapshot when one has arrived; otherwise a one-shot read.
    */
-  private async readFreshServerSnapshot(stationName: string): Promise<ServerStationSnapshot | null> {
-    const snapshot = this.serverSnapshots.has(stationName)
+  private async readServerStation(stationName: string): Promise<ServerStationResult> {
+    return this.serverSnapshots.has(stationName)
       ? this.serverSnapshots.get(stationName) ?? null
       : await fetchServerStation(stationName);
-    return this.freshSnapshot(snapshot);
   }
 
-  private freshSnapshot(snapshot: ServerStationSnapshot | null): ServerStationSnapshot | null {
-    return snapshot && isFresh(snapshot.fetchedAt, Date.now()) ? snapshot : null;
+  /**
+   * Server-mode direct-fallback policy (serverFallbackPolicy): no direct call
+   * during the collector's pause window, nor for a station a fresh bucket
+   * lacks whose last direct call was empty. A collector outage in service
+   * hours still falls back.
+   */
+  private isDirectFallbackSuppressed(stationName: string, stationMissing: boolean): boolean {
+    const now = Date.now();
+    if (isCollectionPausedKst(now)) return true;
+    return stationMissing && this.stationMissingCache.isSuppressed(stationName, now);
+  }
+
+  private freshSnapshot(snapshot: ServerStationResult): ServerStationSnapshot | null {
+    if (!snapshot || isServerStationMissing(snapshot)) return null;
+    return isFresh(snapshot.fetchedAt, Date.now()) ? snapshot : null;
   }
 
   /**
@@ -517,7 +549,7 @@ class ArrivalService {
   }
 
   /** Push fresh server data to subscribers; stale/missing waits for the next poll (→ direct). */
-  private handleServerSnapshot(stationName: string, snapshot: ServerStationSnapshot | null): void {
+  private handleServerSnapshot(stationName: string, snapshot: ServerStationResult): void {
     if (!this.serverListeners.has(stationName)) return;
     // Runs inside the Firestore callback: an exception here must not escape.
     try {

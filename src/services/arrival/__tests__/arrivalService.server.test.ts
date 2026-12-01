@@ -11,6 +11,13 @@ import { isUserIdle } from '@/services/activity/userActivity';
 
 jest.mock('@/services/firebase/config', () => ({ firestore: {} }));
 
+// Pin the collector pause window off: these tests run on the real clock and
+// would flip to "no direct fallback" between KST 01:00 and 05:30.
+jest.mock('@/services/arrival/serverFallbackPolicy', () => ({
+  ...jest.requireActual('@/services/arrival/serverFallbackPolicy'),
+  isCollectionPausedKst: jest.fn(() => false),
+}));
+
 jest.mock('firebase/firestore', () => ({
   doc: jest.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
   getDoc: jest.fn(),
