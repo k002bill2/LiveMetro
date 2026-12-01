@@ -23,6 +23,10 @@
 // Import JSON data
 import stationsData from '../data/stations.json';
 import linesData from '../data/lines.json';
+import {
+  normalizeStationKey as normalizeServerStationKey,
+  SERVER_KEY_ALIASES,
+} from '@/services/arrival/serverArrivalSource';
 
 // ============================================================================
 // Type Definitions
@@ -235,6 +239,38 @@ export const buildStationNameToIdMap = (
     }
   }
   return map;
+};
+
+/**
+ * Reverse of the contract v1.2 SERVER_KEY_ALIASES (server key → app station
+ * name), computed once at module load.
+ */
+const APP_NAME_BY_SERVER_KEY: ReadonlyMap<string, string> = new Map(
+  Object.entries(SERVER_KEY_ALIASES).map(([appName, serverKey]) => [serverKey, appName])
+);
+
+/**
+ * Resolve a realtime position row's station name (`statnNm`) onto a branch
+ * station id built by {@link buildStationNameToIdMap}. Lookup order, first
+ * hit wins so a direct match always beats an alias:
+ *   (a) trim + trailing 역 removed (the original join key);
+ *   (b) contract v1.1 key — trailing parenthesized sub-name dropped
+ *       ('공릉(서울산업대입구)' → '공릉');
+ *   (c) reverse v1.2 alias, only when the app name is in this branch map
+ *       ('뚝섬유원지' → '자양', '총신대입구(이수)' → '이수').
+ * Returns undefined when the station is not on the branch timeline.
+ */
+export const resolveStationIdForPosition = (
+  stationName: string,
+  nameToId: ReadonlyMap<string, string>
+): string | undefined => {
+  const direct = nameToId.get(normalizeStationKey(stationName));
+  if (direct) return direct;
+  const serverKey = normalizeServerStationKey(stationName);
+  const normalized = nameToId.get(normalizeStationKey(serverKey));
+  if (normalized) return normalized;
+  const appName = APP_NAME_BY_SERVER_KEY.get(serverKey);
+  return appName ? nameToId.get(normalizeStationKey(appName)) : undefined;
 };
 
 /**
