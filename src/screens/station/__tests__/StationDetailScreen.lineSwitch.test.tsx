@@ -10,7 +10,9 @@ import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { mapCacheService } from '@/services/map/mapCacheService';
 
 const mockNavigate = jest.fn();
-const mockTimetableProps: Array<{ lineId: string; direction: string }> = [];
+const mockTimetableProps: { lineId: string; direction: string }[] = [];
+const lastTimetable = (): { lineId?: string; direction?: string } =>
+  mockTimetableProps[mockTimetableProps.length - 1] ?? {};
 
 jest.mock('@/services/arrival/arrivalSource', () => ({
   getArrivalSource: jest.fn(() => 'server'),
@@ -72,6 +74,10 @@ const buildTrain = (id: string, lineId: string, direction: 'up' | 'down', finalD
   lastUpdated: new Date(),
 });
 
+// React.memo 화면 — 실제 앱은 route context 변경으로 재렌더되지만 테스트의 mocked
+// useRoute는 context가 아니므로 prop을 바꿔 memo를 통과시킨다.
+const RerenderableScreen = StationDetailScreen as unknown as React.FC<{ routeKey?: number }>;
+
 const seolleungMeta = { id: '224', name: '선릉', nameEn: 'Seolleung', lineIds: ['2', '분당'], coordinates: { x: 0, y: 0 } };
 
 const renderSeolleung = async () => {
@@ -114,13 +120,13 @@ describe('StationDetailScreen — transfer line switch', () => {
   it('switching to 수인분당선 filters arrivals, timetable lineId, alerts and navigation to that line', async () => {
     const { getByTestId, getByText, queryByText } = await renderSeolleung();
     expect(getByText('성수 방면')).toBeTruthy();
-    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('2');
+    expect(lastTimetable().lineId).toBe('2');
 
     fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
 
     expect(queryByText('성수 방면')).toBeNull();
     expect(getByText('왕십리 방면')).toBeTruthy();
-    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('수인분당선');
+    expect(lastTimetable().lineId).toBe('수인분당선');
     expect(mockedUsePublicData).toHaveBeenLastCalledWith(
       '선릉',
       expect.objectContaining({ lineName: '수인분당선' }),
@@ -138,11 +144,11 @@ describe('StationDetailScreen — transfer line switch', () => {
   it('resets a manually selected direction when the line changes', async () => {
     const { getByTestId, getByText } = await renderSeolleung();
     fireEvent.press(getByTestId('station-detail-direction-down'));
-    expect(mockTimetableProps[mockTimetableProps.length - 1].direction).toBe('down');
+    expect(lastTimetable().direction).toBe('down');
 
     fireEvent.press(getByTestId('station-detail-header-line-tab-1'));
 
-    expect(mockTimetableProps[mockTimetableProps.length - 1].direction).toBe('up');
+    expect(lastTimetable().direction).toBe('up');
     expect(getByText('왕십리 방면')).toBeTruthy();
   });
 
@@ -158,14 +164,14 @@ describe('StationDetailScreen — transfer line switch', () => {
   it('resets the selected line to the new route lineId on navigation', async () => {
     const utils = await renderSeolleung();
     fireEvent.press(utils.getByTestId('station-detail-header-line-tab-1'));
-    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('수인분당선');
+    expect(lastTimetable().lineId).toBe('수인분당선');
 
     mockedUseRoute.mockReturnValue({ params: { stationId: '0222', stationName: '강남', lineId: '2' } });
     mockedSearchStations.mockResolvedValue([]);
-    utils.rerender(<StationDetailScreen />);
+    utils.rerender(<RerenderableScreen routeKey={2} />);
     await act(async () => {
       await Promise.resolve();
     });
-    expect(mockTimetableProps[mockTimetableProps.length - 1].lineId).toBe('2');
+    expect(lastTimetable().lineId).toBe('2');
   });
 });

@@ -72,6 +72,29 @@ const toAlertLineName = (lineId: string): string =>
  */
 const normalizeStationDetailLineId = normalizeSeoulLineId;
 
+/**
+ * Header badge ids (mapCacheService `lineIds`, LineBadge short keys) that
+ * `normalizeSeoulLineId` does not cover — e.g. 선릉 `['2', '분당']`. Mapped to
+ * the app's canonical line name so '분당' / '수인분당선' / realtime '1075'
+ * compare equal.
+ */
+const HEADER_LINE_ALIASES: Readonly<Record<string, string>> = {
+  '분당': '수인분당선',
+  bd: '수인분당선',
+  sb: '신분당선',
+  '경의': '경의선',
+  gj: '경의선',
+  '공항': '공항철도',
+  gx: '공항철도',
+};
+const canonicalLineId = (line: string): string => {
+  const trimmed = line.trim();
+  const alias = Object.prototype.hasOwnProperty.call(HEADER_LINE_ALIASES, trimmed)
+    ? HEADER_LINE_ALIASES[trimmed]
+    : undefined;
+  return alias ?? normalizeStationDetailLineId(trimmed);
+};
+
 type StationDetailRouteProp = RouteProp<AppStackParamList, 'StationDetail'>;
 type StationDetailNavProp = NativeStackNavigationProp<AppStackParamList>;
 
@@ -120,6 +143,13 @@ const StationDetailScreen: React.FC = () => {
     lineId = '2',
   } = route.params || {};
 
+  // 환승역 노선 전환: 헤더 배지 탭으로 바뀌는 "현재 보고 있는 노선". 초기값은
+  // route lineId, 다른 역으로 이동하면 새 route lineId로 리셋한다.
+  const [selectedLineId, setSelectedLineId] = useState<string>(lineId);
+  useEffect(() => {
+    setSelectedLineId(lineId);
+  }, [stationId, stationName, lineId]);
+
   const [direction, setDirection] = useState<'up' | 'down'>('up');
   const [directionManuallySelected, setDirectionManuallySelected] = useState(false);
   const [stationMeta, setStationMeta] = useState<CachedStation | null>(null);
@@ -152,7 +182,7 @@ const StationDetailScreen: React.FC = () => {
   useEffect(() => {
     setDirection('up');
     setDirectionManuallySelected(false);
-  }, [stationId, stationName, lineId]);
+  }, [stationId, stationName, selectedLineId]);
 
   const isFocused = useIsFocused();
 
@@ -182,7 +212,7 @@ const StationDetailScreen: React.FC = () => {
   });
 
   const { exitInfo, alerts } = usePublicDataForStation(stationName, {
-    lineName: toAlertLineName(lineId),
+    lineName: toAlertLineName(selectedLineId),
   });
 
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -190,7 +220,7 @@ const StationDetailScreen: React.FC = () => {
   useAutoCommuteLog({
     stationId,
     stationName,
-    lineId,
+    lineId: selectedLineId,
     enabled: isFocused,
   });
 
@@ -210,9 +240,9 @@ const StationDetailScreen: React.FC = () => {
   // 않도록 route lineId와 realtime subwayId를 같은 표준값으로 정규화해 비교한다.
   const lineFilteredTrains = useMemo<Train[]>(() => {
     const all = trains ?? [];
-    const normalizedLineId = normalizeStationDetailLineId(lineId);
-    return all.filter((t) => normalizeStationDetailLineId(t.lineId) === normalizedLineId);
-  }, [trains, lineId]);
+    const normalizedLineId = canonicalLineId(selectedLineId);
+    return all.filter((t) => canonicalLineId(t.lineId) === normalizedLineId);
+  }, [trains, selectedLineId]);
 
   // Split trains by direction once and reuse across views.
   const trainsByDirection = useMemo(() => {
@@ -271,15 +301,20 @@ const StationDetailScreen: React.FC = () => {
     direction: 'up' | 'down';
     finalDestination: string;
   } | null>(null);
+  // 노선/역이 바뀌면 이전 노선의 탑승 대상 강조를 버린다 (방향 리셋과 같은 규칙).
+  // 아래 consume effect보다 먼저 선언해야 같은 커밋에서 소비된 선택이 살아남는다.
+  useEffect(() => {
+    setBoardingTarget(null);
+  }, [stationId, stationName, selectedLineId]);
   useEffect(() => {
     if (!isFocused) return;
     const sel = getBoardingSelection();
-    if (!boardingSelectionMatches(sel, { stationId, stationName, lineId })) return;
+    if (!boardingSelectionMatches(sel, { stationId, stationName, lineId: selectedLineId })) return;
     clearBoardingSelection();
     setDirectionManuallySelected(true);
     setBoardingTarget({ direction: sel.direction, finalDestination: sel.finalDestination });
     setDirection(sel.direction);
-  }, [isFocused, stationId, stationName, lineId]);
+  }, [isFocused, stationId, stationName, selectedLineId]);
 
   // 선택된 boarding 열차를 최상단으로 끌어올린 방향별 리스트. boardingTarget(state)이
   // dep이라 reactive하게 재계산된다. 매칭/선택이 없으면 원래 순서 그대로 — 기존 동작
@@ -331,10 +366,10 @@ const StationDetailScreen: React.FC = () => {
   // 않는다. 로컬에 없으면 기존 mapCacheService 메타로 폴백.
   const localStation = useMemo(
     () =>
-      getLocalStationsByLine(normalizeStationDetailLineId(lineId)).find(
+      getLocalStationsByLine(canonicalLineId(selectedLineId)).find(
         (s) => s.name === stationName,
       ) ?? null,
-    [stationName, lineId],
+    [stationName, selectedLineId],
   );
   const headerSubtitle = useMemo<string | undefined>(() => {
     const nameEn = (localStation?.nameEn ?? stationMeta?.nameEn)?.trim();
@@ -344,30 +379,47 @@ const StationDetailScreen: React.FC = () => {
   }, [localStation, stationMeta]);
 
   const headerLines = useMemo<readonly LineId[]>(() => {
-    const ids = stationMeta?.lineIds;
-    if (ids && ids.length > 0) return ids as readonly LineId[];
-    return [lineId as LineId];
+    const ids = stationMeta?.lineIds ?? [];
+    if (ids.length === 0) return [lineId as LineId];
+    // route 노선이 메타 목록에 없으면 맨 앞에 넣어 선택 배지가 항상 보이게 한다.
+    const routeCanonical = canonicalLineId(lineId);
+    const hasRouteLine = ids.some((id) => canonicalLineId(id) === routeCanonical);
+    return (hasRouteLine ? ids : [lineId, ...ids]) as readonly LineId[];
   }, [stationMeta, lineId]);
+
+  const selectedHeaderLine = useMemo<LineId>(() => {
+    const target = canonicalLineId(selectedLineId);
+    return headerLines.find((l) => canonicalLineId(l) === target) ?? (selectedLineId as LineId);
+  }, [headerLines, selectedLineId]);
+
+  const handleSelectLine = useCallback((line: LineId) => {
+    setSelectedLineId(canonicalLineId(line));
+  }, []);
+
+  const getHeaderLineName = useCallback(
+    (line: LineId): string => toAlertLineName(canonicalLineId(line)),
+    [],
+  );
 
   // Direction labels: prefer the raw API label carried on the train (handles
   // Line 2 circular 내선순환/외선순환 vs its 상행/하행 branch services), fall
   // back to the line-level mapping when no train is present.
   const upLabel = useMemo(
     () =>
-      `${trainsByDirection.up[0]?.directionLabel ?? directionToDisplay('up', lineId)}${
+      `${trainsByDirection.up[0]?.directionLabel ?? directionToDisplay('up', selectedLineId)}${
         trainsByDirection.up[0] ? `${META_SEPARATOR}${trainsByDirection.up[0].finalDestination}` : ''
       }`,
-    [trainsByDirection.up, lineId]
+    [trainsByDirection.up, selectedLineId]
   );
   const downLabel = useMemo(
     () =>
-      `${trainsByDirection.down[0]?.directionLabel ?? directionToDisplay('down', lineId)}${
+      `${trainsByDirection.down[0]?.directionLabel ?? directionToDisplay('down', selectedLineId)}${
         trainsByDirection.down[0] ? `${META_SEPARATOR}${trainsByDirection.down[0].finalDestination}` : ''
       }`,
-    [trainsByDirection.down, lineId]
+    [trainsByDirection.down, selectedLineId]
   );
 
-  const favoriteLineId = useMemo(() => normalizeStationDetailLineId(lineId), [lineId]);
+  const favoriteLineId = useMemo(() => canonicalLineId(selectedLineId), [selectedLineId]);
   const favoriteStationId = useMemo(
     () =>
       findStationCdByNameAndLine(stationName, favoriteLineId)
@@ -398,26 +450,26 @@ const StationDetailScreen: React.FC = () => {
     navigation.navigate('TrainSelection', {
       stationId: stationId ?? '',
       stationName,
-      lineId,
+      lineId: selectedLineId,
     });
-  }, [navigation, stationId, stationName, lineId]);
+  }, [navigation, stationId, stationName, selectedLineId]);
 
   const handleOpenTrainPosition = useCallback(() => {
     navigation.navigate('TrainPosition', {
-      lineId,
+      lineId: selectedLineId,
       focusStationId: stationId || undefined,
     });
-  }, [navigation, stationId, lineId]);
+  }, [navigation, stationId, selectedLineId]);
 
   const handleShare = useCallback(async () => {
     try {
       await Share.share({
-        message: `${stationName}역 ${lineId}호선 실시간 도착 정보`,
+        message: `${stationName}역 ${toAlertLineName(selectedLineId)} 실시간 도착 정보`,
       });
     } catch {
       // 사용자 취소 또는 공유 불가 — 조용히 실패
     }
-  }, [stationName, lineId]);
+  }, [stationName, selectedLineId]);
 
   const handleToggleFavorite = useCallback(async () => {
     if (isCurrentlyFavorite) {
@@ -462,6 +514,9 @@ const StationDetailScreen: React.FC = () => {
         stationName={stationName}
         subtitle={headerSubtitle}
         lines={headerLines}
+        selectedLine={selectedHeaderLine}
+        onSelectLine={handleSelectLine}
+        getLineName={getHeaderLineName}
         isFavorite={isCurrentlyFavorite}
         onBack={handleBack}
         onShare={handleShare}
@@ -600,7 +655,7 @@ const StationDetailScreen: React.FC = () => {
 
       <StationTimetableSection
         stationName={stationName}
-        lineId={lineId}
+        lineId={selectedLineId}
         direction={direction}
         enabled={isFocused}
         testID="station-detail-timetable"
