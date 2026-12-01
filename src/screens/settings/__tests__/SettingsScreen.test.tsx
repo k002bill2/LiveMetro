@@ -85,6 +85,12 @@ jest.mock('expo-updates', () => ({
   createdAt: null,
 }));
 
+// #469 실제 앱 버전 — 네이티브 모듈 경계에서 고정.
+jest.mock('expo-application', () => ({
+  nativeApplicationVersion: '1.3.0',
+  nativeBuildVersion: '12',
+}));
+
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockRootStackNavigate = jest.fn();
@@ -396,8 +402,8 @@ describe('SettingsScreen', () => {
   it('renders version info', () => {
     const { getByText } = render(<SettingsScreen {...defaultProps} />);
 
-    expect(getByText('v1.0.0')).toBeTruthy();
-    expect(getByText('LiveMetro 1.0.0')).toBeTruthy();
+    expect(getByText('v1.3.0 (12)')).toBeTruthy();
+    expect(getByText('LiveMetro 1.3.0 (12)')).toBeTruthy();
   });
 
   it('renders running OTA update info with full update ID (#418)', () => {
@@ -881,7 +887,7 @@ describe('SettingsScreen', () => {
       const { getByText } = render(<SettingsScreen {...defaultProps} />);
 
       expect(getByText('서비스 이용약관')).toHaveTextContent('서비스 이용약관');
-      expect(getByText('v1.0.0')).toHaveTextContent('v1.0.0');
+      expect(getByText('v1.3.0 (12)')).toHaveTextContent('v1.3.0 (12)');
     });
   });
 
