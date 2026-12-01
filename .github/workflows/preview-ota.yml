@@ -103,6 +103,10 @@ jobs:
       # 채널(preview/production) 무관하다. 계약: docs/realtime-arrival-contract.md v1.4.
       # 킬 스위치: 이 env 블록에 `EXPO_PUBLIC_ARRIVAL_SOURCE: direct` 한 줄을 추가해 재발행하면
       # 모든 기기가 기존 기기별 서울 API 직접 호출로 돌아간다(번들 타임 inline이라 재발행 필수).
+      # App Check Android 프로바이더(번들 타임 inline, src/services/firebase/appCheck.ts) — eas.json 빌드
+      # 프로필과 같은 값이어야 한다: preview 채널=debug(Play Console 미연결), production 채널=playIntegrity.
+      # 이 값이 없거나 오타면 App Check를 등록하지 않는다(fail-open). debug secret 값은 여기 넣지 않는다.
+      EXPO_PUBLIC_APPCHECK_ANDROID_PROVIDER: ${{ (inputs.channel || 'preview') == 'production' && 'playIntegrity' || 'debug' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

@@ -2,7 +2,7 @@
   "expo": {
     "name": "LiveMetro",
     "slug": "livemetro-subway-app",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -27,6 +27,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.livemetro.app",
       "usesAppleSignIn": true,
+      "entitlements": {
+        "com.apple.developer.devicecheck.appattest-environment": "production"
+      },
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -118,6 +121,15 @@
         }
       ],
       "expo-updates",
+      [
+        "@react-native-firebase/app",
+        {
+          "ios": {
+            "disableSPM": true
+          }
+        }
+      ],
+      "@react-native-firebase/app-check",
       "expo-apple-authentication",
       "@react-native-google-signin/google-signin",
       "./plugins/withSeoulApiCleartext",
@@ -125,7 +137,8 @@
       "@react-native-community/datetimepicker",
       "expo-font",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/withFirebaseConfigureGuard"
     ],
     "extra": {
       "eas": {
