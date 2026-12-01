@@ -46,6 +46,22 @@ interface UseTrainPositionsOptions {
 
 const MIN_POLL_INTERVAL_MS = 30000;
 const BURST_GUARD_MS = 5000;
+/** Direct-fallback spacing by consecutive attempt count (#468): 30s → 2m → 5m cap. */
+const DIRECT_BACKOFF_STEPS_MS: readonly number[] = [30000, 120000, 300000];
+const JITTER_MIN = 0.8;
+const JITTER_SPAN = 0.4;
+
+/**
+ * Wait before the next direct fallback call after `n` consecutive direct
+ * attempts in the current streak (0 = the first one just happened). Jitter
+ * ×[0.8, 1.2) de-synchronises devices that fell back together; the result is
+ * never below the 30s Seoul API minimum. `rand` is injectable for tests.
+ */
+export const nextDirectDelayMs = (n: number, rand: number = Math.random()): number => {
+  const step = Math.min(Math.max(Math.floor(n), 0), DIRECT_BACKOFF_STEPS_MS.length - 1);
+  const base = DIRECT_BACKOFF_STEPS_MS[step] ?? MIN_POLL_INTERVAL_MS;
+  return Math.max(MIN_POLL_INTERVAL_MS, Math.round(base * (JITTER_MIN + JITTER_SPAN * rand)));
+};
 const FETCH_ERROR_MESSAGE = '열차 위치를 불러오지 못했습니다';
 const QUOTA_ERROR_MESSAGE = '오늘 실시간 조회 한도를 모두 사용했습니다 (자정에 초기화)';
 
