@@ -364,7 +364,7 @@ const StationDetailScreen: React.FC = () => {
 
   // 환승 노선 목록은 번들 역 데이터(전 노선) 우선 — mapCacheService 메타는
   // 예시 역 일부만 담고 있어 번들에 역이 없을 때만 폴백으로 쓴다.
-  // 동명이역(양평 5호선 vs 경의중앙선)은 route 노선 역 좌표 1.0km 밖이면 제외.
+  // 동명이역(양평 5호선 vs 경의중앙선)은 route 노선 역 좌표 10km 밖이면 제외.
   const bundleLineIds = useMemo(
     () => getLocalLineIdsNearStation(stationName, canonicalLineId(lineId)),
     [stationName, lineId],

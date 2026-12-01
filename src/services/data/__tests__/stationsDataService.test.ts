@@ -266,7 +266,7 @@ describe('stationsDataService', () => {
 
 // K1: 같은 이름이지만 다른 장소인 역(동명이역)은 환승 노선으로 합치지 않는다.
 describe('getLocalLineIdsNearStation', () => {
-  it('excludes a same-name station on another line farther than 1.0km (양평: 5호선 vs 경의중앙선)', () => {
+  it('excludes a same-name station on another line far away (양평: 5호선 vs 경의중앙선, ~53km)', () => {
     expect(getLocalLineIdsNearStation('양평', '5')).toEqual(['5']);
   });
 
@@ -275,6 +275,15 @@ describe('getLocalLineIdsNearStation', () => {
     expect(getLocalLineIdsNearStation('강남', '2')).toEqual(['2', '신분당선']);
     expect(getLocalLineIdsNearStation('왕십리', '2')).toEqual(getLocalLineIdsByStationName('왕십리'));
     expect(getLocalLineIdsNearStation('왕십리', '2')).toHaveLength(4);
+  });
+
+  // 번들 좌표 오차로 실제 환승역도 노선 행끼리 최대 ~5.1km 벌어진다(fix2-k1-pairs.log).
+  it('keeps real transfer stations whose bundled coordinates drift by several km', () => {
+    expect(getLocalLineIdsNearStation('오이도', '4')).toEqual(getLocalLineIdsByStationName('오이도'));
+    expect(getLocalLineIdsNearStation('오이도', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('신길온천', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('정왕', '4')).toContain('수인분당선');
+    expect(getLocalLineIdsNearStation('능곡', '경의선')).toEqual(getLocalLineIdsByStationName('능곡'));
   });
 
   it('falls back to every same-name line when the route line row is not in the bundle', () => {

@@ -440,8 +440,13 @@ export const getLocalLineIdsByStationName = (stationName: string): string[] => {
   }
 };
 
-/** 동명이역 판정 거리(km). 실제 환승역은 같은 이름 행끼리 수백 m 이내다. */
-const SAME_STATION_MAX_DISTANCE_KM = 1.0;
+/**
+ * 동명이역 판정 거리(km). 실제 환승역도 번들 좌표(stationCoordinates.json) 오차로
+ * 노선 행끼리 최대 ~5.1km 벌어진다(오이도 4↔수인분당 5.12km, 능곡 경의↔서해 5.14km).
+ * 진짜 동명이역인 양평(5호선 ↔ 경의중앙선)은 ~53km라 10km면 둘을 가른다.
+ * 신촌(2호선 ↔ 경의선, 0.7km)처럼 가까운 별개 역은 거리로 구분할 수 없다(알려진 한계).
+ */
+const SAME_STATION_MAX_DISTANCE_KM = 10;
 
 const hasCoordinates = (c: { latitude: number; longitude: number } | undefined): c is { latitude: number; longitude: number } =>
   c !== undefined && !(c.latitude === 0 && c.longitude === 0);
