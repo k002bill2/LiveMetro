@@ -31,7 +31,7 @@
 위험·영향 범위: 서버 모드 도착/열차 위치. 정지창 판정이 틀리면 새벽에 빈 화면(직접 조회 안 함)이 되거나 반대로 직접 조회가 남는다. 역 키 없음 negative cache가 과하게 걸리면 해당 역이 최대 6시간(앱 재시작 전까지) 빈 도착으로 보인다 — 직접 결과가 비었을 때만 걸리므로 행이 있는 역에는 영향 없음. 서버가 다시 그 역 키를 신선하게 가지면 서버 경로가 우선이라 즉시 해소. ServerStationCallback 타입이 확장됨(사용처는 arrivalService 1곳뿐 확인).
 되돌리는 법: `git revert b1ca1bb6 608aea69` (또는 직접 모드 kill switch `EXPO_PUBLIC_ARRIVAL_SOURCE=direct` — 이 경우 가드 전체 비활성).
 
-사용 스킬: 없음 로드 — 15분 예산상 스킬 로드 생략, TDD(RED→GREEN)·blast-radius(호출처 rg 확인: subscribeServerStation/fetchServerStation는 arrivalService만 사용) 절차는 수동 적용.
+사용 스킬: 없음 — 15분 예산상 스킬 로드 생략, TDD(RED→GREEN)·blast-radius(호출처 rg 확인: subscribeServerStation/fetchServerStation는 arrivalService만 사용) 절차는 수동 적용.
 테스트: 신규 3파일(정책 11 케이스, arrivalService 9, useTrainPositions 3) + 기존 3파일 수정. RED: logs/red.log 5 failed → GREEN: logs/green-targeted.log 181 passed / jest-targeted 1024 passed.
 기존 실패: 없음 (전체 jest EXIT=0)
 서브에이전트: 사용 안 함(위 선택 사유).
@@ -42,4 +42,7 @@
 3. 정지창 상수 변경 시 schedule.ts와 serverFallbackPolicy.ts를 함께 바꾼다는 동기화 규칙.
 
 ## 확인 필요
+- `extractStation`이 `stations` 맵 자체가 없는(그러나 fetchedAt 유효) 문서도 station-missing으로 본다(이전엔 null). 직접 결과가 빈 역만 6h 억제되므로 위험은 낮지만 의미가 넓어졌다.
+- 역 키가 `[]`로 존재하면 여전히 null(오래됨 취급) → 낮 시간에 폴링마다 직접 조회. 수집기가 빈 배열을 쓰는지 계약 확인 필요.
+- REPORT 초안을 구현 전에 먼저 쓰라는 규칙은 지키지 못함(구현 후 작성).
 - 정지창 직후(05:30~05:32) 첫 수집 전에는 버킷이 오래돼 낮 fallback 규칙이 적용되어 직접 조회가 잠깐 발생할 수 있음(범위 3 "변경 없음"에 따름).
