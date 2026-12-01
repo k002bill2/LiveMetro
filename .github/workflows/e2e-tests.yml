@@ -54,7 +54,10 @@ jobs:
     timeout-minutes: 70
 
     # EXPO_PUBLIC_* 는 Gradle 빌드 중 Metro 번들링 시점에 JS로 inline 되므로 빌드 스텝이
-    # 반드시 필요로 한다 (매핑은 preview-ota.yml과 동일). Firebase 키들은
+    # 반드시 필요로 한다. preview-ota.yml과의 차이: 서울 실시간 키는 개발 키
+    # SEOUL_SUBWAY_API_KEY_DEV 단일 키이고 _2/_3 폴백이 없다(preview-ota는 운영 키
+    # EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY + _2/_3). Firebase·DATA_PORTAL(+_2) 매핑만
+    # preview-ota.yml과 동일하다. Firebase 키들은
     # google-services.json 합성 스텝도 같은 값을 읽으므로 job 레벨에 한 번만 선언한다.
     env:
       EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
@@ -121,7 +124,9 @@ jobs:
 
       # 합성 전에 필수 secrets 를 검증한다 (Codex 리뷰 반영): secret 누락 시에도 빈 값으로
       # 유효한 JSON 이 만들어져 앱이 dev 기본값 백엔드로 조용히 실행될 수 있다 — 명확히
-      # 실패시킨다. _2/_3 폴백 키는 선택이므로 검사하지 않는다 (preview-ota.yml 과 동일 정책).
+      # 실패시킨다. e2e는 서울 실시간 키 _2/_3 폴백을 아예 주입하지 않는다(개발 키 단일);
+      # DATA_PORTAL _2 는 선택이라 검사하지 않는다. preview-ota.yml 은 운영 키+_2/_3 이라
+      # 필수 키 목록이 같지 않다.
       - name: Validate required secrets
         run: |
           missing=0
@@ -277,6 +282,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: e2e-android-results-${{ github.run_number }}
+          # android/ 디렉터리를 artifact에 넣지 말 것: prebuild가 합성한
+          # google-services.json 을 android/app/ 로 복사하므로(위 합성 스텝) Firebase
+          # 키 등 시크릿 값이 artifact로 유출된다. EXPO_PUBLIC_* 가 inline 된 번들/APK도 마찬가지.
           path: |
             e2e/reports/
             e2e/screenshots/
