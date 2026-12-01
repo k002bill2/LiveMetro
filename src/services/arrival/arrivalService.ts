@@ -49,7 +49,8 @@ export interface ArrivalInfo {
   readonly stationName: string;
   readonly stationId: string;
   readonly arrivals: readonly TrainArrival[];
-  readonly lastUpdated: Date;
+  /** null: server-mode pause-window empty result — no fetch happened, so no refresh time to show. */
+  readonly lastUpdated: Date | null;
   readonly source: 'api' | 'cache';
 }
 
@@ -434,7 +435,9 @@ class ArrivalService {
         isServerStationMissing(server) && isFresh(server.fetchedAt, Date.now());
       if (serverMode && this.isDirectFallbackSuppressed(stationName, stationMissing)) {
         this.lastFetchTime.set(stationName, startedAt);
-        return this.createEmptyArrivalInfo(stationName);
+        // Pause window: nothing was fetched, so there is no refresh time to show.
+        const lastUpdated = isCollectionPausedKst(Date.now()) ? null : new Date();
+        return this.createEmptyArrivalInfo(stationName, lastUpdated);
       }
       const rows = await seoulSubwayApi.getRealtimeArrival(stationName);
       if (stationMissing && rows.length === 0) {
@@ -636,12 +639,15 @@ class ArrivalService {
   /**
    * Create empty arrival info
    */
-  private createEmptyArrivalInfo(stationName: string): ArrivalInfo {
+  private createEmptyArrivalInfo(
+    stationName: string,
+    lastUpdated: Date | null = new Date(),
+  ): ArrivalInfo {
     return {
       stationName,
       stationId: stationName,
       arrivals: [],
-      lastUpdated: new Date(),
+      lastUpdated,
       source: 'cache',
     };
   }
@@ -829,7 +835,7 @@ class ArrivalService {
       // Reconstruct Date object and mark as cache
       return {
         ...parsed.data,
-        lastUpdated: new Date(parsed.data.lastUpdated),
+        lastUpdated: parsed.data.lastUpdated ? new Date(parsed.data.lastUpdated) : null,
         source: 'cache',
       };
     } catch (error) {

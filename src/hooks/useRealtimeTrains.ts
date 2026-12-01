@@ -139,7 +139,7 @@ export const useRealtimeTrains = (
         isStale: false,
       });
 
-      lastFetchAtRef.current = data.lastUpdated.getTime();
+      lastFetchAtRef.current = data.lastUpdated?.getTime() ?? Date.now();
       retryCountRef.current = 0; // Reset retry count on successful data
 
       // Set up stale timer

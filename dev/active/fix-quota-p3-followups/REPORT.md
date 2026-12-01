@@ -2,11 +2,11 @@
 
 ## 체크리스트
 - [x] A1 운행 종료 판정 순수 함수 분리(`src/utils/serviceEndWindow.ts`) — server=수집기 정지창 [01:00,05:30) KST(`isCollectionPausedKst` 재사용), direct=[02:00,05:00) KST(경계 유지, 기기 TZ→epoch 기반 KST로 교체). 정지창 빈 상태에서 "다시 시도" 숨김 + "첫차 시각은 아래 시간표에서 확인해주세요"(화면 하단 StationTimetableSection 재사용, 새 조회 없음)
-- [ ] A2 정지창 빈 도착 결과 `lastUpdated: null` — BLOCKED: 15분 실행 예산 소진. `ArrivalResult.lastUpdated: Date`(arrivalService.ts:52)를 nullable로 바꾸면 소비처 전수 검토가 필요해 이번 런에서 착수하지 않음
+- [x] A2 정지창 빈 도착 결과 `lastUpdated: null` — FIX1에서 완료(아래 「FIX1」 절)
 - [x] B1 `keyboardDidShow` → `recordUserActivity`(cleanup에서 remove). 키보드 열림당 1회라 notify 폭주 없음 → 스로틀 불필요(주석에 근거)
 - [x] B2 `shouldSkipBackgroundPoll()`(AppState≠active 또는 idle) 가드를 3경로 tick에 추가. 타이머는 유지·tick만 no-op(useDelayDetection/useTrainPositions와 일관). 활성화 플래그 변경 없음
   - healthCheckService는 서울 API를 실제로 부른다(`seoulSubwayApi.getRealtimeArrival('강남역')`, healthCheckService.ts:240) → 가드 필요
-  - 경로별 fake-timer 테스트: BLOCKED(시간) — 공용 가드 `shouldSkipBackgroundPoll` 단위 테스트(활성/유휴/백그라운드)만 추가
+  - 경로별 fake-timer 테스트: FIX1에서 완료(3경로 × 백그라운드/유휴/활성 = 9건)
 - [x] C e2e-tests.yml 주석 정정 — 마지막 단독 커밋
 
 ## 기존 테스트 기대값 변경 (정당성)
@@ -34,3 +34,28 @@
 ## C 검증
 `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/e2e-tests.yml'))"` → YAML_OK, `git diff` 비주석 변경 줄 0개.
 근거: e2e-tests.yml:68 `SEOUL_SUBWAY_API_KEY_DEV` 단일, preview-ota.yml:95-97 운영 키+_2/_3, Firebase·DATA_PORTAL(+_2) 매핑 동일. android/ 주석 근거=e2e-tests.yml:139(prebuild가 합성 google-services.json 을 android/app/ 로 복사).
+
+
+## FIX1 (2026-12-01, brief: dev/active/fix-quota-p3-followups-fix1/BRIEF.md)
+
+### 체크리스트
+- [x] A2 `ArrivalInfo.lastUpdated: Date | null` (arrivalService.ts). 서버 모드 수집 정지창(`isCollectionPausedKst`)으로 직접 조회를 건너뛴 빈 결과만 null. 서버 fetchedAt·직접 조회 now·낮 시간 역 키 없음 억제·캐시 복원은 기존 값 유지
+- [x] A2 소비처 null-safe: dataManager(RealtimeTrainData.lastUpdated nullable, 산술은 `?? new Date()` 앵커), trainArrivalAlertService.remainingMinutes, useRouteSearch, useRealtimeTrains(lastFetchAtRef), 캐시 복원(null이면 null). 빈 결과는 원래 캐시하지 않음(arrivals.length>0일 때만 setCachedArrivals)
+- [x] A2 테스트: arrivalService.fallbackGuard.test.ts +3 (KST 02:00 → null / KST 12:00 서버 → fetchedAt / 낮 억제 → Date)
+- [ ] A2 화면 테스트 — 해당 없음: 도착 정보의 `lastUpdated`를 "갱신 시각"으로 그리는 화면이 없음(grep: src/screens·src/components에서 표시처는 TrainPositionScreen=useTrainPositions뿐, 이미 null이면 숨김). useRealtimeTrains state는 원래 `Date | null`
+- [x] B2 경로별 fake-timer 테스트(서브에이전트 worker, worktree 격리 → cherry-pick 050e3063): useNotifications / integratedAlertService / healthCheckService 각각 (a) background 0회 (b) 유휴 0회 (c) active 1회. healthCheckService 테스트의 react-native mock에 AppState 추가(테스트 파일만)
+- [x] 3. 다시 불러오기: StationDetailScreen에 RefreshControl/onRefresh 없음(grep 0건). 재조회 진입점은 오류·빈 상태의 "다시 시도"(refetchTrains, 514·545행)뿐이라, 이전 런의 숨김 처리로 충분
+
+### 검증 (로그: logs/fix1-*.log)
+- RED: A2 null 분기를 임시로 끈 상태에서 `jest arrivalService.fallbackGuard.test.ts` → 1 failed(02:00 null 테스트), 복원 후 13/13 pass
+- RED(B2, 서브에이전트 보고): `shouldSkipBackgroundPoll`을 항상 false로 → 6 failed(3경로×(a)(b)), 원복 후 88/88 pass
+- `npm run type-check` → EXIT=0
+- 변경 파일 `npx eslint --no-ignore <8 files>` → EXIT=0
+- `CI=1 npx jest --watchman=false --silent --maxWorkers=2` → EXIT=0, Suites 402 passed/1 skipped, Tests 7232 passed/25 skipped
+
+사용 스킬: 없음 — 15분 예산, 테스트 추가는 기존 파일 패턴을 따름(test-automation 미로드)
+테스트: fallbackGuard +3, B2 3파일 +9. red→green 위 기록
+기존 실패: 없음
+검증: 위 명령 전부 실행. 실기기·화면 렌더는 미검증
+위험·영향 범위: ArrivalInfo.lastUpdated null 확산 — 정지창(KST 01:00~05:30, 서버 모드)에서만 null. 산술 소비처는 now로 대체하므로 빈 배열 외 영향 없음
+되돌리는 법: FIX1 커밋 2개(B2 테스트 050e3063, A2 커밋)를 `git revert`

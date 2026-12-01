@@ -73,6 +73,31 @@ describe('ArrivalService server-mode fallback guard', () => {
     expect(info.arrivals).toEqual([]);
   });
 
+  it('KST 02:00 pause-window empty result → lastUpdated null (no refresh time to show)', async () => {
+    jest.setSystemTime(kst(2, 0));
+    mockGetDoc.mockResolvedValue({ exists: () => false, data: () => undefined });
+    const info = await service.getArrivals('강남', { throwOnError: true });
+    expect(info.lastUpdated).toBeNull();
+  });
+
+  it('KST 12:00 fresh server rows → lastUpdated stays the bucket fetchedAt', async () => {
+    jest.setSystemTime(kst(12, 0));
+    mockGetDoc.mockImplementation(freshBucket({ 강남: [ROW] }));
+    const info = await service.getArrivals('강남');
+    expect(apiSpy).not.toHaveBeenCalled();
+    expect(info.lastUpdated?.getTime()).toBe(kst(12, 0));
+  });
+
+  it('daytime station-missing suppression → empty result keeps a lastUpdated', async () => {
+    jest.setSystemTime(kst(12, 0));
+    mockGetDoc.mockImplementation(freshBucket({ 서울: [ROW] }));
+    await service.getArrivals('강남');
+    jest.setSystemTime(Date.now() + HOUR);
+    const info = await service.getArrivals('강남');
+    expect(apiSpy).toHaveBeenCalledTimes(1);
+    expect(info.lastUpdated).toBeInstanceOf(Date);
+  });
+
   it.each([
     ['00:59', 0, 59, 1],
     ['01:00', 1, 0, 0],

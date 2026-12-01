@@ -700,7 +700,7 @@ describe('DataManager', () => {
       const data = await dataManager.getRealtimeTrains('강남');
 
       expect(data?.trains[0]?.arrivalTime?.getTime()).toBe(fetchedAt + 180_000);
-      expect(data?.lastUpdated.getTime()).toBe(fetchedAt);
+      expect(data?.lastUpdated?.getTime()).toBe(fetchedAt);
     });
 
     it('keeps a 0-second (arriving) ETA instead of treating it as unknown', async () => {

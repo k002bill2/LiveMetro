@@ -18,7 +18,8 @@ interface CachedData<T> {
 interface RealtimeTrainData {
   stationId: string;
   trains: Train[];
-  lastUpdated: Date;
+  /** null: pause-window empty result (arrivalService) — no refresh time. */
+  lastUpdated: Date | null;
 }
 
 interface DataSyncStatus {
@@ -220,7 +221,7 @@ class DataManager {
       const normalize = (value: string): string => value.replace(/\s+/g, '').toLowerCase();
 
       const disruptions: ServiceDisruption[] = [];
-      const reportedAt = info.lastUpdated;
+      const reportedAt = info.lastUpdated ?? new Date();
 
       for (const arrival of info.arrivals) {
         const combinedMessage = arrival.arrivalMessage.trim();
@@ -309,6 +310,8 @@ class DataManager {
   ): RealtimeTrainData | null {
     if (!info) return null;
 
+    // Only the empty pause-window result has no lastUpdated; arithmetic still needs an anchor.
+    const anchor = info.lastUpdated ?? new Date();
     const trains: Train[] = info.arrivals.map((arrival) => ({
       id: arrival.trainId,
       lineId: arrival.lineId,
@@ -323,10 +326,10 @@ class DataManager {
       // ETA never age, so "0분" stuck forever (#360).
       arrivalTime:
         arrival.arrivalSeconds !== null
-          ? new Date(info.lastUpdated.getTime() + arrival.arrivalSeconds * 1000)
+          ? new Date(anchor.getTime() + arrival.arrivalSeconds * 1000)
           : null,
       status: TrainStatus.NORMAL,
-      lastUpdated: info.lastUpdated,
+      lastUpdated: anchor,
       delayMinutes: 0,
       trainType: arrival.trainType,
     }));
