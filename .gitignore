@@ -170,3 +170,10 @@ PR_BODY_TMP.md
 
 # Playwright MCP test artifacts (snapshots, console logs)
 /.playwright-mcp/
+
+# design-sync (Claude Design) — scratch + regenerated output
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules
