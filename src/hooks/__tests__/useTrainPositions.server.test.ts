@@ -7,6 +7,13 @@ import { onSnapshot } from 'firebase/firestore';
 import { useTrainPositions } from '@/hooks/useTrainPositions';
 
 jest.mock('@/services/firebase/config', () => ({ firestore: {} }));
+
+// Pin the collector pause window off: these tests run on the real clock and
+// would flip to "no direct fallback" between KST 01:00 and 05:30.
+jest.mock('@/services/arrival/serverFallbackPolicy', () => ({
+  ...jest.requireActual('@/services/arrival/serverFallbackPolicy'),
+  isCollectionPausedKst: jest.fn(() => false),
+}));
 jest.mock('firebase/firestore', () => ({
   doc: jest.fn(() => ({ path: 'realtimePositions/all' })),
   getDoc: jest.fn(),
