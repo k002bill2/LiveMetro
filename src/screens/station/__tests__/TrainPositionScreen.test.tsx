@@ -7,6 +7,9 @@ import { render, fireEvent } from '@testing-library/react-native';
 import TrainPositionScreen from '../TrainPositionScreen';
 import { useTrainPositions } from '@/hooks/useTrainPositions';
 import type { TrainPosition } from '@/models/trainPosition';
+import { StyleSheet } from 'react-native';
+import { getLineBranches, buildStationNameToIdMap } from '@/utils/subwayMapData';
+import { computeMarkerTop } from '@/components/station/TrainMarkerOverlay';
 
 const mockUseRoute = jest.fn(
   (): { params: { lineId: string; focusStationId?: string } } => ({
@@ -132,6 +135,35 @@ describe('TrainPositionScreen', () => {
     rerender(<TrainPositionScreen />);
 
     expect(getAllByTestId('train-position-overlay-marker-2438', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('joins 7호선 parenthesized/alias statnNm onto 공릉·이수·자양 and counts them (#466)', () => {
+    mockUseRoute.mockReturnValue({ params: { lineId: '7', focusStationId: undefined } });
+    mockedUseTrainPositions.mockReturnValue(
+      okState([
+        buildPosition({ trainNo: '7001', subwayId: '1007', stationName: '공릉(서울산업대입구)' }),
+        buildPosition({ trainNo: '7002', subwayId: '1007', stationName: '총신대입구(이수)' }),
+        buildPosition({ trainNo: '7003', subwayId: '1007', stationName: '뚝섬유원지' }),
+      ])
+    );
+    const { getByText, getByTestId } = render(<TrainPositionScreen />);
+    expect(getByText('운행 중 3대')).toBeTruthy();
+
+    const branch = getLineBranches('7')[0]!;
+    const nameToId = buildStationNameToIdMap(branch.stationIds);
+    const expectations: readonly (readonly [string, string])[] = [
+      ['7001', '공릉'],
+      ['7002', '이수'],
+      ['7003', '자양'],
+    ];
+    for (const [trainNo, stationName] of expectations) {
+      const stationIndex = branch.stationIds.indexOf(nameToId.get(stationName)!);
+      expect(stationIndex).toBeGreaterThanOrEqual(0);
+      const marker = getByTestId(`train-position-overlay-marker-${trainNo}`, { includeHiddenElements: true });
+      const style = StyleSheet.flatten(marker.props.style) as { transform?: { translateY?: unknown }[] };
+      const translateY = style.transform?.find((t) => t.translateY !== undefined)?.translateY;
+      expect(translateY).toBe(computeMarkerTop(stationIndex, false, 0));
+    }
   });
 
   it('hides the chip row for single-trunk lines and shows 상행/하행', () => {

@@ -8,7 +8,8 @@
  *   direction segment reads 내선순환/외선순환 on the loop, 상행/하행 on
  *   branches (and on every other line).
  * - Trains are joined onto stations by normalized name
- *   (buildStationNameToIdMap); rows that fail to join are skipped silently.
+ *   (resolveStationIdForPosition: 역 suffix, parenthesized sub-name, server-key
+ *   alias); rows that fail to join are skipped silently.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -25,7 +26,7 @@ import { DirectionSegment, type DirectionValue } from '@/components/station/Dire
 import { StationTimelineRow, TIMELINE_ROW_HEIGHT } from '@/components/station/StationTimelineRow';
 import { TrainMarkerOverlay, type OverlayTrain } from '@/components/station/TrainMarkerOverlay';
 import { LineBadge, type LineId } from '@/components/design';
-import { getLineBranches, buildStationNameToIdMap, resolveLineKey, STATIONS, LINE_COLORS, type LineBranch } from '@/utils/subwayMapData';
+import { getLineBranches, buildStationNameToIdMap, resolveStationIdForPosition, resolveLineKey, STATIONS, LINE_COLORS, type LineBranch } from '@/utils/subwayMapData';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
 import { directionToDisplay } from '@/models/route';
 import type { TrainPosition } from '@/models/trainPosition';
@@ -78,7 +79,7 @@ const TrainPositionScreen: React.FC = () => {
     const map = new Map<string, TrainPosition[]>();
     for (const pos of positions) {
       if (pos.direction !== direction) continue;
-      const stationId = nameToId.get(pos.stationName.trim().replace(/역$/, ''));
+      const stationId = resolveStationIdForPosition(pos.stationName, nameToId);
       if (!stationId) continue; // name join failed — skip defensively
       const list = map.get(stationId);
       if (list) {
