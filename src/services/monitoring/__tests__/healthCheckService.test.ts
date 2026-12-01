@@ -205,5 +205,13 @@ describe('HealthCheckService', () => {
       await tick();
       expect(mockGetRealtimeArrival).toHaveBeenCalledTimes(1);
     });
+
+    it('runs the Seoul API health check when the app is inactive (iOS transient state)', async () => {
+      __resetUserActivityForTests(Date.now());
+      await startAndClear();
+      setAppState('inactive');
+      await tick();
+      expect(mockGetRealtimeArrival).toHaveBeenCalledTimes(1);
+    });
   });
 });

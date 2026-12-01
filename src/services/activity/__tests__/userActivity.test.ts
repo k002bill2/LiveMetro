@@ -125,6 +125,13 @@ describe('userActivity — keyboard + background poll guard', () => {
     expect(shouldSkipBackgroundPoll(1_000_000 + IDLE_PAUSE_MS)).toBe(true);
     state.replaceValue('background' as AppStateStatus);
     expect(shouldSkipBackgroundPoll(1_000_000 + 1)).toBe(true);
+    // 'inactive' (iOS transient: control center, incoming call) and 'unknown'
+    // do not pause — only background does (same rule as arrivalService).
+    state.replaceValue('inactive' as AppStateStatus);
+    expect(shouldSkipBackgroundPoll(1_000_000 + 1)).toBe(false);
+    expect(shouldSkipBackgroundPoll(1_000_000 + IDLE_PAUSE_MS)).toBe(true);
+    state.replaceValue('unknown' as AppStateStatus);
+    expect(shouldSkipBackgroundPoll(1_000_000 + 1)).toBe(false);
     state.restore();
   });
 });
