@@ -5,8 +5,9 @@ import { ArrivalRow, StationRows } from './types';
 /**
  * Row fields stored in bucket docs (#467): the realtimeStationArrival row fields of contract v1
  * (API row minus paging keys) as an allow-list, so unexpected upstream keys cannot grow a doc.
- * Must stay ⊇ the fields consumers read (__tests__/consumerRowFields.ts; subwayNm is read by
- * positions.ts and lstcarAt by the app although the arrival row type omits them).
+ * Must stay ⊇ the fields consumers read (__tests__/consumerRowFields.ts). subwayNm and lstcarAt
+ * are read by positions.ts (positions are derived from the original rows, before this allow-list
+ * applies) although the arrival row type omits them.
  */
 export const ROW_FIELDS: ReadonlySet<string> = new Set([
   'subwayId', 'subwayNm', 'updnLine', 'trainLineNm', 'subwayHeading', 'statnFid', 'statnTid', 'statnId',

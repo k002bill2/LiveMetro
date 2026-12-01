@@ -460,6 +460,19 @@ describe('response size limits (#467)', () => {
     expect(statusCode(commits)).toBe('TOO_LARGE');
   });
 
+  it('non-ok response (503) with an oversized content-length → HTTP-503, body never read', async () => {
+    const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
+    const text = jest.fn(async () => '<html>busy</html>');
+    fetchMock.mockImplementation(async () => ({
+      ok: false, status: 503,
+      headers: { get: (n: string) => (n.toLowerCase() === 'content-length' ? String(MAX_RESPONSE_BYTES + 1) : null) },
+      text,
+    }));
+    await expect(runCollectorTick(deps)).resolves.toEqual([{ error: 'HTTP-503' }]);
+    expect(text).not.toHaveBeenCalled();
+    expect(statusCode(commits)).toBe('HTTP-503');
+  });
+
   it('body over the cap in UTF-8 bytes (no content-length) → TOO_LARGE without parsing', async () => {
     const { deps, commits, fetchMock } = setup(kst(10, 0), okBody);
     // '가' is 3 UTF-8 bytes: the string length is under the cap, its byte length is over it.

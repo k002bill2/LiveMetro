@@ -79,6 +79,10 @@ async function fetchAll(deps: CollectorDeps): Promise<FetchResult> {
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? FETCH_TIMEOUT_MS);
   try {
     const res = await deps.fetch(allUrl(deps.apiKey), { signal: controller.signal });
+    if (!res.ok) {
+      controller.abort(); // a non-ok body is never read (any size); release the connection
+      return { error: `HTTP-${res.status}` };
+    }
     const declared = Number(res.headers?.get('content-length') ?? NaN);
     if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
       controller.abort(); // never read the oversized body; release the connection
@@ -89,7 +93,7 @@ async function fetchAll(deps: CollectorDeps): Promise<FetchResult> {
       if (Buffer.byteLength(text, 'utf8') > MAX_RESPONSE_BYTES) return { error: TOO_LARGE_CODE };
       return { body: JSON.parse(text) as unknown };
     } catch {
-      return { error: res.ok ? 'MALFORMED' : `HTTP-${res.status}` };
+      return { error: 'MALFORMED' };
     }
   } catch (err) {
     const name = err instanceof Error ? err.name : '';
