@@ -238,6 +238,59 @@ export const buildStationNameToIdMap = (
 };
 
 /**
+ * Server-key rules for {@link resolveStationIdForPosition}. Injected by the
+ * caller (serverArrivalSource's normalizeStationKey + SERVER_KEY_ALIASES) so
+ * this data module stays free of Firebase/react-native imports — Node scripts
+ * under scripts/ import it directly.
+ */
+export interface PositionStationKeyRules {
+  /** Contract v1.1 key: drops a trailing parenthesized sub-name. */
+  readonly normalizeServerKey: (name: string) => string;
+  /** Contract v1.2 aliases: app station name → server key. */
+  readonly aliases: Readonly<Record<string, string>>;
+}
+
+/** Reverse alias maps (server key → app name), built once per rules object. */
+const reverseAliasCache = new WeakMap<object, ReadonlyMap<string, string>>();
+
+const getAppNameByServerKey = (
+  aliases: Readonly<Record<string, string>>
+): ReadonlyMap<string, string> => {
+  const cached = reverseAliasCache.get(aliases);
+  if (cached) return cached;
+  const built: ReadonlyMap<string, string> = new Map(
+    Object.entries(aliases).map(([appName, serverKey]) => [serverKey, appName])
+  );
+  reverseAliasCache.set(aliases, built);
+  return built;
+};
+
+/**
+ * Resolve a realtime position row's station name (`statnNm`) onto a branch
+ * station id built by {@link buildStationNameToIdMap}. Lookup order, first
+ * hit wins so a direct match always beats an alias:
+ *   (a) trim + trailing 역 removed (the original join key);
+ *   (b) contract v1.1 key — trailing parenthesized sub-name dropped
+ *       ('공릉(서울산업대입구)' → '공릉');
+ *   (c) reverse v1.2 alias, only when the app name is in this branch map
+ *       ('뚝섬유원지' → '자양', '총신대입구(이수)' → '이수').
+ * Returns undefined when the station is not on the branch timeline.
+ */
+export const resolveStationIdForPosition = (
+  stationName: string,
+  nameToId: ReadonlyMap<string, string>,
+  rules: PositionStationKeyRules
+): string | undefined => {
+  const direct = nameToId.get(normalizeStationKey(stationName));
+  if (direct) return direct;
+  const serverKey = rules.normalizeServerKey(stationName);
+  const normalized = nameToId.get(normalizeStationKey(serverKey));
+  if (normalized) return normalized;
+  const appName = getAppNameByServerKey(rules.aliases).get(serverKey);
+  return appName ? nameToId.get(normalizeStationKey(appName)) : undefined;
+};
+
+/**
  * Search stations in the routing graph by Korean or English name.
  *
  * Returns StationData whose `id` is the slug used by routeService /

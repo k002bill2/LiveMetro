@@ -18,8 +18,10 @@ import {
   lineStationSet,
   getLineBranches,
   buildStationNameToIdMap,
+  resolveStationIdForPosition,
   resolveLineKey,
 } from '../subwayMapData';
+import { normalizeStationKey, SERVER_KEY_ALIASES } from '@/services/arrival/serverArrivalSource';
 
 describe('subwayMapData', () => {
   describe('Constants', () => {
@@ -344,6 +346,46 @@ describe('subwayMapData', () => {
     it('returns an empty map for ids without station metadata', () => {
       const map = buildStationNameToIdMap(['no_such_station_id']);
       expect(map.size).toBe(0);
+    });
+  });
+
+  describe('resolveStationIdForPosition', () => {
+    const rules = { normalizeServerKey: normalizeStationKey, aliases: SERVER_KEY_ALIASES };
+    const line7 = getLineBranches('7')[0]!;
+    const map7 = buildStationNameToIdMap(line7.stationIds);
+    const id7 = (name: string): string | undefined => map7.get(name);
+
+    it('joins parenthesized sub-name statnNm by stripping the parentheses', () => {
+      expect(resolveStationIdForPosition('공릉(서울산업대입구)', map7, rules)).toBe(id7('공릉'));
+      expect(resolveStationIdForPosition('어린이대공원(세종대)', map7, rules)).toBe(id7('어린이대공원'));
+      expect(resolveStationIdForPosition('상도(중앙대앞)', map7, rules)).toBe(id7('상도'));
+      expect(resolveStationIdForPosition('군자(능동)', map7, rules)).toBe(id7('군자'));
+      expect(id7('공릉')).toBeDefined();
+      expect(id7('군자')).toBeDefined();
+    });
+
+    it('joins server-key names onto the app station via reverse aliases in the branch', () => {
+      expect(resolveStationIdForPosition('총신대입구(이수)', map7, rules)).toBe(id7('이수'));
+      expect(resolveStationIdForPosition('뚝섬유원지', map7, rules)).toBe(id7('자양'));
+      expect(id7('이수')).toBeDefined();
+      expect(id7('자양')).toBeDefined();
+    });
+
+    it('keeps the plain 역 suffix join', () => {
+      expect(resolveStationIdForPosition(' 공릉역 ', map7, rules)).toBe(id7('공릉'));
+    });
+
+    it('prefers a direct match over an alias (line 4 총신대입구)', () => {
+      const line4 = getLineBranches('4')[0]!;
+      const map4 = buildStationNameToIdMap(line4.stationIds);
+      expect(map4.get('총신대입구')).toBeDefined();
+      expect(map4.get('이수')).toBeUndefined();
+      expect(resolveStationIdForPosition('총신대입구', map4, rules)).toBe(map4.get('총신대입구'));
+    });
+
+    it('returns undefined for stations outside the branch map', () => {
+      expect(resolveStationIdForPosition('존재하지않는역', map7, rules)).toBeUndefined();
+      expect(resolveStationIdForPosition('시청', map7, rules)).toBeUndefined();
     });
   });
 });
