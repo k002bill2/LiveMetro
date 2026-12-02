@@ -30,6 +30,7 @@ import {
   type DayTypeOverride,
 } from '@/hooks/useTrainSchedule';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { formatClockHHMM } from '@/utils/dateUtils';
 import { LineBadge, type LineId } from '@/components/design';
 import { directionToDisplay } from '@/models/route';
 
@@ -58,11 +59,8 @@ export interface StationTimetableSectionProps {
 const directionToCode = (d: 'up' | 'down'): '1' | '2' => (d === 'up' ? '1' : '2');
 
 // "HH:MM:SS" → "HH:MM" — sub-text에 초 정밀도는 noise
-const trimSeconds = (time: string): string => {
-  const parts = time.split(':');
-  if (parts.length < 2) return time;
-  return `${parts[0]}:${parts[1]}`;
-};
+// 24시 이상 확장 표기(서울 24:32)는 00:32 로 정규화 (formatClockHHMM)
+const trimSeconds = formatClockHHMM;
 
 // Date → "HH:MM" — F3.A polish: 헤더의 "현재 HH:MM" timestamp 포맷.
 // jest.config의 `process.env.TZ = 'Asia/Seoul'`이 KST를 pin하므로 로컬·CI
@@ -190,7 +188,8 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     const uniqueHourCount = useMemo(() => {
       const set = new Set<string>();
       for (const s of filteredSchedules) {
-        const hh = displayTimeOf(s).slice(0, 2);
+        // 24:xx 와 00:xx 는 같은 시간대 — 정규화 후 HH 로 unique
+        const hh = formatClockHHMM(displayTimeOf(s)).slice(0, 2);
         if (hh.length === 2) set.add(hh);
       }
       return set.size;

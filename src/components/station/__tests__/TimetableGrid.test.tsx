@@ -356,9 +356,9 @@ describe('TimetableGrid', () => {
           currentTime={fixed}
         />,
       );
-      // anchor opH=25 ≥ nowOp=25 → "25"부터 → ["25", "26"]
-      expect(getByText('25')).toBeTruthy();
-      expect(getByText('26')).toBeTruthy();
+      // anchor opH=25 ≥ nowOp=25 → 25·26 그룹. 표시는 24시 이상 → 00시대 정규화("01","02").
+      expect(getByText('01')).toBeTruthy();
+      expect(getByText('02')).toBeTruthy();
     });
 
     it('falls back to currentTime=new Date() when prop is undefined (backward compat)', () => {
@@ -395,5 +395,66 @@ describe('groupSchedulesByHour — 출발 시각 우선 (실기기 2026-12-02)',
       false,
     );
     expect(groups.map((g) => g.hour)).toEqual(['23']);
+  });
+});
+
+describe('운행일 기준 past/next 분류 + 24시 표기 정규화', () => {
+  const night = new Date(2026, 11, 3, 1, 24, 0);
+  const cls = (groups: ReturnType<typeof groupSchedulesByHour>) =>
+    groups.flatMap((g) => g.chips.map((c) => `${g.hour}:${c.minute}=${c.classification}`));
+
+  it('01:24에 22·23·00시대는 past, 01:30 이후는 next/future', () => {
+    const items = ['22:10:00', '23:50:00', '00:10:00', '01:20:00', '01:30:00', '01:40:00'].map(
+      (t) => makeItem({ arrivalTime: t, departureTime: t }),
+    );
+    expect(cls(groupSchedulesByHour(items, night, true))).toEqual([
+      '22:10=past', '23:50=past', '00:10=past', '01:20=past', '01:30=next', '01:40=next',
+    ]);
+  });
+
+  it('04:00 이후엔 새 운행일 — 00시대는 그날 밤 막차(future), 05시 첫차는 next', () => {
+    const items = ['00:10:00', '05:10:00', '05:20:00', '23:00:00'].map((t) =>
+      makeItem({ arrivalTime: t, departureTime: t }),
+    );
+    const out = cls(groupSchedulesByHour(items, new Date(2026, 11, 3, 4, 0, 0), true));
+    expect(out).toEqual(['05:10=next', '05:20=next', '23:00=future', '00:10=future']);
+  });
+
+  it('03:59는 아직 전 운행일 — 22·00·03시대 앞쪽은 past, 03:59 이후 막차는 next', () => {
+    const items = ['22:10:00', '00:10:00', '03:50:00', '27:59:30', '05:10:00'].map((t) =>
+      makeItem({ arrivalTime: t, departureTime: t }),
+    );
+    const out = cls(groupSchedulesByHour(items, new Date(2026, 11, 3, 3, 59, 0), true));
+    expect(out).toEqual(['05:10=past', '22:10=past', '00:10=past', '03:50=past', '03:59=next']);
+  });
+
+  it('28시 이상 확장 표기는 04시 그룹과 겹치지 않도록 버린다', () => {
+    const items = ['04:10:00', '28:10:00'].map((t) => makeItem({ arrivalTime: t, departureTime: t }));
+    const g = groupSchedulesByHour(items, new Date(2026, 11, 3, 10, 0, 0), false);
+    expect(g.map((x) => x.hour)).toEqual(['04']);
+  });
+
+  it('서울 24:xx 표기는 00시대로 표시되고 KRIC 00:xx와 한 그룹으로 병합', () => {
+    const items = [
+      makeItem({ arrivalTime: '24:13:30', departureTime: '24:14:00' }),
+      makeItem({ arrivalTime: '00:20:00', departureTime: '00:20:30' }),
+      makeItem({ arrivalTime: '24:34:00', departureTime: '00:00:00' }),
+    ];
+    const g = groupSchedulesByHour(items, new Date(2026, 11, 3, 10, 0, 0), false);
+    expect(g.map((x) => x.hour)).toEqual(['00']);
+    expect(g[0]!.chips.map((c) => c.minute)).toEqual(['14', '20', '34']);
+  });
+
+  it('렌더: 헤더에 24가 노출되지 않고 접근성 라벨도 00시', () => {
+    const items = [
+      makeItem({ arrivalTime: '23:59:30', departureTime: '24:00:00' }),
+      makeItem({ arrivalTime: '24:32:00', departureTime: '24:32:30' }),
+    ];
+    const { queryByText, getByLabelText } = render(
+      <TimetableGrid schedules={items} isViewingToday={false} />,
+    );
+    expect(queryByText('24')).toBeNull();
+    expect(getByLabelText('00시')).toBeTruthy();
+    expect(getByLabelText('00시 32분')).toBeTruthy();
   });
 });

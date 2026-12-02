@@ -328,3 +328,37 @@ export const toSecondsOfDay = (time: string): number => {
   if (hours < 0 || minutes < 0 || seconds < 0) return -1;
   return hours * 3600 + minutes * 60 + seconds;
 };
+
+/** 운행일 경계 시(hour): 이 시각 미만의 시각은 "전날 운행일의 연장(+24h)"으로 본다. */
+export const OPERATING_DAY_START_HOUR = 4;
+
+/**
+ * 시간표 시각 문자열을 운행일 기준 초로 환산한다 (04:00 시작).
+ * 시 < 4 → +24h (00:xx = 24:xx), 시 ≥ 24 는 확장 표기 그대로. 잘못된 입력은 -1.
+ * 달력 초(toSecondsOfDay)와 달리 막차(00:10·24:10)가 22시대보다 뒤에 온다.
+ */
+export const toOperatingSeconds = (time: string): number => {
+  const sec = toSecondsOfDay(time);
+  if (sec < 0) return -1;
+  return sec < OPERATING_DAY_START_HOUR * 3600 ? sec + 86400 : sec;
+};
+
+/** Date 를 운행일 기준 초로 환산 (01:24 → 25:24). */
+export const operatingSecondsOfDate = (d: Date): number => {
+  const sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  return sec < OPERATING_DAY_START_HOUR * 3600 ? sec + 86400 : sec;
+};
+
+/**
+ * 사용자 표시용 "HH:MM" — 24시 이상 확장 표기(24:32, 25:00)를 00:32, 01:00 으로 정규화.
+ * 초는 버린다. 파싱 불가 입력은 원문 그대로 반환.
+ */
+export const formatClockHHMM = (time: string): string => {
+  if (!time) return time;
+  const parts = time.split(':');
+  const h = parseInt(parts[0] ?? '', 10);
+  const m = parseInt(parts[1] ?? '', 10);
+  if (parts.length < 2 || Number.isNaN(h) || Number.isNaN(m)) return time;
+  const hh = h % 24;
+  return `${hh < 10 ? '0' : ''}${hh}:${m < 10 ? '0' : ''}${m}`;
+};

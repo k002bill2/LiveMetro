@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seoulSubwayApi, SeoulTimetableRow, TimetableUnsupportedOnWebError } from '@/services/api/seoulSubwayApi';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
-import { toSecondsOfDay } from '@/utils/dateUtils';
+import { operatingSecondsOfDate, toOperatingSeconds, toSecondsOfDay } from '@/utils/dateUtils';
 import { isKoreanHoliday } from '@/utils/koreanHolidays';
 import {
   fetchKricStationTimetable,
@@ -475,17 +475,12 @@ export const useTrainSchedule = (
         // 다른 요일 시간표 — 전체를 upcoming으로 (browsing 모드)
         setUpcomingTrains(convertedData);
       } else {
-        const LATE_NIGHT_THRESHOLD = 22 * 3600; // 22:00
-        const EARLY_MORNING_LIMIT = 3 * 3600;   // 03:00
-        const now = new Date();
-        const currentSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-        const isLateNight = currentSeconds >= LATE_NIGHT_THRESHOLD;
+        // 운행일(04:00 시작) 초로 통일 — 23:55의 00:05는 24:05(미래), 01:24의 23:xx는
+        // 23:xx < 25:24(과거). 별도 carry-over 분기 없이 비교 하나로 충분하다.
+        const currentOperating = operatingSecondsOfDate(new Date());
         const upcoming = convertedData.filter((item) => {
-          const itemSec = toSecondsOfDay(displayTimeOf(item));
-          if (itemSec < 0) return false;
-          if (itemSec >= currentSeconds) return true;
-          // Late-night carry-over for next-day early morning runs
-          return isLateNight && itemSec < EARLY_MORNING_LIMIT;
+          const itemSec = toOperatingSeconds(displayTimeOf(item));
+          return itemSec >= 0 && itemSec >= currentOperating;
         });
         setUpcomingTrains(upcoming);
       }

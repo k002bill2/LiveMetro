@@ -272,9 +272,20 @@ describe('useTrainSchedule', () => {
       expect(upcomingNumbers).not.toContain('L1');
     });
 
-    it('does NOT carry over early morning runs when it is afternoon', async () => {
-      // Current time: 14:00 — no carry-over expected. 00:05 train is for tonight,
-      // not "upcoming next" from a 14:00 perspective.
+    it('01:24 새벽: 22·23시대는 지나간 열차(upcoming 제외), 00:xx 이전도 제외, 이후만 포함', async () => {
+      jest.setSystemTime(new Date(2026, 3, 27, 1, 24, 0));
+      const row = (no: string, t: string) => ({ TRAIN_NO: no, ARRIVETIME: t, LEFTTIME: t, DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
+        STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' });
+      (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
+        row('A', '22:10:00'), row('B', '23:50:00'), row('C', '24:10:00'), row('D', '01:30:00'), row('E', '25:40:00'),
+      ]);
+      const { result } = renderHook(() => useTrainSchedule({ stationName: '강남', lineNumber: '2' }));
+      await waitFor(() => { expect(result.current.schedules).toHaveLength(5); });
+      expect(result.current.upcomingTrains.map((t) => t.trainNumber)).toEqual(['D', 'E']);
+    });
+
+    it('afternoon: 00:05 is tonight\'s last train (운행일 기준 24:05) and stays upcoming', async () => {
+      // 운행일 기준: 00:05 = 24:05 > 14:00 → 오늘 밤 막차로 upcoming 포함 (이전엔 제외).
       jest.setSystemTime(new Date(2026, 3, 27, 14, 0, 0));
 
       const mockData = [
@@ -294,7 +305,7 @@ describe('useTrainSchedule', () => {
       });
 
       const upcomingNumbers = result.current.upcomingTrains.map((t) => t.trainNumber);
-      expect(upcomingNumbers).toEqual(['M2']);
+      expect(upcomingNumbers).toEqual(['M1', 'M2']);
     });
   });
 
