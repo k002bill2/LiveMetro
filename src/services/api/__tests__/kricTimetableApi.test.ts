@@ -5,6 +5,7 @@
 import {
   buildKricTimetableUrl,
   findKricStationCode,
+  fetchKricStationTimetable,
   getKricStationTimetable,
   isKricApiKeyConfigured,
   normalizeKricTime,
@@ -213,5 +214,61 @@ describe('kricTimetableApi', () => {
     const fetchMock = mockFetchJson({ body: ROWS });
     await getKricStationTimetable('K215', SUIN, '8', '1');
     expect(fetchMock.mock.calls[0][1]?.signal).toBeDefined();
+  });
+
+  describe('fetchKricStationTimetable — 상태 구분 (오류 vs 데이터 없음)', () => {
+    it('resultCode 00 + 방향 행 ≥1 → ok', async () => {
+      mockFetchJson(realWeekdayResponse);
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('ok');
+      expect(r.rows.length).toBeGreaterThan(0);
+    });
+    it('resultCode 03 → no-data', async () => {
+      mockFetchJson(realNoDataResponse);
+      await expect(fetchKricStationTimetable('K215', SUIN, '7', '1')).resolves.toEqual({
+        status: 'no-data',
+        rows: [],
+      });
+    });
+    it('resultCode 00 이지만 요청 방향 0행 → no-data', async () => {
+      mockFetchJson({
+        header: { resultCode: '00' },
+        body: [{ trnNo: 'K1001', arvTm: '053000', dptTm: '053030', orgStinCd: 'K272', tmnStinCd: 'K209' }],
+      });
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '2');
+      expect(r).toEqual({ status: 'no-data', rows: [] });
+    });
+    it('HTTP 500 → error', async () => {
+      mockFetchJson({}, false, 500);
+      await expect(fetchKricStationTimetable('K215', SUIN, '8', '1')).resolves.toEqual({
+        status: 'error',
+        rows: [],
+      });
+    });
+    it('fetch throw → error', async () => {
+      global.fetch = jest.fn().mockRejectedValue(new Error('network')) as unknown as typeof fetch;
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('error');
+    });
+    it('깨진 JSON(json() reject) → error', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: jest.fn().mockRejectedValue(new SyntaxError('bad json')),
+      }) as unknown as typeof fetch;
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('error');
+    });
+    it('그 밖의 resultCode(예: 99) → error', async () => {
+      mockFetchJson({ header: { resultCode: '99', resultMsg: 'ERR' } });
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('error');
+    });
+    it('키 없음 → fetch 호출 없이 래퍼는 [] (미제공 경로 불변)', async () => {
+      delete process.env.EXPO_PUBLIC_KRIC_API_KEY;
+      const fetchMock = mockFetchJson({ body: ROWS });
+      await expect(getKricStationTimetable('K215', SUIN, '8', '1')).resolves.toEqual([]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

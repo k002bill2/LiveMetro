@@ -114,7 +114,7 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
       setSelectedDestination(d);
     }, []);
 
-    const { schedules, loading, error, isViewingToday } = useTrainSchedule({
+    const { schedules, loading, error, isViewingToday, refresh } = useTrainSchedule({
       stationName,
       lineNumber: lineId,
       direction: directionToCode(direction),
@@ -370,12 +370,25 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
             시간표를 불러오는 중...
           </Text>
         ) : error ? (
-          <Text
-            style={[styles.errorText, { color: semantic.labelAlt }]}
-            accessibilityRole="alert"
-          >
-            {error}
-          </Text>
+          <>
+            <Text
+              style={[styles.errorText, { color: semantic.labelAlt }]}
+              accessibilityRole="alert"
+            >
+              {error}
+            </Text>
+            <Pressable
+              onPress={() => {
+                void refresh();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="시간표 다시 불러오기"
+              testID={testID ? `${testID}-retry` : undefined}
+              style={({ pressed }) => [styles.toggleRow, pressed && styles.toggleRowPressed]}
+            >
+              <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>다시 시도</Text>
+            </Pressable>
+          </>
         ) : firstLabel && lastLabel ? (
           <>
             <DestinationChipRow

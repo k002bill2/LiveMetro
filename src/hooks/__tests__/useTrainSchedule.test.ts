@@ -9,6 +9,7 @@ import { seoulSubwayApi, TimetableUnsupportedOnWebError } from '@/services/api/s
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
 import {
   findKricStationCode,
+  fetchKricStationTimetable,
   getKricStationTimetable,
   isKricApiKeyConfigured,
 } from '@/services/api/kricTimetableApi';
@@ -44,6 +45,14 @@ jest.mock('@/services/api/kricTimetableApi', () => ({
   isKricApiKeyConfigured: jest.fn().mockReturnValue(false),
   findKricStationCode: jest.fn().mockReturnValue('K215'),
   getKricStationTimetable: jest.fn().mockResolvedValue([]),
+  // 훅은 상태 반환 함수를 쓴다 — 기존 행 기반 mock(getKricStationTimetable)을 상태로 변환해 위임
+  fetchKricStationTimetable: jest.fn(async (...args: unknown[]) => {
+    const api = jest.requireMock('@/services/api/kricTimetableApi') as {
+      getKricStationTimetable: (...a: unknown[]) => Promise<unknown[]>;
+    };
+    const rows = await api.getKricStationTimetable(...args);
+    return { status: rows.length > 0 ? 'ok' : 'no-data', rows };
+  }),
 }));
 
 describe('useTrainSchedule', () => {
@@ -765,6 +774,69 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
     );
     expect(result.current.schedules).toEqual([]);
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  describe('오류 vs 데이터 없음 구분', () => {
+    const FAIL_MSG = '시간표를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    const byDay = (m: Record<string, { status: string; rows: unknown[] }>) =>
+      (fetchKricStationTimetable as jest.Mock).mockImplementation(
+        async (_s: string, _l: unknown, dayCd: string) => m[dayCd] ?? { status: 'error', rows: [] }
+      );
+    const run = (dayType: 'weekday' | 'saturday') =>
+      renderHook(() =>
+        useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '1', dayType })
+      );
+
+    const defaultFetchImpl = (fetchKricStationTimetable as jest.Mock).getMockImplementation();
+    beforeEach(() => {
+      (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    });
+    afterEach(() => {
+      (fetchKricStationTimetable as jest.Mock).mockImplementation(defaultFetchImpl);
+    });
+
+    it('전부 error → error 메시지, 캐시 안 함', async () => {
+      byDay({});
+      const { result } = run('saturday');
+      await waitFor(() => expect(result.current.error).toBe(FAIL_MSG));
+      expect(result.current.schedules).toEqual([]);
+      expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('7 no-data · 9 ok → 시간표', async () => {
+      byDay({ '7': { status: 'no-data', rows: [] }, '9': { status: 'ok', rows: KRIC_ROWS } });
+      const { result } = run('saturday');
+      await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+      expect(result.current.error).toBeNull();
+    });
+
+    it('7 error · 9 no-data → 빈 시간표(오류 아님), 캐시 안 함', async () => {
+      byDay({ '7': { status: 'error', rows: [] }, '9': { status: 'no-data', rows: [] } });
+      const { result } = run('saturday');
+      await waitFor(() => expect(fetchKricStationTimetable).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.error).toBeNull();
+      expect(result.current.schedules).toEqual([]);
+      expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('7 error · 9 ok → 시간표', async () => {
+      byDay({ '7': { status: 'error', rows: [] }, '9': { status: 'ok', rows: KRIC_ROWS } });
+      const { result } = run('saturday');
+      await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    });
+
+    it('평일 error → error 메시지, refresh 로 재조회하면 복구', async () => {
+      byDay({});
+      const { result } = run('weekday');
+      await waitFor(() => expect(result.current.error).toBe(FAIL_MSG));
+      byDay({ '8': { status: 'ok', rows: KRIC_ROWS } });
+      await act(async () => {
+        await result.current.refresh();
+      });
+      await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+      expect(result.current.error).toBeNull();
+    });
   });
 
   it('serves a cached KRIC timetable without calling the API', async () => {
