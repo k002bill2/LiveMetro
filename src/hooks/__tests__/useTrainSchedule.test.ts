@@ -7,6 +7,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrainSchedule, getFirstTrain, getLastTrain } from '../useTrainSchedule';
 import { seoulSubwayApi, TimetableUnsupportedOnWebError } from '@/services/api/seoulSubwayApi';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
+import {
+  findKricStationCode,
+  getKricStationTimetable,
+  isKricApiKeyConfigured,
+} from '@/services/api/kricTimetableApi';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
@@ -32,6 +37,13 @@ jest.mock('@/services/api/seoulSubwayApi', () => {
 
 jest.mock('@/services/data/stationsDataService', () => ({
   findStationCdByNameAndLine: jest.fn().mockReturnValue('0222'),
+}));
+
+jest.mock('@/services/api/kricTimetableApi', () => ({
+  ...jest.requireActual('@/services/api/kricTimetableApi'),
+  isKricApiKeyConfigured: jest.fn().mockReturnValue(false),
+  findKricStationCode: jest.fn().mockReturnValue('K215'),
+  getKricStationTimetable: jest.fn().mockResolvedValue([]),
 }));
 
 describe('useTrainSchedule', () => {
@@ -594,5 +606,186 @@ describe('getFirstTrain / getLastTrain', () => {
       expect(getFirstTrain(schedules)?.trainNumber).toBe('good');
       expect(getLastTrain(schedules)?.trainNumber).toBe('bad');
     });
+  });
+});
+
+// feat-korail-timetable — 수인분당선은 KRIC stationTimetable 키 게이트 provider.
+describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
+  const KRIC_ROWS = [
+    {
+      trainNo: 'K1001',
+      arrivalTime: '23:59:00',
+      departureTime: '23:59:30',
+      originStationName: '인천',
+      destinationName: '청량리',
+      direction: '1' as const,
+    },
+  ];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(false);
+    (findKricStationCode as jest.Mock).mockReturnValue('K215');
+    (getKricStationTimetable as jest.Mock).mockResolvedValue([]);
+    (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([]);
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+  });
+
+  it('keeps the 미제공 message and makes no KRIC call when the env value is missing', async () => {
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선' })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.error).toBe('이 노선의 시간표는 제공되지 않습니다.');
+    expect(getKricStationTimetable).not.toHaveBeenCalled();
+    expect(seoulSubwayApi.getStationTimetable).not.toHaveBeenCalled();
+  });
+
+  it.each(['수인분당선', '분당선', 'bundang'])(
+    'fetches from KRIC for %s when configured and maps ScheduleItem fields',
+    async (lineNumber) => {
+      (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+      (getKricStationTimetable as jest.Mock).mockResolvedValue(KRIC_ROWS);
+
+      const { result } = renderHook(() =>
+        useTrainSchedule({ stationName: '선릉', lineNumber, direction: '1', dayType: 'weekday' })
+      );
+      await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+
+      expect(getKricStationTimetable).toHaveBeenCalledWith(
+        'K215',
+        expect.objectContaining({ lnCd: 'K1', railOprIsttCd: 'KR' }),
+        '8',
+        '1'
+      );
+      expect(seoulSubwayApi.getStationTimetable).not.toHaveBeenCalled();
+      expect(result.current.error).toBeNull();
+      expect(result.current.schedules[0]).toEqual({
+        trainNumber: 'K1001',
+        arrivalTime: '23:59:00',
+        departureTime: '23:59:30',
+        destinationName: '청량리',
+        originStationName: '인천',
+        dayType: 'weekday',
+        direction: 'up',
+      });
+    }
+  );
+
+  it('maps saturday/holiday to KRIC dayCd 7/9 and caches under a kric-scoped key', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockResolvedValue(KRIC_ROWS);
+
+    const { result, rerender } = renderHook(
+      (props: { dayType: 'saturday' | 'holiday' }) =>
+        useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '2', dayType: props.dayType }),
+      { initialProps: { dayType: 'saturday' as 'saturday' | 'holiday' } }
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    expect(getKricStationTimetable).toHaveBeenLastCalledWith('K215', expect.anything(), '7', '2');
+
+    rerender({ dayType: 'holiday' });
+    await waitFor(() =>
+      expect(getKricStationTimetable).toHaveBeenLastCalledWith('K215', expect.anything(), '9', '2')
+    );
+
+    const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(keys.length).toBeGreaterThan(0);
+    keys.forEach((k) => expect(k).toMatch(/^timetable:kric-v1:kric:K215:/));
+  });
+
+  it('토요일: dayCd 7이 0행이면 9로 1회 더 조회하고 토요일 키에 캐시', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockImplementation(
+      async (_stinCd: string, _line: unknown, dayCd: string) => (dayCd === '9' ? KRIC_ROWS : [])
+    );
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '2', dayType: 'saturday' })
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+
+    const dayCds = (getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2]);
+    expect(dayCds).toEqual(['7', '9']);
+    expect(result.current.schedules[0]?.dayType).toBe('saturday');
+    const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(keys).toEqual(['timetable:kric-v1:kric:K215:2:2']);
+  });
+
+  it('토요일: dayCd 7에 데이터가 있으면 9를 호출하지 않는다', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockResolvedValue(KRIC_ROWS);
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '2', dayType: 'saturday' })
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    const dayCds = (getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2]);
+    expect(dayCds).toEqual(['7']);
+  });
+
+  it.each([
+    ['weekday', ['8']],
+    ['saturday', ['7', '9']],
+    ['holiday', ['9']],
+  ] as const)('%s: 0행 결과는 캐시에 저장하지 않는다 (호출 dayCd %p)', async (dayType, expected) => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockResolvedValue([]);
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '1', dayType })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() =>
+      expect((getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2])).toEqual(expected)
+    );
+    expect(result.current.schedules).toEqual([]);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('serves a cached KRIC timetable without calling the API', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
+      JSON.stringify({ data: KRIC_ROWS, timestamp: Date.now() })
+    );
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', dayType: 'weekday' })
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    expect(getKricStationTimetable).not.toHaveBeenCalled();
+  });
+
+  it('shows station-not-found when the station has no fr_code', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (findKricStationCode as jest.Mock).mockReturnValue(null);
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '없는역', lineNumber: '수인분당선' })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toContain('역 정보를 찾을 수 없습니다');
+    expect(getKricStationTimetable).not.toHaveBeenCalled();
+  });
+
+  it('leaves 1~9호선 on the Seoul path even with the KRIC env value set', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '2' })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(seoulSubwayApi.getStationTimetable).toHaveBeenCalled();
+    expect(getKricStationTimetable).not.toHaveBeenCalled();
+  });
+
+  it('keeps 미제공 for other non-Seoul lines (경의선) even with the env value set', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '서울역', lineNumber: '경의선' })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe('이 노선의 시간표는 제공되지 않습니다.');
+    expect(getKricStationTimetable).not.toHaveBeenCalled();
   });
 });

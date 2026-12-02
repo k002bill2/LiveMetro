@@ -10,7 +10,11 @@
  * 검증한 커버리지 맵에 1:1 대응한다 — covered=INFO-000, uncovered=INFO-200.
  */
 
-import { isSeoulMetroTimetableLine } from '../timetableCoverage';
+import {
+  getKricTimetableLine,
+  getTimetableProvider,
+  isSeoulMetroTimetableLine,
+} from '@/utils/timetableCoverage';
 
 describe('isSeoulMetroTimetableLine', () => {
   describe('covered — 숫자 1~9호선 (probe: INFO-000)', () => {
@@ -95,5 +99,29 @@ describe('isSeoulMetroTimetableLine', () => {
     it('returns false for a non-line numeric string like a station code', () => {
       expect(isSeoulMetroTimetableLine('1251')).toBe(false);
     });
+  });
+});
+
+describe('getTimetableProvider / getKricTimetableLine', () => {
+  it.each(['1', '2호선', '09호선'])('%s → seoul-metro', (line) => {
+    expect(getTimetableProvider(line)).toBe('seoul-metro');
+  });
+
+  it.each(['수인분당선', '분당선', '수인선', 'bundang', 'suin', '1075'])('%s → kric (수인분당선)', (line) => {
+    expect(getTimetableProvider(line)).toBe('kric');
+    expect(getKricTimetableLine(line)).toEqual({
+      canonicalLineId: '수인분당선',
+      railOprIsttCd: 'KR',
+      lnCd: 'K1',
+    });
+  });
+
+  it.each(['경의선', '공항철도', '신분당선', '', '10'])('%p → none', (line) => {
+    expect(getTimetableProvider(line)).toBe('none');
+    expect(getKricTimetableLine(line)).toBeNull();
+  });
+
+  it('keeps isSeoulMetroTimetableLine false for 수인분당선 (unchanged)', () => {
+    expect(isSeoulMetroTimetableLine('수인분당선')).toBe(false);
   });
 });

@@ -1,0 +1,45 @@
+{
+  "header": {
+    "resultCnt": 3,
+    "resultCode": "00",
+    "resultMsg": "정상 처리되었습니다."
+  },
+  "body": [
+    {
+      "railOprIsttCd": "KR",
+      "trnNo": "K6234",
+      "dayCd": "8",
+      "dayNm": "평일",
+      "stinCd": "K215",
+      "lnCd": "K1",
+      "arvTm": "001000",
+      "dptTm": "001030",
+      "orgStinCd": "K233",
+      "tmnStinCd": "K210"
+    },
+    {
+      "railOprIsttCd": "KR",
+      "trnNo": "K6011",
+      "dayCd": "8",
+      "dayNm": "평일",
+      "stinCd": "K215",
+      "lnCd": "K1",
+      "arvTm": "052400",
+      "dptTm": "052430",
+      "orgStinCd": "K210",
+      "tmnStinCd": "K246"
+    },
+    {
+      "railOprIsttCd": "KR",
+      "trnNo": "K6511",
+      "dayCd": "8",
+      "dayNm": "평일",
+      "stinCd": "K215",
+      "lnCd": "K1",
+      "arvTm": "054000",
+      "dptTm": "054030",
+      "orgStinCd": "K210",
+      "tmnStinCd": "K272"
+    }
+  ]
+}

@@ -11,7 +11,14 @@ import { seoulSubwayApi, SeoulTimetableRow, TimetableUnsupportedOnWebError } fro
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
 import { toSecondsOfDay } from '@/utils/dateUtils';
 import { isKoreanHoliday } from '@/utils/koreanHolidays';
-import { isSeoulMetroTimetableLine } from '@/utils/timetableCoverage';
+import {
+  getKricStationTimetable,
+  findKricStationCode,
+  isKricApiKeyConfigured,
+  toKricDayCdCandidates,
+  KricTimetableRow,
+} from '@/services/api/kricTimetableApi';
+import { getKricTimetableLine, getTimetableProvider, KricTimetableLine } from '@/utils/timetableCoverage';
 
 /**
  * 서울교통공사 시간표 데이터셋(1~9호선) 밖의 노선에 표시할 안내 문구.
@@ -22,21 +29,26 @@ const TIMETABLE_UNSUPPORTED_LINE_MESSAGE = '이 노선의 시간표는 제공되
 /** 시간표 캐시 TTL: 24시간 (시간표는 일 단위 변경) */
 const TIMETABLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const TIMETABLE_CACHE_SCHEMA = 'full-day-v1';
+/** KRIC(수인분당선) 캐시 스키마. 행 형태가 Seoul과 달라 별도 버전 + provider 구분자 */
+const KRIC_TIMETABLE_CACHE_SCHEMA = 'kric-v1';
 
-interface TimetableCacheEntry {
-  data: SeoulTimetableRow[];
+interface TimetableCacheEntry<T> {
+  data: T[];
   timestamp: number;
 }
 
 const getTimetableCacheKey = (stationCode: string, lineNumber: string, weekTag: string, direction: string): string =>
   `timetable:${TIMETABLE_CACHE_SCHEMA}:${stationCode}:${lineNumber}:${weekTag}:${direction}`;
 
-const getCachedTimetable = async (cacheKey: string): Promise<SeoulTimetableRow[] | null> => {
+const getKricTimetableCacheKey = (stinCd: string, weekTag: string, direction: string): string =>
+  `timetable:${KRIC_TIMETABLE_CACHE_SCHEMA}:kric:${stinCd}:${weekTag}:${direction}`;
+
+const getCachedTimetable = async <T,>(cacheKey: string): Promise<T[] | null> => {
   try {
     const raw = await AsyncStorage.getItem(cacheKey);
     if (!raw) return null;
 
-    const entry: TimetableCacheEntry = JSON.parse(raw);
+    const entry: TimetableCacheEntry<T> = JSON.parse(raw);
     if (Date.now() - entry.timestamp > TIMETABLE_CACHE_TTL_MS) {
       await AsyncStorage.removeItem(cacheKey);
       return null;
@@ -48,9 +60,9 @@ const getCachedTimetable = async (cacheKey: string): Promise<SeoulTimetableRow[]
   }
 };
 
-const setCachedTimetable = async (cacheKey: string, data: SeoulTimetableRow[]): Promise<void> => {
+const setCachedTimetable = async <T,>(cacheKey: string, data: T[]): Promise<void> => {
   try {
-    const entry: TimetableCacheEntry = { data, timestamp: Date.now() };
+    const entry: TimetableCacheEntry<T> = { data, timestamp: Date.now() };
     await AsyncStorage.setItem(cacheKey, JSON.stringify(entry));
   } catch (err) {
     console.warn('Failed to cache timetable:', err);
@@ -240,9 +252,95 @@ const convertToScheduleItem = (
   };
 };
 
+const WEEK_TAG_TO_DAY_TYPE: Record<WeekTagCode, 'weekday' | 'saturday' | 'holiday'> = {
+  '1': 'weekday',
+  '2': 'saturday',
+  '3': 'holiday',
+};
+
+/** KricTimetableRow → TrainScheduleItem (Seoul 변환과 동일 필드) */
+const convertKricToScheduleItem = (
+  row: KricTimetableRow,
+  weekTag: WeekTagCode
+): TrainScheduleItem => ({
+  trainNumber: row.trainNo,
+  arrivalTime: row.arrivalTime,
+  departureTime: row.departureTime,
+  destinationName: row.destinationName,
+  originStationName: row.originStationName,
+  dayType: WEEK_TAG_TO_DAY_TYPE[weekTag],
+  direction: row.direction === '1' ? 'up' : 'down',
+});
+
+/** provider별 로더 결과: 변환된 시간표 또는 사용자 안내 문구 */
+type ScheduleLoadResult =
+  | { readonly kind: 'ok'; readonly items: TrainScheduleItem[] }
+  | { readonly kind: 'error'; readonly message: string };
+
+/** 서울교통공사(1~9호선) 경로 — 기존 동작 그대로 */
+const loadSeoulSchedule = async (
+  stationName: string,
+  lineNumber: string,
+  weekTag: WeekTagCode,
+  direction: DirectionCode
+): Promise<ScheduleLoadResult> => {
+  const stationCode = findStationCdByNameAndLine(stationName, lineNumber);
+  if (!stationCode) {
+    return { kind: 'error', message: `역 정보를 찾을 수 없습니다: ${stationName} ${lineNumber}호선` };
+  }
+  const cacheKey = getTimetableCacheKey(stationCode, lineNumber, weekTag, direction);
+  const cached = await getCachedTimetable<SeoulTimetableRow>(cacheKey);
+  let data: SeoulTimetableRow[];
+  if (cached) {
+    data = cached;
+  } else {
+    data = await seoulSubwayApi.getStationTimetable(stationCode, weekTag, direction);
+    if (data.length > 0) {
+      await setCachedTimetable(cacheKey, data);
+    }
+  }
+  return { kind: 'ok', items: data.map((row) => convertToScheduleItem(row, weekTag, direction)) };
+};
+
+/**
+ * KRIC(수인분당선) 경로 — 빈 결과는 캐시하지 않는다(오류/빈 응답 재시도 여지).
+ * 토요일은 dayCd 7 → 0행이면 9로 1회 더 조회하고, 결과는 토요일(weekTag) 키에 저장한다.
+ */
+const loadKricSchedule = async (
+  stationName: string,
+  kricLine: KricTimetableLine,
+  weekTag: WeekTagCode,
+  direction: DirectionCode
+): Promise<ScheduleLoadResult> => {
+  const stinCd = findKricStationCode(stationName, kricLine);
+  if (!stinCd) {
+    return {
+      kind: 'error',
+      message: `역 정보를 찾을 수 없습니다: ${stationName} ${kricLine.canonicalLineId}`,
+    };
+  }
+  const cacheKey = getKricTimetableCacheKey(stinCd, weekTag, direction);
+  const cached = await getCachedTimetable<KricTimetableRow>(cacheKey);
+  let data: KricTimetableRow[];
+  if (cached) {
+    data = cached;
+  } else {
+    data = [];
+    for (const dayCd of toKricDayCdCandidates(weekTag)) {
+      data = await getKricStationTimetable(stinCd, kricLine, dayCd, direction);
+      if (data.length > 0) break;
+    }
+    if (data.length > 0) {
+      await setCachedTimetable(cacheKey, data);
+    }
+  }
+  return { kind: 'ok', items: data.map((row) => convertKricToScheduleItem(row, weekTag)) };
+};
+
 /**
  * 열차시간표 조회 훅
  * 서울열린데이터광장 SearchSTNTimeTableByIDService API 사용
+ * (수인분당선은 KRIC stationTimetable — EXPO_PUBLIC_KRIC_API_KEY 설정 시에만)
  */
 export const useTrainSchedule = (
   options: UseTrainScheduleOptions
@@ -272,7 +370,14 @@ export const useTrainSchedule = (
     // 공항철도 등)은 역코드와 무관하게 INFO-200(빈 응답)을 반환하므로, API를
     // 호출하기 전에 차단하고 정직한 "미제공" 안내를 표시한다 — 빈 화면이 버그처럼
     // 보이는 것 방지 + 불필요한 rate-limit 소모 제거.
-    if (!isSeoulMetroTimetableLine(lineNumber)) {
+    //
+    // 수인분당선은 KRIC(레일포털) provider로 조회하되, 키가 없으면 기존 「미제공」
+    // 안내를 그대로 낸다(키 게이트 — 키 미설정 시 동작 100% 보존).
+    const provider = getTimetableProvider(lineNumber);
+    const kricLine = provider === 'kric' ? getKricTimetableLine(lineNumber) : null;
+    const providerAvailable =
+      provider === 'seoul-metro' || (kricLine !== null && isKricApiKeyConfigured());
+    if (!providerAvailable) {
       setError(TIMETABLE_UNSUPPORTED_LINE_MESSAGE);
       setSchedules([]);
       setUpcomingTrains([]);
@@ -284,43 +389,23 @@ export const useTrainSchedule = (
       setLoading(true);
       setError(null);
 
-      // 역명 + 호선으로 station_cd 찾기
-      const stationCode = findStationCdByNameAndLine(stationName, lineNumber);
-      if (!stationCode) {
-        setError(`역 정보를 찾을 수 없습니다: ${stationName} ${lineNumber}호선`);
-        setSchedules([]);
-        setUpcomingTrains([]);
-        return;
-      }
-
       // dayType override가 'auto'면 현재 요일 자동 감지, 아니면 사용자 선택 매핑.
       // weekday → '1' / saturday → '2' / holiday → '3' (Seoul API weekTag 규격).
       const todayWeekTag = getCurrentWeekTag();
       const weekTag: WeekTagCode =
         dayType === 'auto' ? todayWeekTag : DAY_TYPE_TO_WEEK_TAG[dayType];
-      const cacheKey = getTimetableCacheKey(stationCode, lineNumber, weekTag, direction);
 
-      const cached = await getCachedTimetable(cacheKey);
-      let data: SeoulTimetableRow[];
-
-      if (cached) {
-        data = cached;
-      } else {
-        data = await seoulSubwayApi.getStationTimetable(
-          stationCode,
-          weekTag,
-          direction
-        );
-        // 성공 시 캐시 저장
-        if (data.length > 0) {
-          await setCachedTimetable(cacheKey, data);
-        }
+      // provider별 조회 + 변환 (역 조회 실패는 안내 문구로)
+      const result = kricLine
+        ? await loadKricSchedule(stationName, kricLine, weekTag, direction)
+        : await loadSeoulSchedule(stationName, lineNumber, weekTag, direction);
+      if (result.kind === 'error') {
+        setError(result.message);
+        setSchedules([]);
+        setUpcomingTrains([]);
+        return;
       }
-
-      // 데이터 변환
-      const convertedData = data.map((row) =>
-        convertToScheduleItem(row, weekTag, direction)
-      );
+      const convertedData = result.items;
       setSchedules(convertedData);
 
       // 현재 시각 이후 열차만 필터링 — 사용자가 오늘 시간표를 보는 경우만.
