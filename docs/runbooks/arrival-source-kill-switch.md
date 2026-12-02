@@ -16,10 +16,17 @@ EXPO_PUBLIC_ARRIVAL_SOURCE: direct
 **OTA**
 1. `.github/workflows/preview-ota.yml` publish job의 env에 위 한 줄을 추가한다(고위험 경로 — 리뷰 필수).
 2. 머지 후 workflow_dispatch로 실행한다. `channel` input은 단일 선택이므로 영향 채널마다 각각 dispatch한다(보통 production → preview).
+3. 워크플로 소요는 Actions 실행 기록의 실제 소요 시간을 확인한다.
+4. 적용 시점: `app.json`의 `updates.fallbackToCacheTimeout`이 `0`이라 기기는 백그라운드로 다운로드한 뒤 **다음 콜드 스타트**부터 적용한다(앱을 2회 재시작해야 바뀐다). 발행 직후 안 바뀌어도 실패로 단정하지 않는다.
 
 **EAS 빌드**
 1. EAS 환경 변수에 `EXPO_PUBLIC_ARRIVAL_SOURCE=direct`를 설정한다(`eas env:update`의 `--environment`는 재설정이므로 변경 전 스냅샷).
 2. 재빌드한다.
+
+- 이 경로는 **새로 배포하는 바이너리 전용**이다. 이미 설치된 기기는 OTA로 처리하므로 장애 대응 1순위는 OTA다.
+- EAS 원격 변수는 CI 철자 검사(`__tests__/arrivalSourceConfig.test.ts`) 밖이다. 설정 후 `eas env:list --environment <env>`로 철자를 확인한다(`dirct`는 조용히 server가 된다).
+- 해제할 때는 원격 변수를 삭제한다. 남겨 두면 이후 EAS 빌드가 계속 direct로 나간다(OTA 번들은 `--skip-bundler`라 영향 없음).
+- 확인 이력: 2026-12-02 기준 production·preview EAS 원격 env에 `EXPO_PUBLIC_ARRIVAL_SOURCE`는 없다.
 
 ## 4. 되돌리기
 추가한 줄(또는 EAS 변수)을 삭제하고 같은 방법으로 재발행·재빌드한다. 기본값 server로 복귀한다.
