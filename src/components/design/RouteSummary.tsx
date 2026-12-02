@@ -63,7 +63,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
           <View style={styles.endpointText}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
-            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]}>{departureTime}</Text> : null}
+            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]} numberOfLines={1}>{departureTime}</Text> : null}
           </View>
         </View>
 
@@ -84,7 +84,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
-              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}>{arrivalTime}</Text>
+              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]} numberOfLines={1}>{arrivalTime}</Text>
             ) : null}
           </View>
           <View style={[styles.node, { backgroundColor: semantic.primaryNormal }]}>
@@ -141,8 +141,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: WANTED_TOKENS.spacing.s2,
     flexShrink: 1,
-    // Lets the endpoint shrink below its text width so the name truncates.
-    minWidth: 0,
+    // Shrinks below its text width so name/time truncate, but never below the
+    // node, so the node cannot spill onto the badge chain.
+    minWidth: NODE_SIZE,
   },
   endpointText: {
     flexShrink: 1,
@@ -159,17 +160,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Keeps its content width (badges + 8pt rails); endpoints shrink instead.
+  // Keeps its content width (badges + 4pt rails, min 36n−2); endpoints shrink instead.
   badgeChain: {
     flexGrow: 1,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 4,
+    columnGap: 2,
   },
   rail: {
     flex: 1,
-    minWidth: 8,
+    minWidth: 4,
     height: 4,
     borderRadius: 2,
   },

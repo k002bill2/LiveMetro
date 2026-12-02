@@ -71,10 +71,21 @@ describe('RouteSummary', () => {
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
-      expect(endpoint.minWidth).toBe(0);
+      // P3-A: never narrower than the node, so the node cannot spill onto the chain.
+      expect(endpoint.minWidth).toBe(36);
     });
+    // P3-A/B: slimmer chain minimum (36n−2) — rails 4pt min, 2pt gaps.
+    const chainNow = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chainNow.columnGap).toBe(2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
     const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
     expect(node.flexShrink).toBe(0);
+  });
+
+  it('keeps departure/arrival times on one line (P3-B)', () => {
+    const { getByText } = renderSummary();
+    expect(getByText('08:05').props.numberOfLines).toBe(1);
+    expect(getByText('09:00').props.numberOfLines).toBe(1);
   });
 
   it('exposes the whole route as one accessibility label on the summary row', () => {
