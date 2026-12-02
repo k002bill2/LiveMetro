@@ -417,6 +417,26 @@ describe('StationTimetableSection', () => {
       expect(getByText('시간표를 불러오는 중...')).toBeTruthy();
     });
 
+    it('오류 시 문구 + 「다시 시도」 버튼, 탭하면 refresh 호출', () => {
+      const refresh = jest.fn();
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({ error: '시간표를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', refresh })
+      );
+      const { getByText, getByLabelText } = render(<StationTimetableSection {...defaultProps} />);
+      expect(getByText('시간표를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeTruthy();
+      const btn = getByLabelText('시간표 다시 불러오기');
+      expect(btn.props.accessibilityRole).toBe('button');
+      fireEvent.press(btn);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('no-data(오류 없음·빈 시간표)면 「시간표 정보가 없습니다」, 다시 시도 버튼 없음', () => {
+      mockUseTrainSchedule.mockReturnValue(makeHookResult({ schedules: [], error: null }));
+      const { getByText, queryByLabelText } = render(<StationTimetableSection {...defaultProps} />);
+      expect(getByText('시간표 정보가 없습니다')).toBeTruthy();
+      expect(queryByLabelText('시간표 다시 불러오기')).toBeNull();
+    });
+
     it('shows error message when hook returns error', () => {
       mockUseTrainSchedule.mockReturnValue(
         makeHookResult({ error: '시간표는 모바일 앱에서 확인할 수 있습니다.' })

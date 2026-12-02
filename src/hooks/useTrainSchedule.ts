@@ -12,7 +12,7 @@ import { findStationCdByNameAndLine } from '@/services/data/stationsDataService'
 import { toSecondsOfDay } from '@/utils/dateUtils';
 import { isKoreanHoliday } from '@/utils/koreanHolidays';
 import {
-  getKricStationTimetable,
+  fetchKricStationTimetable,
   findKricStationCode,
   getKricRailOprIsttCd,
   isKricApiKeyConfigured,
@@ -312,9 +312,12 @@ const loadSeoulSchedule = async (
 };
 
 /**
- * KRIC(수인분당선) 경로 — 빈 결과는 캐시하지 않는다(오류/빈 응답 재시도 여지).
- * 토요일은 dayCd 7 → 0행이면 9로 1회 더 조회하고, 결과는 토요일(weekTag) 키에 저장한다.
+ * KRIC 경로 — 빈 결과·오류는 캐시하지 않는다.
+ * 토요일은 dayCd 7 → ok 가 아니면 9로 1회 더 조회하고, 결과는 토요일(weekTag) 키에 저장한다.
+ * 판정: 하나라도 ok → 시간표 / 아니고 no-data 가 하나라도 → 빈 시간표 / 전부 error → 오류 문구.
  */
+const KRIC_FETCH_FAILED_MESSAGE = '시간표를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
 const loadKricSchedule = async (
   stationName: string,
   kricLine: KricTimetableLine,
@@ -335,12 +338,20 @@ const loadKricSchedule = async (
     data = cached;
   } else {
     data = [];
+    let sawNoData = false;
     for (const dayCd of toKricDayCdCandidates(weekTag)) {
-      data = await getKricStationTimetable(stinCd, kricLine, dayCd, direction);
-      if (data.length > 0) break;
+      const result = await fetchKricStationTimetable(stinCd, kricLine, dayCd, direction);
+      if (result.status === 'ok') {
+        data = result.rows;
+        break;
+      }
+      if (result.status === 'no-data') sawNoData = true;
     }
     if (data.length > 0) {
       await setCachedTimetable(cacheKey, data);
+    } else if (!sawNoData) {
+      // 후보 전부 오류 — '데이터 없음'과 구분해 재시도 안내 (캐시 안 함)
+      return { kind: 'error', message: KRIC_FETCH_FAILED_MESSAGE };
     }
   }
   return { kind: 'ok', items: data.map((row) => convertKricToScheduleItem(row, weekTag)) };
