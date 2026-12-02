@@ -348,7 +348,7 @@ touch "skills guide/LIVEMETRO_UPDATE_REPORT.md"
     {
       "name": "React Native",
       "minVersion": "0.70.0",
-      "reason": "Expo 58.0.22 호환성"
+      "reason": "Expo 58.1.0 호환성"
     },
     {
       "name": "TypeScript",
