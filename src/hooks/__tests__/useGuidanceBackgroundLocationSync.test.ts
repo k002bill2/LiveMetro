@@ -5,6 +5,7 @@
  * local-completion marker is exercised end-to-end: only the session hook and the
  * native task module are mocked.
  */
+import { AppState } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { useGuidanceBackgroundLocationSync } from '../useGuidanceBackgroundLocationSync';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
@@ -17,6 +18,11 @@ import type { GuidanceSession } from '@/models/guidance';
 
 jest.mock('@/hooks/useGuidanceSession', () => ({
   useGuidanceSession: jest.fn(),
+}));
+
+jest.mock('@/services/guidance/guidanceSessionStore', () => ({
+  ...jest.requireActual('@/services/guidance/guidanceSessionStore'),
+  expireStaleGuidanceSession: jest.fn(() => false),
 }));
 
 jest.mock('@/services/guidance/guidanceBackgroundLocationTask', () => ({
@@ -98,5 +104,48 @@ describe('useGuidanceBackgroundLocationSync', () => {
 
     expect(mockStop).toHaveBeenCalledTimes(1);
     expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  describe('runtime TTL while the process stays alive', () => {
+    const { expireStaleGuidanceSession, GUIDANCE_SESSION_TTL_MS } = jest.requireMock(
+      '@/services/guidance/guidanceSessionStore'
+    ) as { expireStaleGuidanceSession: jest.Mock; GUIDANCE_SESSION_TTL_MS: number };
+    const NOW = 1_800_000_000_000;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('expires the session once the remaining TTL elapses', () => {
+      mockUseGuidanceSession.mockReturnValue(
+        makeSession({ startedAt: NOW - GUIDANCE_SESSION_TTL_MS + 5_000 })
+      );
+      renderHook(() => useGuidanceBackgroundLocationSync());
+      expect(expireStaleGuidanceSession).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(5_001);
+
+      expect(expireStaleGuidanceSession).toHaveBeenCalled();
+    });
+
+    it('re-checks expiry when the app returns to the foreground', () => {
+      const addSpy = jest.spyOn(AppState, 'addEventListener');
+      mockUseGuidanceSession.mockReturnValue(makeSession({ startedAt: NOW }));
+      const { unmount } = renderHook(() => useGuidanceBackgroundLocationSync());
+      const handler = addSpy.mock.calls.find(([type]) => type === 'change')?.[1] as
+        | ((s: string) => void)
+        | undefined;
+      expect(handler).toBeDefined();
+
+      handler?.('active');
+
+      expect(expireStaleGuidanceSession).toHaveBeenCalled();
+      unmount();
+      addSpy.mockRestore();
+    });
   });
 });

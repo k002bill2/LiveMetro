@@ -39,6 +39,10 @@ const emit = (): void => {
   listeners.forEach((listener) => listener());
 };
 
+/** True when the session started more than {@link GUIDANCE_SESSION_TTL_MS} ago. */
+export const isSessionExpired = (session: GuidanceSession, nowMs: number): boolean =>
+  nowMs - session.startedAt > GUIDANCE_SESSION_TTL_MS;
+
 /** Active guidance session, or null when none is in progress. */
 export const getGuidanceSession = (): GuidanceSession | null => current;
 
@@ -48,8 +52,14 @@ export const getGuidanceSession = (): GuidanceSession | null => current;
  * 배너·wake lock 네 곳이 모두 이 헬퍼를 써서 로컬 완주 세션을 재시작 후에도 일관되게
  * 비활성 취급한다(W1).
  */
-export const isActiveGuidanceSession = (session: GuidanceSession | null): boolean =>
-  session !== null && !session.commuteLogCompletedAt && !session.localCompletedAt;
+export const isActiveGuidanceSession = (
+  session: GuidanceSession | null,
+  nowMs?: number
+): boolean =>
+  session !== null &&
+  !session.commuteLogCompletedAt &&
+  !session.localCompletedAt &&
+  (nowMs === undefined || !isSessionExpired(session, nowMs));
 
 /**
  * True once boot hydration has *successfully* completed (restored a session,
@@ -70,9 +80,6 @@ export const subscribe = (listener: () => void): (() => void) => {
   };
 };
 
-/** True when the session started more than {@link GUIDANCE_SESSION_TTL_MS} ago. */
-export const isSessionExpired = (session: GuidanceSession, nowMs: number): boolean =>
-  nowMs - session.startedAt > GUIDANCE_SESSION_TTL_MS;
 
 /** Record the session (stored as a copy to defend against mutation) + persist. */
 export const setGuidanceSession = (session: GuidanceSession): void => {
@@ -133,6 +140,20 @@ export const clearGuidanceSession = (): void => {
   AsyncStorage.removeItem(STORAGE_KEY).catch((error) => {
     if (__DEV__) console.error('[guidanceSessionStore] clear-persist failed', error);
   });
+};
+
+/**
+ * Runtime TTL enforcement — hydration only drops stale sessions on a COLD boot,
+ * but the guidance foreground service keeps the process alive, so a session left
+ * running without arrival would otherwise live forever (battery: background GPS,
+ * keep-alive polling, wake lock). Clears the in-memory + persisted session when it
+ * is past {@link GUIDANCE_SESSION_TTL_MS}; consumers then see "no session" via the
+ * normal emit. Returns true when a session was expired. `nowMs` injectable for tests.
+ */
+export const expireStaleGuidanceSession = (nowMs: number = Date.now()): boolean => {
+  if (current === null || !isSessionExpired(current, nowMs)) return false;
+  clearGuidanceSession();
+  return true;
 };
 
 /**
