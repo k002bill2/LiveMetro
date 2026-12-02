@@ -1,0 +1,653 @@
+[
+ {
+  "line": "GTX-A",
+  "source": "GX-A-X103-d8.json",
+  "railOprIsttCd": "GX",
+  "lnCd": "A",
+  "stinCd": "X103",
+  "body": [
+   {
+    "trnNo": "X6275",
+    "arvTm": "000630",
+    "dptTm": "000700",
+    "orgStinCd": "X106",
+    "tmnStinCd": "X101"
+   },
+   {
+    "trnNo": "X6278",
+    "arvTm": "000830",
+    "dptTm": "000900",
+    "orgStinCd": "X101",
+    "tmnStinCd": "X106"
+   },
+   {
+    "trnNo": "X6277",
+    "arvTm": "002130",
+    "dptTm": "002200",
+    "orgStinCd": "X106",
+    "tmnStinCd": "X101"
+   },
+   {
+    "trnNo": "X6280",
+    "arvTm": "002630",
+    "dptTm": "002700",
+    "orgStinCd": "X101",
+    "tmnStinCd": "X106"
+   }
+  ]
+ },
+ {
+  "line": "GTX-A",
+  "source": "SR-A-X111-d8.json",
+  "railOprIsttCd": "SR",
+  "lnCd": "A",
+  "stinCd": "X111",
+  "body": [
+   {
+    "trnNo": "X0118",
+    "arvTm": null,
+    "dptTm": "000600",
+    "orgStinCd": "X111",
+    "tmnStinCd": "X108"
+   },
+   {
+    "trnNo": "X0120",
+    "arvTm": null,
+    "dptTm": "002700",
+    "orgStinCd": "X111",
+    "tmnStinCd": "X108"
+   },
+   {
+    "trnNo": "X0115",
+    "arvTm": "001100",
+    "dptTm": null,
+    "orgStinCd": "X108",
+    "tmnStinCd": "X111"
+   },
+   {
+    "trnNo": "X0117",
+    "arvTm": "003600",
+    "dptTm": null,
+    "orgStinCd": "X108",
+    "tmnStinCd": "X111"
+   }
+  ]
+ },
+ {
+  "line": "경강선",
+  "source": "KR-K5-K414-d8.json",
+  "railOprIsttCd": "KR",
+  "lnCd": "K5",
+  "stinCd": "K414",
+  "body": [
+   {
+    "trnNo": "K7624",
+    "arvTm": "001100",
+    "dptTm": "001130",
+    "orgStinCd": "K420",
+    "tmnStinCd": "K409"
+   },
+   {
+    "trnNo": "K7501",
+    "arvTm": "054900",
+    "dptTm": "054930",
+    "orgStinCd": "K409",
+    "tmnStinCd": "K420"
+   },
+   {
+    "trnNo": "K7502",
+    "arvTm": "054930",
+    "dptTm": "055000",
+    "orgStinCd": "K418",
+    "tmnStinCd": "K409"
+   },
+   {
+    "trnNo": "K7503",
+    "arvTm": "061200",
+    "dptTm": "061230",
+    "orgStinCd": "K409",
+    "tmnStinCd": "K420"
+   },
+   {
+    "trnNo": "K7511",
+    "arvTm": "072100",
+    "dptTm": "072130",
+    "orgStinCd": "K409",
+    "tmnStinCd": "K418"
+   },
+   {
+    "trnNo": "K7515",
+    "arvTm": "074700",
+    "dptTm": "074730",
+    "orgStinCd": "K409",
+    "tmnStinCd": "K418"
+   }
+  ]
+ },
+ {
+  "line": "공항철도",
+  "source": "AR-A1-A03-d8.json",
+  "railOprIsttCd": "AR",
+  "lnCd": "A1",
+  "stinCd": "A03",
+  "body": [
+   {
+    "trnNo": "A1002",
+    "arvTm": null,
+    "dptTm": "060120",
+    "orgStinCd": "A11",
+    "tmnStinCd": "A01"
+   },
+   {
+    "trnNo": "A1001",
+    "arvTm": null,
+    "dptTm": "060540",
+    "orgStinCd": "A01",
+    "tmnStinCd": "A11"
+   },
+   {
+    "trnNo": "A1004",
+    "arvTm": null,
+    "dptTm": "064520",
+    "orgStinCd": "A11",
+    "tmnStinCd": "A01"
+   },
+   {
+    "trnNo": "A1003",
+    "arvTm": null,
+    "dptTm": "065040",
+    "orgStinCd": "A01",
+    "tmnStinCd": "A11"
+   },
+   {
+    "trnNo": "A3293",
+    "arvTm": "000730",
+    "dptTm": "000800",
+    "orgStinCd": "A01",
+    "tmnStinCd": "A07"
+   },
+   {
+    "trnNo": "A3001",
+    "arvTm": "065530",
+    "dptTm": "065600",
+    "orgStinCd": "A01",
+    "tmnStinCd": "A07"
+   }
+  ]
+ },
+ {
+  "line": "김포도시철도",
+  "source": "GM-G1-G108-d8.json",
+  "railOprIsttCd": "GM",
+  "lnCd": "G1",
+  "stinCd": "G108",
+  "body": [
+   {
+    "trnNo": "3002",
+    "arvTm": "053608",
+    "dptTm": "053638",
+    "orgStinCd": "G109",
+    "tmnStinCd": "G100"
+   },
+   {
+    "trnNo": "3001",
+    "arvTm": "054125",
+    "dptTm": "054155",
+    "orgStinCd": "G103",
+    "tmnStinCd": "G109"
+   },
+   {
+    "trnNo": "3004",
+    "arvTm": "054508",
+    "dptTm": "054538",
+    "orgStinCd": "G109",
+    "tmnStinCd": "G100"
+   },
+   {
+    "trnNo": "3003",
+    "arvTm": "055106",
+    "dptTm": "055136",
+    "orgStinCd": "G100",
+    "tmnStinCd": "G109"
+   },
+   {
+    "trnNo": "2006",
+    "arvTm": "055308",
+    "dptTm": "055338",
+    "orgStinCd": "G109",
+    "tmnStinCd": "G101"
+   },
+   {
+    "trnNo": "2008",
+    "arvTm": "060108",
+    "dptTm": "060138",
+    "orgStinCd": "G109",
+    "tmnStinCd": "G101"
+   }
+  ]
+ },
+ {
+  "line": "서해선",
+  "source": "SW-WS-S22-d8.json",
+  "railOprIsttCd": "SW",
+  "lnCd": "WS",
+  "stinCd": "S22",
+  "body": [
+   {
+    "trnNo": "K7102",
+    "arvTm": "052230",
+    "dptTm": "052300",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S07"
+   },
+   {
+    "trnNo": "K7202",
+    "arvTm": "053130",
+    "dptTm": "053200",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S11"
+   },
+   {
+    "trnNo": "K7204",
+    "arvTm": "054730",
+    "dptTm": "054800",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S11"
+   },
+   {
+    "trnNo": "K7101",
+    "arvTm": "055030",
+    "dptTm": "055100",
+    "orgStinCd": "S07",
+    "tmnStinCd": "S28"
+   },
+   {
+    "trnNo": "K7201",
+    "arvTm": "060330",
+    "dptTm": "060400",
+    "orgStinCd": "S11",
+    "tmnStinCd": "S28"
+   },
+   {
+    "trnNo": "K7104",
+    "arvTm": "061330",
+    "dptTm": "061400",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S07"
+   }
+  ]
+ },
+ {
+  "line": "서해선",
+  "source": "KR-WS-S11-d8.json",
+  "railOprIsttCd": "KR",
+  "lnCd": "WS",
+  "stinCd": "S11",
+  "body": [
+   {
+    "trnNo": "K7201",
+    "arvTm": null,
+    "dptTm": "052400",
+    "orgStinCd": "S11",
+    "tmnStinCd": "S28"
+   },
+   {
+    "trnNo": "K7203",
+    "arvTm": null,
+    "dptTm": "053700",
+    "orgStinCd": "S11",
+    "tmnStinCd": "S28"
+   },
+   {
+    "trnNo": "K7162",
+    "arvTm": "001430",
+    "dptTm": "001500",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S07"
+   },
+   {
+    "trnNo": "K7310",
+    "arvTm": "002730",
+    "dptTm": null,
+    "orgStinCd": "S28",
+    "tmnStinCd": "S11"
+   },
+   {
+    "trnNo": "K7102",
+    "arvTm": "060230",
+    "dptTm": "060300",
+    "orgStinCd": "S28",
+    "tmnStinCd": "S07"
+   },
+   {
+    "trnNo": "K7202",
+    "arvTm": "061130",
+    "dptTm": null,
+    "orgStinCd": "S28",
+    "tmnStinCd": "S11"
+   }
+  ]
+ },
+ {
+  "line": "신림선",
+  "source": "SL-L1-S404-d8.json",
+  "railOprIsttCd": "SL",
+  "lnCd": "L1",
+  "stinCd": "S404",
+  "body": [
+   {
+    "trnNo": "S1187",
+    "arvTm": "000330",
+    "dptTm": "000400",
+    "orgStinCd": "S411",
+    "tmnStinCd": "S401"
+   },
+   {
+    "trnNo": "S2188",
+    "arvTm": "000530",
+    "dptTm": "000600",
+    "orgStinCd": "S401",
+    "tmnStinCd": "S411"
+   },
+   {
+    "trnNo": "S1188",
+    "arvTm": "001330",
+    "dptTm": "001400",
+    "orgStinCd": "S411",
+    "tmnStinCd": "S401"
+   },
+   {
+    "trnNo": "S2189",
+    "arvTm": "001530",
+    "dptTm": "001600",
+    "orgStinCd": "S401",
+    "tmnStinCd": "S411"
+   }
+  ]
+ },
+ {
+  "line": "신분당선",
+  "source": "DX-D1-D012-d8.json",
+  "railOprIsttCd": "DX",
+  "lnCd": "D1",
+  "stinCd": "D012",
+  "body": [
+   {
+    "trnNo": "SSA04",
+    "arvTm": "      ",
+    "dptTm": "053000",
+    "orgStinCd": "D019",
+    "tmnStinCd": "D004"
+   },
+   {
+    "trnNo": "GWA07",
+    "arvTm": "      ",
+    "dptTm": "054034",
+    "orgStinCd": "D004",
+    "tmnStinCd": "D019"
+   },
+   {
+    "trnNo": "SSA01",
+    "arvTm": null,
+    "dptTm": "053940",
+    "orgStinCd": "D012",
+    "tmnStinCd": "D004"
+   },
+   {
+    "trnNo": "GWA25",
+    "arvTm": "000057",
+    "dptTm": "000132",
+    "orgStinCd": "D004",
+    "tmnStinCd": "D019"
+   },
+   {
+    "trnNo": "JEO05",
+    "arvTm": "003306",
+    "dptTm": null,
+    "orgStinCd": "D004",
+    "tmnStinCd": "D012"
+   },
+   {
+    "trnNo": "JEO15",
+    "arvTm": "004521",
+    "dptTm": null,
+    "orgStinCd": "D004",
+    "tmnStinCd": "D012"
+   }
+  ]
+ },
+ {
+  "line": "용인경전철",
+  "source": "EV-E1-Y120-d8.json",
+  "railOprIsttCd": "EV",
+  "lnCd": "E1",
+  "stinCd": "Y120",
+  "body": [
+   {
+    "trnNo": "Y104",
+    "arvTm": null,
+    "dptTm": "053000",
+    "orgStinCd": "Y120",
+    "tmnStinCd": "Y110"
+   },
+   {
+    "trnNo": "Y101",
+    "arvTm": null,
+    "dptTm": "053000",
+    "orgStinCd": "Y120",
+    "tmnStinCd": "Y124"
+   },
+   {
+    "trnNo": "Y106",
+    "arvTm": "053830",
+    "dptTm": "053900",
+    "orgStinCd": "Y124",
+    "tmnStinCd": "Y110"
+   },
+   {
+    "trnNo": "Y103",
+    "arvTm": "053930",
+    "dptTm": "054000",
+    "orgStinCd": "Y115",
+    "tmnStinCd": "Y124"
+   }
+  ]
+ },
+ {
+  "line": "우이신설경전철",
+  "source": "UI-UI-S116-d8.json",
+  "railOprIsttCd": "UI",
+  "lnCd": "UI",
+  "stinCd": "S116",
+  "body": [
+   {
+    "trnNo": "1508",
+    "arvTm": "000130",
+    "dptTm": "000200",
+    "orgStinCd": "S122",
+    "tmnStinCd": "S110"
+   },
+   {
+    "trnNo": "1509",
+    "arvTm": "000630",
+    "dptTm": "000700",
+    "orgStinCd": "S110",
+    "tmnStinCd": "S122"
+   },
+   {
+    "trnNo": "1510",
+    "arvTm": "001330",
+    "dptTm": "001400",
+    "orgStinCd": "S122",
+    "tmnStinCd": "S110"
+   },
+   {
+    "trnNo": "1511",
+    "arvTm": "001830",
+    "dptTm": "001900",
+    "orgStinCd": "S110",
+    "tmnStinCd": "S122"
+   }
+  ]
+ },
+ {
+  "line": "의정부경전철",
+  "source": "UL-U1-0113-d8.json",
+  "railOprIsttCd": "UL",
+  "lnCd": "U1",
+  "stinCd": "0113",
+  "body": [
+   {
+    "trnNo": "U1437",
+    "arvTm": "000447",
+    "dptTm": "000517",
+    "orgStinCd": "0110",
+    "tmnStinCd": "0125"
+   },
+   {
+    "trnNo": "U1436",
+    "arvTm": "000504",
+    "dptTm": "000534",
+    "orgStinCd": "0125",
+    "tmnStinCd": "0110"
+   },
+   {
+    "trnNo": "U1438",
+    "arvTm": "001504",
+    "dptTm": "001534",
+    "orgStinCd": "0125",
+    "tmnStinCd": "0110"
+   },
+   {
+    "trnNo": "U1439",
+    "arvTm": "001947",
+    "dptTm": "002017",
+    "orgStinCd": "0110",
+    "tmnStinCd": "0125"
+   }
+  ]
+ },
+ {
+  "line": "인천2호선",
+  "source": "IC-I2-213-d8.json",
+  "railOprIsttCd": "IC",
+  "lnCd": "I2",
+  "stinCd": "213",
+  "body": [
+   {
+    "trnNo": "1228",
+    "arvTm": "000530",
+    "dptTm": "000600",
+    "orgStinCd": "227",
+    "tmnStinCd": "201"
+   },
+   {
+    "trnNo": "1229",
+    "arvTm": "001430",
+    "dptTm": "001500",
+    "orgStinCd": "227",
+    "tmnStinCd": "201"
+   },
+   {
+    "trnNo": "2003",
+    "arvTm": "053530",
+    "dptTm": "053600",
+    "orgStinCd": "210",
+    "tmnStinCd": "227"
+   },
+   {
+    "trnNo": "2004",
+    "arvTm": "054130",
+    "dptTm": "054200",
+    "orgStinCd": "207",
+    "tmnStinCd": "227"
+   }
+  ]
+ },
+ {
+  "line": "인천선",
+  "source": "IC-I1-134-d8.json",
+  "railOprIsttCd": "IC",
+  "lnCd": "I1",
+  "stinCd": "134",
+  "body": [
+   {
+    "trnNo": "1295",
+    "arvTm": "000400",
+    "dptTm": "000430",
+    "orgStinCd": "107",
+    "tmnStinCd": "139"
+   },
+   {
+    "trnNo": "1312",
+    "arvTm": "000500",
+    "dptTm": "000530",
+    "orgStinCd": "139",
+    "tmnStinCd": "107"
+   },
+   {
+    "trnNo": "1297",
+    "arvTm": "001630",
+    "dptTm": "001700",
+    "orgStinCd": "107",
+    "tmnStinCd": "139"
+   },
+   {
+    "trnNo": "1314",
+    "arvTm": "001900",
+    "dptTm": "001930",
+    "orgStinCd": "139",
+    "tmnStinCd": "129"
+   },
+   {
+    "trnNo": "1299",
+    "arvTm": "002900",
+    "dptTm": "002930",
+    "orgStinCd": "107",
+    "tmnStinCd": "138"
+   },
+   {
+    "trnNo": "1303",
+    "arvTm": "005330",
+    "dptTm": "005400",
+    "orgStinCd": "107",
+    "tmnStinCd": "138"
+   },
+   {
+    "trnNo": "1008",
+    "arvTm": "053900",
+    "dptTm": "053930",
+    "orgStinCd": "139",
+    "tmnStinCd": "107"
+   },
+   {
+    "trnNo": "1064",
+    "arvTm": "081930",
+    "dptTm": "082000",
+    "orgStinCd": "139",
+    "tmnStinCd": "112"
+   },
+   {
+    "trnNo": "1068",
+    "arvTm": "082930",
+    "dptTm": "083000",
+    "orgStinCd": "139",
+    "tmnStinCd": "112"
+   },
+   {
+    "trnNo": "1306",
+    "arvTm": "233330",
+    "dptTm": "233400",
+    "orgStinCd": "139",
+    "tmnStinCd": "110"
+   },
+   {
+    "trnNo": "1310",
+    "arvTm": "235430",
+    "dptTm": "235500",
+    "orgStinCd": "139",
+    "tmnStinCd": "110"
+   }
+  ]
+ }
+]

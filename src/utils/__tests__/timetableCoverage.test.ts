@@ -116,7 +116,30 @@ describe('getTimetableProvider / getKricTimetableLine', () => {
     });
   });
 
-  it.each(['경의선', '공항철도', '신분당선', '', '10'])('%p → none', (line) => {
+  it.each([
+    ['GTX-A', 'GTX-A', 'A'],
+    ['경강선', '경강선', 'K5'],
+    ['공항철도', '공항철도', 'A1'],
+    ['김포골드라인', '김포도시철도', 'G1'],
+    ['서해선', '서해선', 'WS'],
+    ['신림선', '신림선', 'L1'],
+    ['신분당선', '신분당선', 'D1'],
+    ['1077', '신분당선', 'D1'],
+    ['용인경전철', '용인경전철', 'E1'],
+    ['우이신설경전철', '우이신설경전철', 'UI'],
+    ['의정부경전철', '의정부경전철', 'U1'],
+    ['인천2', '인천2호선', 'I2'],
+    ['인천2호선', '인천2호선', 'I2'],
+    ['인천선', '인천선', 'I1'],
+  ])('%s → kric (%s, lnCd %s)', (line, canonical, lnCd) => {
+    expect(getTimetableProvider(line)).toBe('kric');
+    expect(getKricTimetableLine(line)).toEqual(
+      expect.objectContaining({ canonicalLineId: canonical, lnCd })
+    );
+  });
+
+  // 경의선·경춘선은 지선(서울역·광운대) 때문에 방향 판정 미검증 → 「미제공」 유지
+  it.each(['경의선', '경의중앙선', '경춘선', '', '10'])('%p → none', (line) => {
     expect(getTimetableProvider(line)).toBe('none');
     expect(getKricTimetableLine(line)).toBeNull();
   });
