@@ -4,7 +4,7 @@
 
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useTrainSchedule, getFirstTrain, getLastTrain } from '../useTrainSchedule';
+import { useTrainSchedule, getFirstTrain, getLastTrain, displayTimeOf } from '../useTrainSchedule';
 import { seoulSubwayApi, TimetableUnsupportedOnWebError } from '@/services/api/seoulSubwayApi';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
 import {
@@ -883,5 +883,54 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toBe('이 노선의 시간표는 제공되지 않습니다.');
     expect(getKricStationTimetable).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('displayTimeOf (출발 시각 우선 표시 — 실기기 2026-12-02 공식 시간표 대조)', () => {
+  const item = (arrivalTime: string, departureTime: string) => ({
+    trainNumber: 'T',
+    arrivalTime,
+    departureTime,
+    destinationName: 'X',
+    originStationName: 'Y',
+    dayType: 'weekday' as const,
+    direction: 'up' as const,
+  });
+
+  it('홍대입구 경의중앙 첫차: KRIC arv 05:31:30 · dpt 05:32:00 → 05:32:00', () => {
+    expect(displayTimeOf(item('05:31:30', '05:32:00'))).toBe('05:32:00');
+  });
+
+  it('정자 신분당 막차: 자정 넘긴 출발 시각을 그대로 쓴다', () => {
+    expect(displayTimeOf(item('00:17:30', '00:18:00'))).toBe('00:18:00');
+  });
+
+  it('자정 경계(arv 23:59:40 · dpt 00:00:10)도 출발 시각', () => {
+    expect(displayTimeOf(item('23:59:40', '00:00:10'))).toBe('00:00:10');
+  });
+
+  it('서울 API 종착 행: LEFTTIME 빈 문자열이면 도착 시각으로 폴백', () => {
+    expect(displayTimeOf(item('05:27:30', ''))).toBe('05:27:30');
+  });
+
+  it("서울 API 종착 행: LEFTTIME '00:00:00' 자리표시면 도착 시각으로 폴백", () => {
+    expect(displayTimeOf(item('23:41:00', '00:00:00'))).toBe('23:41:00');
+  });
+
+  it('출발이 도착보다 이른 비정상 값이면 도착 시각으로 폴백', () => {
+    expect(displayTimeOf(item('10:00:00', '09:10:00'))).toBe('10:00:00');
+  });
+
+  it('파싱 불가 출발 시각이면 도착 시각으로 폴백', () => {
+    expect(displayTimeOf(item('10:00:00', 'not-a-time'))).toBe('10:00:00');
+  });
+
+  it('getFirstTrain/getLastTrain도 출발 시각 기준으로 고른다', () => {
+    // 도착 기준이면 A가 첫차지만, 출발 기준이면 B(05:30:00)가 먼저 떠난다.
+    const a = { ...item('05:29:00', '05:31:00'), trainNumber: 'A' };
+    const b = { ...item('05:29:30', '05:30:00'), trainNumber: 'B' };
+    expect(getFirstTrain([a, b])?.trainNumber).toBe('B');
+    expect(getLastTrain([a, b])?.trainNumber).toBe('A');
   });
 });

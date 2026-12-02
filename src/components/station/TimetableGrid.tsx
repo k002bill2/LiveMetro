@@ -19,7 +19,7 @@ import React, { memo, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { TrainScheduleItem } from '@/hooks/useTrainSchedule';
+import { displayTimeOf, type TrainScheduleItem } from '@/hooks/useTrainSchedule';
 
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 
@@ -99,7 +99,7 @@ export const groupSchedulesByHour = (
   type Parsed = { h: number; m: number; opMin: number };
   const parsed: Parsed[] = [];
   for (const item of schedules) {
-    const hm = parseHHMM(item.arrivalTime);
+    const hm = parseHHMM(displayTimeOf(item));
     if (!hm) continue;
     const opMin = hm.h < 4 ? (hm.h + 24) * 60 + hm.m : hm.h * 60 + hm.m;
     parsed.push({ h: hm.h, m: hm.m, opMin });

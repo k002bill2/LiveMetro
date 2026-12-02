@@ -192,6 +192,30 @@ function arrivalTimeToOperatingMinutes(arrivalTime: string): number {
 }
 
 /**
+ * 시간표에 표시·판정할 시각 — 출발 시각 우선, 없거나 비정상이면 도착 시각.
+ *
+ * Why: 공식 시간표는 출발 기준인데 KRIC는 도착이 출발보다 ~30초 빨라
+ * 도착 시각을 쓰면 1분 이르게 보였다 (2026-12-02 실기기: 홍대입구 경의중앙
+ * 첫차 arv 05:31:30·dpt 05:32:00 → 공식 05:32). 서울 API 종착 행은 LEFTTIME이
+ * 비었거나 '00:00:00' 자리표시일 수 있어 도착 시각으로 폴백한다.
+ * 출발이 도착보다 이르면(자정 경계 제외) 데이터 이상으로 보고 도착을 쓴다.
+ */
+export function displayTimeOf(
+  item: Pick<TrainScheduleItem, 'arrivalTime' | 'departureTime'>,
+): string {
+  const { arrivalTime, departureTime } = item;
+  const depSec = toSecondsOfDay(departureTime);
+  if (depSec < 0) return arrivalTime;
+  const arrSec = toSecondsOfDay(arrivalTime);
+  if (arrSec < 0) return departureTime;
+  if (depSec === 0 && arrSec !== 0) return arrivalTime;
+  const depOp = arrivalTimeToOperatingMinutes(departureTime);
+  const arrOp = arrivalTimeToOperatingMinutes(arrivalTime);
+  if (depOp < arrOp) return arrivalTime;
+  return departureTime;
+}
+
+/**
  * Return the earliest-departing train of an operating day (첫차).
  *
  * Guide (2026-05-16) item #7 mandates separate 첫차/막차 surfacing in the
@@ -203,10 +227,10 @@ export function getFirstTrain(
 ): TrainScheduleItem | null {
   if (schedules.length === 0) return null;
   let earliest = schedules[0]!;
-  let earliestMin = arrivalTimeToOperatingMinutes(earliest.arrivalTime);
+  let earliestMin = arrivalTimeToOperatingMinutes(displayTimeOf(earliest));
   for (let i = 1; i < schedules.length; i++) {
     const candidate = schedules[i]!;
-    const candidateMin = arrivalTimeToOperatingMinutes(candidate.arrivalTime);
+    const candidateMin = arrivalTimeToOperatingMinutes(displayTimeOf(candidate));
     if (candidateMin < earliestMin) {
       earliest = candidate;
       earliestMin = candidateMin;
@@ -224,10 +248,10 @@ export function getLastTrain(
 ): TrainScheduleItem | null {
   if (schedules.length === 0) return null;
   let latest = schedules[0]!;
-  let latestMin = arrivalTimeToOperatingMinutes(latest.arrivalTime);
+  let latestMin = arrivalTimeToOperatingMinutes(displayTimeOf(latest));
   for (let i = 1; i < schedules.length; i++) {
     const candidate = schedules[i]!;
-    const candidateMin = arrivalTimeToOperatingMinutes(candidate.arrivalTime);
+    const candidateMin = arrivalTimeToOperatingMinutes(displayTimeOf(candidate));
     if (candidateMin > latestMin) {
       latest = candidate;
       latestMin = candidateMin;
@@ -452,7 +476,7 @@ export const useTrainSchedule = (
         const currentSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
         const isLateNight = currentSeconds >= LATE_NIGHT_THRESHOLD;
         const upcoming = convertedData.filter((item) => {
-          const itemSec = toSecondsOfDay(item.arrivalTime);
+          const itemSec = toSecondsOfDay(displayTimeOf(item));
           if (itemSec < 0) return false;
           if (itemSec >= currentSeconds) return true;
           // Late-night carry-over for next-day early morning runs

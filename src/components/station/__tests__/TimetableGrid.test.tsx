@@ -21,7 +21,8 @@ jest.mock('@/services/theme/themeContext', () => ({
 const makeItem = (overrides: Partial<TrainScheduleItem> = {}): TrainScheduleItem => ({
   trainNumber: 'T-001',
   arrivalTime: '09:00:00',
-  departureTime: '09:00:30',
+  // 출발 시각 우선 표시(2026-12-02) — arrivalTime만 덮어쓴 픽스처는 출발=도착.
+  departureTime: overrides.departureTime ?? overrides.arrivalTime ?? '09:00:30',
   destinationName: '잠실',
   originStationName: '서울대입구',
   dayType: 'weekday',
@@ -372,5 +373,27 @@ describe('TimetableGrid', () => {
       // currentTime 미지정으로도 그래프가 렌더 — 회귀 가드
       expect(toJSON()).not.toBeNull();
     });
+  });
+});
+
+describe('groupSchedulesByHour — 출발 시각 우선 (실기기 2026-12-02)', () => {
+  it('도착 05:59:30·출발 06:00:00 열차는 06시 00분 칩으로 묶인다', () => {
+    const groups = groupSchedulesByHour(
+      [makeItem({ arrivalTime: '05:59:30', departureTime: '06:00:00' })],
+      new Date(2026, 4, 17, 9, 14, 0),
+      false,
+    );
+    expect(groups).toEqual([
+      { hour: '06', chips: [expect.objectContaining({ minute: '00' })] },
+    ]);
+  });
+
+  it('출발 시각이 자리표시(00:00:00)면 도착 시각으로 묶는다', () => {
+    const groups = groupSchedulesByHour(
+      [makeItem({ arrivalTime: '23:41:00', departureTime: '00:00:00' })],
+      new Date(2026, 4, 17, 9, 14, 0),
+      false,
+    );
+    expect(groups.map((g) => g.hour)).toEqual(['23']);
   });
 });

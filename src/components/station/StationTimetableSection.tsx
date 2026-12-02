@@ -22,7 +22,13 @@ import { useSemanticTokens } from '@/services/theme';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTrainSchedule, getFirstTrain, getLastTrain, type DayTypeOverride } from '@/hooks/useTrainSchedule';
+import {
+  useTrainSchedule,
+  getFirstTrain,
+  getLastTrain,
+  displayTimeOf,
+  type DayTypeOverride,
+} from '@/hooks/useTrainSchedule';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from '@/components/design';
 import { directionToDisplay } from '@/models/route';
@@ -173,12 +179,12 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     // 총 hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함. 그 이하면 collapsed
     // == expanded 결과 동일 — toggle 노출은 거짓 affordance.
     //
-    // arrivalTime의 첫 2글자(HH)로 unique 추출. groupSchedulesByHour와
+    // 표시 시각(출발 우선, displayTimeOf)의 첫 2글자(HH)로 unique 추출. groupSchedulesByHour와
     // approximate match — parseHHMM 실패 case(0.x%)만 차이.
     const uniqueHourCount = useMemo(() => {
       const set = new Set<string>();
       for (const s of filteredSchedules) {
-        const hh = s.arrivalTime.slice(0, 2);
+        const hh = displayTimeOf(s).slice(0, 2);
         if (hh.length === 2) set.add(hh);
       }
       return set.size;
@@ -188,8 +194,8 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
       const first = getFirstTrain(filteredSchedules);
       const last = getLastTrain(filteredSchedules);
       return {
-        firstLabel: first ? trimSeconds(first.arrivalTime) : null,
-        lastLabel: last ? trimSeconds(last.arrivalTime) : null,
+        firstLabel: first ? trimSeconds(displayTimeOf(first)) : null,
+        lastLabel: last ? trimSeconds(displayTimeOf(last)) : null,
       };
     }, [filteredSchedules]);
 

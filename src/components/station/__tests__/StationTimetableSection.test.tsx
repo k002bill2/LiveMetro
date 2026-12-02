@@ -29,6 +29,7 @@ jest.mock('@/hooks/useTrainSchedule', () => ({
   // 진짜 helper를 그대로 import — 첫차/막차 계산은 hook 결과 처리에 필요
   getFirstTrain: jest.requireActual('@/hooks/useTrainSchedule').getFirstTrain,
   getLastTrain: jest.requireActual('@/hooks/useTrainSchedule').getLastTrain,
+  displayTimeOf: jest.requireActual('@/hooks/useTrainSchedule').displayTimeOf,
 }));
 
 // react-native-svg mock — lucide Clock 아이콘 렌더용
@@ -55,7 +56,9 @@ jest.mock('react-native-svg', () => {
 const makeScheduleItem = (overrides: Partial<TrainScheduleItem> = {}): TrainScheduleItem => ({
   trainNumber: 'T-001',
   arrivalTime: '05:31:00',
-  departureTime: '05:31:30',
+  // 표시 기준이 출발 시각으로 바뀌어(2026-12-02) arrivalTime만 덮어쓴 픽스처가
+  // 기본 출발 시각(05:31:30)에 끌려가지 않도록 출발=도착+30초 관계를 유지한다.
+  departureTime: overrides.departureTime ?? overrides.arrivalTime ?? '05:31:30',
   destinationName: '잠실',
   originStationName: '서울대입구',
   dayType: 'weekday',
@@ -454,6 +457,31 @@ describe('StationTimetableSection', () => {
 
       const { getByText } = render(<StationTimetableSection {...defaultProps} />);
       expect(getByText('시간표 정보가 없습니다')).toBeTruthy();
+    });
+  });
+
+  describe('Display time — 출발 시각 우선 (실기기 2026-12-02)', () => {
+    it('KRIC 도착 05:31:30·출발 05:32:00이면 첫차를 공식 시간표처럼 05:32로 표시', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({
+          schedules: [
+            makeScheduleItem({ trainNumber: 'first', arrivalTime: '05:31:30', departureTime: '05:32:00' }),
+            makeScheduleItem({ trainNumber: 'last', arrivalTime: '00:17:30', departureTime: '00:18:00' }),
+          ],
+        }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('첫차 05:32 ・ 막차 00:18')).toBeTruthy();
+    });
+
+    it('출발 시각이 비면(서울 종착 행) 도착 시각으로 표시', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({
+          schedules: [makeScheduleItem({ arrivalTime: '05:27:30', departureTime: '' })],
+        }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('첫차 05:27 ・ 막차 05:27')).toBeTruthy();
     });
   });
 
