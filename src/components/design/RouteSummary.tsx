@@ -9,7 +9,7 @@
  * no storage, navigation or data calls.
  */
 import React, { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
@@ -41,13 +41,15 @@ const GLYPH_WIDTH_RATIO = 0.9;
  * `size` circle; longer labels (신분당, GTX-A) are pills: LineBadge's horizontal
  * padding (round(size·0.32) per side) plus the label text. The text part is an
  * approximation (≈0.9·fontSize per glyph, measured ≈11.3dp for 13px Hangul Bold),
- * rounded up so the chain errs wide rather than letting a pill overflow.
+ * rounded up so the chain errs wide rather than letting a pill overflow. Only the
+ * text part scales with the system font scale (LineBadge Text allows font scaling);
+ * padding and the fixed-size single-character circle do not.
  */
-const estimateBadgeWidth = (lineId: string, size: number): number => {
+const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): number => {
   const label = getLineShortLabel(lineId);
   if (label === null || label.length <= 1) return size;
   const padding = 2 * Math.round(size * 0.32);
-  return padding + Math.ceil(label.length * fontSizeFor(size) * GLYPH_WIDTH_RATIO);
+  return padding + Math.ceil(label.length * fontSizeFor(size) * GLYPH_WIDTH_RATIO * fontScale);
 };
 
 /**
@@ -55,8 +57,8 @@ const estimateBadgeWidth = (lineId: string, size: number): number => {
  * and (3n−1) gaps → 36n−2 for single-character badges. Pill badges count at their
  * estimated width so they cannot overflow onto the destination endpoint.
  */
-const chainMinWidth = (legs: readonly RouteDisplayLeg[]): number =>
-  legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE), 0) +
+const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number): number =>
+  legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0) +
   2 * legs.length * RAIL_MIN_WIDTH +
   (3 * legs.length - 1) * CHAIN_GAP;
 
@@ -70,6 +72,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   testID,
 }) => {
   const semantic = useSemanticTokens();
+  const { fontScale } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
 
@@ -97,7 +100,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
         </View>
 
-        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs) }]} testID="route-summary-badges">
+        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs, fontScale) }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
             const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
             return (

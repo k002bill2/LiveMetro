@@ -32,6 +32,16 @@ const renderSummary = () =>
   );
 
 describe('RouteSummary', () => {
+  // RN's jest preset reports fontScale 2; pin 1 so the base-case widths are deterministic.
+  beforeEach(() => {
+    jest
+      .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders the summary row and the transfer bar with transfer stations in order', () => {
     const { getByText, getByTestId } = renderSummary();
     expect(getByText('홍대입구')).toBeTruthy();
@@ -86,6 +96,15 @@ describe('RouteSummary', () => {
     expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
     const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
     expect(node.flexShrink).toBe(0);
+  });
+
+  it('scales the pill text estimate by the system font scale (1.3 → 144)', () => {
+    const rn = jest.requireActual('react-native');
+    jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1.3 });
+    const { getByTestId } = renderSummary();
+    const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 24 + 16);
+    expect(chain.minWidth).toBe(144);
   });
 
   it('sizes the chain minWidth from the leg count (2 legs = 70)', () => {
