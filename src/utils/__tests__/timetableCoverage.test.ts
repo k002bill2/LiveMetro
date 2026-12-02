@@ -135,6 +135,10 @@ describe('getTimetableProvider / getKricTimetableLine', () => {
     ['인천2', '인천2호선', 'I2'],
     ['인천2호선', '인천2호선', 'I2'],
     ['인천선', '인천선', 'I1'],
+    // 지선 그래프 방향 모델(feat-kric-branch-lines)로 추가
+    ['경의선', '경의선', 'K4'],
+    ['경의중앙선', '경의선', 'K4'],
+    ['경춘선', '경춘선', 'K2'],
   ])('%s → kric (%s, lnCd %s)', (line, canonical, lnCd) => {
     expect(getTimetableProvider(line)).toBe('kric');
     expect(getKricTimetableLine(line)).toEqual(
@@ -142,8 +146,7 @@ describe('getTimetableProvider / getKricTimetableLine', () => {
     );
   });
 
-  // 경의선·경춘선은 지선(서울역·광운대) 때문에 방향 판정 미검증 → 「미제공」 유지
-  it.each(['경의선', '경의중앙선', '경춘선', '', '10'])('%p → none', (line) => {
+  it.each(['', '10'])('%p → none', (line) => {
     expect(getTimetableProvider(line)).toBe('none');
     expect(getKricTimetableLine(line)).toBeNull();
   });

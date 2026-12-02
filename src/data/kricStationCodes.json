@@ -2,6 +2,480 @@
   "source": "KRIC 역 코드표 2026.11.01 (scripts/data/kric-station-codes-2026-11-01.csv)",
   "generatedBy": "scripts/build-kric-station-codes.mjs",
   "stations": {
+    "1008": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K111",
+      "seq": 2
+    },
+    "1009": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K112",
+      "seq": 3
+    },
+    "1010": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K113",
+      "seq": 4
+    },
+    "1011": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K114",
+      "seq": 5
+    },
+    "1012": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K115",
+      "seq": 6
+    },
+    "1013": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K210",
+      "seq": 29
+    },
+    "1014": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K209",
+      "seq": 28
+    },
+    "1201": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K119",
+      "seq": 8
+    },
+    "1202": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K120",
+      "seq": 9
+    },
+    "1203": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K121",
+      "seq": 10
+    },
+    "1204": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K122",
+      "seq": 11
+    },
+    "1205": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K123",
+      "seq": 12
+    },
+    "1206": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K124",
+      "seq": 13
+    },
+    "1207": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K125",
+      "seq": 14
+    },
+    "1208": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K126",
+      "seq": 15
+    },
+    "1209": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K127",
+      "seq": 16
+    },
+    "1210": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K128",
+      "seq": 17
+    },
+    "1211": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K129",
+      "seq": 18
+    },
+    "1212": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K130",
+      "seq": 19
+    },
+    "1213": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K131",
+      "seq": 20
+    },
+    "1214": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K132",
+      "seq": 21
+    },
+    "1215": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K133",
+      "seq": 22
+    },
+    "1216": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K134",
+      "seq": 23
+    },
+    "1217": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K135",
+      "seq": 24
+    },
+    "1218": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K136",
+      "seq": 25
+    },
+    "1219": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K137",
+      "seq": 26
+    },
+    "1220": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K138",
+      "seq": 27
+    },
+    "1251": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "P313",
+      "seq": 57
+    },
+    "1252": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "P314",
+      "seq": 58
+    },
+    "1261": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K311",
+      "seq": 30
+    },
+    "1262": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K312",
+      "seq": 31
+    },
+    "1263": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K313",
+      "seq": 32
+    },
+    "1264": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K314",
+      "seq": 33
+    },
+    "1265": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K315",
+      "seq": 34
+    },
+    "1266": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K316",
+      "seq": 35
+    },
+    "1267": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K317",
+      "seq": 36
+    },
+    "1268": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K318",
+      "seq": 37
+    },
+    "1269": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K319",
+      "seq": 38
+    },
+    "1270": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K320",
+      "seq": 39
+    },
+    "1271": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K321",
+      "seq": 40
+    },
+    "1272": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K323",
+      "seq": 42
+    },
+    "1273": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K324",
+      "seq": 43
+    },
+    "1274": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K325",
+      "seq": 44
+    },
+    "1275": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K326",
+      "seq": 45
+    },
+    "1276": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K327",
+      "seq": 46
+    },
+    "1277": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K328",
+      "seq": 47
+    },
+    "1278": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K329",
+      "seq": 48
+    },
+    "1279": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K330",
+      "seq": 49
+    },
+    "1280": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K331",
+      "seq": 50
+    },
+    "1282": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K333",
+      "seq": 51
+    },
+    "1283": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K334",
+      "seq": 52
+    },
+    "1284": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K335",
+      "seq": 53
+    },
+    "1285": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K337",
+      "seq": 55
+    },
+    "1286": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K336",
+      "seq": 54
+    },
+    "1305": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "119",
+      "seq": 1
+    },
+    "1306": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "K117",
+      "seq": 2
+    },
+    "1307": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "K118",
+      "seq": 3
+    },
+    "1308": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "K119",
+      "seq": 4
+    },
+    "1309": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "K120",
+      "seq": 5
+    },
+    "1310": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "K121",
+      "seq": 6
+    },
+    "1311": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P122",
+      "seq": 7
+    },
+    "1312": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P123",
+      "seq": 8
+    },
+    "1313": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P124",
+      "seq": 9
+    },
+    "1314": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P125",
+      "seq": 10
+    },
+    "1315": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P126",
+      "seq": 11
+    },
+    "1316": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P127",
+      "seq": 12
+    },
+    "1317": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P128",
+      "seq": 13
+    },
+    "1318": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P129",
+      "seq": 14
+    },
+    "1319": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P130",
+      "seq": 15
+    },
+    "1320": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P131",
+      "seq": 16
+    },
+    "1321": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P132",
+      "seq": 17
+    },
+    "1322": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P133",
+      "seq": 18
+    },
+    "1323": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P134",
+      "seq": 19
+    },
+    "1324": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P135",
+      "seq": 20
+    },
+    "1325": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P136",
+      "seq": 21
+    },
+    "1326": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P137",
+      "seq": 22
+    },
+    "1327": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P138",
+      "seq": 23
+    },
+    "1328": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P139",
+      "seq": 24
+    },
+    "1329": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K2",
+      "stinCd": "P140",
+      "seq": 25
+    },
     "1501": {
       "railOprIsttCd": "KR",
       "lnCd": "K5",
@@ -1141,6 +1615,24 @@
       "lnCd": "A",
       "stinCd": "X111",
       "seq": 9
+    },
+    "0300": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K322",
+      "seq": 41
+    },
+    "100C": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K110",
+      "seq": 1
+    },
+    "101C": {
+      "railOprIsttCd": "KR",
+      "lnCd": "K4",
+      "stinCd": "K118",
+      "seq": 7
     },
     "103C": {
       "railOprIsttCd": "KR",

@@ -21,10 +21,15 @@ const CSV_PATH = join(ROOT, 'scripts/data/kric-station-codes-2026-11-01.csv');
 const APP_PATH = join(ROOT, 'src/data/seoulStations.json');
 const OUT_PATH = join(ROOT, 'src/data/kricStationCodes.json');
 
-/** 1단계 KRIC provider 노선(앱 line_num). 경의선·경춘선은 지선 방향 미검증으로 제외 */
-const PHASE1_LINES = [
+/**
+ * KRIC provider 노선(앱 line_num). 경의선(경의중앙)·경춘선은 지선 그래프 방향 모델
+ * (src/services/api/kricTimetableApi.ts BRANCH_PATHS)로 2단계에 추가됐다.
+ * 이 두 노선은 앱 fr_code와 KRIC 코드가 다른 역(청량리 K117↔K209 등)이 있어 역명으로만 매칭한다.
+ */
+const KRIC_LINES = [
   'GTX-A', '경강선', '공항철도', '김포도시철도', '서해선', '신림선',
   '신분당선', '용인경전철', '우이신설경전철', '의정부경전철', '인천2호선', '인천선',
+  '경의선', '경춘선',
 ];
 
 /** 앱 역명 → KRIC 역명 (정규화로 못 맞추는 경우만) */
@@ -50,7 +55,7 @@ const build = () => {
   const stations = {};
   const unmatched = [];
 
-  for (const line of PHASE1_LINES) {
+  for (const line of KRIC_LINES) {
     const codes = csvRows
       .filter((r) => r.app_line === line)
       .sort((a, b) => Number(a.code_table_row) - Number(b.code_table_row))
