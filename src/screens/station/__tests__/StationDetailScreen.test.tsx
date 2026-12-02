@@ -260,6 +260,9 @@ describe('StationDetailScreen', () => {
   // 에러 상태에만 있던 affordance. 빈 상태 retry가 useRealtimeTrains.refetch을
   // 호출하는지 검증.
   it('calls refetch when the empty-state retry affordance is pressed', () => {
+    // 시계 고정: 실제 시각이 운행 종료 창(01:00~05:30 KST)이면 retry가 숨겨져 야간 실행에서 실패했다.
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-05-19T11:26:00.000Z'));
     const refetch = jest.fn();
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [],
@@ -270,6 +273,7 @@ describe('StationDetailScreen', () => {
     const { getByTestId } = render(<StationDetailScreen />);
     fireEvent.press(getByTestId('station-detail-empty-retry'));
     expect(refetch).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 
   it('renders one ArrivalCard per up-direction train when 상행 is selected', () => {
