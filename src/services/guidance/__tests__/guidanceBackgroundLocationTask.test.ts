@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import {
   GUIDANCE_BACKGROUND_LOCATION_TASK,
+  handleGuidanceBackgroundLocationTask,
   startGuidanceBackgroundLocation,
   stopGuidanceBackgroundLocation,
 } from '../guidanceBackgroundLocationTask';
@@ -9,6 +10,17 @@ jest.mock('expo-task-manager', () => ({
   isTaskDefined: jest.fn(() => false),
   defineTask: jest.fn(),
 }));
+
+jest.mock('@/services/guidance/guidanceSessionStore', () => {
+  const actual = jest.requireActual('@/services/guidance/guidanceSessionStore');
+  return {
+    ...actual,
+    getGuidanceSession: jest.fn(),
+    isGuidanceSessionHydrated: jest.fn(() => true),
+    hydrateGuidanceSession: jest.fn(async () => undefined),
+    expireStaleGuidanceSession: jest.fn(() => false),
+  };
+});
 
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
@@ -102,5 +114,72 @@ describe('guidanceBackgroundLocationTask', () => {
     expect(mockStopLocationUpdatesAsync).toHaveBeenCalledWith(
       GUIDANCE_BACKGROUND_LOCATION_TASK
     );
+  });
+
+  describe('task callback TTL guard (battery: zombie guidance)', () => {
+    const store = jest.requireMock('@/services/guidance/guidanceSessionStore') as {
+      getGuidanceSession: jest.Mock;
+      isGuidanceSessionHydrated: jest.Mock;
+      hydrateGuidanceSession: jest.Mock;
+      expireStaleGuidanceSession: jest.Mock;
+      GUIDANCE_SESSION_TTL_MS: number;
+    };
+    const NOW = 1_800_000_000_000;
+    const session = (startedAt: number): unknown => ({ startedAt, route: {} });
+
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(NOW);
+      store.isGuidanceSessionHydrated.mockReturnValue(true);
+      store.hydrateGuidanceSession.mockClear();
+      store.expireStaleGuidanceSession.mockClear();
+      mockHasStartedLocationUpdatesAsync.mockResolvedValue(true);
+    });
+    afterEach(() => {
+      (Date.now as jest.Mock).mockRestore();
+    });
+
+    it('stops location updates when the session is past the 3h TTL', async () => {
+      store.getGuidanceSession.mockReturnValue(
+        session(NOW - store.GUIDANCE_SESSION_TTL_MS - 1)
+      );
+
+      await handleGuidanceBackgroundLocationTask({ data: { locations: [] }, error: null });
+
+      expect(store.expireStaleGuidanceSession).toHaveBeenCalledWith(NOW);
+      expect(mockStopLocationUpdatesAsync).toHaveBeenCalledWith(
+        GUIDANCE_BACKGROUND_LOCATION_TASK
+      );
+    });
+
+    it('keeps location updates running for a session under the TTL', async () => {
+      store.getGuidanceSession.mockReturnValue(
+        session(NOW - store.GUIDANCE_SESSION_TTL_MS + 60_000)
+      );
+
+      await handleGuidanceBackgroundLocationTask({ data: { locations: [] }, error: null });
+
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
+
+    it('hydrates first in a headless context, then stops when nothing is active', async () => {
+      store.isGuidanceSessionHydrated
+        .mockReturnValueOnce(false)
+        .mockReturnValue(true);
+      store.getGuidanceSession.mockReturnValue(null);
+
+      await handleGuidanceBackgroundLocationTask({ data: { locations: [] }, error: null });
+
+      expect(store.hydrateGuidanceSession).toHaveBeenCalledWith(NOW);
+      expect(mockStopLocationUpdatesAsync).toHaveBeenCalled();
+    });
+
+    it('does not stop when hydration has not resolved (unknown state)', async () => {
+      store.isGuidanceSessionHydrated.mockReturnValue(false);
+      store.getGuidanceSession.mockReturnValue(null);
+
+      await handleGuidanceBackgroundLocationTask({ data: { locations: [] }, error: null });
+
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
   });
 });

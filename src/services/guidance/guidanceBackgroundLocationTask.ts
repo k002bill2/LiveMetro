@@ -18,6 +18,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import {
+  expireStaleGuidanceSession,
+  getGuidanceSession,
+  hydrateGuidanceSession,
+  isActiveGuidanceSession,
+  isGuidanceSessionHydrated,
+} from '@/services/guidance/guidanceSessionStore';
 
 export const GUIDANCE_BACKGROUND_LOCATION_TASK = 'livemetro-guidance-background-location';
 export const GUIDANCE_BACKGROUND_LOCATION_STORAGE_KEY = '@livemetro/guidance_background_location';
@@ -55,24 +62,47 @@ const storeBackgroundLocationSnapshot = async (
   );
 };
 
+/**
+ * Task callback. Besides the diagnostic snapshot it is the one place that runs
+ * every ~60 s even with the screen off, so it enforces the session TTL at
+ * runtime: the foreground service keeps the process alive, cold-boot hydration
+ * never re-runs, and an un-arrived session would otherwise keep GPS + the
+ * foreground service up forever. In a headless context (UI process gone) the
+ * store is hydrated first; on an unresolved hydration we leave updates alone.
+ */
+export const handleGuidanceBackgroundLocationTask = async ({
+  data,
+  error,
+}: {
+  readonly data?: GuidanceBackgroundLocationTaskData;
+  readonly error: unknown;
+}): Promise<void> => {
+  if (error) {
+    if (__DEV__) {
+      // eslint-disable-next-line no-console
+      console.warn('[guidanceBackgroundLocationTask] task error:', error);
+    }
+    return;
+  }
+  const nowMs = Date.now();
+  if (!isGuidanceSessionHydrated()) await hydrateGuidanceSession(nowMs);
+  expireStaleGuidanceSession(nowMs);
+  if (isGuidanceSessionHydrated() && !isActiveGuidanceSession(getGuidanceSession(), nowMs)) {
+    await stopGuidanceBackgroundLocation();
+    return;
+  }
+  void storeBackgroundLocationSnapshot(data?.locations ?? []).catch((storageError) => {
+    if (__DEV__) {
+      // eslint-disable-next-line no-console
+      console.warn('[guidanceBackgroundLocationTask] snapshot persist failed:', storageError);
+    }
+  });
+};
+
 if (!TaskManager.isTaskDefined(GUIDANCE_BACKGROUND_LOCATION_TASK)) {
   TaskManager.defineTask<GuidanceBackgroundLocationTaskData>(
     GUIDANCE_BACKGROUND_LOCATION_TASK,
-    async ({ data, error }) => {
-      if (error) {
-        if (__DEV__) {
-          // eslint-disable-next-line no-console
-          console.warn('[guidanceBackgroundLocationTask] task error:', error);
-        }
-        return;
-      }
-      void storeBackgroundLocationSnapshot(data?.locations ?? []).catch((storageError) => {
-        if (__DEV__) {
-          // eslint-disable-next-line no-console
-          console.warn('[guidanceBackgroundLocationTask] snapshot persist failed:', storageError);
-        }
-      });
-    }
+    handleGuidanceBackgroundLocationTask
   );
 }
 

@@ -21,6 +21,7 @@ import {
   hydrateGuidanceSession,
   isGuidanceSessionHydrated,
   isSessionExpired,
+  expireStaleGuidanceSession,
   GUIDANCE_SESSION_TTL_MS,
 } from '../guidanceSessionStore';
 import {
@@ -433,6 +434,41 @@ describe('guidanceSessionStore', () => {
 
       expect(getGuidanceSession()?.startedAt).toBe(1_700_000_000_000);
       expect(getDepartedTrainLog()).toHaveLength(1);
+    });
+  });
+
+  describe('runtime TTL (process kept alive by the foreground service)', () => {
+    const T0 = 1_700_000_000_000;
+
+    it('(a) a session at startedAt+3h+1ms is inactive when nowMs is given', () => {
+      expect(isActiveGuidanceSession(makeSession(T0), T0 + GUIDANCE_SESSION_TTL_MS + 1)).toBe(false);
+    });
+
+    it('(c) a session under 3h stays active; omitting nowMs keeps the legacy check', () => {
+      expect(isActiveGuidanceSession(makeSession(T0), T0 + GUIDANCE_SESSION_TTL_MS)).toBe(true);
+      expect(isActiveGuidanceSession(makeSession(T0))).toBe(true);
+    });
+
+    it('expireStaleGuidanceSession clears + unpersists + emits an expired session', () => {
+      setGuidanceSession(makeSession(T0));
+      mockRemoveItem.mockClear();
+      const listener = jest.fn();
+      const unsub = subscribe(listener);
+
+      expect(expireStaleGuidanceSession(T0 + GUIDANCE_SESSION_TTL_MS + 1)).toBe(true);
+
+      expect(getGuidanceSession()).toBeNull();
+      expect(mockRemoveItem).toHaveBeenCalledWith(STORAGE_KEY);
+      expect(listener).toHaveBeenCalled();
+      unsub();
+    });
+
+    it('expireStaleGuidanceSession is a no-op under the TTL or with no session', () => {
+      setGuidanceSession(makeSession(T0));
+      expect(expireStaleGuidanceSession(T0 + GUIDANCE_SESSION_TTL_MS)).toBe(false);
+      expect(getGuidanceSession()?.startedAt).toBe(T0);
+      clearGuidanceSession();
+      expect(expireStaleGuidanceSession(T0 + GUIDANCE_SESSION_TTL_MS + 1)).toBe(false);
     });
   });
 });

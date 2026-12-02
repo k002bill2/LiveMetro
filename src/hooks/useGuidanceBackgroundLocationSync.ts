@@ -6,8 +6,13 @@
  * in a foreground UX. If permission is already granted, the native task starts.
  */
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
-import { isActiveGuidanceSession } from '@/services/guidance/guidanceSessionStore';
+import {
+  expireStaleGuidanceSession,
+  GUIDANCE_SESSION_TTL_MS,
+  isActiveGuidanceSession,
+} from '@/services/guidance/guidanceSessionStore';
 import {
   startGuidanceBackgroundLocation,
   stopGuidanceBackgroundLocation,
@@ -41,6 +46,25 @@ export const useGuidanceBackgroundLocationSync = (): void => {
       .catch(() => {
         startedForKeyRef.current = null;
       });
+  }, [activeSessionKey]);
+
+  // Runtime TTL: the foreground service keeps the process alive, so cold-boot
+  // hydration never drops a stale session. Expire it when the remaining TTL
+  // elapses and re-check on foreground return (timers may be throttled while
+  // backgrounded; the native task callback is the screen-off backstop).
+  useEffect(() => {
+    if (!activeSessionKey) return undefined;
+    const remainingMs = Number(activeSessionKey) + GUIDANCE_SESSION_TTL_MS - Date.now();
+    const timer = setTimeout(() => {
+      expireStaleGuidanceSession();
+    }, Math.max(0, remainingMs) + 1);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') expireStaleGuidanceSession();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
   }, [activeSessionKey]);
 };
 
