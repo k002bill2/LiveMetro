@@ -20,6 +20,8 @@ import {
   setGuidanceSession,
   clearGuidanceSession,
   getGuidanceSession,
+  expireStaleGuidanceSession,
+  GUIDANCE_SESSION_TTL_MS,
 } from '@/services/guidance/guidanceSessionStore';
 import {
   appendDepartedTrains,
@@ -394,6 +396,26 @@ describe('RouteGuidanceScreen', () => {
     expect(mockedUseRealtimeTrains).toHaveBeenCalledWith(
       '을지로3가',
       expect.objectContaining({ enabled: true, refetchInterval: 30000 })
+    );
+  });
+
+  it('drops the background keep-alive once the session expires at runtime (3h TTL)', () => {
+    seedSession();
+    const { rerender } = render(<RouteGuidanceScreen />);
+    expect(mockedUseRealtimeTrains).toHaveBeenLastCalledWith(
+      '을지로3가',
+      expect.objectContaining({ pollInBackground: true })
+    );
+
+    act(() => {
+      expireStaleGuidanceSession(T0 + GUIDANCE_SESSION_TTL_MS + 1);
+    });
+    rerender(<RouteGuidanceScreen />);
+
+    expect(getGuidanceSession()).toBeNull();
+    expect(mockedUseRealtimeTrains).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ pollInBackground: false })
     );
   });
 

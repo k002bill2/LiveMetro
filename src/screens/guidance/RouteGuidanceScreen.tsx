@@ -314,8 +314,10 @@ export const RouteGuidanceScreen: React.FC = () => {
     refetchInterval: 30000,
     // Departure detection keeps running behind the lock screen during a
     // guidance session (background location keeps the app alive), so this
-    // subscription is exempt from the background polling pause.
-    pollInBackground: true,
+    // subscription is exempt from the background polling pause — only while the
+    // session is ACTIVE (SSOT incl. runtime TTL expiry), so an expired/completed
+    // session drops the keep-alive exemption (battery).
+    pollInBackground: isGuidanceActive,
   });
 
   // Travel-direction endpoint name for the waiting step (board/transfer have it).
