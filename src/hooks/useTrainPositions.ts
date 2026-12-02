@@ -95,6 +95,39 @@ const positionsFromServer = (
   }
 };
 
+const samePosition = (a: TrainPosition, b: TrainPosition): boolean =>
+  a.trainNo === b.trainNo &&
+  a.subwayId === b.subwayId &&
+  a.stationId === b.stationId &&
+  a.stationName === b.stationName &&
+  a.direction === b.direction &&
+  a.terminalName === b.terminalName &&
+  a.status === b.status &&
+  a.isExpress === b.isExpress &&
+  a.isLastTrain === b.isLastTrain &&
+  a.receivedAt === b.receivedAt;
+
+/** Same positions content + lastUpdated/isStale/error/loading → nothing to re-render. */
+const sameState = (a: UseTrainPositionsState, b: UseTrainPositionsState): boolean =>
+  a.loading === b.loading &&
+  a.error === b.error &&
+  a.isStale === b.isStale &&
+  (a.lastUpdated?.getTime() ?? null) === (b.lastUpdated?.getTime() ?? null) &&
+  (a.positions === b.positions ||
+    (a.positions.length === b.positions.length &&
+      a.positions.every((p, i) => {
+        const q = b.positions[i];
+        return q !== undefined && samePosition(p, q);
+      })));
+
+const INITIAL_STATE: UseTrainPositionsState = Object.freeze({
+  positions: [],
+  loading: true,
+  error: null,
+  lastUpdated: null,
+  isStale: false,
+});
+
 /** Last successful result per lineId — survives unmount for cache fallback. */
 const lastSuccessCache = new Map<string, { positions: TrainPosition[]; at: Date }>();
 
@@ -109,13 +142,22 @@ export const useTrainPositions = (
   // anyway returns INFO-200 (or worse, a digit-extracted wrong line name).
   const apiLineName = lineId ? toSeoulApiLineName(lineId) : null;
 
-  const [state, setState] = useState<UseTrainPositionsState>({
-    positions: [],
-    loading: true,
-    error: null,
-    lastUpdated: null,
-    isStale: false,
-  });
+  const [state, setState] = useState<UseTrainPositionsState>(INITIAL_STATE);
+  // Latest state handed to setState. Returning prev from a functional updater
+  // still costs one render before React bails out, so unchanged content (the
+  // same server snapshot re-applied every 30s tick) skips setState entirely.
+  // Every state write goes through applyState, so this mirror stays exact.
+  const latestStateRef = useRef<UseTrainPositionsState>(INITIAL_STATE);
+  const applyState = useCallback(
+    (update: (prev: UseTrainPositionsState) => UseTrainPositionsState): void => {
+      const prev = latestStateRef.current;
+      const next = update(prev);
+      if (sameState(prev, next)) return;
+      latestStateRef.current = next;
+      setState(next);
+    },
+    []
+  );
 
   const mountedRef = useRef(true);
   const lastFetchAtRef = useRef(0);
@@ -137,10 +179,10 @@ export const useTrainPositions = (
     directDelayRef.current = MIN_POLL_INTERVAL_MS;
     lastSuccessCache.set(lineId, { positions, at: fetchedAt });
     if (mountedRef.current) {
-      setState({ positions, loading: false, error: null, lastUpdated: fetchedAt, isStale: false });
+      applyState(() => ({ positions, loading: false, error: null, lastUpdated: fetchedAt, isStale: false }));
     }
     return true;
-  }, [lineId]);
+  }, [lineId, applyState]);
 
   const fetchPositions = useCallback(async (): Promise<void> => {
     if (apiLineName === null) return;
@@ -152,20 +194,20 @@ export const useTrainPositions = (
       lastSuccessCache.set(lineId, { positions, at });
       lastFetchAtRef.current = at.getTime();
       if (!mountedRef.current) return;
-      setState({ positions, loading: false, error: null, lastUpdated: at, isStale: false });
+      applyState(() => ({ positions, loading: false, error: null, lastUpdated: at, isStale: false }));
     } catch (error) {
       console.error('Train positions fetch failed:', error);
       if (!mountedRef.current) return;
       const cached = lastSuccessCache.get(lineId);
-      setState({
+      applyState(() => ({
         positions: cached?.positions ?? [],
         loading: false,
         error: isDailyQuotaExhausted(error) ? QUOTA_ERROR_MESSAGE : FETCH_ERROR_MESSAGE,
         lastUpdated: cached?.at ?? null,
         isStale: cached != null,
-      });
+      }));
     }
-  }, [lineId, apiLineName]);
+  }, [lineId, apiLineName, applyState]);
 
   /**
    * Server mode during the collector's pause window (KST [01:00, 05:30)):
@@ -174,10 +216,10 @@ export const useTrainPositions = (
   const applyCollectionPause = useCallback((): boolean => {
     if (getArrivalSource() !== 'server' || !isCollectionPausedKst(Date.now())) return false;
     if (mountedRef.current) {
-      setState({ positions: [], loading: false, error: null, lastUpdated: null, isStale: false });
+      applyState(() => ({ positions: [], loading: false, error: null, lastUpdated: null, isStale: false }));
     }
     return true;
-  }, []);
+  }, [applyState]);
 
   /**
    * Server first; direct only when the server data is unusable and the backoff
@@ -194,10 +236,10 @@ export const useTrainPositions = (
 
   const refetch = useCallback(() => {
     if (apiLineName === null) return;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    applyState((prev) => ({ ...prev, loading: true, error: null }));
     if (applyServer() || applyCollectionPause()) return;
     void fetchPositions();
-  }, [applyServer, applyCollectionPause, fetchPositions, apiLineName]);
+  }, [applyServer, applyCollectionPause, fetchPositions, apiLineName, applyState]);
 
   // Polling lifecycle — gated on `enabled` (screen focus) per the inactive
   // screen polling rule. The interval stops in background ('inactive' is
@@ -206,11 +248,11 @@ export const useTrainPositions = (
   useEffect(() => {
     mountedRef.current = true;
     if (!enabled || !lineId || apiLineName === null) {
-      setState((prev) => ({ ...prev, loading: false }));
+      applyState((prev) => ({ ...prev, loading: false }));
       return undefined;
     }
 
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    applyState((prev) => ({ ...prev, loading: true, error: null }));
     const serverMode = getArrivalSource() === 'server';
     let unsubscribeServer: (() => void) | null = null;
     const attachServerListener = (): void => {
@@ -320,7 +362,7 @@ export const useTrainPositions = (
       subscription.remove();
       unsubscribeWake();
     };
-  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions, syncPositions, applyServer, applyCollectionPause]);
+  }, [enabled, lineId, apiLineName, pollInterval, fetchPositions, syncPositions, applyServer, applyCollectionPause, applyState]);
 
   return { ...state, unsupported: apiLineName === null && lineId !== '', refetch };
 };
