@@ -57,7 +57,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   return (
     <View testID={testID ?? 'route-summary'} style={styles.container}>
       <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
-        <View style={styles.endpoint}>
+        <View testID="route-summary-origin-endpoint" style={styles.endpoint}>
           <View testID="route-summary-origin-node" style={[styles.node, { backgroundColor: semantic.primaryBg }]}>
             <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
           </View>
@@ -80,7 +80,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           })}
         </View>
 
-        <View style={styles.endpoint}>
+        <View testID="route-summary-destination-endpoint" style={styles.endpoint}>
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
@@ -141,9 +141,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: WANTED_TOKENS.spacing.s2,
     flexShrink: 1,
+    // Lets the endpoint shrink below its text width so the name truncates.
+    minWidth: 0,
   },
   endpointText: {
     flexShrink: 1,
+    minWidth: 0,
   },
   endpointTextEnd: {
     alignItems: 'flex-end',
@@ -152,12 +155,14 @@ const styles = StyleSheet.create({
     width: NODE_SIZE,
     height: NODE_SIZE,
     borderRadius: NODE_SIZE / 2,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Keeps its content width (badges + 8pt rails); endpoints shrink instead.
   badgeChain: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: 4,

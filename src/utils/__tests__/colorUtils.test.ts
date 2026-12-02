@@ -135,6 +135,11 @@ describe('colorUtils', () => {
       expect(getSubwayLineColor('GTX-A')).toBe(SUBWAY_LINE_COLORS.gtx_a);
     });
 
+    it('maps graph slugs that LineBadge also badges (rail/badge colour parity)', () => {
+      expect(getSubwayLineColor('seohaeline')).toBe(SUBWAY_LINE_COLORS.seohae);
+      expect(getSubwayLineColor('yongin')).toBe(SUBWAY_LINE_COLORS.ever);
+    });
+
     it('should extract numeric line from Korean format', () => {
       expect(getSubwayLineColor('1호선')).toBe('#0052A4');
       expect(getSubwayLineColor('2호선')).toBe('#00A84D');

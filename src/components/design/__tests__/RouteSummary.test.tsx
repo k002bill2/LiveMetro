@@ -61,6 +61,29 @@ describe('RouteSummary', () => {
     });
   });
 
+  it('keeps the badge chain at content width and lets endpoints shrink instead', () => {
+    const { getByTestId } = renderSummary();
+    const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chain.flexGrow).toBe(1);
+    expect(chain.flexShrink).toBe(0);
+    expect(chain.flex).toBeUndefined();
+    expect(chain.minWidth).toBeUndefined();
+    ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
+      const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
+      expect(endpoint.flexShrink).toBe(1);
+      expect(endpoint.minWidth).toBe(0);
+    });
+    const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
+    expect(node.flexShrink).toBe(0);
+  });
+
+  it('exposes the whole route as one accessibility label on the summary row', () => {
+    const { getByLabelText } = renderSummary();
+    expect(
+      getByLabelText('경로: 08:05 홍대입구 출발, 2호선 12개 역, 3호선 1개 역, 신분당선 3개 역, 09:00 판교 도착'),
+    ).toBeTruthy();
+  });
+
   it('origin node has no border', () => {
     const { getByTestId } = renderSummary();
     const style = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
