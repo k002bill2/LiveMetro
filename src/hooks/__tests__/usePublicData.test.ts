@@ -232,6 +232,25 @@ describe('usePublicDataForStation', () => {
       expect(result.current.exitInfo).toEqual([{ exit: '3' }]);
     });
 
+    it('treats a null accessibility result ("no data") as success (no re-fetch)', async () => {
+      (publicDataApi.getAccessibilityInfo as jest.Mock).mockResolvedValue(null);
+      (publicDataApi.getExitInfoGrouped as jest.Mock).mockResolvedValue([{ exit: '1' }]);
+      (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([]);
+
+      const { result, rerender } = renderHook(
+        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
+        { initialProps: { line: '2호선' } }
+      );
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      rerender({ line: '수인분당선' });
+      await waitFor(() => expect(publicDataApi.getAlertsByLine).toHaveBeenCalledTimes(2));
+
+      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(1);
+      expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(1);
+      expect(result.current.accessibility).toBeNull();
+    });
+
     it('treats an empty exit list as success (no endless re-fetch)', async () => {
       (publicDataApi.getExitInfoGrouped as jest.Mock).mockResolvedValue([]);
       (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([]);
