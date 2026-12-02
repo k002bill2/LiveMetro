@@ -209,6 +209,7 @@ export function displayTimeOf(
   const arrSec = toSecondsOfDay(arrivalTime);
   if (arrSec < 0) return departureTime;
   if (depSec === 0 && arrSec !== 0) return arrivalTime;
+  if (arrSec === 0 && depSec !== 0) return departureTime;
   const depOp = arrivalTimeToOperatingMinutes(departureTime);
   const arrOp = arrivalTimeToOperatingMinutes(arrivalTime);
   if (depOp < arrOp) return arrivalTime;

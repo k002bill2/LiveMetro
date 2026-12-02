@@ -19,7 +19,7 @@
 
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -209,8 +209,25 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     // 빈 화면). 현재 방향이 정상 조회됐는데 비었을 때만 같은 훅으로 반대 방향을
     // 조회한다 — 데이터가 있는 일반 역에서는 enabled=false라 추가 호출 0, 조회
     // 결과는 훅의 24h AsyncStorage 캐시 규칙을 그대로 따른다.
+    //
+    // 훅 초기 상태가 {loading:false, schedules:[]}라 마운트 직후엔 "빈 결과"와
+    // 구분이 안 된다 → 현재 방향 조회가 loading=true를 거쳐 끝난 뒤(settled)만
+    // 빈 상태로 본다. 방향·요일이 바뀌면 다시 settle을 기다린다.
     const oppositeDirection: 'up' | 'down' = direction === 'up' ? 'down' : 'up';
-    const isCurrentEmpty = !loading && !error && schedules.length === 0;
+    const sawLoadingRef = useRef<boolean>(false);
+    const [currentSettled, setCurrentSettled] = useState<boolean>(false);
+    useEffect(() => {
+      sawLoadingRef.current = false;
+      setCurrentSettled(false);
+    }, [direction, selectedDayType]);
+    useEffect(() => {
+      if (loading) {
+        sawLoadingRef.current = true;
+      } else if (sawLoadingRef.current) {
+        setCurrentSettled(true);
+      }
+    }, [loading]);
+    const isCurrentEmpty = currentSettled && !loading && !error && schedules.length === 0;
     const opposite = useTrainSchedule({
       stationName,
       lineNumber: lineId,

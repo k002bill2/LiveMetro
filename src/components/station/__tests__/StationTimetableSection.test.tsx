@@ -464,16 +464,52 @@ describe('StationTimetableSection', () => {
     const withData = makeHookResult({
       schedules: [makeScheduleItem({ arrivalTime: '05:30:00', departureTime: '05:30:00' })],
     });
-    // 기본 방향('1')은 비고 반대 방향('2')에만 열차가 있는 종착역 (판교 경강선 등)
-    const terminalImpl = (opts: { direction?: string }): UseTrainScheduleResult =>
-      opts.direction === '2' ? withData : makeHookResult();
-
-    it('반대 방향에 시간표가 있으면 종착역 안내와 반대 방향 보기 버튼을 보여준다', () => {
-      mockUseTrainSchedule.mockImplementation(terminalImpl);
-      const onSwitch = jest.fn();
-      const { getByTestId, getByText, queryByTestId } = render(
+    // 실제 훅 수명: 마운트 직후 {loading:false, []} → fetch 시작 {loading:true} →
+    // 완료 {loading:false, []}. 이 순서를 흉내 내야 첫 렌더 경합을 잡는다.
+    // memo 컴포넌트라 같은 props rerender는 생략되므로, mock 자체가 훅처럼
+    // 상태를 갖고 initial → loading → done으로 스스로 전이한다.
+    const renderTerminal = (onSwitch: jest.Mock): ReturnType<typeof render> => {
+      mockUseTrainSchedule.mockImplementation((opts: { direction?: string }) => {
+        const ReactActual = jest.requireActual('react') as typeof React;
+        const [phase, setPhase] = ReactActual.useState<'initial' | 'loading' | 'done'>('initial');
+        ReactActual.useEffect(() => {
+          if (phase === 'initial') setPhase('loading');
+          else if (phase === 'loading') setPhase('done');
+        }, [phase]);
+        if (opts.direction === '2') return withData;
+        return phase === 'loading' ? makeHookResult({ loading: true }) : makeHookResult();
+      });
+      return render(
         <StationTimetableSection {...defaultProps} lineId="경강선" onSwitchDirection={onSwitch} testID="tt" />,
       );
+    };
+
+    it('현재 방향 조회가 끝나기 전(마운트 직후)에는 반대 방향 조회를 켜지 않는다', () => {
+      mockUseTrainSchedule.mockImplementation((opts: { direction?: string }) =>
+        opts.direction === '2' ? withData : makeHookResult(),
+      );
+      const { queryByTestId } = render(
+        <StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />,
+      );
+      const oppositeCalls = mockUseTrainSchedule.mock.calls.filter(
+        ([opts]) => (opts as { direction?: string }).direction === '2',
+      );
+      expect(oppositeCalls.length).toBeGreaterThan(0);
+      expect(oppositeCalls.every(([opts]) => (opts as { enabled?: boolean }).enabled === false)).toBe(true);
+      expect(queryByTestId('tt-switch-direction')).toBeNull();
+    });
+
+    it('현재 방향 조회가 빈 결과로 끝난 뒤에만 반대 방향 조회를 켠다', () => {
+      renderTerminal(jest.fn());
+      const last = [...mockUseTrainSchedule.mock.calls]
+        .reverse()
+        .find(([opts]) => (opts as { direction?: string }).direction === '2');
+      expect((last?.[0] as { enabled?: boolean }).enabled).toBe(true);
+    });
+
+    it('반대 방향에 시간표가 있으면 종착역 안내와 반대 방향 보기 버튼을 보여준다', () => {
+      const onSwitch = jest.fn();
+      const { getByTestId, getByText, queryByTestId } = renderTerminal(onSwitch);
       expect(getByText('이 방향으로 출발하는 열차가 없습니다(종착역)')).toBeTruthy();
       const btn = getByTestId('tt-switch-direction');
       expect(btn.props.accessibilityRole).toBe('button');
@@ -483,11 +519,8 @@ describe('StationTimetableSection', () => {
     });
 
     it('버튼을 누르면 반대 방향으로 전환 콜백을 부른다 (자동 전환 없음)', () => {
-      mockUseTrainSchedule.mockImplementation(terminalImpl);
       const onSwitch = jest.fn();
-      const { getByTestId } = render(
-        <StationTimetableSection {...defaultProps} lineId="경강선" onSwitchDirection={onSwitch} testID="tt" />,
-      );
+      const { getByTestId } = renderTerminal(onSwitch);
       expect(onSwitch).not.toHaveBeenCalled();
       fireEvent.press(getByTestId('tt-switch-direction'));
       expect(onSwitch).toHaveBeenCalledWith('down');
