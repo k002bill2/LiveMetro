@@ -25,10 +25,19 @@ export type KricDayCd = '7' | '8' | '9';
 
 /**
  * 앱 direction: '1' = 상행, '2' = 하행.
- * 모든 KRIC 노선에서 "종착역 seq < 조회역 seq → 상행"이다(1~9호선 fr_code 관례·
- * 수인분당선 청량리 방면과 같은 방향). 노선별 근거는 dev/active/feat-kric-more-lines/REPORT.md.
+ * 기본은 "종착역 seq < 조회역 seq → 상행"(1~9호선 fr_code 관례·수인분당선 청량리 방면).
+ * 서울 실시간 updnLine 실측(2026-12-02)이 반대인 공항철도·우이신설경전철과,
+ * 한국 관례(서울 도심 방향=상행)를 따른 김포도시철도(추정)는 seq 증가=상행으로 반전한다.
+ * 근거: dev/active/feat-kric-more-lines/REPORT.md ## FIX1.
  */
 export type KricDirection = '1' | '2';
+
+/** seq 증가 방향이 상행인 노선(canonicalLineId). 목록에 없으면 seq 감소=상행 */
+const UP_TOWARD_HIGHER_SEQ: ReadonlySet<string> = new Set([
+  '공항철도',
+  '우이신설경전철',
+  '김포도시철도',
+]);
 
 /** 정규화된 KRIC 시간표 행 (훅이 TrainScheduleItem으로 변환) */
 export interface KricTimetableRow {
@@ -237,7 +246,9 @@ export const parseKricTimetable = (
       continue;
     }
     if (terminalNo === stationNo) continue; // 이 역 종착 — 탑승 불가
-    const rowDirection: KricDirection = terminalNo < stationNo ? '1' : '2';
+    const towardLower = terminalNo < stationNo;
+    const rowDirection: KricDirection =
+      towardLower !== UP_TOWARD_HIGHER_SEQ.has(line.canonicalLineId) ? '1' : '2';
     if (rowDirection !== direction) continue;
 
     rows.push({
