@@ -368,18 +368,23 @@ export interface KricFetchResult {
 const KRIC_RESULT_OK = '00';
 const KRIC_RESULT_NO_DATA = '03';
 
-/** resultCode 위치: header.resultCode 우선, 최상위 resultCode 허용. 없으면 null */
+/**
+ * resultCode 위치: header.resultCode 우선, 최상위 resultCode 허용. 없으면 null.
+ * 숫자형(3)·한 자리 문자열('3')도 2자리('03')로 정규화한다.
+ */
 const readResultCode = (json: unknown): string | null => {
   if (!isRecord(json)) return null;
   const header = isRecord(json.header) ? json.header : null;
   const code = header?.resultCode ?? json.resultCode;
-  return typeof code === 'string' || typeof code === 'number' ? String(code).trim() : null;
+  if (typeof code !== 'string' && typeof code !== 'number') return null;
+  const text = String(code).trim();
+  return /^\d$/.test(text) ? text.padStart(2, '0') : text;
 };
 
 /**
  * KRIC 역 시간표 조회 (상태 포함). throw 하지 않는다.
- * - ok: 00 + 방향 행 ≥1 / no-data: 03, 또는 00(코드 없음) 인데 방향 행 0
- * - error: HTTP≠2xx · 타임아웃/네트워크 throw · JSON 파싱 실패 · 그 밖의 resultCode
+ * - ok: 00 + 방향 행 ≥1 / no-data: 03, 또는 00(또는 코드 없이 행만 있음) 인데 방향 행 0
+ * - error: HTTP≠2xx · 타임아웃/네트워크 throw · JSON 파싱 실패 · 그 밖의 resultCode · 코드·행 모두 없음
  * 키가 없으면 호출하지 않고 { status: 'no-data', rows: [] } (호출부는 키 게이트를 먼저 확인).
  */
 export const fetchKricStationTimetable = async (
@@ -406,6 +411,12 @@ export const fetchKricStationTimetable = async (
     if (code === KRIC_RESULT_NO_DATA) return { status: 'no-data', rows: [] };
     if (code !== null && code !== KRIC_RESULT_OK) {
       console.warn(`[kricTimetable] resultCode ${code} (stinCd=${stinCd})`);
+      return { status: 'error', rows: [] };
+    }
+    // resultCode 도 행도 없는 200 응답(스키마 변경·게이트웨이 오류 래퍼 등)은
+    // '데이터 없음'으로 숨기지 않고 오류로 본다.
+    if (code === null && extractItems(json).length === 0) {
+      console.warn(`[kricTimetable] 비표준 응답(resultCode·행 없음) (stinCd=${stinCd})`);
       return { status: 'error', rows: [] };
     }
     const rows = parseKricTimetable(json, stinCd, line, direction);

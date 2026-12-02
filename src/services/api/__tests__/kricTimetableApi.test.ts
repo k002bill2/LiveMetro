@@ -264,6 +264,26 @@ describe('kricTimetableApi', () => {
       const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
       expect(r.status).toBe('error');
     });
+    it('resultCode 도 행도 없는 비표준 200 응답({}) → error (데이터 없음으로 숨기지 않음)', async () => {
+      mockFetchJson({});
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r).toEqual({ status: 'error', rows: [] });
+    });
+    it('resultCode 없이 행만 있으면 기존처럼 파싱 → ok', async () => {
+      mockFetchJson({ body: realWeekdayResponse.body });
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('ok');
+    });
+    it('숫자형 resultCode 3 → no-data, 0 → 정상 파싱', async () => {
+      mockFetchJson({ header: { resultCode: 3 } });
+      await expect(fetchKricStationTimetable('K215', SUIN, '8', '1')).resolves.toEqual({
+        status: 'no-data',
+        rows: [],
+      });
+      mockFetchJson({ header: { resultCode: 0 }, body: realWeekdayResponse.body });
+      const r = await fetchKricStationTimetable('K215', SUIN, '8', '1');
+      expect(r.status).toBe('ok');
+    });
     it('키 없음 → fetch 호출 없이 래퍼는 [] (미제공 경로 불변)', async () => {
       delete process.env.EXPO_PUBLIC_KRIC_API_KEY;
       const fetchMock = mockFetchJson({ body: ROWS });
