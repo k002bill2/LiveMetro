@@ -15,9 +15,17 @@ import { findStationCdByNameAndLine } from '@/services/data/stationsDataService'
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
 const mockNavigate = jest.fn();
-const mockTimetableProps: { lineId: string; direction: string }[] = [];
+const mockTimetableProps: {
+  lineId: string;
+  direction: string;
+  onSwitchDirection?: (next: 'up' | 'down') => void;
+}[] = [];
 const mockTimetableMounts: string[] = [];
-const lastTimetable = (): { lineId?: string; direction?: string } =>
+const lastTimetable = (): {
+  lineId?: string;
+  direction?: string;
+  onSwitchDirection?: (next: 'up' | 'down') => void;
+} =>
   mockTimetableProps[mockTimetableProps.length - 1] ?? {};
 
 jest.mock('@/services/arrival/arrivalSource', () => ({
@@ -56,12 +64,21 @@ jest.mock('@/components/station/StationTimetableSection', () => {
   const { View } = jest.requireActual('react-native');
   const { useEffect } = jest.requireActual('react');
   return {
-    StationTimetableSection: (props: { lineId: string; direction: string; testID?: string }) => {
+    StationTimetableSection: (props: {
+      lineId: string;
+      direction: string;
+      onSwitchDirection?: (next: 'up' | 'down') => void;
+      testID?: string;
+    }) => {
       useEffect(() => {
         mockTimetableMounts.push(props.lineId);
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
-      mockTimetableProps.push({ lineId: props.lineId, direction: props.direction });
+      mockTimetableProps.push({
+        lineId: props.lineId,
+        direction: props.direction,
+        onSwitchDirection: props.onSwitchDirection,
+      });
       return <View testID={props.testID} />;
     },
   };
@@ -161,6 +178,18 @@ describe('StationDetailScreen — transfer line switch', () => {
     expect(mockTimetableMounts).toEqual(['2', '수인분당선']);
     // 탭 전환은 이동이 아니므로 출퇴근 자동 로깅은 route 노선 그대로.
     expect(useAutoCommuteLog).toHaveBeenLastCalledWith(expect.objectContaining({ lineId: '2' }));
+  });
+
+  it('wires the timetable terminal-station switch to the screen direction (종착역 반대 방향 보기)', async () => {
+    await renderSeolleung();
+    expect(lastTimetable().direction).toBe('up');
+    expect(typeof lastTimetable().onSwitchDirection).toBe('function');
+
+    act(() => {
+      lastTimetable().onSwitchDirection?.('down');
+    });
+
+    expect(lastTimetable().direction).toBe('down');
   });
 
   it('resets a manually selected direction when the line changes', async () => {

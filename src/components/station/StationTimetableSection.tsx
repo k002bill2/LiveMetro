@@ -19,10 +19,16 @@
 
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTrainSchedule, getFirstTrain, getLastTrain, type DayTypeOverride } from '@/hooks/useTrainSchedule';
+import {
+  useTrainSchedule,
+  getFirstTrain,
+  getLastTrain,
+  displayTimeOf,
+  type DayTypeOverride,
+} from '@/hooks/useTrainSchedule';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from '@/components/design';
 import { directionToDisplay } from '@/models/route';
@@ -39,6 +45,12 @@ export interface StationTimetableSectionProps {
   readonly direction: 'up' | 'down';
   /** 부모 화면이 focus 상태일 때만 hook 활성화 — 폴링 절약 */
   readonly enabled: boolean;
+  /**
+   * 종착역처럼 현재 방향에 출발 열차가 없고 반대 방향에만 시간표가 있을 때
+   * 「{반대 방향} 시간표 보기」 버튼이 부르는 방향 전환 콜백. 미지정이면 버튼과
+   * 반대 방향 조회를 모두 끈다(자동 전환은 하지 않음 — 실시간 탭과 어긋남 방지).
+   */
+  readonly onSwitchDirection?: (next: 'up' | 'down') => void;
   /** 외부 셀렉터 / 테스트용 */
   readonly testID?: string;
 }
@@ -79,7 +91,7 @@ const detectInitialDayType = (now: Date = new Date()): Exclude<DayTypeOverride, 
 };
 
 export const StationTimetableSection: React.FC<StationTimetableSectionProps> = memo(
-  ({ stationName, lineId, direction, enabled, testID }) => {
+  ({ stationName, lineId, direction, enabled, onSwitchDirection, testID }) => {
     const semantic = useSemanticTokens();
 
     // 사용자가 선택한 dayType. 초기값은 오늘 요일 자동 감지 결과 — useState
@@ -173,12 +185,12 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     // 총 hour 개수가 COLLAPSED_HOUR_GROUPS를 초과해야 함. 그 이하면 collapsed
     // == expanded 결과 동일 — toggle 노출은 거짓 affordance.
     //
-    // arrivalTime의 첫 2글자(HH)로 unique 추출. groupSchedulesByHour와
+    // 표시 시각(출발 우선, displayTimeOf)의 첫 2글자(HH)로 unique 추출. groupSchedulesByHour와
     // approximate match — parseHHMM 실패 case(0.x%)만 차이.
     const uniqueHourCount = useMemo(() => {
       const set = new Set<string>();
       for (const s of filteredSchedules) {
-        const hh = s.arrivalTime.slice(0, 2);
+        const hh = displayTimeOf(s).slice(0, 2);
         if (hh.length === 2) set.add(hh);
       }
       return set.size;
@@ -188,10 +200,48 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
       const first = getFirstTrain(filteredSchedules);
       const last = getLastTrain(filteredSchedules);
       return {
-        firstLabel: first ? trimSeconds(first.arrivalTime) : null,
-        lastLabel: last ? trimSeconds(last.arrivalTime) : null,
+        firstLabel: first ? trimSeconds(displayTimeOf(first)) : null,
+        lastLabel: last ? trimSeconds(displayTimeOf(last)) : null,
       };
     }, [filteredSchedules]);
+
+    // 종착역 빈 방향(실기기 2026-12-02: 판교 경강·수서 GTX-A 등 기본 「상행」이
+    // 빈 화면). 현재 방향이 정상 조회됐는데 비었을 때만 같은 훅으로 반대 방향을
+    // 조회한다 — 데이터가 있는 일반 역에서는 enabled=false라 추가 호출 0, 조회
+    // 결과는 훅의 24h AsyncStorage 캐시 규칙을 그대로 따른다.
+    //
+    // 훅 초기 상태가 {loading:false, schedules:[]}라 마운트 직후엔 "빈 결과"와
+    // 구분이 안 된다 → 현재 방향 조회가 loading=true를 거쳐 끝난 뒤(settled)만
+    // 빈 상태로 본다. 방향·요일이 바뀌면 다시 settle을 기다린다.
+    const oppositeDirection: 'up' | 'down' = direction === 'up' ? 'down' : 'up';
+    // settle 상태는 (direction, dayType) 키로 저장하고 렌더 중에 비교한다 — effect로
+    // 리셋하면 전환 첫 렌더에서 옛 settled/빈 schedules로 반대 방향 훅이 켜진다.
+    const queryKey = `${direction}|${selectedDayType}`;
+    const sawLoadingKeyRef = useRef<string | null>(null);
+    const [settledKey, setSettledKey] = useState<string | null>(null);
+    useEffect(() => {
+      if (loading) {
+        sawLoadingKeyRef.current = queryKey;
+      } else if (sawLoadingKeyRef.current === queryKey) {
+        setSettledKey(queryKey);
+      }
+    }, [loading, queryKey]);
+    const currentSettled = settledKey === queryKey;
+    const isCurrentEmpty = currentSettled && !loading && !error && schedules.length === 0;
+    const opposite = useTrainSchedule({
+      stationName,
+      lineNumber: lineId,
+      direction: directionToCode(oppositeDirection),
+      enabled: enabled && isCurrentEmpty && onSwitchDirection !== undefined,
+      dayType: selectedDayType,
+    });
+    const canSwitchToOpposite =
+      isCurrentEmpty &&
+      onSwitchDirection !== undefined &&
+      !opposite.loading &&
+      !opposite.error &&
+      opposite.schedules.length > 0;
+    const oppositeLabel = directionToDisplay(oppositeDirection, lineId);
 
     // Design 03: the grid card is shown only in the data branch below.
     const cardVisible =
@@ -406,6 +456,26 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
               footer={cardFooter}
               testID={testID ? `${testID}-grid` : undefined}
             />
+          </>
+        ) : canSwitchToOpposite && onSwitchDirection ? (
+          <>
+            <Text
+              style={[styles.subText, { color: semantic.labelAlt }]}
+              testID={testID ? `${testID}-terminal-empty` : undefined}
+            >
+              이 방향으로 출발하는 열차가 없습니다(종착역)
+            </Text>
+            <Pressable
+              onPress={() => onSwitchDirection(oppositeDirection)}
+              accessibilityRole="button"
+              accessibilityLabel={`${oppositeLabel} 시간표 보기`}
+              testID={testID ? `${testID}-switch-direction` : undefined}
+              style={({ pressed }) => [styles.toggleRow, pressed && styles.toggleRowPressed]}
+            >
+              <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
+                {`${oppositeLabel} 시간표 보기`}
+              </Text>
+            </Pressable>
           </>
         ) : (
           <Text

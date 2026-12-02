@@ -29,6 +29,7 @@ jest.mock('@/hooks/useTrainSchedule', () => ({
   // 진짜 helper를 그대로 import — 첫차/막차 계산은 hook 결과 처리에 필요
   getFirstTrain: jest.requireActual('@/hooks/useTrainSchedule').getFirstTrain,
   getLastTrain: jest.requireActual('@/hooks/useTrainSchedule').getLastTrain,
+  displayTimeOf: jest.requireActual('@/hooks/useTrainSchedule').displayTimeOf,
 }));
 
 // react-native-svg mock — lucide Clock 아이콘 렌더용
@@ -55,7 +56,9 @@ jest.mock('react-native-svg', () => {
 const makeScheduleItem = (overrides: Partial<TrainScheduleItem> = {}): TrainScheduleItem => ({
   trainNumber: 'T-001',
   arrivalTime: '05:31:00',
-  departureTime: '05:31:30',
+  // 표시 기준이 출발 시각으로 바뀌어(2026-12-02) arrivalTime만 덮어쓴 픽스처가
+  // 기본 출발 시각(05:31:30)에 끌려가지 않도록 출발=도착+30초 관계를 유지한다.
+  departureTime: overrides.departureTime ?? overrides.arrivalTime ?? '05:31:30',
   destinationName: '잠실',
   originStationName: '서울대입구',
   dayType: 'weekday',
@@ -454,6 +457,116 @@ describe('StationTimetableSection', () => {
 
       const { getByText } = render(<StationTimetableSection {...defaultProps} />);
       expect(getByText('시간표 정보가 없습니다')).toBeTruthy();
+    });
+  });
+
+  describe('Terminal-station empty direction (실기기 2026-12-02)', () => {
+    const withData = makeHookResult({
+      schedules: [makeScheduleItem({ arrivalTime: '05:30:00', departureTime: '05:30:00' })],
+    });
+    // 실제 훅 수명: 마운트 직후 {loading:false, []} → fetch 시작 {loading:true} →
+    // 완료 {loading:false, []}. 이 순서를 흉내 내야 첫 렌더 경합을 잡는다.
+    // memo 컴포넌트라 같은 props rerender는 생략되므로, mock 자체가 훅처럼
+    // 상태를 갖고 initial → loading → done으로 스스로 전이한다.
+    const renderTerminal = (onSwitch: jest.Mock): ReturnType<typeof render> => {
+      mockUseTrainSchedule.mockImplementation((opts: { direction?: string }) => {
+        const ReactActual = jest.requireActual('react') as typeof React;
+        const [phase, setPhase] = ReactActual.useState<'initial' | 'loading' | 'done'>('initial');
+        ReactActual.useEffect(() => {
+          if (phase === 'initial') setPhase('loading');
+          else if (phase === 'loading') setPhase('done');
+        }, [phase]);
+        if (opts.direction === '2') return withData;
+        return phase === 'loading' ? makeHookResult({ loading: true }) : makeHookResult();
+      });
+      return render(
+        <StationTimetableSection {...defaultProps} lineId="경강선" onSwitchDirection={onSwitch} testID="tt" />,
+      );
+    };
+
+    it('현재 방향 조회가 끝나기 전(마운트 직후)에는 반대 방향 조회를 켜지 않는다', () => {
+      mockUseTrainSchedule.mockImplementation((opts: { direction?: string }) =>
+        opts.direction === '2' ? withData : makeHookResult(),
+      );
+      const { queryByTestId } = render(
+        <StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />,
+      );
+      const oppositeCalls = mockUseTrainSchedule.mock.calls.filter(
+        ([opts]) => (opts as { direction?: string }).direction === '2',
+      );
+      expect(oppositeCalls.length).toBeGreaterThan(0);
+      expect(oppositeCalls.every(([opts]) => (opts as { enabled?: boolean }).enabled === false)).toBe(true);
+      expect(queryByTestId('tt-switch-direction')).toBeNull();
+    });
+
+    it('현재 방향 조회가 빈 결과로 끝난 뒤에만 반대 방향 조회를 켠다', () => {
+      renderTerminal(jest.fn());
+      const last = [...mockUseTrainSchedule.mock.calls]
+        .reverse()
+        .find(([opts]) => (opts as { direction?: string }).direction === '2');
+      expect((last?.[0] as { enabled?: boolean }).enabled).toBe(true);
+    });
+
+    it('반대 방향에 시간표가 있으면 종착역 안내와 반대 방향 보기 버튼을 보여준다', () => {
+      const onSwitch = jest.fn();
+      const { getByTestId, getByText, queryByTestId } = renderTerminal(onSwitch);
+      expect(getByText('이 방향으로 출발하는 열차가 없습니다(종착역)')).toBeTruthy();
+      const btn = getByTestId('tt-switch-direction');
+      expect(btn.props.accessibilityRole).toBe('button');
+      expect(btn.props.accessibilityLabel).toBe('하행 시간표 보기');
+      expect(getByText('하행 시간표 보기')).toBeTruthy();
+      expect(queryByTestId('tt-empty')).toBeNull();
+    });
+
+    it('버튼을 누르면 반대 방향으로 전환 콜백을 부른다 (자동 전환 없음)', () => {
+      const onSwitch = jest.fn();
+      const { getByTestId } = renderTerminal(onSwitch);
+      expect(onSwitch).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('tt-switch-direction'));
+      expect(onSwitch).toHaveBeenCalledWith('down');
+    });
+
+    it('반대 방향도 비어 있으면 기존 「시간표 정보가 없습니다」 문구', () => {
+      mockUseTrainSchedule.mockReturnValue(makeHookResult());
+      const { getByTestId, queryByTestId } = render(
+        <StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />,
+      );
+      expect(getByTestId('tt-empty')).toBeTruthy();
+      expect(queryByTestId('tt-switch-direction')).toBeNull();
+    });
+
+    it('현재 방향에 시간표가 있으면 반대 방향 조회를 켜지 않는다 (추가 호출 0)', () => {
+      mockUseTrainSchedule.mockReturnValue(withData);
+      render(<StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />);
+      const oppositeCalls = mockUseTrainSchedule.mock.calls.filter(
+        ([opts]) => (opts as { direction?: string }).direction === '2',
+      );
+      expect(oppositeCalls.every(([opts]) => (opts as { enabled?: boolean }).enabled === false)).toBe(true);
+    });
+  });
+
+  describe('Display time — 출발 시각 우선 (실기기 2026-12-02)', () => {
+    it('KRIC 도착 05:31:30·출발 05:32:00이면 첫차를 공식 시간표처럼 05:32로 표시', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({
+          schedules: [
+            makeScheduleItem({ trainNumber: 'first', arrivalTime: '05:31:30', departureTime: '05:32:00' }),
+            makeScheduleItem({ trainNumber: 'last', arrivalTime: '00:17:30', departureTime: '00:18:00' }),
+          ],
+        }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('첫차 05:32 ・ 막차 00:18')).toBeTruthy();
+    });
+
+    it('출발 시각이 비면(서울 종착 행) 도착 시각으로 표시', () => {
+      mockUseTrainSchedule.mockReturnValue(
+        makeHookResult({
+          schedules: [makeScheduleItem({ arrivalTime: '05:27:30', departureTime: '' })],
+        }),
+      );
+      const { getByText } = render(<StationTimetableSection {...defaultProps} testID="tt" />);
+      expect(getByText('첫차 05:27 ・ 막차 05:27')).toBeTruthy();
     });
   });
 
