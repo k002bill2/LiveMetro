@@ -70,8 +70,10 @@ describe('RouteSummary', () => {
     expect(chain.flexGrow).toBe(1);
     expect(chain.flexShrink).toBe(1);
     expect(chain.flexBasis).toBe(0);
-    // n·22 badges + 2n·4 rails + (3n−1)·2 gaps = 36n−2 → 3 legs = 106.
-    expect(chain.minWidth).toBe(106);
+    // Σ badge widths + 2n·4 rails + (3n−1)·2 gaps. 신분당 is a pill:
+    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 24 + 16 = 134.
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 24 + 16);
+    expect(chain.minWidth).toBe(134);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
@@ -91,6 +93,32 @@ describe('RouteSummary', () => {
       <RouteSummary origin="산곡" destination="양재" legs={LEGS.slice(0, 2)} transferCount={1} />,
     );
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
+  });
+
+  it('keeps the 36n−2 chain minimum for single-character badges (3 numeric legs = 106)', () => {
+    const numericLegs = [
+      LEGS[0],
+      LEGS[1],
+      { lineId: '7', fromStationName: '양재', toStationName: '고속터미널', stationCount: 2, minutes: 4 },
+    ];
+    const { getByTestId } = wrap(
+      <RouteSummary origin="홍대입구" destination="고속터미널" legs={numericLegs} transferCount={2} />,
+    );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(106);
+  });
+
+  it('widens the chain minimum for a Latin pill label (GTX-A)', () => {
+    const gtxLegs = [
+      LEGS[0],
+      { lineId: 'GTX-A', fromStationName: '교대', toStationName: '수서', stationCount: 2, minutes: 6 },
+    ];
+    const { getByTestId } = wrap(
+      <RouteSummary origin="홍대입구" destination="수서" legs={gtxLegs} transferCount={1} />,
+    );
+    // 22 + (14 + ceil(5·13·0.9)=59 → 73) + 4·4 rails + 5·2 gaps = 121.
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
+      22 + (14 + Math.ceil(5 * 13 * 0.9)) + 16 + 10,
+    );
   });
 
   it('keeps departure/arrival times on one line (P3-B)', () => {

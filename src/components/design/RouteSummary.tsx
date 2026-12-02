@@ -14,7 +14,7 @@ import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } f
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
-import { LineBadge } from './LineBadge';
+import { fontSizeFor, getLineShortLabel, LineBadge } from './LineBadge';
 import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
 
 interface RouteSummaryProps {
@@ -33,13 +33,32 @@ const BADGE_SIZE = 22;
 const RAIL_MIN_WIDTH = 4;
 const CHAIN_GAP = 2;
 
+/** Approximate Bold glyph width per character, as a fraction of the font size. */
+const GLYPH_WIDTH_RATIO = 0.9;
+
 /**
- * Content minimum of the badge chain: n badges, 2n rails at their minimum and
- * (3n−1) gaps → 36n−2. Approximate for pill badges wider than {@link BADGE_SIZE}
- * (e.g. 신분당): rails still shrink to their minimum, the endpoints absorb the rest.
+ * Estimated rendered width of a {@link LineBadge}. Single-character labels are a
+ * `size` circle; longer labels (신분당, GTX-A) are pills: LineBadge's horizontal
+ * padding (round(size·0.32) per side) plus the label text. The text part is an
+ * approximation (≈0.9·fontSize per glyph, measured ≈11.3dp for 13px Hangul Bold),
+ * rounded up so the chain errs wide rather than letting a pill overflow.
  */
-const chainMinWidth = (legCount: number): number =>
-  legCount * BADGE_SIZE + 2 * legCount * RAIL_MIN_WIDTH + (3 * legCount - 1) * CHAIN_GAP;
+const estimateBadgeWidth = (lineId: string, size: number): number => {
+  const label = getLineShortLabel(lineId);
+  if (label === null || label.length <= 1) return size;
+  const padding = 2 * Math.round(size * 0.32);
+  return padding + Math.ceil(label.length * fontSizeFor(size) * GLYPH_WIDTH_RATIO);
+};
+
+/**
+ * Content minimum of the badge chain: Σ badge widths, 2n rails at their minimum
+ * and (3n−1) gaps → 36n−2 for single-character badges. Pill badges count at their
+ * estimated width so they cannot overflow onto the destination endpoint.
+ */
+const chainMinWidth = (legs: readonly RouteDisplayLeg[]): number =>
+  legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE), 0) +
+  2 * legs.length * RAIL_MIN_WIDTH +
+  (3 * legs.length - 1) * CHAIN_GAP;
 
 const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   origin,
@@ -78,7 +97,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
         </View>
 
-        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs.length) }]} testID="route-summary-badges">
+        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs) }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
             const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
             return (
