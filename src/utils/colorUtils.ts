@@ -115,6 +115,14 @@ export const getSubwayLineColor = (lineId: string): string => {
     return SUBWAY_LINE_COLORS[normalizedId as keyof typeof SUBWAY_LINE_COLORS];
   }
 
+  // Graph slugs LineBadge also badges — keep rail colour == badge colour.
+  if (normalizedId === 'seohaeline') {
+    return SUBWAY_LINE_COLORS.seohae;
+  }
+  if (normalizedId === 'yongin') {
+    return SUBWAY_LINE_COLORS.ever;
+  }
+
   // Check for partial matches. Order matters: more-specific tokens first,
   // because '신분당' contains '분당' and would otherwise resolve to bundang.
   if (normalizedId.includes('경의') || normalizedId.includes('중앙')) {

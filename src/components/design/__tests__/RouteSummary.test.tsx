@@ -49,6 +49,59 @@ describe('RouteSummary', () => {
     expect(chain.getByTestId('route-summary-badge-2')).toBeTruthy();
   });
 
+  it('draws two line-coloured rails per leg around each badge', () => {
+    const { getByTestId } = renderSummary();
+    const { getSubwayLineColor } = jest.requireActual('@/utils/colorUtils');
+    LEGS.forEach((leg, i) => {
+      ['a', 'b'].forEach((side) => {
+        const style = StyleSheet.flatten(getByTestId(`route-summary-rail-${i}-${side}`).props.style);
+        expect(style.backgroundColor).toBe(getSubwayLineColor(leg.lineId));
+        expect(style.flex).toBe(1);
+      });
+    });
+  });
+
+  it('keeps the badge chain at content width and lets endpoints shrink instead', () => {
+    const { getByTestId } = renderSummary();
+    const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chain.flexGrow).toBe(1);
+    expect(chain.flexShrink).toBe(0);
+    expect(chain.flex).toBeUndefined();
+    expect(chain.minWidth).toBeUndefined();
+    ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
+      const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
+      expect(endpoint.flexShrink).toBe(1);
+      // P3-A: never narrower than the node, so the node cannot spill onto the chain.
+      expect(endpoint.minWidth).toBe(36);
+    });
+    // P3-A/B: slimmer chain minimum (36n−2) — rails 4pt min, 2pt gaps.
+    const chainNow = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chainNow.columnGap).toBe(2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
+    const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
+    expect(node.flexShrink).toBe(0);
+  });
+
+  it('keeps departure/arrival times on one line (P3-B)', () => {
+    const { getByText } = renderSummary();
+    expect(getByText('08:05').props.numberOfLines).toBe(1);
+    expect(getByText('09:00').props.numberOfLines).toBe(1);
+  });
+
+  it('exposes the whole route as one accessibility label on the summary row', () => {
+    const { getByLabelText } = renderSummary();
+    expect(
+      getByLabelText('경로: 08:05 홍대입구 출발, 2호선 12개 역, 3호선 1개 역, 신분당선 3개 역, 09:00 판교 도착'),
+    ).toBeTruthy();
+  });
+
+  it('origin node has no border', () => {
+    const { getByTestId } = renderSummary();
+    const style = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
+    expect(style.borderWidth).toBeUndefined();
+    expect(style.borderColor).toBeUndefined();
+  });
+
   it('is collapsed by default', () => {
     const { getByTestId, queryByTestId, getByText } = renderSummary();
     expect(queryByTestId('route-timeline')).toBeNull();

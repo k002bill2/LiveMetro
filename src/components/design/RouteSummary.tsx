@@ -10,9 +10,10 @@
  */
 import React, { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
+import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge } from './LineBadge';
 import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
 
@@ -56,30 +57,34 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   return (
     <View testID={testID ?? 'route-summary'} style={styles.container}>
       <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
-        <View style={styles.endpoint}>
-          <View style={[styles.node, styles.nodeOrigin, { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }]}>
+        <View testID="route-summary-origin-endpoint" style={styles.endpoint}>
+          <View testID="route-summary-origin-node" style={[styles.node, { backgroundColor: semantic.primaryBg }]}>
             <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
           </View>
           <View style={styles.endpointText}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
-            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]}>{departureTime}</Text> : null}
+            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]} numberOfLines={1}>{departureTime}</Text> : null}
           </View>
         </View>
 
         <View style={styles.badgeChain} testID="route-summary-badges">
-          {legs.map((leg, i) => (
-            <React.Fragment key={`${leg.lineId}-${i}`}>
-              {i > 0 && <ChevronRight size={12} color={semantic.labelAlt} strokeWidth={2.4} />}
-              <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
-            </React.Fragment>
-          ))}
+          {legs.map((leg, i) => {
+            const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
+            return (
+              <React.Fragment key={`${leg.lineId}-${i}`}>
+                <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} />
+                <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
+                <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} />
+              </React.Fragment>
+            );
+          })}
         </View>
 
-        <View style={styles.endpoint}>
+        <View testID="route-summary-destination-endpoint" style={styles.endpoint}>
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
-              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}>{arrivalTime}</Text>
+              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]} numberOfLines={1}>{arrivalTime}</Text>
             ) : null}
           </View>
           <View style={[styles.node, { backgroundColor: semantic.primaryNormal }]}>
@@ -136,9 +141,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: WANTED_TOKENS.spacing.s2,
     flexShrink: 1,
+    // Shrinks below its text width so name/time truncate, but never below the
+    // node, so the node cannot spill onto the badge chain.
+    minWidth: NODE_SIZE,
   },
   endpointText: {
     flexShrink: 1,
+    minWidth: 0,
   },
   endpointTextEnd: {
     alignItems: 'flex-end',
@@ -147,17 +156,23 @@ const styles = StyleSheet.create({
     width: NODE_SIZE,
     height: NODE_SIZE,
     borderRadius: NODE_SIZE / 2,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nodeOrigin: {
-    borderWidth: 2,
-  },
+  // Keeps its content width (badges + 4pt rails, min 36n−2); endpoints shrink instead.
   badgeChain: {
+    flexGrow: 1,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: 2,
-    flexShrink: 0,
+  },
+  rail: {
+    flex: 1,
+    minWidth: 4,
+    height: 4,
+    borderRadius: 2,
   },
   // Design .nm 13/18 700.
   name: {

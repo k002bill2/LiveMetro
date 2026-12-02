@@ -57,7 +57,7 @@ const RouteDirectImpl: React.FC<RouteDirectProps> = ({
       <View style={styles.endpoint}>
         <View
           importantForAccessibility="no-hide-descendants"
-          style={[styles.node, styles.nodeOrigin, { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }]}
+          style={[styles.node, { backgroundColor: semantic.primaryBg }]}
         >
           <HomeIcon size={18} color={semantic.accentText} strokeWidth={2} />
         </View>
@@ -117,9 +117,6 @@ const styles = StyleSheet.create({
     borderRadius: NODE_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  nodeOrigin: {
-    borderWidth: 2,
   },
   // Dotted walk connector (no minutes label — data absent).
   connector: {
