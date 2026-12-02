@@ -801,4 +801,18 @@ describe('StationTimetableSection', () => {
       expect(queryByText('전체 시간표 보기')).toBeNull();
     });
   });
+
+  it('서울 24:xx 막차는 라벨에 00:xx로 표시 (24:32 노출 금지)', () => {
+    mockUseTrainSchedule.mockReturnValue(
+      makeHookResult({
+        schedules: [
+          makeScheduleItem({ arrivalTime: '05:22:00', departureTime: '05:22:30' }),
+          makeScheduleItem({ arrivalTime: '24:32:00', departureTime: '24:32:30' }),
+        ],
+      }),
+    );
+    const { getByText, queryByText } = render(<StationTimetableSection {...defaultProps} />);
+    expect(getByText('첫차 05:22 ・ 막차 00:32')).toBeTruthy();
+    expect(queryByText(/24:32/)).toBeNull();
+  });
 });

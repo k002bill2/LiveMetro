@@ -20,6 +20,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { displayTimeOf, type TrainScheduleItem } from '@/hooks/useTrainSchedule';
+import { operatingSecondsOfDate } from '@/utils/dateUtils';
 
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 
@@ -93,16 +94,18 @@ export const groupSchedulesByHour = (
 ): readonly HourGroup[] => {
   if (schedules.length === 0) return [];
 
-  const currentSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  // past/next 판정은 정렬과 같은 운행일 기준(04:00 시작) — 01:24는 25:24.
+  const currentSec = operatingSecondsOfDate(now);
 
-  // Parse + sort by operating-day minutes
-  type Parsed = { h: number; m: number; opMin: number };
+  // Parse + sort by operating-day minutes. opH: 운행일 시(0~3 → 24~27, 24+ 그대로).
+  type Parsed = { h: number; m: number; opMin: number; opH: number };
   const parsed: Parsed[] = [];
   for (const item of schedules) {
     const hm = parseHHMM(displayTimeOf(item));
     if (!hm) continue;
-    const opMin = hm.h < 4 ? (hm.h + 24) * 60 + hm.m : hm.h * 60 + hm.m;
-    parsed.push({ h: hm.h, m: hm.m, opMin });
+    const opH = hm.h < 4 ? hm.h + 24 : hm.h;
+    const opMin = opH * 60 + hm.m;
+    parsed.push({ h: hm.h, m: hm.m, opMin, opH });
   }
   parsed.sort((a, b) => a.opMin - b.opMin);
 
@@ -111,7 +114,7 @@ export const groupSchedulesByHour = (
   if (isViewingToday) {
     let assigned = 0;
     for (let i = 0; i < parsed.length && assigned < NEXT_DEPARTURE_HIGHLIGHT_COUNT; i++) {
-      const itemSec = parsed[i]!.h * 3600 + parsed[i]!.m * 60;
+      const itemSec = parsed[i]!.opH * 3600 + parsed[i]!.m * 60;
       if (itemSec >= currentSec) {
         nextSet.add(i);
         assigned++;
@@ -126,10 +129,11 @@ export const groupSchedulesByHour = (
       ? 'future'
       : nextSet.has(idx)
         ? 'next'
-        : (p.h * 3600 + p.m * 60) < currentSec
+        : (p.opH * 3600 + p.m * 60) < currentSec
           ? 'past'
           : 'future';
-    const hourKey = pad2(p.h);
+    // 그룹 키는 운행일 시(24:xx 와 00:xx 를 한 그룹으로), 표시는 pad2(opH % 24).
+    const hourKey = pad2(p.opH);
     const chip: ChipItem = {
       minute: pad2(p.m),
       classification,
@@ -141,7 +145,11 @@ export const groupSchedulesByHour = (
   });
 
   // Map.entries 보존 순서 = 삽입 순서 = parsed 정렬 순서 → 시간대 오름차순
-  return Array.from(byHour.entries()).map(([hour, chips]) => ({ hour, chips }));
+  // 표시용 hour 는 24시 이상을 00시대로 정규화 (정렬·그룹은 확장 값 유지).
+  return Array.from(byHour.entries()).map(([key, chips]) => ({
+    hour: pad2(Number(key) % 24),
+    chips,
+  }));
 };
 
 export const TimetableGrid: React.FC<TimetableGridProps> = memo(
