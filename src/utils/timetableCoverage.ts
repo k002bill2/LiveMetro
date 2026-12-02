@@ -61,7 +61,8 @@ const kricLine = (
  * - 수인분당선: seoulStations.json fr_code(K번호)를 stinCd로 쓰는 기존 경로.
  * - 그 외 12노선(2026-12-02 실키 검증, resultCode 00): 역 코드는 src/data/kricStationCodes.json
  *   (역 단위 railOprIsttCd — 서해선 KR/SW, GTX-A GX/SR). 여기 railOprIsttCd는 매핑에 없을 때의 기본값.
- * - 경의선·경춘선은 지선(서울역·광운대) 때문에 방향 판정이 검증되지 않아 제외(「미제공」 유지).
+ * - 경의선(경의중앙)·경춘선: 지선(서울역·광운대)은 kricTimetableApi의 지선 그래프로 방향 판정
+ *   (2026-12-02 서울 실시간 updnLine 실측 기준).
  * - canonicalLineId는 seoulStations.json line_num ('인천2' → '인천2호선').
  */
 const KRIC_TIMETABLE_LINES: Readonly<Record<string, KricTimetableLine>> = Object.freeze({
@@ -78,6 +79,8 @@ const KRIC_TIMETABLE_LINES: Readonly<Record<string, KricTimetableLine>> = Object
   '의정부경전철': kricLine('의정부경전철', 'UL', 'U1'),
   '인천2': kricLine('인천2호선', 'IC', 'I2'),
   '인천선': kricLine('인천선', 'IC', 'I1'),
+  '경의선': kricLine('경의선', 'KR', 'K4'),
+  '경춘선': kricLine('경춘선', 'KR', 'K2'),
 });
 
 /**

@@ -692,7 +692,30 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
 
     const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
     expect(keys.length).toBeGreaterThan(0);
-    keys.forEach((k) => expect(k).toMatch(/^timetable:kric-v1:kric:K215:/));
+    keys.forEach((k) => expect(k).toMatch(/^timetable:kric-v2:KR:K1:K215:/));
+  });
+
+  it('같은 stinCd(청량리 K209)라도 노선(lnCd)이 다르면 캐시 키가 달라 서로의 캐시를 쓰지 않는다', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (findKricStationCode as jest.Mock).mockReturnValue('K209');
+    (getKricStationTimetable as jest.Mock).mockResolvedValue(KRIC_ROWS);
+
+    const { result, rerender } = renderHook(
+      (props: { lineNumber: string }) =>
+        useTrainSchedule({ stationName: '청량리', lineNumber: props.lineNumber, direction: '1', dayType: 'weekday' }),
+      { initialProps: { lineNumber: '수인분당선' } }
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    rerender({ lineNumber: '경의중앙선' });
+    await waitFor(() => expect(getKricStationTimetable).toHaveBeenCalledTimes(2));
+
+    const lnCds = (getKricStationTimetable as jest.Mock).mock.calls.map(
+      (c) => (c[1] as { lnCd: string }).lnCd
+    );
+    expect(lnCds).toEqual(['K1', 'K4']);
+    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledTimes(2));
+    const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(keys).toEqual(['timetable:kric-v2:KR:K1:K209:1:1', 'timetable:kric-v2:KR:K4:K209:1:1']);
   });
 
   it('토요일: dayCd 7이 0행이면 9로 1회 더 조회하고 토요일 키에 캐시', async () => {
@@ -710,7 +733,7 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
     expect(dayCds).toEqual(['7', '9']);
     expect(result.current.schedules[0]?.dayType).toBe('saturday');
     const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
-    expect(keys).toEqual(['timetable:kric-v1:kric:K215:2:2']);
+    expect(keys).toEqual(['timetable:kric-v2:KR:K1:K215:2:2']);
   });
 
   it('토요일: dayCd 7에 데이터가 있으면 9를 호출하지 않는다', async () => {
@@ -779,10 +802,11 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
     expect(getKricStationTimetable).not.toHaveBeenCalled();
   });
 
-  it('keeps 미제공 for other non-Seoul lines (경의선) even with the env value set', async () => {
+  // 경의선·경춘선은 feat-kric-branch-lines에서 KRIC provider가 됐다 → provider 'none' 노선('10')으로 검증
+  it('keeps 미제공 for other non-KRIC lines even with the env value set', async () => {
     (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
     const { result } = renderHook(() =>
-      useTrainSchedule({ stationName: '서울역', lineNumber: '경의선' })
+      useTrainSchedule({ stationName: '서울역', lineNumber: '10' })
     );
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toBe('이 노선의 시간표는 제공되지 않습니다.');

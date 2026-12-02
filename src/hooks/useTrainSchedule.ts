@@ -14,6 +14,7 @@ import { isKoreanHoliday } from '@/utils/koreanHolidays';
 import {
   getKricStationTimetable,
   findKricStationCode,
+  getKricRailOprIsttCd,
   isKricApiKeyConfigured,
   toKricDayCdCandidates,
   KricTimetableRow,
@@ -29,8 +30,11 @@ const TIMETABLE_UNSUPPORTED_LINE_MESSAGE = '이 노선의 시간표는 제공되
 /** 시간표 캐시 TTL: 24시간 (시간표는 일 단위 변경) */
 const TIMETABLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const TIMETABLE_CACHE_SCHEMA = 'full-day-v1';
-/** KRIC(수인분당선) 캐시 스키마. 행 형태가 Seoul과 달라 별도 버전 + provider 구분자 */
-const KRIC_TIMETABLE_CACHE_SCHEMA = 'kric-v1';
+/**
+ * KRIC 캐시 스키마. 행 형태가 Seoul과 달라 별도 버전.
+ * v2: stinCd가 노선 간에 겹치므로(수인분당·경의중앙 청량리 K209) 운영기관·노선 코드를 키에 포함.
+ */
+const KRIC_TIMETABLE_CACHE_SCHEMA = 'kric-v2';
 
 interface TimetableCacheEntry<T> {
   data: T[];
@@ -40,8 +44,13 @@ interface TimetableCacheEntry<T> {
 const getTimetableCacheKey = (stationCode: string, lineNumber: string, weekTag: string, direction: string): string =>
   `timetable:${TIMETABLE_CACHE_SCHEMA}:${stationCode}:${lineNumber}:${weekTag}:${direction}`;
 
-const getKricTimetableCacheKey = (stinCd: string, weekTag: string, direction: string): string =>
-  `timetable:${KRIC_TIMETABLE_CACHE_SCHEMA}:kric:${stinCd}:${weekTag}:${direction}`;
+const getKricTimetableCacheKey = (
+  line: KricTimetableLine,
+  stinCd: string,
+  weekTag: string,
+  direction: string
+): string =>
+  `timetable:${KRIC_TIMETABLE_CACHE_SCHEMA}:${getKricRailOprIsttCd(line, stinCd)}:${line.lnCd}:${stinCd}:${weekTag}:${direction}`;
 
 const getCachedTimetable = async <T,>(cacheKey: string): Promise<T[] | null> => {
   try {
@@ -319,7 +328,7 @@ const loadKricSchedule = async (
       message: `역 정보를 찾을 수 없습니다: ${stationName} ${kricLine.canonicalLineId}`,
     };
   }
-  const cacheKey = getKricTimetableCacheKey(stinCd, weekTag, direction);
+  const cacheKey = getKricTimetableCacheKey(kricLine, stinCd, weekTag, direction);
   const cached = await getCachedTimetable<KricTimetableRow>(cacheKey);
   let data: KricTimetableRow[];
   if (cached) {
