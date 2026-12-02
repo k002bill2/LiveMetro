@@ -49,6 +49,25 @@ describe('RouteSummary', () => {
     expect(chain.getByTestId('route-summary-badge-2')).toBeTruthy();
   });
 
+  it('draws two line-coloured rails per leg around each badge', () => {
+    const { getByTestId } = renderSummary();
+    const { getSubwayLineColor } = jest.requireActual('@/utils/colorUtils');
+    LEGS.forEach((leg, i) => {
+      ['a', 'b'].forEach((side) => {
+        const style = StyleSheet.flatten(getByTestId(`route-summary-rail-${i}-${side}`).props.style);
+        expect(style.backgroundColor).toBe(getSubwayLineColor(leg.lineId));
+        expect(style.flex).toBe(1);
+      });
+    });
+  });
+
+  it('origin node has no border', () => {
+    const { getByTestId } = renderSummary();
+    const style = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
+    expect(style.borderWidth).toBeUndefined();
+    expect(style.borderColor).toBeUndefined();
+  });
+
   it('is collapsed by default', () => {
     const { getByTestId, queryByTestId, getByText } = renderSummary();
     expect(queryByTestId('route-timeline')).toBeNull();

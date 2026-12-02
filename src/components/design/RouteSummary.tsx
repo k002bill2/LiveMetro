@@ -10,9 +10,10 @@
  */
 import React, { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowLeftRight, Building2, ChevronDown, ChevronRight, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
+import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge } from './LineBadge';
 import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
 
@@ -57,7 +58,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
     <View testID={testID ?? 'route-summary'} style={styles.container}>
       <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
         <View style={styles.endpoint}>
-          <View style={[styles.node, styles.nodeOrigin, { backgroundColor: semantic.primaryBg, borderColor: semantic.primaryNormal }]}>
+          <View testID="route-summary-origin-node" style={[styles.node, { backgroundColor: semantic.primaryBg }]}>
             <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
           </View>
           <View style={styles.endpointText}>
@@ -67,12 +68,16 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
         </View>
 
         <View style={styles.badgeChain} testID="route-summary-badges">
-          {legs.map((leg, i) => (
-            <React.Fragment key={`${leg.lineId}-${i}`}>
-              {i > 0 && <ChevronRight size={12} color={semantic.labelAlt} strokeWidth={2.4} />}
-              <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
-            </React.Fragment>
-          ))}
+          {legs.map((leg, i) => {
+            const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
+            return (
+              <React.Fragment key={`${leg.lineId}-${i}`}>
+                <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} />
+                <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
+                <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} />
+              </React.Fragment>
+            );
+          })}
         </View>
 
         <View style={styles.endpoint}>
@@ -150,14 +155,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nodeOrigin: {
-    borderWidth: 2,
-  },
   badgeChain: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 2,
-    flexShrink: 0,
+    columnGap: 4,
+  },
+  rail: {
+    flex: 1,
+    minWidth: 8,
+    height: 4,
+    borderRadius: 2,
   },
   // Design .nm 13/18 700.
   name: {
