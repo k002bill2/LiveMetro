@@ -61,13 +61,17 @@ describe('RouteSummary', () => {
     });
   });
 
-  it('keeps the badge chain at content width and lets endpoints shrink instead', () => {
+  it('gives the badge chain only the leftover width (basis 0) with a content minWidth', () => {
     const { getByTestId } = renderSummary();
     const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    // route-rail-fix3: with an auto basis Yoga measured the flex:1 rails at the
+    // full row width, so the chain (shrink 0) pushed the destination off-screen
+    // on device. Basis 0 + shrink 1 lets endpoints keep their content width.
     expect(chain.flexGrow).toBe(1);
-    expect(chain.flexShrink).toBe(0);
-    expect(chain.flex).toBeUndefined();
-    expect(chain.minWidth).toBeUndefined();
+    expect(chain.flexShrink).toBe(1);
+    expect(chain.flexBasis).toBe(0);
+    // n·22 badges + 2n·4 rails + (3n−1)·2 gaps = 36n−2 → 3 legs = 106.
+    expect(chain.minWidth).toBe(106);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
@@ -80,6 +84,13 @@ describe('RouteSummary', () => {
     expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
     const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
     expect(node.flexShrink).toBe(0);
+  });
+
+  it('sizes the chain minWidth from the leg count (2 legs = 70)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary origin="산곡" destination="양재" legs={LEGS.slice(0, 2)} transferCount={1} />,
+    );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
   });
 
   it('keeps departure/arrival times on one line (P3-B)', () => {

@@ -29,6 +29,17 @@ interface RouteSummaryProps {
 }
 
 const NODE_SIZE = 36;
+const BADGE_SIZE = 22;
+const RAIL_MIN_WIDTH = 4;
+const CHAIN_GAP = 2;
+
+/**
+ * Content minimum of the badge chain: n badges, 2n rails at their minimum and
+ * (3n−1) gaps → 36n−2. Approximate for pill badges wider than {@link BADGE_SIZE}
+ * (e.g. 신분당): rails still shrink to their minimum, the endpoints absorb the rest.
+ */
+const chainMinWidth = (legCount: number): number =>
+  legCount * BADGE_SIZE + 2 * legCount * RAIL_MIN_WIDTH + (3 * legCount - 1) * CHAIN_GAP;
 
 const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   origin,
@@ -67,13 +78,13 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
         </View>
 
-        <View style={styles.badgeChain} testID="route-summary-badges">
+        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs.length) }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
             const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
             return (
               <React.Fragment key={`${leg.lineId}-${i}`}>
                 <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} />
-                <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
+                <LineBadge line={leg.lineId} size={BADGE_SIZE} testID={`route-summary-badge-${i}`} />
                 <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} />
               </React.Fragment>
             );
@@ -160,17 +171,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Keeps its content width (badges + 4pt rails, min 36n−2); endpoints shrink instead.
+  // Basis 0: takes only the width the endpoints leave (an auto basis let the
+  // flex:1 rails claim the whole row on device). Content minimum is inline.
   badgeChain: {
     flexGrow: 1,
-    flexShrink: 0,
+    flexShrink: 1,
+    flexBasis: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 2,
+    columnGap: CHAIN_GAP,
   },
   rail: {
     flex: 1,
-    minWidth: 4,
+    minWidth: RAIL_MIN_WIDTH,
     height: 4,
     borderRadius: 2,
   },
