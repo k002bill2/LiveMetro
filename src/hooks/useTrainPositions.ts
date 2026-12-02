@@ -239,6 +239,14 @@ export const useTrainPositions = (
       }
       unsubscribeServer = release;
     };
+    // Background / idle: drop the realtimePositions/all listener (a whole-map
+    // doc pushed every 30s–2m) and its snapshot, like arrivalService
+    // detachServerListener; resume / first touch reattaches it.
+    const detachServerListener = (): void => {
+      unsubscribeServer?.();
+      unsubscribeServer = null;
+      serverSnapshotRef.current = null;
+    };
     // Server mode waits for the first snapshot (it decides server vs direct);
     // the listener fires once immediately from cache or on the first read.
     if (serverMode) attachServerListener();
@@ -248,7 +256,10 @@ export const useTrainPositions = (
     const startInterval = (): void => {
       if (intervalId !== null) return;
       intervalId = setInterval(() => {
-        if (isUserIdle()) return;
+        if (isUserIdle()) {
+          detachServerListener();
+          return;
+        }
         // Server mode: a fresh doc needs no tick (the listener pushes); an
         // aged-out or missing one falls back to the direct call here.
         if (serverMode) {
@@ -266,7 +277,13 @@ export const useTrainPositions = (
       intervalId = null;
     };
     const refetchGuarded = (): void => {
-      if (serverMode && (applyServer() || applyCollectionPause())) return;
+      if (serverMode) {
+        attachServerListener();
+        // A just-reattached listener refills the snapshot and syncs itself;
+        // a failed one is retried by the next tick — no direct call here.
+        if (serverSnapshotRef.current === null) return;
+        if (applyServer() || applyCollectionPause()) return;
+      }
       if (Date.now() - lastFetchAtRef.current < BURST_GUARD_MS) return;
       void fetchPositions();
     };
@@ -279,6 +296,7 @@ export const useTrainPositions = (
       appState = nextState;
       if (nextState === 'background') {
         stopInterval();
+        detachServerListener();
         return;
       }
       if ((prev === 'background' || prev === 'inactive') && nextState === 'active') {
@@ -297,8 +315,7 @@ export const useTrainPositions = (
       // 30s first fallback; lastDirectAttemptRef keeps the 30s floor.
       directStreakRef.current = 0;
       directDelayRef.current = MIN_POLL_INTERVAL_MS;
-      unsubscribeServer?.();
-      serverSnapshotRef.current = null;
+      detachServerListener();
       stopInterval();
       subscription.remove();
       unsubscribeWake();
