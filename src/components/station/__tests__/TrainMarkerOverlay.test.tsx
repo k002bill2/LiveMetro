@@ -3,7 +3,7 @@
  * marker identity across position updates, and accessibility hiding.
  */
 import React from 'react';
-import { Animated, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import {
   TrainMarkerOverlay,
@@ -243,5 +243,151 @@ describe('TrainMarkerOverlay', () => {
     const style = flattenViewStyle(arrow.props.style as StyleProp<ViewStyle>);
     expect(style.opacity).toBe(0.72);
     loopSpy.mockRestore();
+  });
+});
+
+describe('TrainMarkerOverlay arrow burst (battery)', () => {
+  interface LoopHandle {
+    start: jest.Mock;
+    stop: jest.Mock;
+    reset: jest.Mock;
+    finish: () => void;
+  }
+
+  const installLoopMock = (): { spy: jest.SpyInstance; handles: LoopHandle[] } => {
+    const handles: LoopHandle[] = [];
+    const spy = jest.spyOn(Animated, 'loop').mockImplementation(() => {
+      let onEnd: Animated.EndCallback | undefined;
+      const handle: LoopHandle = {
+        start: jest.fn((cb?: Animated.EndCallback) => {
+          onEnd = cb;
+        }),
+        stop: jest.fn(() => onEnd?.({ finished: false })),
+        reset: jest.fn(),
+        finish: () => onEnd?.({ finished: true }),
+      };
+      handles.push(handle);
+      return handle as unknown as Animated.CompositeAnimation;
+    });
+    return { spy, handles };
+  };
+
+  const finished = new WeakSet<LoopHandle>();
+  const finishAll = (handles: LoopHandle[]): void => {
+    act(() => {
+      handles.forEach((h) => {
+        finished.add(h);
+        h.finish();
+      });
+    });
+  };
+  const runningCount = (handles: LoopHandle[]): number =>
+    handles.filter(
+      (h) => h.start.mock.calls.length > 0 && h.stop.mock.calls.length === 0 && !finished.has(h)
+    ).length;
+
+  const movingTrains = (offset = 0): OverlayTrain[] => [
+    overlayTrain(1 + offset, { trainNo: '7001', status: 'departed' }),
+    overlayTrain(2 + offset, { trainNo: '7002', status: 'entering' }),
+    overlayTrain(3 + offset, { trainNo: '7003', status: 'departed_prev', direction: 'down' }),
+  ];
+
+  const arrowOpacity = (
+    getByTestId: (id: string, o: { includeHiddenElements: boolean }) => { props: { style: unknown } },
+    trainNo: string
+  ): unknown =>
+    flattenViewStyle(
+      getByTestId(`overlay-marker-${trainNo}-moving`, { includeHiddenElements: true }).props
+        .style as StyleProp<ViewStyle>
+    ).opacity;
+
+  beforeEach(() => {
+    mockReduceMotion.mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('runs one shared 3-iteration loop per overlay regardless of train count', () => {
+    const { spy, handles } = installLoopMock();
+    render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[1]).toEqual({ iterations: 3 });
+    expect(runningCount(handles)).toBe(1);
+  });
+
+  it('leaves zero running loops after the burst and keeps static arrows visible', () => {
+    const { handles } = installLoopMock();
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    finishAll(handles);
+    expect(runningCount(handles)).toBe(0);
+    ['7001', '7002', '7003'].forEach((no) => {
+      expect(arrowOpacity(getByTestId, no)).toBe(0.72);
+    });
+  });
+
+  it('starts a new burst when train positions change, not on identical content', () => {
+    const { spy, handles } = installLoopMock();
+    const { rerender } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    finishAll(handles);
+    rerender(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    expect(spy).toHaveBeenCalledTimes(1);
+    rerender(<TrainMarkerOverlay trains={movingTrains(1)} lineColor="#00A84D" testID="overlay" />);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(runningCount(handles)).toBe(1);
+  });
+
+  it('stops immediately when the screen loses focus and replays on refocus', () => {
+    const { spy, handles } = installLoopMock();
+    const { rerender, getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active testID="overlay" />
+    );
+    expect(runningCount(handles)).toBe(1);
+    rerender(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active={false} testID="overlay" />
+    );
+    expect(runningCount(handles)).toBe(0);
+    expect(arrowOpacity(getByTestId, '7001')).toBe(0.72);
+    rerender(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active testID="overlay" />
+    );
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops immediately when the app goes to background', () => {
+    let onChange: ((s: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      onChange = handler as (s: string) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    const { handles } = installLoopMock();
+    render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    expect(runningCount(handles)).toBe(1);
+    act(() => onChange?.('background'));
+    expect(runningCount(handles)).toBe(0);
+  });
+
+  it('does not start a loop when no train is moving', () => {
+    const { spy } = installLoopMock();
+    render(
+      <TrainMarkerOverlay trains={[overlayTrain(1, { status: 'arrived' })]} lineColor="#00A84D" />
+    );
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('settles to the static arrow after ~3 real loop iterations', () => {
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    expect(arrowOpacity(getByTestId, '7001')).not.toBe(0.72);
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(arrowOpacity(getByTestId, '7001')).toBe(0.72);
   });
 });
