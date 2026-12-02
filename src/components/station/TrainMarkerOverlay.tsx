@@ -45,6 +45,9 @@ const ARROW_LOOP_MS = 900;
 /** Burst length per refresh (~2.7s) — then the arrow rests static. */
 const ARROW_BURST_ITERATIONS = 3;
 const ARROW_STATIC_OPACITY = 0.72;
+/** Settle step after the burst: phase 1→2 eases the arrow into the static look. */
+const ARROW_SETTLE_MS = 250;
+const ARROW_REST_PHASE = 2;
 
 /** A position row joined onto its timeline row index. */
 export interface OverlayTrain {
@@ -111,8 +114,8 @@ const MovingArrow: React.FC<{
     { backgroundColor, borderColor: arrowTintColor },
   ];
 
-  // Resting state (burst over, unfocused, background, reduce motion): the
-  // animated opacity rests at 0 (invisible), so render a fixed-opacity chevron.
+  // Resting state (burst over, unfocused, background, reduce motion): render a
+  // fixed-opacity chevron (phase may be anywhere, e.g. 0 before any burst).
   if (!animating) {
     return (
       <Animated.View
@@ -125,13 +128,19 @@ const MovingArrow: React.FC<{
   }
 
   // Up trains travel toward row 0 (screen-up); arrow drifts the same way.
+  // Phase 1→2 settles to the static look (translate 0, opacity 0.72), so the
+  // swap to the static branch is seamless — and if the native end callback
+  // never arrives, the animated arrow already rests visible.
   const translateY = phase.interpolate({
-    inputRange: [0, 1],
-    outputRange: direction === 'up' ? [ARROW_TRAVEL, -ARROW_TRAVEL] : [-ARROW_TRAVEL, ARROW_TRAVEL],
+    inputRange: [0, 1, ARROW_REST_PHASE],
+    outputRange:
+      direction === 'up'
+        ? [ARROW_TRAVEL, -ARROW_TRAVEL, 0]
+        : [-ARROW_TRAVEL, ARROW_TRAVEL, 0],
   });
   const opacity = phase.interpolate({
-    inputRange: [0, 0.25, 0.75, 1],
-    outputRange: [0, 1, 1, 0],
+    inputRange: [0, 0.25, 0.75, 1, ARROW_REST_PHASE],
+    outputRange: [0, 1, 1, 0, ARROW_STATIC_OPACITY],
   });
 
   return (
@@ -241,6 +250,7 @@ const movingSignature = (trains: readonly OverlayTrain[]): string =>
   trains
     .filter(({ train }) => isMoving(train))
     .map(({ train, stationIndex }) => `${train.trainNo}:${stationIndex}:${train.status}:${train.direction}`)
+    .sort() // API response order within a station is not a position change
     .join('|');
 
 const useAppIsActive = (): boolean => {
@@ -280,15 +290,22 @@ const useArrowBurst = (
       return undefined;
     }
     phase.setValue(0);
-    const burst = Animated.loop(
+    const burst = Animated.sequence([
+      Animated.loop(
+        Animated.timing(phase, {
+          toValue: 1,
+          duration: ARROW_LOOP_MS,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        { iterations: ARROW_BURST_ITERATIONS }
+      ),
       Animated.timing(phase, {
-        toValue: 1,
-        duration: ARROW_LOOP_MS,
-        easing: Easing.out(Easing.quad),
+        toValue: ARROW_REST_PHASE,
+        duration: ARROW_SETTLE_MS,
         useNativeDriver: true,
       }),
-      { iterations: ARROW_BURST_ITERATIONS }
-    );
+    ]);
     setBursting(true);
     burst.start(({ finished }) => {
       if (finished) setBursting(false);
