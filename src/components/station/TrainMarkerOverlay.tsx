@@ -10,7 +10,16 @@
  */
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { Animated, Easing, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Animated,
+  AppState,
+  Easing,
+  StyleSheet,
+  Text,
+  View,
+  type AppStateStatus,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
@@ -33,6 +42,9 @@ const ARROW_TINT_ALPHA = 0.48;
 const ARROW_STROKE_WIDTH = 2.5;
 const ARROW_TRAVEL = 4;
 const ARROW_LOOP_MS = 900;
+/** Burst length per refresh (~2.7s) — then the arrow rests static. */
+const ARROW_BURST_ITERATIONS = 3;
+const ARROW_STATIC_OPACITY = 0.72;
 
 /** A position row joined onto its timeline row index. */
 export interface OverlayTrain {
@@ -43,6 +55,8 @@ export interface OverlayTrain {
 export interface TrainMarkerOverlayProps {
   trains: readonly OverlayTrain[];
   lineColor: string;
+  /** False while the host screen is unfocused — stops the arrow burst. Default true. */
+  active?: boolean;
   testID?: string;
 }
 
@@ -69,34 +83,20 @@ const isBetweenStatus = (train: TrainPosition): boolean =>
 const isMoving = (train: TrainPosition): boolean => train.status !== 'arrived';
 
 /**
- * Looping chevron above/below the card — continuous "이동 중" cue
- * between the 30s polls (cards themselves only slide when a poll moves them).
+ * Chevron above/below the card — "이동 중" cue. All arrows of one overlay
+ * share a single `phase` value that plays a short burst only when positions
+ * refresh; between bursts (and under reduce-motion) the chevron rests static
+ * so the direction cue stays visible without per-frame compositing.
  */
 const MovingArrow: React.FC<{
   direction: TrainPosition['direction'];
   lineColor: string;
   backgroundColor: string;
   cardWidth: number | null;
+  phase: Animated.Value;
+  animating: boolean;
   testID?: string;
-}> = ({ direction, lineColor, backgroundColor, cardWidth, testID }) => {
-  const shouldReduceMotion = useShouldReduceMotion();
-  const phase = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    // Reduce motion: skip the drifting loop — a static chevron is rendered below.
-    if (shouldReduceMotion) return undefined;
-    const loop = Animated.loop(
-      Animated.timing(phase, {
-        toValue: 1,
-        duration: ARROW_LOOP_MS,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      })
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [phase, shouldReduceMotion]);
-
+}> = ({ direction, lineColor, backgroundColor, cardWidth, phase, animating, testID }) => {
   const Chevron = direction === 'up' ? ChevronUp : ChevronDown;
   const arrowPlacementStyle = direction === 'up' ? styles.movingArrowUp : styles.movingArrowDown;
   const arrowCenterStyle =
@@ -111,12 +111,12 @@ const MovingArrow: React.FC<{
     { backgroundColor, borderColor: arrowTintColor },
   ];
 
-  // Reduce motion: the animated opacity rests at 0 (invisible), so a stopped loop
-  // would erase the direction cue. Render a fixed-opacity static chevron instead.
-  if (shouldReduceMotion) {
+  // Resting state (burst over, unfocused, background, reduce motion): the
+  // animated opacity rests at 0 (invisible), so render a fixed-opacity chevron.
+  if (!animating) {
     return (
       <Animated.View
-        style={[...arrowBaseStyle, { opacity: 0.72 }]}
+        style={[...arrowBaseStyle, { opacity: ARROW_STATIC_OPACITY }]}
         testID={testID}
       >
         <Chevron size={ARROW_SIZE} color={arrowTintColor} strokeWidth={ARROW_STROKE_WIDTH} />
@@ -155,6 +155,8 @@ interface TrainMarkerCardProps {
   train: TrainPosition;
   targetTop: number;
   lineColor: string;
+  arrowPhase: Animated.Value;
+  arrowAnimating: boolean;
   testID?: string;
 }
 
@@ -162,6 +164,8 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
   train,
   targetTop,
   lineColor,
+  arrowPhase,
+  arrowAnimating,
   testID,
 }) => {
   const semantic = useSemanticTokens();
@@ -217,6 +221,8 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
           lineColor={lineColor}
           backgroundColor={semantic.bgBase}
           cardWidth={cardWidth}
+          phase={arrowPhase}
+          animating={arrowAnimating}
           testID={testID ? `${testID}-moving` : undefined}
         />
       ) : null}
@@ -230,11 +236,76 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
   );
 };
 
+/** Content key of the moving trains — changes only when positions refresh. */
+const movingSignature = (trains: readonly OverlayTrain[]): string =>
+  trains
+    .filter(({ train }) => isMoving(train))
+    .map(({ train, stationIndex }) => `${train.trainNo}:${stationIndex}:${train.status}:${train.direction}`)
+    .join('|');
+
+const useAppIsActive = (): boolean => {
+  // Only an explicit background/inactive state pauses; 'unknown' (early iOS
+  // launch) counts as foreground — the overlay mounts on a visible screen.
+  const [isActive, setIsActive] = useState(
+    AppState.currentState !== 'background' && AppState.currentState !== 'inactive'
+  );
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next: AppStateStatus) => {
+      setIsActive(next === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+  return isActive;
+};
+
+/**
+ * One shared arrow phase per overlay. Plays a short burst (ARROW_BURST_ITERATIONS)
+ * on mount, on position refresh, and when focus / foreground returns; stops at
+ * once when the screen blurs or the app leaves the foreground.
+ */
+const useArrowBurst = (
+  trains: readonly OverlayTrain[],
+  active: boolean
+): { phase: Animated.Value; bursting: boolean } => {
+  const shouldReduceMotion = useShouldReduceMotion();
+  const appIsActive = useAppIsActive();
+  const phase = useRef(new Animated.Value(0)).current;
+  const [bursting, setBursting] = useState(false);
+  const signature = useMemo(() => movingSignature(trains), [trains]);
+  const canAnimate = active && appIsActive && !shouldReduceMotion && signature !== '';
+
+  useEffect(() => {
+    if (!canAnimate) {
+      setBursting(false);
+      return undefined;
+    }
+    phase.setValue(0);
+    const burst = Animated.loop(
+      Animated.timing(phase, {
+        toValue: 1,
+        duration: ARROW_LOOP_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      { iterations: ARROW_BURST_ITERATIONS }
+    );
+    setBursting(true);
+    burst.start(({ finished }) => {
+      if (finished) setBursting(false);
+    });
+    return () => burst.stop();
+  }, [canAnimate, signature, phase]);
+
+  return { phase, bursting: canAnimate && bursting };
+};
+
 const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
   trains,
   lineColor,
+  active = true,
   testID,
 }) => {
+  const arrowBurst = useArrowBurst(trains, active);
   const placed = useMemo(() => {
     const stackCount = new Map<string, number>();
     return trains.map(({ train, stationIndex }) => {
@@ -260,6 +331,8 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
           train={train}
           targetTop={targetTop}
           lineColor={lineColor}
+          arrowPhase={arrowBurst.phase}
+          arrowAnimating={arrowBurst.bursting}
           testID={testID ? `${testID}-marker-${train.trainNo}` : undefined}
         />
       ))}

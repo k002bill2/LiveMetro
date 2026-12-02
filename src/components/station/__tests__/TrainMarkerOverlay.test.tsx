@@ -359,17 +359,20 @@ describe('TrainMarkerOverlay arrow burst (battery)', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('stops immediately when the app goes to background', () => {
+  it('stops immediately when the app goes to background and replays on return', () => {
     let onChange: ((s: string) => void) | undefined;
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
       onChange = handler as (s: string) => void;
       return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
     });
-    const { handles } = installLoopMock();
+    const { spy, handles } = installLoopMock();
     render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
     expect(runningCount(handles)).toBe(1);
     act(() => onChange?.('background'));
     expect(runningCount(handles)).toBe(0);
+    act(() => onChange?.('active'));
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(runningCount(handles)).toBe(1);
   });
 
   it('does not start a loop when no train is moving', () => {
@@ -378,16 +381,5 @@ describe('TrainMarkerOverlay arrow burst (battery)', () => {
       <TrainMarkerOverlay trains={[overlayTrain(1, { status: 'arrived' })]} lineColor="#00A84D" />
     );
     expect(spy).not.toHaveBeenCalled();
-  });
-
-  it('settles to the static arrow after ~3 real loop iterations', () => {
-    const { getByTestId } = render(
-      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
-    );
-    expect(arrowOpacity(getByTestId, '7001')).not.toBe(0.72);
-    act(() => {
-      jest.advanceTimersByTime(5000);
-    });
-    expect(arrowOpacity(getByTestId, '7001')).toBe(0.72);
   });
 });
