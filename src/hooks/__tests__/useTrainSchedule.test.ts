@@ -695,6 +695,55 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
     keys.forEach((k) => expect(k).toMatch(/^timetable:kric-v1:kric:K215:/));
   });
 
+  it('토요일: dayCd 7이 0행이면 9로 1회 더 조회하고 토요일 키에 캐시', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockImplementation(
+      async (_stinCd: string, _line: unknown, dayCd: string) => (dayCd === '9' ? KRIC_ROWS : [])
+    );
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '2', dayType: 'saturday' })
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+
+    const dayCds = (getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2]);
+    expect(dayCds).toEqual(['7', '9']);
+    expect(result.current.schedules[0]?.dayType).toBe('saturday');
+    const keys = (AsyncStorage.setItem as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(keys).toEqual(['timetable:kric-v1:kric:K215:2:2']);
+  });
+
+  it('토요일: dayCd 7에 데이터가 있으면 9를 호출하지 않는다', async () => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockResolvedValue(KRIC_ROWS);
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '2', dayType: 'saturday' })
+    );
+    await waitFor(() => expect(result.current.schedules).toHaveLength(1));
+    const dayCds = (getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2]);
+    expect(dayCds).toEqual(['7']);
+  });
+
+  it.each([
+    ['weekday', ['8']],
+    ['saturday', ['7', '9']],
+    ['holiday', ['9']],
+  ] as const)('%s: 0행 결과는 캐시에 저장하지 않는다 (호출 dayCd %p)', async (dayType, expected) => {
+    (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
+    (getKricStationTimetable as jest.Mock).mockResolvedValue([]);
+
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '선릉', lineNumber: '수인분당선', direction: '1', dayType })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() =>
+      expect((getKricStationTimetable as jest.Mock).mock.calls.map((c) => c[2])).toEqual(expected)
+    );
+    expect(result.current.schedules).toEqual([]);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
   it('serves a cached KRIC timetable without calling the API', async () => {
     (isKricApiKeyConfigured as jest.Mock).mockReturnValue(true);
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(

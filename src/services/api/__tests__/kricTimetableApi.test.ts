@@ -9,8 +9,12 @@ import {
   isKricApiKeyConfigured,
   normalizeKricTime,
   toKricDayCd,
+  toKricDayCdCandidates,
 } from '@/services/api/kricTimetableApi';
 import { getKricTimetableLine } from '@/utils/timetableCoverage';
+// 실키 응답(2026-12-02, 선릉 K215 dayCd=8) 발췌 / 데이터 없음("03") 응답
+import realWeekdayResponse from '@/services/api/__tests__/fixtures/kricStationTimetable-K215-weekday.json';
+import realNoDataResponse from '@/services/api/__tests__/fixtures/kricStationTimetable-noData-03.json';
 
 const SUIN = getKricTimetableLine('수인분당선')!;
 const ORIGINAL_ENV_VALUE = process.env.EXPO_PUBLIC_KRIC_API_KEY;
@@ -76,6 +80,43 @@ describe('kricTimetableApi', () => {
     expect(toKricDayCd('1')).toBe('8');
     expect(toKricDayCd('2')).toBe('7');
     expect(toKricDayCd('3')).toBe('9');
+  });
+
+  it('토요일은 dayCd 7 → 9 후보, 평일·휴일은 1개 (KRIC는 현재 8·9만 제공)', () => {
+    expect(toKricDayCdCandidates('1')).toEqual(['8']);
+    expect(toKricDayCdCandidates('2')).toEqual(['7', '9']);
+    expect(toKricDayCdCandidates('3')).toEqual(['9']);
+  });
+
+  describe('실응답 fixture', () => {
+    it('header+body 응답: 상행(왕십리 종착)·시각·역명 파싱', async () => {
+      mockFetchJson(realWeekdayResponse);
+      await expect(getKricStationTimetable('K215', SUIN, '8', '1')).resolves.toEqual([
+        {
+          trainNo: 'K6234',
+          arrivalTime: '00:10:00',
+          departureTime: '00:10:30',
+          originStationName: '죽전',
+          destinationName: '왕십리',
+          direction: '1',
+        },
+      ]);
+    });
+
+    it('header+body 응답: 하행(고색·인천 종착)', async () => {
+      mockFetchJson(realWeekdayResponse);
+      const down = await getKricStationTimetable('K215', SUIN, '8', '2');
+      expect(down.map((r) => [r.trainNo, r.arrivalTime, r.destinationName, r.originStationName])).toEqual([
+        ['K6011', '05:24:00', '고색', '왕십리'],
+        ['K6511', '05:40:00', '인천', '왕십리'],
+      ]);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('"03 데이터가 없습니다"(header만) → []', async () => {
+      mockFetchJson(realNoDataResponse);
+      await expect(getKricStationTimetable('K215', SUIN, '7', '1')).resolves.toEqual([]);
+    });
   });
 
   it('builds the stationTimetable URL with all parameters', () => {
