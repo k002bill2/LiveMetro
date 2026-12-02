@@ -49,3 +49,33 @@
 ## 남은 일
 - 에뮬레이터 dumpsys gfxinfo로 프레임 수 재측정(Jarvis).
 - push·PR(Jarvis).
+
+## FIX1
+
+QA 조건부 PASS 결함 D1~D3 수정 (FIX1-BRIEF, Jarvis 결정 ★A).
+
+### 변경 (코드 커밋 c5621d9e)
+- `src/components/station/TrainMarkerOverlay.tsx`
+  - D1: 버스트 = `Animated.sequence([Animated.loop(timing 0→1, {iterations: 3}), Animated.timing(phase, {toValue: 2, duration: 250, useNativeDriver: true})])`.
+    opacity interpolate `inputRange [0, 0.25, 0.75, 1, 2]` → `[0, 1, 1, 0, 0.72]`, translateY `[0, 1, 2]` → 기존 방향 규칙(±4, ∓4) 뒤 0.
+    종료 시 애니메이션 값이 정적 화살표와 같아지고, native 종료 콜백이 오지 않아 `bursting`이 true로 남아도 0.72로 보인다. 시작 쪽 0.72→0 컷은 범위 밖(B안 미적용).
+  - D2: `movingSignature` 항목을 `.sort()` 후 join.
+- `src/components/station/__tests__/TrainMarkerOverlay.test.tsx`
+  - mock 조정: `installLoopMock`이 `Animated.loop`은 호출 수만 세는 inert 객체로, `Animated.sequence`를 제어 가능한 burst handle로 바꾼다.
+    사유: 버스트의 바깥 애니메이션이 loop→sequence로 바뀌어 start/stop/종료 콜백을 받는 객체가 sequence가 됨. 단언 문장(`spy` 호출 수 = overlay당 loop 1개·iterations 3, `runningCount` = 종료 후 0개, 동일 내용 재시작 없음, 포커스/background 정지·재생)은 한 줄도 바꾸지 않았다.
+  - 추가 3건: D2 응답 순서만 바뀐 경우 loop 1회 유지 / D3 `unmount()` 후 burst handle `stop()`·AppState `remove()` 호출 / 종료 콜백 미호출 상태에서 정착 timing `toValue=2`·`useNativeDriver` 확인 + phase=2에서 3개 화살표 opacity ≈0.72·translateY 0.
+
+### 검증 (fresh, logs/fix1-*.log — 커밋 안 함)
+- RED: 테스트 추가 직후 `npx jest src/components/station/__tests__/TrainMarkerOverlay.test.tsx --watchman=false` → EXIT=1, 8 failed / 15 passed (logs/fix1-red.log)
+- GREEN: 같은 명령 → EXIT=0, 23 passed (logs/fix1-green.log)
+- `npx jest src/components/station src/screens/station --watchman=false --maxWorkers=2` → EXIT=0, Suites 19 passed, Tests 1 skipped / 327 passed / 328 (기존 324 + 신규 3) (logs/fix1-jest.log)
+- `npm run type-check` → EXIT=0 (logs/fix1-tsc.log)
+- `npx eslint --no-eslintrc -c .eslintrc.js <2파일> --max-warnings 0` → EXIT=0 (logs/fix1-eslint.log)
+- Mutation(소스 임시 변경 후 원복): `.sort()` 제거 → D2 테스트 1 FAIL / `subscription.remove()` 제거 → 언마운트 테스트 1 FAIL / phase 2 opacity 0 → 정착 테스트 1 FAIL (logs/fix1-mut-*.log)
+
+검증: 위 jest·tsc·eslint·mutation 3건 실행. 실기기에서 native driver 종료 콜백 도착 여부·깜빡임 체감은 미검증(jest는 mock), 전체 jest 스위트는 범위 밖이라 미실행.
+위험·영향 범위: `TrainMarkerOverlay`(실시간 열차 위치 화면) 화살표 애니메이션만. 잘못되면 버스트 끝의 정착 구간이 어색하게 보이거나, 응답 순서 외 변화까지 정렬로 동일 처리될 위험 — 정렬은 항목 집합이 같을 때만 같은 문자열이므로 실제 위치·상태 변화는 계속 재생된다.
+되돌리는 법: `git revert c5621d9e` (REPORT 커밋은 문서만).
+사용 스킬: test-driven-development(가이드 인지, Skill 미로드 — 브리프 지정 범위가 좁아 RED→GREEN 순서만 적용) → 테스트 먼저 추가 후 RED 확인, 구현 후 GREEN.
+테스트: 신규 3건 + mock 조정(단언 불변). RED 8 failed → GREEN 23 passed, mutation 3건으로 신규 테스트 유효성 확인.
+기존 실패: 없음.
