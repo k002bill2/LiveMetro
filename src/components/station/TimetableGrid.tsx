@@ -61,7 +61,7 @@ interface ChipItem {
 }
 
 interface HourGroup {
-  readonly hour: string; // 2-digit "05".."25"
+  readonly hour: string; // 2-digit 표시 시 "00".."23" (24시 이상은 % 24)
   readonly chips: readonly ChipItem[];
 }
 
@@ -75,7 +75,8 @@ const parseHHMM = (arrivalTime: string): { h: number; m: number } | null => {
   const h = Number(parts[0]);
   const m = Number(parts[1]);
   if (Number.isNaN(h) || Number.isNaN(m)) return null;
-  if (h < 0 || h > 28 || m < 0 || m > 59) return null;
+  // 운행일은 04:00에 바뀌므로 확장 표기는 27:59까지만 유효 — 28시는 04시 그룹과 키가 겹친다.
+  if (h < 0 || h > 27 || m < 0 || m > 59) return null;
   return { h, m };
 };
 

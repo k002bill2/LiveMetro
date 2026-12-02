@@ -19,6 +19,9 @@ import {
   formatCountdown,
   toSecondsOfDay,
   truncateMinutes,
+  formatClockHHMM,
+  toOperatingSeconds,
+  operatingSecondsOfDate,
 } from '../dateUtils';
 
 describe('dateUtils', () => {
@@ -416,25 +419,24 @@ describe('dateUtils', () => {
 });
 
 describe('운행일 시각 헬퍼 (24시 이상 표기)', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const du = require('../dateUtils');
   it('formatClockHHMM: 24시 이상을 00시대로 정규화', () => {
-    expect(du.formatClockHHMM('24:32:00')).toBe('00:32');
-    expect(du.formatClockHHMM('25:00:30')).toBe('01:00');
-    expect(du.formatClockHHMM('9:05:00')).toBe('09:05');
-    expect(du.formatClockHHMM('05:22')).toBe('05:22');
-    expect(du.formatClockHHMM('')).toBe('');
+    expect(formatClockHHMM('24:32:00')).toBe('00:32');
+    expect(formatClockHHMM('25:00:30')).toBe('01:00');
+    expect(formatClockHHMM('9:05:00')).toBe('09:05');
+    expect(formatClockHHMM('05:22')).toBe('05:22');
+    expect(formatClockHHMM('')).toBe('');
   });
   it('toOperatingSeconds: 04시 미만은 +24h, 24시 이상은 그대로', () => {
-    expect(du.toOperatingSeconds('00:10:00')).toBe(24 * 3600 + 600);
-    expect(du.toOperatingSeconds('24:10:00')).toBe(24 * 3600 + 600);
-    expect(du.toOperatingSeconds('03:59:59')).toBe(27 * 3600 + 59 * 60 + 59);
-    expect(du.toOperatingSeconds('04:00:00')).toBe(4 * 3600);
-    expect(du.toOperatingSeconds('23:00:00')).toBe(23 * 3600);
-    expect(du.toOperatingSeconds('bad')).toBe(-1);
+    expect(toOperatingSeconds('00:10:00')).toBe(24 * 3600 + 600);
+    expect(toOperatingSeconds('24:10:00')).toBe(24 * 3600 + 600);
+    expect(toOperatingSeconds('03:59:59')).toBe(27 * 3600 + 59 * 60 + 59);
+    expect(toOperatingSeconds('04:00:00')).toBe(4 * 3600);
+    expect(toOperatingSeconds('23:00:00')).toBe(23 * 3600);
+    expect(toOperatingSeconds('bad')).toBe(-1);
   });
   it('operatingSecondsOfDate: Date를 운행일 초로 환산', () => {
-    expect(du.operatingSecondsOfDate(new Date(2026, 11, 3, 1, 24, 0))).toBe(25 * 3600 + 24 * 60);
-    expect(du.operatingSecondsOfDate(new Date(2026, 11, 3, 4, 0, 0))).toBe(4 * 3600);
+    expect(operatingSecondsOfDate(new Date(2026, 11, 3, 1, 24, 0))).toBe(25 * 3600 + 24 * 60);
+    expect(operatingSecondsOfDate(new Date(2026, 11, 3, 4, 0, 0))).toBe(4 * 3600);
+    expect(operatingSecondsOfDate(new Date(2026, 11, 3, 3, 59, 0))).toBe(27 * 3600 + 59 * 60);
   });
 });

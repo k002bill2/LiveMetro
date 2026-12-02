@@ -420,6 +420,20 @@ describe('운행일 기준 past/next 분류 + 24시 표기 정규화', () => {
     expect(out).toEqual(['05:10=next', '05:20=next', '23:00=future', '00:10=future']);
   });
 
+  it('03:59는 아직 전 운행일 — 22·00·03시대 앞쪽은 past, 03:59 이후 막차는 next', () => {
+    const items = ['22:10:00', '00:10:00', '03:50:00', '27:59:30', '05:10:00'].map((t) =>
+      makeItem({ arrivalTime: t, departureTime: t }),
+    );
+    const out = cls(groupSchedulesByHour(items, new Date(2026, 11, 3, 3, 59, 0), true));
+    expect(out).toEqual(['05:10=past', '22:10=past', '00:10=past', '03:50=past', '03:59=next']);
+  });
+
+  it('28시 이상 확장 표기는 04시 그룹과 겹치지 않도록 버린다', () => {
+    const items = ['04:10:00', '28:10:00'].map((t) => makeItem({ arrivalTime: t, departureTime: t }));
+    const g = groupSchedulesByHour(items, new Date(2026, 11, 3, 10, 0, 0), false);
+    expect(g.map((x) => x.hour)).toEqual(['04']);
+  });
+
   it('서울 24:xx 표기는 00시대로 표시되고 KRIC 00:xx와 한 그룹으로 병합', () => {
     const items = [
       makeItem({ arrivalTime: '24:13:30', departureTime: '24:14:00' }),
