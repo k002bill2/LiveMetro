@@ -113,7 +113,16 @@ export function usePublicDataForStation(
       const exitInfo =
         exitResult.status === 'fulfilled' && exitResult.value ? exitResult.value : [];
 
-      loadedStationRef.current = stationName;
+      // Only a fully successful fetch marks the station as loaded. A rejected
+      // call or a null result (the API returns null on error) must be retried on
+      // the next line switch. An empty exit list ([]) is a legitimate "no exits"
+      // and counts as success, so it never causes endless re-fetching.
+      const stationFetchOk =
+        accessibilityResult.status === 'fulfilled' &&
+        accessibilityResult.value !== null &&
+        exitResult.status === 'fulfilled' &&
+        exitResult.value !== null;
+      loadedStationRef.current = stationFetchOk ? stationName : null;
       setState({
         accessibility,
         exitInfo,
