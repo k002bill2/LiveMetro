@@ -938,3 +938,35 @@ describe('displayTimeOf (출발 시각 우선 표시 — 실기기 2026-12-02 �
     expect(getLastTrain([a, b])?.trainNumber).toBe('A');
   });
 });
+
+describe('displayTimeOf — 자정·운행일 경계 (FIX1 P3-2)', () => {
+  const item = (arrivalTime: string, departureTime: string) => ({ arrivalTime, departureTime });
+
+  it('도착 23:59:30 · 출발 00:00:00은 정상 자정 출발 → 00:00:00', () => {
+    expect(displayTimeOf(item('23:59:30', '00:00:00'))).toBe('00:00:00');
+  });
+
+  it('운행일 경계 도착 03:59:30 · 출발 04:00:00 → 04:00:00', () => {
+    expect(displayTimeOf(item('03:59:30', '04:00:00'))).toBe('04:00:00');
+  });
+
+  it('같은 분 안의 역전(출발 10:00:00 < 도착 10:00:30)은 도착 폴백', () => {
+    expect(displayTimeOf(item('10:00:30', '10:00:00'))).toBe('10:00:30');
+  });
+
+  it('출발 00:00:00이어도 도착이 10분 넘게 앞서면(23:41) 자리표시 → 도착', () => {
+    expect(displayTimeOf(item('23:41:00', '00:00:00'))).toBe('23:41:00');
+  });
+
+  it('10분 경계: 차이 600초는 출발, 601초는 도착', () => {
+    expect(displayTimeOf(item('10:00:00', '10:10:00'))).toBe('10:10:00');
+    expect(displayTimeOf(item('10:00:00', '10:10:01'))).toBe('10:00:00');
+  });
+
+  it('서울 빈 값·00:00:00 자리표시 폴백 유지', () => {
+    expect(displayTimeOf(item('10:00:00', ''))).toBe('10:00:00');
+    expect(displayTimeOf(item('10:00:00', '00:00:00'))).toBe('10:00:00');
+    expect(displayTimeOf(item('00:00:00', '05:30:00'))).toBe('05:30:00');
+    expect(displayTimeOf(item('00:00:00', '00:00:00'))).toBe('00:00:00');
+  });
+});

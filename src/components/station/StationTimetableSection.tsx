@@ -214,19 +214,19 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
     // 구분이 안 된다 → 현재 방향 조회가 loading=true를 거쳐 끝난 뒤(settled)만
     // 빈 상태로 본다. 방향·요일이 바뀌면 다시 settle을 기다린다.
     const oppositeDirection: 'up' | 'down' = direction === 'up' ? 'down' : 'up';
-    const sawLoadingRef = useRef<boolean>(false);
-    const [currentSettled, setCurrentSettled] = useState<boolean>(false);
-    useEffect(() => {
-      sawLoadingRef.current = false;
-      setCurrentSettled(false);
-    }, [direction, selectedDayType]);
+    // settle 상태는 (direction, dayType) 키로 저장하고 렌더 중에 비교한다 — effect로
+    // 리셋하면 전환 첫 렌더에서 옛 settled/빈 schedules로 반대 방향 훅이 켜진다.
+    const queryKey = `${direction}|${selectedDayType}`;
+    const sawLoadingKeyRef = useRef<string | null>(null);
+    const [settledKey, setSettledKey] = useState<string | null>(null);
     useEffect(() => {
       if (loading) {
-        sawLoadingRef.current = true;
-      } else if (sawLoadingRef.current) {
-        setCurrentSettled(true);
+        sawLoadingKeyRef.current = queryKey;
+      } else if (sawLoadingKeyRef.current === queryKey) {
+        setSettledKey(queryKey);
       }
-    }, [loading]);
+    }, [loading, queryKey]);
+    const currentSettled = settledKey === queryKey;
     const isCurrentEmpty = currentSettled && !loading && !error && schedules.length === 0;
     const opposite = useTrainSchedule({
       stationName,

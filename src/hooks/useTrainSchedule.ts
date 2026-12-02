@@ -191,6 +191,9 @@ function arrivalTimeToOperatingMinutes(arrivalTime: string): number {
   return h * 60 + m;
 }
 
+/** 도착→출발 정차 허용 상한(초) — 이를 넘거나 역전되면 출발 값을 데이터 이상으로 본다. */
+const MAX_DWELL_SEC = 600;
+
 /**
  * 시간표에 표시·판정할 시각 — 출발 시각 우선, 없거나 비정상이면 도착 시각.
  *
@@ -198,7 +201,7 @@ function arrivalTimeToOperatingMinutes(arrivalTime: string): number {
  * 도착 시각을 쓰면 1분 이르게 보였다 (2026-12-02 실기기: 홍대입구 경의중앙
  * 첫차 arv 05:31:30·dpt 05:32:00 → 공식 05:32). 서울 API 종착 행은 LEFTTIME이
  * 비었거나 '00:00:00' 자리표시일 수 있어 도착 시각으로 폴백한다.
- * 출발이 도착보다 이르면(자정 경계 제외) 데이터 이상으로 보고 도착을 쓴다.
+ * 출발이 도착보다 이르거나 10분 넘게 늦으면(24h 순환 차이 기준) 데이터 이상으로 보고 도착을 쓴다.
  */
 export function displayTimeOf(
   item: Pick<TrainScheduleItem, 'arrivalTime' | 'departureTime'>,
@@ -208,11 +211,12 @@ export function displayTimeOf(
   if (depSec < 0) return arrivalTime;
   const arrSec = toSecondsOfDay(arrivalTime);
   if (arrSec < 0) return departureTime;
-  if (depSec === 0 && arrSec !== 0) return arrivalTime;
   if (arrSec === 0 && depSec !== 0) return departureTime;
-  const depOp = arrivalTimeToOperatingMinutes(departureTime);
-  const arrOp = arrivalTimeToOperatingMinutes(arrivalTime);
-  if (depOp < arrOp) return arrivalTime;
+  // 초 단위 24h 순환 차이: 정상 출발은 도착 직후 0~10분 안. 자정(23:59:30→00:00:00)·
+  // 04시 운행일 경계(03:59:30→04:00:00)도 같은 규칙으로 통과하고, 출발 < 도착이거나
+  // 10분 넘게 벌어진 값(서울 '00:00:00' 자리표시 등)은 도착으로 폴백한다.
+  const diff = (((depSec - arrSec) % 86400) + 86400) % 86400;
+  if (diff > MAX_DWELL_SEC) return arrivalTime;
   return departureTime;
 }
 
