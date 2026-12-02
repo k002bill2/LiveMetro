@@ -14,7 +14,7 @@ interface Code {
 
 const STATIONS = (kricStationCodes as { stations: Record<string, Code> }).stations;
 const APP = (seoulStationsData as {
-  DATA: ReadonlyArray<{ line_num: string; station_cd: string; station_nm: string; fr_code?: string }>;
+  DATA: readonly { line_num: string; station_cd: string; station_nm: string; fr_code?: string }[];
 }).DATA;
 
 const PHASE1_LINES = [

@@ -50,12 +50,34 @@ export interface KricTimetableLine {
   readonly lnCd: string;
 }
 
+const kricLine = (
+  canonicalLineId: string,
+  railOprIsttCd: string,
+  lnCd: string
+): KricTimetableLine => Object.freeze({ canonicalLineId, railOprIsttCd, lnCd });
+
 /**
- * canonical 노선 id → KRIC 노선 식별자. 이번 범위는 수인분당선 하나뿐이다
- * (다른 코레일 노선은 응답 형식·역코드 체계 검증 전까지 추가하지 않는다).
+ * normalizeSeoulLineId 결과 → KRIC 노선 식별자.
+ * - 수인분당선: seoulStations.json fr_code(K번호)를 stinCd로 쓰는 기존 경로.
+ * - 그 외 12노선(2026-12-02 실키 검증, resultCode 00): 역 코드는 src/data/kricStationCodes.json
+ *   (역 단위 railOprIsttCd — 서해선 KR/SW, GTX-A GX/SR). 여기 railOprIsttCd는 매핑에 없을 때의 기본값.
+ * - 경의선·경춘선은 지선(서울역·광운대) 때문에 방향 판정이 검증되지 않아 제외(「미제공」 유지).
+ * - canonicalLineId는 seoulStations.json line_num ('인천2' → '인천2호선').
  */
 const KRIC_TIMETABLE_LINES: Readonly<Record<string, KricTimetableLine>> = Object.freeze({
-  '수인분당선': Object.freeze({ canonicalLineId: '수인분당선', railOprIsttCd: 'KR', lnCd: 'K1' }),
+  '수인분당선': kricLine('수인분당선', 'KR', 'K1'),
+  'GTX-A': kricLine('GTX-A', 'GX', 'A'),
+  '경강선': kricLine('경강선', 'KR', 'K5'),
+  '공항철도': kricLine('공항철도', 'AR', 'A1'),
+  '김포도시철도': kricLine('김포도시철도', 'GM', 'G1'),
+  '서해선': kricLine('서해선', 'KR', 'WS'),
+  '신림선': kricLine('신림선', 'SL', 'L1'),
+  '신분당선': kricLine('신분당선', 'DX', 'D1'),
+  '용인경전철': kricLine('용인경전철', 'EV', 'E1'),
+  '우이신설경전철': kricLine('우이신설경전철', 'UI', 'UI'),
+  '의정부경전철': kricLine('의정부경전철', 'UL', 'U1'),
+  '인천2': kricLine('인천2호선', 'IC', 'I2'),
+  '인천선': kricLine('인천선', 'IC', 'I1'),
 });
 
 /**

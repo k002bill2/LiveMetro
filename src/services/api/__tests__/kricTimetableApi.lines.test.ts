@@ -18,7 +18,7 @@ interface FixtureEntry {
   readonly railOprIsttCd: string;
   readonly lnCd: string;
   readonly stinCd: string;
-  readonly body: ReadonlyArray<Record<string, string | null>>;
+  readonly body: readonly Record<string, string | null>[];
 }
 
 const FIXTURES = linesFixture as readonly FixtureEntry[];
