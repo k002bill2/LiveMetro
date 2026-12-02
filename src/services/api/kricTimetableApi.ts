@@ -56,6 +56,14 @@ export const toKricDayCd = (weekTag: '1' | '2' | '3'): KricDayCd => {
   return '8';
 };
 
+/**
+ * 앱 weekTag → 조회할 dayCd 후보(앞에서부터, 0행이면 다음 후보).
+ * 실키 검증(2026-12-02): KRIC는 8(평일)·9(휴일)만 제공하고 7(토)은 "03 데이터 없음".
+ * 토요일은 7을 먼저 시도해 제공되는 날이 오면 자동으로 7을 쓰고, 없으면 9로 대체한다.
+ */
+export const toKricDayCdCandidates = (weekTag: '1' | '2' | '3'): readonly KricDayCd[] =>
+  weekTag === '2' ? ['7', '9'] : [toKricDayCd(weekTag)];
+
 export const buildKricTimetableUrl = (
   apiKey: string,
   line: KricTimetableLine,

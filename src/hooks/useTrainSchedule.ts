@@ -15,7 +15,7 @@ import {
   getKricStationTimetable,
   findKricStationCode,
   isKricApiKeyConfigured,
-  toKricDayCd,
+  toKricDayCdCandidates,
   KricTimetableRow,
 } from '@/services/api/kricTimetableApi';
 import { getKricTimetableLine, getTimetableProvider, KricTimetableLine } from '@/utils/timetableCoverage';
@@ -302,7 +302,10 @@ const loadSeoulSchedule = async (
   return { kind: 'ok', items: data.map((row) => convertToScheduleItem(row, weekTag, direction)) };
 };
 
-/** KRIC(수인분당선) 경로 — 빈 결과는 캐시하지 않는다(오류/빈 응답 재시도 여지) */
+/**
+ * KRIC(수인분당선) 경로 — 빈 결과는 캐시하지 않는다(오류/빈 응답 재시도 여지).
+ * 토요일은 dayCd 7 → 0행이면 9로 1회 더 조회하고, 결과는 토요일(weekTag) 키에 저장한다.
+ */
 const loadKricSchedule = async (
   stationName: string,
   kricLine: KricTimetableLine,
@@ -322,7 +325,11 @@ const loadKricSchedule = async (
   if (cached) {
     data = cached;
   } else {
-    data = await getKricStationTimetable(stinCd, kricLine, toKricDayCd(weekTag), direction);
+    data = [];
+    for (const dayCd of toKricDayCdCandidates(weekTag)) {
+      data = await getKricStationTimetable(stinCd, kricLine, dayCd, direction);
+      if (data.length > 0) break;
+    }
     if (data.length > 0) {
       await setCachedTimetable(cacheKey, data);
     }
