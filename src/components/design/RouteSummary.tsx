@@ -9,12 +9,12 @@
  * no storage, navigation or data calls.
  */
 import React, { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
-import { LineBadge } from './LineBadge';
+import { fontSizeFor, getLineShortLabel, LineBadge } from './LineBadge';
 import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
 
 interface RouteSummaryProps {
@@ -29,6 +29,38 @@ interface RouteSummaryProps {
 }
 
 const NODE_SIZE = 36;
+const BADGE_SIZE = 22;
+const RAIL_MIN_WIDTH = 4;
+const CHAIN_GAP = 2;
+
+/** Approximate Bold glyph width per character, as a fraction of the font size. */
+const GLYPH_WIDTH_RATIO = 0.9;
+
+/**
+ * Estimated rendered width of a {@link LineBadge}. Single-character labels are a
+ * `size` circle; longer labels (신분당, GTX-A) are pills: LineBadge's horizontal
+ * padding (round(size·0.32) per side) plus the label text. The text part is an
+ * approximation (≈0.9·fontSize per glyph, measured ≈11.3dp for 13px Hangul Bold),
+ * rounded up so the chain errs wide rather than letting a pill overflow. Only the
+ * text part scales with the system font scale (LineBadge Text allows font scaling);
+ * padding and the fixed-size single-character circle do not.
+ */
+const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): number => {
+  const label = getLineShortLabel(lineId);
+  if (label === null || label.length <= 1) return size;
+  const padding = 2 * Math.round(size * 0.32);
+  return padding + Math.ceil(label.length * fontSizeFor(size) * GLYPH_WIDTH_RATIO * fontScale);
+};
+
+/**
+ * Content minimum of the badge chain: Σ badge widths, 2n rails at their minimum
+ * and (3n−1) gaps → 36n−2 for single-character badges. Pill badges count at their
+ * estimated width so they cannot overflow onto the destination endpoint.
+ */
+const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number): number =>
+  legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0) +
+  2 * legs.length * RAIL_MIN_WIDTH +
+  (3 * legs.length - 1) * CHAIN_GAP;
 
 const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   origin,
@@ -40,6 +72,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   testID,
 }) => {
   const semantic = useSemanticTokens();
+  const { fontScale } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
 
@@ -67,13 +100,13 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
         </View>
 
-        <View style={styles.badgeChain} testID="route-summary-badges">
+        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs, fontScale) }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
             const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
             return (
               <React.Fragment key={`${leg.lineId}-${i}`}>
                 <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} />
-                <LineBadge line={leg.lineId} size={22} testID={`route-summary-badge-${i}`} />
+                <LineBadge line={leg.lineId} size={BADGE_SIZE} testID={`route-summary-badge-${i}`} />
                 <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} />
               </React.Fragment>
             );
@@ -160,17 +193,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Keeps its content width (badges + 4pt rails, min 36n−2); endpoints shrink instead.
+  // Basis 0: takes only the width the endpoints leave (an auto basis let the
+  // flex:1 rails claim the whole row on device). Content minimum is inline.
   badgeChain: {
     flexGrow: 1,
-    flexShrink: 0,
+    flexShrink: 1,
+    flexBasis: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 2,
+    columnGap: CHAIN_GAP,
   },
   rail: {
     flex: 1,
-    minWidth: 4,
+    minWidth: RAIL_MIN_WIDTH,
     height: 4,
     borderRadius: 2,
   },

@@ -32,6 +32,16 @@ const renderSummary = () =>
   );
 
 describe('RouteSummary', () => {
+  // RN's jest preset reports fontScale 2; pin 1 so the base-case widths are deterministic.
+  beforeEach(() => {
+    jest
+      .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders the summary row and the transfer bar with transfer stations in order', () => {
     const { getByText, getByTestId } = renderSummary();
     expect(getByText('홍대입구')).toBeTruthy();
@@ -61,13 +71,19 @@ describe('RouteSummary', () => {
     });
   });
 
-  it('keeps the badge chain at content width and lets endpoints shrink instead', () => {
+  it('gives the badge chain only the leftover width (basis 0) with a content minWidth', () => {
     const { getByTestId } = renderSummary();
     const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    // route-rail-fix3: with an auto basis Yoga measured the flex:1 rails at the
+    // full row width, so the chain (shrink 0) pushed the destination off-screen
+    // on device. Basis 0 + shrink 1 lets endpoints keep their content width.
     expect(chain.flexGrow).toBe(1);
-    expect(chain.flexShrink).toBe(0);
-    expect(chain.flex).toBeUndefined();
-    expect(chain.minWidth).toBeUndefined();
+    expect(chain.flexShrink).toBe(1);
+    expect(chain.flexBasis).toBe(0);
+    // Σ badge widths + 2n·4 rails + (3n−1)·2 gaps. 신분당 is a pill:
+    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 24 + 16 = 134.
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 24 + 16);
+    expect(chain.minWidth).toBe(134);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
@@ -80,6 +96,48 @@ describe('RouteSummary', () => {
     expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
     const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
     expect(node.flexShrink).toBe(0);
+  });
+
+  it('scales the pill text estimate by the system font scale (1.3 → 144)', () => {
+    const rn = jest.requireActual('react-native');
+    jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1.3 });
+    const { getByTestId } = renderSummary();
+    const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 24 + 16);
+    expect(chain.minWidth).toBe(144);
+  });
+
+  it('sizes the chain minWidth from the leg count (2 legs = 70)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary origin="산곡" destination="양재" legs={LEGS.slice(0, 2)} transferCount={1} />,
+    );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
+  });
+
+  it('keeps the 36n−2 chain minimum for single-character badges (3 numeric legs = 106)', () => {
+    const numericLegs = [
+      LEGS[0],
+      LEGS[1],
+      { lineId: '7', fromStationName: '양재', toStationName: '고속터미널', stationCount: 2, minutes: 4 },
+    ];
+    const { getByTestId } = wrap(
+      <RouteSummary origin="홍대입구" destination="고속터미널" legs={numericLegs} transferCount={2} />,
+    );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(106);
+  });
+
+  it('widens the chain minimum for a Latin pill label (GTX-A)', () => {
+    const gtxLegs = [
+      LEGS[0],
+      { lineId: 'GTX-A', fromStationName: '교대', toStationName: '수서', stationCount: 2, minutes: 6 },
+    ];
+    const { getByTestId } = wrap(
+      <RouteSummary origin="홍대입구" destination="수서" legs={gtxLegs} transferCount={1} />,
+    );
+    // 22 + (14 + ceil(5·13·0.9)=59 → 73) + 4·4 rails + 5·2 gaps = 121.
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
+      22 + (14 + Math.ceil(5 * 13 * 0.9)) + 16 + 10,
+    );
   });
 
   it('keeps departure/arrival times on one line (P3-B)', () => {

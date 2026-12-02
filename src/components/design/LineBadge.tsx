@@ -102,7 +102,8 @@ interface LineBadgeProps {
   testID?: string;
 }
 
-const fontSizeFor = (size: number): number => {
+/** Label font size LineBadge uses for a given badge size. */
+export const fontSizeFor = (size: number): number => {
   if (size <= 18) return 11;
   if (size <= 24) return 13;
   if (size <= 32) return 15;
