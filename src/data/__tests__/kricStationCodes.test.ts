@@ -89,7 +89,7 @@ describe('kricStationCodes.json', () => {
     expect(suin.filter((code) => code && stinKeys.has(code))).toEqual([]);
   });
 
-  it('경의중앙(K4)·경춘(K2): 노선 안 stinCd 유일, 노선 간 stinCd 충돌은 알려진 것뿐 (캐시 키에 lnCd 필요한 이유)', () => {
+  it('경의중앙(K4)·경춘(K2): 노선 안 stinCd·개수 고정', () => {
     const byLn = (ln: string): string[] =>
       Object.values(STATIONS).filter((c) => c.lnCd === ln).map((c) => c.stinCd);
     const k4 = byLn('K4');
@@ -98,9 +98,37 @@ describe('kricStationCodes.json', () => {
     expect(new Set(k2).size).toBe(k2.length);
     expect(k4).toHaveLength(57);
     expect(k2).toHaveLength(25);
-    expect(k4.filter((s) => k2.includes(s)).sort()).toEqual(['K118', 'K119', 'K120', 'K121']);
-    const suin = new Set(APP.filter((r) => r.line_num === '수인분당선').map((r) => r.fr_code));
-    expect(k4.filter((s) => suin.has(s)).sort()).toEqual(['K209', 'K210']);
+  });
+
+  it('노선 간 stinCd 충돌은 알려진 것뿐 — 번들 전체 lnCd 쌍 + 수인분당 fr_code 전수 (캐시 키에 lnCd 필요한 이유)', () => {
+    const byLn = new Map<string, Set<string>>();
+    Object.values(STATIONS).forEach((c) => {
+      byLn.set(c.lnCd, (byLn.get(c.lnCd) ?? new Set<string>()).add(c.stinCd));
+    });
+    const sources = new Map<string, Set<string>>(byLn);
+    sources.set(
+      '수인분당(fr_code)',
+      new Set(
+        APP.filter((r) => r.line_num === '수인분당선')
+          .map((r) => r.fr_code)
+          .filter((code): code is string => Boolean(code))
+      )
+    );
+    const names = [...sources.keys()].sort();
+    const collisions: string[] = [];
+    names.forEach((x, i) => {
+      names.slice(i + 1).forEach((y) => {
+        const shared = [...sources.get(x)!].filter((cd) => sources.get(y)!.has(cd)).sort();
+        if (shared.length > 0) collisions.push(`${x}∩${y}: ${shared.join(',')}`);
+      });
+    });
+    expect(collisions.sort()).toEqual(
+      [
+        'K2∩K4: K118,K119,K120,K121',
+        'K4∩수인분당(fr_code): K209,K210',
+        'I1∩K2: 119',
+      ].sort()
+    );
   });
 
   it('seq는 노선 순서를 따른다 (신분당 신사 < 정자 < 광교, GTX-A 운정중앙 < 대곡 < 동탄)', () => {

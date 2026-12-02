@@ -316,6 +316,7 @@ export const parseKricTimetable = (
   const stationNo = stationSeqOf(stinCd, line);
   const branchPaths = KRIC_BRANCH_PATHS[line.canonicalLineId];
   const rows: KricTimetableRow[] = [];
+  const seenTrains = new Set<string>();
   let uncomparable = 0;
 
   for (const item of extractItems(json)) {
@@ -323,6 +324,11 @@ export const parseKricTimetable = (
     const departureTime = normalizeKricTime(item.dptTm);
     const arrivalTime = normalizeKricTime(item.arvTm) ?? departureTime;
     if (!arrivalTime) continue;
+
+    // KRIC 가 같은 열차를 필드까지 동일한 행으로 중복 응답하는 경우(경춘 평일 K8301·K8303) — 첫 행만 유지
+    const trainKey = [asText(item.trnNo), arrivalTime, departureTime ?? ''].join('|');
+    if (seenTrains.has(trainKey)) continue;
+    seenTrains.add(trainKey);
 
     const terminalCode = asText(item.tmnStinCd);
     const rowDirection = branchPaths

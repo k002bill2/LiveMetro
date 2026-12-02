@@ -45,6 +45,18 @@ const fixtureOf = (lnCd: 'K2' | 'K4', stinCd: string, dayCd: string): BranchFixt
   return hit;
 };
 
+const dedupeByKey = (
+  body: readonly Record<string, string | null>[]
+): Record<string, string | null>[] => {
+  const seen = new Set<string>();
+  return body.filter((r) => {
+    const key = [r.trnNo, r.arvTm, r.dptTm].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 /**
  * 한 방향에 섞이면 안 되는 양 끝 종착역명 (조회역 9+5개가 모두 이 끝들 사이에 있다:
  * 경의중앙 조회역은 전부 문산과 팔당 사이, 경춘 조회역은 전부 상봉·청량리·광운대와 춘천 사이)
@@ -66,6 +78,42 @@ describe('지선 노선 provider', () => {
   });
 });
 
+describe('경춘선 평일 완전 중복 행 제거 (FIX1 P2)', () => {
+  it.each(['119', 'K120', 'K121', 'P130'])(
+    'K2 %s 평일: 원시 응답에 K8301·K8303이 2행씩 있어도 하행에는 각 1회만',
+    (stinCd) => {
+      const f = fixtureOf('K2', stinCd, '8');
+      const raw = f.body.filter((r) => r.trnNo === 'K8301' || r.trnNo === 'K8303');
+      expect(raw.length).toBeGreaterThan(2); // fixture가 중복을 포함한다
+      const down = parse(f, '2');
+      expect(down.filter((r) => r.trainNo === 'K8301')).toHaveLength(1);
+      expect(down.filter((r) => r.trainNo === 'K8303')).toHaveLength(1);
+    }
+  );
+
+  it('광운대(119) 평일 하행 = 2편(K8301·K8303)', () => {
+    const down = parse(fixtureOf('K2', '119', '8'), '2');
+    expect(down.map((r) => r.trainNo)).toEqual(['K8301', 'K8303']);
+  });
+
+  it('(trnNo, 도착, 출발)이 같은 행만 합치고 첫 행·순서를 보존한다', () => {
+    const line = LINE_BY_LN.K2;
+    const mk = (trnNo: string, arvTm: string, dptTm: string) => ({
+      trnNo, arvTm, dptTm, orgStinCd: '119', tmnStinCd: 'P140',
+    });
+    const body = [
+      mk('A', '090100', '090130'),
+      mk('B', '090200', '090230'),
+      mk('A', '090100', '090130'),
+      mk('A', '091100', '091130'),
+    ];
+    const rows = parseKricTimetable({ body }, 'K120', line, '2');
+    expect(rows.map((r) => [r.trainNo, r.arrivalTime])).toEqual([
+      ['A', '09:01:00'], ['B', '09:02:00'], ['A', '09:11:00'],
+    ]);
+  });
+});
+
 describe('지선 그래프 방향 — 입력 K4·K2 전 파일', () => {
   let warn: jest.SpyInstance;
   beforeEach(() => {
@@ -82,9 +130,11 @@ describe('지선 그래프 방향 — 입력 K4·K2 전 파일', () => {
     (_label, f) => {
       const up = parse(f, '1');
       const down = parse(f, '2');
-      const selfTerminating = f.body.filter((r) => r.tmnStinCd === f.stinCd).length;
+      // 완전 중복 행((trnNo, arvTm, dptTm) 동일)은 열차 1편 — 고유 행 기준으로 센다
+      const uniqueBody = dedupeByKey(f.body);
+      const selfTerminating = uniqueBody.filter((r) => r.tmnStinCd === f.stinCd).length;
 
-      expect(up.length + down.length + selfTerminating).toBe(f.body.length);
+      expect(up.length + down.length + selfTerminating).toBe(uniqueBody.length);
       expect(warn).not.toHaveBeenCalled();
 
       const upNames = names(up);
