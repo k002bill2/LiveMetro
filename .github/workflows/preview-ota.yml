@@ -24,6 +24,7 @@ name: Preview OTA Publish
 #   EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY_2
 #   EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY_3
 #   EXPO_PUBLIC_DATA_PORTAL_API_KEY_2
+#   EXPO_PUBLIC_KRIC_API_KEY                 — 레일포털 KRIC 역사별 운행시각표 (수인분당선)
 
 on:
   push:
@@ -98,6 +99,7 @@ jobs:
       EXPO_PUBLIC_DATA_PORTAL_API_KEY: ${{ secrets.EXPO_PUBLIC_DATA_PORTAL_API_KEY }}
       EXPO_PUBLIC_DATA_PORTAL_API_KEY_2: ${{ secrets.EXPO_PUBLIC_DATA_PORTAL_API_KEY_2 }}
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_KRIC_API_KEY: ${{ secrets.EXPO_PUBLIC_KRIC_API_KEY }}
       # 실시간 소스(EXPO_PUBLIC_ARRIVAL_SOURCE)는 여기서 지정하지 않는다 — 앱 기본값이 'server'
       # (Firestore realtimeArrivals·realtimePositions 우선, 없거나 낡으면 서울 API direct 폴백)이고
       # 채널(preview/production) 무관하다. 계약: docs/realtime-arrival-contract.md v1.4.
