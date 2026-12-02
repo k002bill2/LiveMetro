@@ -654,6 +654,7 @@ const StationDetailScreen: React.FC = () => {
         lineId={selectedLineId}
         direction={direction}
         enabled={isFocused}
+        onSwitchDirection={handleDirectionChange}
         testID="station-detail-timetable"
       />
 

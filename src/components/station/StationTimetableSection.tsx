@@ -45,6 +45,12 @@ export interface StationTimetableSectionProps {
   readonly direction: 'up' | 'down';
   /** 부모 화면이 focus 상태일 때만 hook 활성화 — 폴링 절약 */
   readonly enabled: boolean;
+  /**
+   * 종착역처럼 현재 방향에 출발 열차가 없고 반대 방향에만 시간표가 있을 때
+   * 「{반대 방향} 시간표 보기」 버튼이 부르는 방향 전환 콜백. 미지정이면 버튼과
+   * 반대 방향 조회를 모두 끈다(자동 전환은 하지 않음 — 실시간 탭과 어긋남 방지).
+   */
+  readonly onSwitchDirection?: (next: 'up' | 'down') => void;
   /** 외부 셀렉터 / 테스트용 */
   readonly testID?: string;
 }
@@ -85,7 +91,7 @@ const detectInitialDayType = (now: Date = new Date()): Exclude<DayTypeOverride, 
 };
 
 export const StationTimetableSection: React.FC<StationTimetableSectionProps> = memo(
-  ({ stationName, lineId, direction, enabled, testID }) => {
+  ({ stationName, lineId, direction, enabled, onSwitchDirection, testID }) => {
     const semantic = useSemanticTokens();
 
     // 사용자가 선택한 dayType. 초기값은 오늘 요일 자동 감지 결과 — useState
@@ -198,6 +204,27 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
         lastLabel: last ? trimSeconds(displayTimeOf(last)) : null,
       };
     }, [filteredSchedules]);
+
+    // 종착역 빈 방향(실기기 2026-12-02: 판교 경강·수서 GTX-A 등 기본 「상행」이
+    // 빈 화면). 현재 방향이 정상 조회됐는데 비었을 때만 같은 훅으로 반대 방향을
+    // 조회한다 — 데이터가 있는 일반 역에서는 enabled=false라 추가 호출 0, 조회
+    // 결과는 훅의 24h AsyncStorage 캐시 규칙을 그대로 따른다.
+    const oppositeDirection: 'up' | 'down' = direction === 'up' ? 'down' : 'up';
+    const isCurrentEmpty = !loading && !error && schedules.length === 0;
+    const opposite = useTrainSchedule({
+      stationName,
+      lineNumber: lineId,
+      direction: directionToCode(oppositeDirection),
+      enabled: enabled && isCurrentEmpty && onSwitchDirection !== undefined,
+      dayType: selectedDayType,
+    });
+    const canSwitchToOpposite =
+      isCurrentEmpty &&
+      onSwitchDirection !== undefined &&
+      !opposite.loading &&
+      !opposite.error &&
+      opposite.schedules.length > 0;
+    const oppositeLabel = directionToDisplay(oppositeDirection, lineId);
 
     // Design 03: the grid card is shown only in the data branch below.
     const cardVisible =
@@ -412,6 +439,26 @@ export const StationTimetableSection: React.FC<StationTimetableSectionProps> = m
               footer={cardFooter}
               testID={testID ? `${testID}-grid` : undefined}
             />
+          </>
+        ) : canSwitchToOpposite && onSwitchDirection ? (
+          <>
+            <Text
+              style={[styles.subText, { color: semantic.labelAlt }]}
+              testID={testID ? `${testID}-terminal-empty` : undefined}
+            >
+              이 방향으로 출발하는 열차가 없습니다(종착역)
+            </Text>
+            <Pressable
+              onPress={() => onSwitchDirection(oppositeDirection)}
+              accessibilityRole="button"
+              accessibilityLabel={`${oppositeLabel} 시간표 보기`}
+              testID={testID ? `${testID}-switch-direction` : undefined}
+              style={({ pressed }) => [styles.toggleRow, pressed && styles.toggleRowPressed]}
+            >
+              <Text style={[styles.toggleLabel, { color: semantic.primaryNormal }]}>
+                {`${oppositeLabel} 시간표 보기`}
+              </Text>
+            </Pressable>
           </>
         ) : (
           <Text

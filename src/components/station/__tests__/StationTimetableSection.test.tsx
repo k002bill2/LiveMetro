@@ -460,6 +460,58 @@ describe('StationTimetableSection', () => {
     });
   });
 
+  describe('Terminal-station empty direction (실기기 2026-12-02)', () => {
+    const withData = makeHookResult({
+      schedules: [makeScheduleItem({ arrivalTime: '05:30:00', departureTime: '05:30:00' })],
+    });
+    // 기본 방향('1')은 비고 반대 방향('2')에만 열차가 있는 종착역 (판교 경강선 등)
+    const terminalImpl = (opts: { direction?: string }): UseTrainScheduleResult =>
+      opts.direction === '2' ? withData : makeHookResult();
+
+    it('반대 방향에 시간표가 있으면 종착역 안내와 반대 방향 보기 버튼을 보여준다', () => {
+      mockUseTrainSchedule.mockImplementation(terminalImpl);
+      const onSwitch = jest.fn();
+      const { getByTestId, getByText, queryByTestId } = render(
+        <StationTimetableSection {...defaultProps} lineId="경강선" onSwitchDirection={onSwitch} testID="tt" />,
+      );
+      expect(getByText('이 방향으로 출발하는 열차가 없습니다(종착역)')).toBeTruthy();
+      const btn = getByTestId('tt-switch-direction');
+      expect(btn.props.accessibilityRole).toBe('button');
+      expect(btn.props.accessibilityLabel).toBe('하행 시간표 보기');
+      expect(getByText('하행 시간표 보기')).toBeTruthy();
+      expect(queryByTestId('tt-empty')).toBeNull();
+    });
+
+    it('버튼을 누르면 반대 방향으로 전환 콜백을 부른다 (자동 전환 없음)', () => {
+      mockUseTrainSchedule.mockImplementation(terminalImpl);
+      const onSwitch = jest.fn();
+      const { getByTestId } = render(
+        <StationTimetableSection {...defaultProps} lineId="경강선" onSwitchDirection={onSwitch} testID="tt" />,
+      );
+      expect(onSwitch).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId('tt-switch-direction'));
+      expect(onSwitch).toHaveBeenCalledWith('down');
+    });
+
+    it('반대 방향도 비어 있으면 기존 「시간표 정보가 없습니다」 문구', () => {
+      mockUseTrainSchedule.mockReturnValue(makeHookResult());
+      const { getByTestId, queryByTestId } = render(
+        <StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />,
+      );
+      expect(getByTestId('tt-empty')).toBeTruthy();
+      expect(queryByTestId('tt-switch-direction')).toBeNull();
+    });
+
+    it('현재 방향에 시간표가 있으면 반대 방향 조회를 켜지 않는다 (추가 호출 0)', () => {
+      mockUseTrainSchedule.mockReturnValue(withData);
+      render(<StationTimetableSection {...defaultProps} onSwitchDirection={jest.fn()} testID="tt" />);
+      const oppositeCalls = mockUseTrainSchedule.mock.calls.filter(
+        ([opts]) => (opts as { direction?: string }).direction === '2',
+      );
+      expect(oppositeCalls.every(([opts]) => (opts as { enabled?: boolean }).enabled === false)).toBe(true);
+    });
+  });
+
   describe('Display time — 출발 시각 우선 (실기기 2026-12-02)', () => {
     it('KRIC 도착 05:31:30·출발 05:32:00이면 첫차를 공식 시간표처럼 05:32로 표시', () => {
       mockUseTrainSchedule.mockReturnValue(
