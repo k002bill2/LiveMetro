@@ -1,8 +1,8 @@
 /**
  * kricTimetableApi — 레일포털(KRIC) 역사별 운행시각표(stationTimetable) provider.
  *
- * 서울교통공사 시간표 API가 커버하지 않는 코레일 노선(현재 수인분당선만)의
- * 역 시간표를 조회한다. 키(`EXPO_PUBLIC_KRIC_API_KEY`)가 없으면 호출하지 않는다.
+ * 서울교통공사 시간표 API가 커버하지 않는 광역·경전철 노선(수인분당선 + 1단계 12노선,
+ * 목록은 timetableCoverage)의 역 시간표를 조회한다. 키(`EXPO_PUBLIC_KRIC_API_KEY`)가 없으면 호출하지 않는다.
  *
  * 응답 형식은 실키로 검증되지 않았다(2026-12-01). 그래서 파싱은 방어적이다:
  * 배열 위치(body / response.body.items.item / items / 최상위)가 달라도 견디고,
@@ -11,6 +11,7 @@
  * 에러 계약(.claude/rules/error-handling.md): throw 하지 않고 빈 배열을 반환한다.
  */
 import seoulStationsData from '@/data/seoulStations.json';
+import kricStationCodesData from '@/data/kricStationCodes.json';
 import type { KricTimetableLine } from '@/utils/timetableCoverage';
 
 const KRIC_STATION_TIMETABLE_URL =
@@ -22,8 +23,21 @@ const KRIC_TIMEOUT_MS = 10_000;
 /** KRIC dayCd: 8=평일, 7=토요일, 9=휴일 */
 export type KricDayCd = '7' | '8' | '9';
 
-/** 앱 direction: '1' = 상행(청량리 방면), '2' = 하행(인천 방면) */
+/**
+ * 앱 direction: '1' = 상행, '2' = 하행.
+ * 기본은 "종착역 seq < 조회역 seq → 상행"(1~9호선 fr_code 관례·수인분당선 청량리 방면).
+ * 서울 실시간 updnLine 실측(2026-12-02)이 반대인 공항철도·우이신설경전철과,
+ * 한국 관례(서울 도심 방향=상행)를 따른 김포도시철도(추정)는 seq 증가=상행으로 반전한다.
+ * 근거: dev/active/feat-kric-more-lines/REPORT.md ## FIX1.
+ */
 export type KricDirection = '1' | '2';
+
+/** seq 증가 방향이 상행인 노선(canonicalLineId). 목록에 없으면 seq 감소=상행 */
+const UP_TOWARD_HIGHER_SEQ: ReadonlySet<string> = new Set([
+  '공항철도',
+  '우이신설경전철',
+  '김포도시철도',
+]);
 
 /** 정규화된 KRIC 시간표 행 (훅이 TrainScheduleItem으로 변환) */
 export interface KricTimetableRow {
@@ -37,12 +51,48 @@ export interface KricTimetableRow {
 
 interface StationJsonRow {
   readonly line_num: string;
+  readonly station_cd: string;
   readonly station_nm: string;
   readonly fr_code?: string;
 }
 
 const STATION_ROWS: readonly StationJsonRow[] =
   (seoulStationsData as { DATA: readonly StationJsonRow[] }).DATA;
+
+/** 앱 station_cd → KRIC 역 코드 (scripts/build-kric-station-codes.mjs 생성) */
+interface KricStationCode {
+  readonly railOprIsttCd: string;
+  readonly lnCd: string;
+  readonly stinCd: string;
+  readonly seq: number;
+}
+
+interface IndexedKricStation extends KricStationCode {
+  readonly stationName: string;
+}
+
+const KRIC_STATION_CODES: Readonly<Record<string, KricStationCode>> =
+  (kricStationCodesData as { stations: Record<string, KricStationCode> }).stations;
+
+/** "lnCd:stinCd" → 역 코드 + 앱 역명 */
+const KRIC_STATION_INDEX: ReadonlyMap<string, IndexedKricStation> = new Map(
+  STATION_ROWS.flatMap((row) => {
+    const code = KRIC_STATION_CODES[row.station_cd];
+    return code
+      ? [[`${code.lnCd}:${code.stinCd}`, { ...code, stationName: row.station_nm }] as const]
+      : [];
+  })
+);
+
+const MAPPED_LN_CDS: ReadonlySet<string> = new Set(
+  Object.values(KRIC_STATION_CODES).map((code) => code.lnCd)
+);
+
+/** 역 코드 매핑 번들을 쓰는 노선인지 (아니면 수인분당선처럼 fr_code 경로) */
+const usesStationCodeBundle = (line: KricTimetableLine): boolean => MAPPED_LN_CDS.has(line.lnCd);
+
+const lookupMapped = (line: KricTimetableLine, stinCd: string): IndexedKricStation | null =>
+  KRIC_STATION_INDEX.get(`${line.lnCd}:${stinCd}`) ?? null;
 
 const readApiKey = (): string => (process.env.EXPO_PUBLIC_KRIC_API_KEY ?? '').trim();
 
@@ -73,7 +123,8 @@ export const buildKricTimetableUrl = (
   const params = new URLSearchParams({
     serviceKey: apiKey,
     format: 'json',
-    railOprIsttCd: line.railOprIsttCd,
+    // 서해선(KR/SW)·GTX-A(GX/SR)는 역마다 운영기관 코드가 다르다
+    railOprIsttCd: lookupMapped(line, stinCd)?.railOprIsttCd ?? line.railOprIsttCd,
     lnCd: line.lnCd,
     stinCd,
     dayCd,
@@ -84,7 +135,7 @@ export const buildKricTimetableUrl = (
 const stationRowsOf = (line: KricTimetableLine): readonly StationJsonRow[] =>
   STATION_ROWS.filter((row) => row.line_num === line.canonicalLineId);
 
-/** 역명 → KRIC stinCd(= seoulStations.json fr_code). 못 찾으면 null */
+/** 역명 → KRIC stinCd (번들 노선은 kricStationCodes, 수인분당선은 fr_code). 못 찾으면 null */
 export const findKricStationCode = (
   stationName: string,
   line: KricTimetableLine
@@ -94,7 +145,13 @@ export const findKricStationCode = (
     ? [trimmed, trimmed.slice(0, -1)]
     : [trimmed];
   const rows = stationRowsOf(line);
+  const bundle = usesStationCodeBundle(line);
   for (const name of candidates) {
+    if (bundle) {
+      const hit = rows.find((row) => row.station_nm === name && KRIC_STATION_CODES[row.station_cd]);
+      if (hit) return KRIC_STATION_CODES[hit.station_cd]?.stinCd ?? null;
+      continue;
+    }
     const hit = rows.find((row) => row.station_nm === name && row.fr_code);
     if (hit?.fr_code) return hit.fr_code;
   }
@@ -103,7 +160,9 @@ export const findKricStationCode = (
 
 /** fr_code → 역명. 못 찾으면 빈 문자열(코드를 그대로 노출하지 않는다) */
 const stationNameByCode = (code: string, line: KricTimetableLine): string =>
-  stationRowsOf(line).find((row) => row.fr_code === code)?.station_nm ?? '';
+  usesStationCodeBundle(line)
+    ? lookupMapped(line, code)?.stationName ?? ''
+    : stationRowsOf(line).find((row) => row.fr_code === code)?.station_nm ?? '';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -153,6 +212,13 @@ const parseStationNumber = (code: unknown): number | null => {
   return match ? Number(match[1]) : null;
 };
 
+/**
+ * 노선 안 역 순서. 번들 노선은 코드표 행 순서(seq), 수인분당선은 K번호.
+ * 둘 다 "값이 작은 쪽 = 상행 방면"이다. 비교 불가면 null.
+ */
+const stationSeqOf = (code: string, line: KricTimetableLine): number | null =>
+  usesStationCodeBundle(line) ? lookupMapped(line, code)?.seq ?? null : parseStationNumber(code);
+
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 
@@ -163,7 +229,7 @@ export const parseKricTimetable = (
   line: KricTimetableLine,
   direction: KricDirection
 ): KricTimetableRow[] => {
-  const stationNo = parseStationNumber(stinCd);
+  const stationNo = stationSeqOf(stinCd, line);
   const rows: KricTimetableRow[] = [];
   let uncomparable = 0;
 
@@ -174,13 +240,15 @@ export const parseKricTimetable = (
     if (!arrivalTime) continue;
 
     const terminalCode = asText(item.tmnStinCd);
-    const terminalNo = parseStationNumber(terminalCode);
+    const terminalNo = stationSeqOf(terminalCode, line);
     if (stationNo === null || terminalNo === null) {
       uncomparable += 1;
       continue;
     }
     if (terminalNo === stationNo) continue; // 이 역 종착 — 탑승 불가
-    const rowDirection: KricDirection = terminalNo < stationNo ? '1' : '2';
+    const towardLower = terminalNo < stationNo;
+    const rowDirection: KricDirection =
+      towardLower !== UP_TOWARD_HIGHER_SEQ.has(line.canonicalLineId) ? '1' : '2';
     if (rowDirection !== direction) continue;
 
     rows.push({
