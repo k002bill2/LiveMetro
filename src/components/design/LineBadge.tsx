@@ -70,6 +70,15 @@ const LINE_LABELS: Record<string, LineLabel> = {
   'gimpo':          { label: '김포',     color: SUBWAY_LINE_COLORS.gimpo },
   'sillim':         { label: '신림',     color: SUBWAY_LINE_COLORS.sillim },
   'gtx_a':          { label: 'GTX-A',   color: SUBWAY_LINE_COLORS.gtx_a },
+  // Raw line ids emitted by stationsDataService for the bundled seoulStations.json
+  // (convertLineNumToLineId keeps non-"N호선" names verbatim). Same label/color as
+  // the slug entries above.
+  'GTX-A':          { label: 'GTX-A',   color: SUBWAY_LINE_COLORS.gtx_a },
+  '신림선':         { label: '신림',     color: SUBWAY_LINE_COLORS.sillim },
+  '용인경전철':     { label: '용인',     color: SUBWAY_LINE_COLORS.ever },
+  '의정부경전철':   { label: '의정부',   color: SUBWAY_LINE_COLORS.uijeongbu },
+  '인천선':         { label: '인천1',    color: SUBWAY_LINE_COLORS.incheon1 },
+  '인천2':          { label: '인천2',    color: SUBWAY_LINE_COLORS.incheon2 },
 };
 
 /**
