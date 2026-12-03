@@ -20,6 +20,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useGuidanceProgress } from '@/hooks/useGuidanceProgress';
+import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
 import { useGuidanceBackgroundPermissionPrompt } from '@/hooks/useGuidanceBackgroundPermissionPrompt';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import {
@@ -136,6 +137,8 @@ const formatWaitText = (totalSec: number, destination: string | null): string =>
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
   const head = destination != null && destination !== '' ? `${destination}행` : '다음 열차';
+  // 60초 초과는 분 단위만 — 표시 시계가 분 경계에서만 깨어나므로 초 자리는 낡는다.
+  if (totalSec > 60) return `${head} ${m}분 후 도착`;
   return m > 0
     ? `${head} ${m}분 ${String(s).padStart(2, '0')}초 후 도착`
     : `${head} ${s}초 후 도착`;
@@ -356,17 +359,32 @@ export const RouteGuidanceScreen: React.FC = () => {
   );
   const filteredTrains = trainPools.tracked;
 
+  // 대기 표시 시계 — 진행 방향 도착 열차까지 ≤60초일 때만 1Hz, 그 밖에는 분 경계에서
+  // 깨어난다(useAdaptiveNow). 진행 시계(nowMs)는 대기 중 열차 ETA를 모르므로 따로 둔다.
+  const waitTargetsMs = useMemo(
+    (): readonly number[] =>
+      isWaitingStep
+        ? trainPools.display.flatMap((t) => (t.arrivalTime !== null ? [t.arrivalTime.getTime()] : []))
+        : [],
+    [isWaitingStep, trainPools]
+  );
+  const waitClockMs = useAdaptiveNow({
+    enabled: isFocused && isWaitingStep,
+    countdownTargetsMs: waitTargetsMs,
+  });
+  const waitNowMs = Math.max(nowMs, waitClockMs);
+
   // Earliest train still ahead — feeds both the live chip and the local alert.
   const earliestTrain = useMemo((): Train | null => {
     let best: { train: Train; ms: number } | null = null;
     for (const t of filteredTrains) {
       if (t.arrivalTime === null) continue;
       const ms = t.arrivalTime.getTime();
-      if (ms - nowMs < 0) continue;
+      if (ms - waitNowMs < 0) continue;
       if (best === null || ms < best.ms) best = { train: t, ms };
     }
     return best?.train ?? null;
-  }, [filteredTrains, nowMs]);
+  }, [filteredTrains, waitNowMs]);
 
   // 선호를 골랐는데 그 종점행이 지금 도착 목록에 없는 상태 — 로딩("불러오는 중")과
   // 구분해 정직하게 알린다. display가 비어 있으면 그냥 정보 없음이므로 제외한다.
@@ -378,20 +396,20 @@ export const RouteGuidanceScreen: React.FC = () => {
     if (!isWaitingStep) return null;
     if (noMatchingSelection) return '선택한 종점행 열차가 없어요';
     if (earliestTrain?.arrivalTime == null) return null;
-    const sec = Math.floor((earliestTrain.arrivalTime.getTime() - nowMs) / 1000);
+    const sec = Math.floor((earliestTrain.arrivalTime.getTime() - waitNowMs) / 1000);
     return sec >= 0 ? formatWaitText(sec, earliestTrain.finalDestination) : null;
-  }, [isWaitingStep, noMatchingSelection, earliestTrain, nowMs]);
+  }, [isWaitingStep, noMatchingSelection, earliestTrain, waitNowMs]);
 
   // 보조 나열 — 진행 방향 다음 도착 2대(선호와 무관). GuidanceNowCard가 memo라
   // 인라인 배열은 메모이제이션을 무력화하므로 반드시 useMemo로 참조를 안정화한다.
   const waitPreview = useMemo((): readonly WaitPreviewItem[] => {
     if (!isWaitingStep) return [];
     const upcoming = trainPools.display
-      .filter(t => t.arrivalTime !== null && t.arrivalTime.getTime() >= nowMs)
+      .filter(t => t.arrivalTime !== null && t.arrivalTime.getTime() >= waitNowMs)
       .sort((a, b) => (a.arrivalTime as Date).getTime() - (b.arrivalTime as Date).getTime())
       .slice(0, 2);
     return upcoming.map(t => {
-      const sec = Math.floor(((t.arrivalTime as Date).getTime() - nowMs) / 1000);
+      const sec = Math.floor(((t.arrivalTime as Date).getTime() - waitNowMs) / 1000);
       return {
         destination: t.finalDestination,
         etaText: sec < 60 ? '곧 도착' : `${Math.floor(sec / 60)}분`,
@@ -400,7 +418,7 @@ export const RouteGuidanceScreen: React.FC = () => {
           selectedDestinations.includes(t.finalDestination),
       };
     });
-  }, [isWaitingStep, trainPools, nowMs, selectedDestinations]);
+  }, [isWaitingStep, trainPools, waitNowMs, selectedDestinations]);
   const destinationFilterLabel =
     selectedDestinations.length > 0 ? `${selectedDestinations.join('·')}행만` : null;
 
@@ -420,14 +438,15 @@ export const RouteGuidanceScreen: React.FC = () => {
   const firedForIndexRef = useRef<number | null>(null);
   const cooldownTrainIdRef = useRef<string | null>(null);
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const nowMsRef = useRef(nowMs);
-  nowMsRef.current = nowMs;
   // Detection-metrics bookkeeping for the CURRENT board/transfer hold. Read via
   // refs so `confirmBoardedAt` (the single record site) stays tick-stable — a
   // direct `elapsedInStepSec` dep would churn the callback every second and
   // destabilize the detection effect (which lists `confirmBoarded`).
-  const elapsedInStepSecRef = useRef(elapsedInStepSec);
-  elapsedInStepSecRef.current = elapsedInStepSec;
+  // 현재 스텝 시작 시각(anchor 파생 — 표시 시계 갱신 주기와 무관하게 불변).
+  const stepStartMsRef = useRef(nowMs - elapsedInStepSec * 1000);
+  stepStartMsRef.current = nowMs - elapsedInStepSec * 1000;
+  // 열차 선택 시트가 열려 있는 동안 새 출발 기록을 다시 읽게 하는 버전 카운터.
+  const [departedLogVersion, setDepartedLogVersion] = useState(0);
   // known-limit (R6-3): 이 refs는 화면 마운트 수명 동안만 유지된다. 앱 재시작으로
   // 세션이 복원되면(progressAnchor 복원) 그 이전 hold의 softFired/dismissedCount는
   // 소실되어, 복원 후 재확정되는 hold는 softFired가 보수적으로 false로 기록된다
@@ -482,7 +501,7 @@ export const RouteGuidanceScreen: React.FC = () => {
         // 대기시간이 된다. 즉시 수동 확정은 atMs≈now라 뺄 값이 0(기존과 동일).
         waitedSec: Math.max(
           0,
-          Math.round(elapsedInStepSecRef.current - (Date.now() - atMs) / 1000)
+          Math.round((atMs - stepStartMsRef.current) / 1000)
         ),
         softFired: episodeSoftFiredRef.current,
         dismissedCount: episodeDismissCountRef.current,
@@ -702,8 +721,8 @@ export const RouteGuidanceScreen: React.FC = () => {
   // Departure detection — compare successive fresh snapshots. `trains` only
   // changes on a poll whose content differs (or a loading/error transition;
   // identical re-deliveries are skipped by the hook's render guard), so this is
-  // equivalent to an onDataReceived hook but stays mockable. nowMs is read via
-  // ref so the 1Hz tick doesn't re-run detection.
+  // equivalent to an onDataReceived hook but stays mockable. 판정 시각은 Date.now()
+  // — 표시 시계(nowMs)는 비임박 구간에서 분 경계에만 갱신되어 최대 60초 낡는다.
   useEffect(() => {
     if (!isWaitingStep) {
       prevTrainsRef.current = null;
@@ -716,6 +735,7 @@ export const RouteGuidanceScreen: React.FC = () => {
     if (lastSeenTrainsRef.current === trains) return;
     lastSeenTrainsRef.current = trains;
     const next = trains ?? [];
+    const detectedAtMs = Date.now();
     const result = detectDeparture({
       prev: prevTrainsRef.current,
       next,
@@ -724,22 +744,21 @@ export const RouteGuidanceScreen: React.FC = () => {
         directionName: waitingDirection,
         preferredDestinations: selectedDestinations,
       },
-      nowMs: nowMsRef.current,
+      nowMs: detectedAtMs,
       thresholdSec: ARRIVING_ETA_THRESHOLD_SEC,
     });
     // Log every train that departed between snapshots (all candidates, no
     // direction filter — that happens at the sheet). Must read prev BEFORE
     // reassigning prevTrainsRef.
-    appendDepartedTrains(
-      collectDepartures({
-        prev: prevTrainsRef.current,
-        next,
-        lineId: waitingLineId,
-        stationName: waitingStationName,
-        nowMs: nowMsRef.current,
-      }),
-      nowMsRef.current
-    );
+    const departures = collectDepartures({
+      prev: prevTrainsRef.current,
+      next,
+      lineId: waitingLineId,
+      stationName: waitingStationName,
+      nowMs: detectedAtMs,
+    });
+    appendDepartedTrains(departures, detectedAtMs);
+    if (departures.length > 0) setDepartedLogVersion((v) => v + 1);
     prevTrainsRef.current = next;
     // Keep logging departures even while a sheet is open (real-time list), but
     // never arm the soft-confirm auto-advance behind the modal — that would
@@ -796,13 +815,26 @@ export const RouteGuidanceScreen: React.FC = () => {
   // (sourceCommuteType 부재)은 attach 자체가 없어 게이트 무영향. 칩·보조 나열·
   // 카운트다운은 게이트하지 않는다 — 표시는 되돌릴 수 있고, 가리면 정직성이 깨진다.
   // 마지막 절은 시간 상한(PREFERENCE_SETTLE_TIMEOUT_MS) — settle이 끝내 오지 않는
-  // 세션(정체·복원)이 영구히 게이트에 갇히지 않게 한다. nowMs는 1Hz로 갱신되므로
-  // 상한을 넘기는 순간 이 값이 false로 뒤집히고 effect가 재실행되어 예약된다.
-  const destinationPreferencesPending =
+  // 세션(정체·복원)이 영구히 게이트에 갇히지 않게 한다. 표시 시계는 분 경계에만
+  // 깨어나므로 상한은 전용 one-shot 타이머가 연다 — 만료되면 이 값이 false로
+  // 뒤집히고 아래 effect가 재실행되어 예약된다.
+  const settleCandidate =
     liveSession?.sourceCommuteType !== undefined &&
     liveSession?.ownerUid !== undefined &&
-    liveSession?.destinationPreferences === undefined &&
-    nowMs - liveSession.startedAt < PREFERENCE_SETTLE_TIMEOUT_MS;
+    liveSession?.destinationPreferences === undefined;
+  const settleStartedAt = liveSession?.startedAt;
+  const [settleExpiredFor, setSettleExpiredFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (!settleCandidate || settleStartedAt === undefined) return undefined;
+    const remainingMs = settleStartedAt + PREFERENCE_SETTLE_TIMEOUT_MS - Date.now();
+    if (remainingMs <= 0) {
+      setSettleExpiredFor(settleStartedAt);
+      return undefined;
+    }
+    const id = setTimeout(() => setSettleExpiredFor(settleStartedAt), remainingMs);
+    return () => clearTimeout(id);
+  }, [settleCandidate, settleStartedAt]);
+  const destinationPreferencesPending = settleCandidate && settleExpiredFor !== settleStartedAt;
   useEffect(() => {
     if (!session || !isWaitingStep) return;
     // 미확정이면 예약 자체를 보류한다. settle되면 liveSession 갱신 → 이 effect가
@@ -897,13 +929,15 @@ export const RouteGuidanceScreen: React.FC = () => {
     if (canonicalLine === null) return [];
     // Store prune only runs on non-empty appends, so a long ride without new
     // departures can leave stale entries — filter the retention window here too.
+    // 판정 시각은 읽는 순간의 Date.now() — 표시 시계는 최대 60초 낡을 수 있다.
+    const readAtMs = Date.now();
     const base = getDepartedTrainLog().filter(
       (e) =>
         e.stationName === stationName &&
         isOnCanonicalLine(canonicalLine, e.lineId) &&
-        e.departedAtMs <= nowMs &&
+        e.departedAtMs <= readAtMs &&
         e.departedAtMs >= session.startedAt &&
-        e.departedAtMs >= nowMs - DEPARTED_LOG_RETENTION_MS
+        e.departedAtMs >= readAtMs - DEPARTED_LOG_RETENTION_MS
     );
     // Direction ranking (no drop) — the log records both directions, so surface
     // travel-direction matches first, but keep everything so a same-direction
@@ -913,7 +947,9 @@ export const RouteGuidanceScreen: React.FC = () => {
     const matched = base.filter((e) => e.finalDestination === direction);
     const rest = base.filter((e) => e.finalDestination !== direction);
     return [...matched, ...rest];
-  }, [session, trainSelectContext, nowMs]);
+    // departedLogVersion: 시트가 열린 채 새 출발이 기록되면 다시 읽는다(본문 미참조 의도).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, trainSelectContext, departedLogVersion]);
 
   // Commute-log COMPLETION is owned solely by the app-level useGuidanceCommuteLogSync
   // hook (Z1): the screen only marks local completion (updateGuidanceLocalCompletion
@@ -1028,7 +1064,7 @@ export const RouteGuidanceScreen: React.FC = () => {
       />
       <DestinationFilterSheet
         visible={destinationSheetOpen}
-        options={destinationOptions(trainPools.display, selectedDestinations, nowMs)}
+        options={destinationOptions(trainPools.display, selectedDestinations, waitNowMs)}
         selected={selectedDestinations}
         onToggle={handleDestinationToggle}
         onClear={handleDestinationClear}
