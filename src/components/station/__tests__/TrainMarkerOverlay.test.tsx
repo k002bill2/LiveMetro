@@ -545,6 +545,7 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
         .__onAnimatedValueUpdateReceived(0.4)
     );
     act(() => pending.splice(0).forEach((fn) => fn()));
+    rerender(el(false)); // re-read the committed style from the current phase value
     expectAllRest(getByTestId);
   });
 
