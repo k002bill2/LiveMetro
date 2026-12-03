@@ -20,7 +20,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useGuidanceProgress } from '@/hooks/useGuidanceProgress';
-import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
+import { useAdaptiveNow, useIsAppActive } from '@/hooks/useAdaptiveNow';
 import { useGuidanceBackgroundPermissionPrompt } from '@/hooks/useGuidanceBackgroundPermissionPrompt';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import {
@@ -113,6 +113,8 @@ const SOFT_CONFIRM_AUTO_MS = 4000;
 
 /** expo-keep-awake tag scoping this screen's wake lock (activate/deactivate pair). */
 const KEEP_AWAKE_TAG = 'route-guidance';
+/** 승차 중 하차·환승 경계 이 시간 전부터만 화면을 켜 둔다(그 밖엔 OS 자동 잠금 허용). */
+const KEEP_AWAKE_LEAD_MS = 3 * 60_000;
 
 /**
  * attach(저장 선호 원격 읽기) 미확정 창의 상한 — 세션 시작 후 이 시간을 넘기면
@@ -236,28 +238,6 @@ export const RouteGuidanceScreen: React.FC = () => {
     initialAnchor,
     onAnchorChange: handleAnchorChange,
   });
-
-  // Keep the screen awake ONLY while focused AND a guidance journey is actively in
-  // progress (P1') AND not yet at the destination (R1). `isAtEnd` is the LOCAL
-  // completion signal: commuteLogCompletedAt is set only after a successful remote
-  // (Firestore) write, so relying on it alone would hold the wake lock forever if
-  // the rider finishes offline/underground where that write can't land. Otherwise
-  // (no/complete session, blurred, or arrived) release so the device can auto-lock.
-  // expo-keep-awake's useKeepAwake requests on web with no Wake Lock check (→
-  // unhandled rejection), so web is a no-op; native activates/deactivates. Branch
-  // inside the effect (never a conditional hook call).
-  useEffect(() => {
-    if (Platform.OS === 'web') return undefined;
-    if (!(isFocused && isGuidanceActive && !isAtEnd)) return undefined;
-    void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
-    return () => {
-      try {
-        void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
-      } catch {
-        /* no-op — deactivating an already-released tag is harmless */
-      }
-    };
-  }, [isFocused, isGuidanceActive, isAtEnd]);
 
   // One-time "Always" location nudge — without background permission, guidance and
   // alerts stop when the phone locks. Suspended on local completion (isAtEnd): the
@@ -893,6 +873,49 @@ export const RouteGuidanceScreen: React.FC = () => {
       settings: notificationSettings,
     });
   }, [rideAlightAtMs, nextStep, currentIndex, session, notificationSettings]);
+
+  // Keep the screen awake ONLY where the rider needs to glance at it (배터리):
+  // focused + app foreground + journey active (P1') + not arrived (R1, LOCAL
+  // completion — commuteLogCompletedAt never lands offline) + (platform wait OR
+  // within KEEP_AWAKE_LEAD_MS of the current ride's alight/transfer boundary).
+  // Elsewhere (mid-ride) release so the OS can auto-lock. The ride window start is
+  // anchor-derived (rideAlightAtMs), so live train updates can't extend it; entry
+  // is re-evaluated by a one-shot timer at that instant (no 1Hz tick dependency).
+  // expo-keep-awake's useKeepAwake requests on web with no Wake Lock check (→
+  // unhandled rejection), so web is a no-op; native activates/deactivates. Branch
+  // inside the effect (never a conditional hook call).
+  const isAppActive = useIsAppActive();
+  const keepAwakeWindowStartMs =
+    rideAlightAtMs !== null ? rideAlightAtMs - KEEP_AWAKE_LEAD_MS : null;
+  const [keepAwakeClockMs, setKeepAwakeClockMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (keepAwakeWindowStartMs === null) return undefined;
+    const delay = keepAwakeWindowStartMs - Date.now();
+    if (delay <= 0) return undefined;
+    const id = setTimeout(() => setKeepAwakeClockMs(Date.now()), delay);
+    return () => clearTimeout(id);
+  }, [keepAwakeWindowStartMs]);
+  const isInRideKeepAwakeWindow =
+    keepAwakeWindowStartMs !== null &&
+    Math.max(keepAwakeClockMs, nowMs) >= keepAwakeWindowStartMs;
+  const shouldKeepAwake =
+    isFocused &&
+    isAppActive &&
+    isGuidanceActive &&
+    !isAtEnd &&
+    (isWaitingStep || isInRideKeepAwakeWindow);
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    if (!shouldKeepAwake) return undefined;
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    return () => {
+      try {
+        void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
+      } catch {
+        /* no-op — deactivating an already-released tag is harmless */
+      }
+    };
+  }, [shouldKeepAwake]);
 
   // Clear only the local auto-advance timer on unmount (subscription-cleanup
   // rule). Boarding/alight alerts are intentionally NOT cancelled here: the

@@ -31,7 +31,7 @@ import {
 } from '@/services/guidance/departedTrainLog';
 import { recordDetectionEpisode } from '@/services/guidance/guidanceDetectionMetrics';
 import { updateBoardingPreferences } from '@/services/commute/commuteService';
-import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { AppState, Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { createRoute, type RouteSegment } from '@/models/route';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -1111,6 +1111,91 @@ describe('RouteGuidanceScreen', () => {
   });
 
   describe('화면 꺼짐 방지 (keep-awake)', () => {
+
+    // 마지막 호출이 activate면 on, deactivate(또는 호출 없음)면 off.
+    const keepAwakeOn = (): boolean => {
+      const lastOf = (fn: unknown): number => {
+        const order = (fn as jest.Mock).mock.invocationCallOrder;
+        return order.length > 0 ? order[order.length - 1]! : 0;
+      };
+      return lastOf(activateKeepAwakeAsync) > lastOf(deactivateKeepAwake);
+    };
+
+    /** board → ride(line2, 6분 단일 hop) → alight. 3분 창 시작(+3분)에 hop 도착이 없다. */
+    const seedLongRideSession = (): void => {
+      setGuidanceSession({
+        route: createRoute([hop('s1', '을지로3가', 's3', '산곡', 6)]),
+        fromStationName: '을지로3가',
+        toStationName: '산곡',
+        startedAt: T0,
+      });
+    };
+
+    it('대기 스텝에서는 켜고, 승차 중 하차 경계 3분 밖이면 끈다', () => {
+      seedLongRideSession();
+      const { getByTestId } = render(<RouteGuidanceScreen />);
+      expect(keepAwakeOn()).toBe(true); // board 대기
+      fireEvent.press(getByTestId('guidance-next')); // board → ride(6분)
+      expect(keepAwakeOn()).toBe(false); // 경계까지 6분 > 3분 → OS 자동 잠금 허용
+    });
+
+    it('시간이 흘러 경계 3분 안으로 들어오면 1Hz tick 없이 one-shot 타이머로 다시 켠다', () => {
+      seedLongRideSession();
+      const { getByTestId } = render(<RouteGuidanceScreen />);
+      fireEvent.press(getByTestId('guidance-next'));
+      expect(keepAwakeOn()).toBe(false);
+      act(() => {
+        jest.advanceTimersByTime(3 * 60_000 - 1_000); // 창 시작 1초 전
+      });
+      expect(keepAwakeOn()).toBe(false);
+      act(() => {
+        jest.advanceTimersByTime(1_000); // 경계 3분 전 도달
+      });
+      expect(keepAwakeOn()).toBe(true);
+    });
+
+    it('앱이 background로 가면 끄고, active로 돌아오면 다시 평가해 켠다', () => {
+      const handlers: ((s: string) => void)[] = [];
+      const spy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation(((_type: string, h: (s: string) => void) => {
+          handlers.push(h);
+          return { remove: jest.fn() };
+        }) as unknown as typeof AppState.addEventListener);
+      try {
+        seedSession();
+        render(<RouteGuidanceScreen />);
+        expect(keepAwakeOn()).toBe(true);
+        act(() => handlers.forEach((h) => h('background')));
+        expect(keepAwakeOn()).toBe(false);
+        act(() => handlers.forEach((h) => h('active')));
+        expect(keepAwakeOn()).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('도착(isAtEnd)하면 끈다 — 하차 3분 창에서 켜진 뒤에도', () => {
+      seedLongRideSession();
+      const { getByTestId } = render(<RouteGuidanceScreen />);
+      fireEvent.press(getByTestId('guidance-next'));
+      act(() => {
+        jest.advanceTimersByTime(3 * 60_000 + 1_000);
+      });
+      expect(keepAwakeOn()).toBe(true);
+      act(() => {
+        jest.advanceTimersByTime(3 * 60_000);
+      });
+      expect(keepAwakeOn()).toBe(false);
+    });
+
+    it('언마운트하면 끈다 (상태 기준)', () => {
+      seedSession();
+      const { unmount } = render(<RouteGuidanceScreen />);
+      expect(keepAwakeOn()).toBe(true);
+      unmount();
+      expect(keepAwakeOn()).toBe(false);
+    });
     it('네이티브에서 활성 세션 + 포커스 시 activateKeepAwakeAsync를 호출한다', () => {
       seedSession();
       render(<RouteGuidanceScreen />);
