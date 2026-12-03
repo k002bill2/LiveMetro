@@ -1,0 +1,81 @@
+# arrow-burst-v2 REPORT
+
+브랜치: `fix/train-marker-arrow-burst-v2` (push 안 함)
+
+## 커밋
+| SHA | 내용 |
+|---|---|
+| f30b5693 | Reapply #492 (`git revert --no-edit 0862493b`) — overlay 공유 phase + 3회 버스트 |
+| d6bf6823 | RED: 버스트 종료(완료/stop/타임아웃)·비포커스·background·reduce-motion 후 phase REST, 단일 phase 경로 테스트 5건 (`--no-verify`) |
+| ba70dd6d | GREEN: 정적 분기 스왑 제거 + 모든 종료 경로에서 `stopAnimation()`+`setValue(ARROW_REST_PHASE)` |
+| 45a4ee6d | stop 경로 네이티브 값 역기록 경합: `stopAnimation(cb)` 콜백에서 REST 재고정 + 회귀 테스트 1건 (RED→GREEN) |
+| (이 커밋) | REPORT |
+
+## 원인 판단
+- **확정(코드)**: #492의 `MovingArrow`는 `animating`에 따라 같은 위치의 Animated.View에 animated style(phase interpolate) ↔ 상수 style(opacity 0.72)을 바꿔 끼웠다. 버스트가 끝나 `bursting=false`가 되는 순간(≈2.7초 = 실측 "약 2초 후 사라짐"과 일치) 그 뷰의 native-driven props 노드가 교체·분리된다.
+- **확정(RN 소스)**: `node_modules/react-native/Libraries/Animated/nodes/AnimatedProps.js:295` `__restoreDefaultValues()` — 네이티브 드라이버 노드가 뷰에서 분리될 때 "React가 더 이상 추적하지 않는" 속성을 `NativeAnimatedHelper.API.restoreDefaultValues`로 네이티브에서 복원한다. 즉 분리 시점에 JS 커밋(0.72)과 네이티브 복원이 **별도 경로로 같은 opacity를 쓴다**.
+- **확정(코드)**: 네이티브 드라이버로 돌 때 phase의 JS 값은 `setValue(0)` 이후 0에 머문다(JS로 프레임이 안 온다). 따라서 버스트 중 React가 커밋한 opacity는 interpolate(0)=**0**이었다. 또 버스트 시작/마운트 초기 phase도 0(=투명)이었다.
+- **추정(기기 미검증)**: 분리 후 네이티브 복원이 버스트 중 기록된 값(JS 커밋 0)으로 opacity를 덮어 0.72 커밋을 이긴 것이 iPhone(Fabric) 소실의 직접 원인. 기기 로그 없이 코드·소스로만 추론했다. 진단 레인의 "animator_duration_scale→정적 분기" 가정은 틀렸고(RN Android는 `transition_animation_scale`만 읽음), 클리핑·z-order 반증은 진단 REPORT(main checkout `dev/active/arrow-visibility-diag-REPORT.md`) 몫이다.
+
+- **진단 REPORT 대조**(`dev/active/arrow-visibility-diag-REPORT.md`, 읽음): 결론 "미확정, L1, 불확실성 High". 모순 없음 — 진단은 "애니메이션 분기가 phase 0(opacity 0)에 머무는 경로"를 1순위 미검증 후보로 남겼고, 이번 수정은 그 경로(초기 phase 0, 버스트 중 JS 커밋 0, 분기 교체 시 복원)를 모두 없앤다. 진단의 Android 전용 후보 H-A(elevation Z-pass)·H-B(대비 ≈0.35)는 스타일 변경 금지 범위라 손대지 않았다 → 실기기에서 여전히 안 보이면 그쪽이 남은 원인이다.
+- **확인 대상 "버스트 종료 phase가 1(opacity 0), 정착 1→2"**: 확인함. loop(0→1)×3 종료 시점 phase=1 → opacity 0이 맞고, 이어서 settle timing(1→2, 250ms)이 0.72로 올린다(`TrainMarkerOverlay.tsx` interpolate `[0,0.25,0.75,1,2]→[0,1,1,0,0.72]`). 따라서 settle 단계의 종료 콜백이 오지 않거나 그 직전에 stop되면 opacity 0이 남는다 → 이번 수정은 어느 종료 경로든 `setValue(2)`로 덮는다.
+- **추가 확정(RN 소스)**: `node_modules/react-native/Libraries/Animated/animations/Animation.js:143-151` — 네이티브 애니메이션 종료 시 사용자 종료 콜백을 **먼저** 부르고, 그 뒤 `animatedValue.__onAnimatedValueUpdateReceived(result.value)`로 JS 값을 덮고 AnimatedProps를 update한다. stop 경로에선 이 값이 중간값이라 동기 `setValue(REST)`를 덮을 수 있다 → `phase.stopAnimation(() => phase.setValue(REST))`로 재고정(네이티브 getValue 응답은 stop 이후 처리).
+
+## 설계 선택 (★ 브리프 추천안 그대로)
+선택: ★분기 스왑 제거 + phase REST 고정 (근거: 분리/복원 경합 자체를 없애고, JS 값과 네이티브 값이 항상 같은 REST=2로 맞아 어느 쪽이 이겨도 0.72)
+- `MovingArrow`는 항상 phase 기반 opacity·translateY interpolate 하나만 쓴다. `animating` prop 제거.
+- phase 초기값 = `ARROW_REST_PHASE`(2) → 마운트 직후·버스트 전 투명 프레임 없음.
+- `restArrowPhase()` = `phase.stopAnimation()` → `phase.setValue(ARROW_REST_PHASE)`. 호출 지점: 정상 완료·stop(finished:false) 콜백, effect cleanup(포커스 이탈·background·signature 변경·언마운트), `canAnimate=false`(비포커스·background·reduce-motion), 안전 타임아웃(`3×900+250+500 = 3450ms`, `burst.stop()` 후 REST). `settled` 플래그로 1회만.
+- 버스트 시작은 REST→0 `setValue` 후 기존 sequence(loop×3 → settle 1→2). 시작 시 0.72→0 한 프레임 전환은 기존 #492와 같고, 깜빡임 판단은 실기기 QA로 넘긴다.
+- `bursting` state 제거 → 버스트 종료 시 리렌더도 없어짐(정지 상태 프레임 0 유지).
+- 스타일(배치·elevation·색·alpha)·다른 파일 변경 없음. TrainPositionScreen은 #492의 `active={isScreenFocused}` 1줄만.
+
+## 검증
+- `npx jest src/components/station src/screens/station --watchman=false --maxWorkers=3` → Test Suites 19 passed, Tests 333 passed / 1 skipped, exit 0 (`logs/jest.log`)
+- `npm run type-check` → exit 0 (`logs/typecheck.log`)
+- `npx eslint --no-eslintrc -c .eslintrc.js <변경 3파일> --max-warnings 0` → exit 0 (`logs/eslint.log`)
+- RED: 수정 전 컴포넌트(d6bf6823 시점 소스)에 최종 테스트 → 5 failed / 23 passed (`logs/red-fixed-helper.log`)
+- GREEN: 28/28 (`logs/green.log`)
+- 역기록 회귀: 새 테스트 1건 RED(Expected 2, Received 0.4, `logs/red-writeback.log`) → GREEN 29/29
+- 변이 1차: `restArrowPhase`의 `setValue(ARROW_REST_PHASE)` 삭제 → 7 failed(새 5 + 기존 2)
+- 변이 2차(최종 코드): `restArrowPhase`를 `phase.stopAnimation()` 한 줄로 → 8 failed / 21 passed (`logs/mutation.log`). 두 번 모두 원복 후 소스 일치 확인
+- 주의: RED 커밋(d6bf6823)의 phase 식별 헬퍼는 `toValue===1`이라 카드 fade-in Value를 잡는 버그가 있었다(실패 이유가 엉뚱했음). GREEN 커밋에서 settle(`toValue===2`)로 고쳤고, 고친 헬퍼로 수정 전 소스에서 RED를 다시 확인했다(위 red-fixed-helper).
+- 미검증: 실기기(iPhone·Android) 표시, gfxinfo 프레임, Codex 리뷰(이 레인 범위 밖 — Jarvis 게이트).
+
+## 실기기 수용 기준 (미실행 — 기기 조작 금지 범위)
+- [ ] Android·iPhone에서 열차 위치 화면 진입 후 10초 이상 이동 중 카드 화살표 유지(버스트 종료 2.7초 이후에도)
+- [ ] 다른 화면 갔다 복귀 후 화살표 유지(복귀 시 버스트 1회 후 유지)
+- [ ] 앱 백그라운드 → 복귀 후 화살표 유지
+- [ ] `adb shell settings put global transition_animation_scale 0` (복구: `... transition_animation_scale 1`) 상태에서 화살표 정적 표시(opacity 0.72)
+- [ ] 버스트 종료 후 10초 `adb shell dumpsys gfxinfo <pkg> reset` → 10초 대기 → `dumpsys gfxinfo <pkg>` Total frames ≈0
+
+## 위험·영향 범위
+- 범위: `TrainMarkerOverlay`(열차 위치 화면 화살표)만. 모듈 외부 export 변화 없음(`MovingArrow`/훅은 내부).
+- 위험: (1) 정지 상태에서도 뷰가 native animated 노드에 연결돼 있어, 원인 추정이 틀렸다면 다른 경로로 소실이 남을 수 있음 → 실기기 기준 1번으로 판정. (2) 버스트 시작 시 0.72→0 순간 전환(깜빡임) 가능성. (3) 타임아웃이 끝나기 전에 cleanup이 오면 `settled`로 중복 없이 1회 REST. (4) stop 후 역기록 재고정은 네이티브 getValue 응답이 종료 이벤트보다 뒤에 온다는 순서 가정(추정)에 기댄다 → 기기 확인: "진입 3초 이내 이탈→복귀", "느린 기기에서 타임아웃 경로(버스트 3.45초 내 콜백 없음)".
+
+## 되돌리는 법
+- 수정만 되돌리기(재적용 #492는 유지): `git revert 45a4ee6d ba70dd6d d6bf6823` (`git log --oneline`에서 SHA 확인)
+- #492까지 전부 되돌리기(현재 main 상태): 이 브랜치를 병합하지 않거나 `git revert 45a4ee6d ba70dd6d d6bf6823 f30b5693`
+
+## 사용 스킬
+없음 — test-driven-development 등은 설치돼 있으나 로드하지 않음. 브리프의 RED→GREEN→변이 절차를 직접 적용.
+
+## 테스트
+- 추가(`TrainMarkerOverlay.test.tsx` "rest-phase guarantee" 6건): 완료 후 REST+opacity 0.72/translate 0, stop(finished:false) 후 REST, 콜백 없음+타임아웃 후 REST·stop 호출·running 0, blur/background/reduce-motion 전환 후 REST, 버스트 후에도 phase 단일 경로(phase 0.5 → opacity 1로 추종).
+- 변경: reduce-motion 테스트 주석 정정(transition_animation_scale).
+- 6번째: stop 후 늦은 네이티브 역기록(0.4) 뒤에도 stopAnimation 콜백이 REST로 복귀.
+- red→green: 5 failed → 28 passed, 역기록 1 failed → 29 passed (위 검증 참조).
+
+## 기존 실패
+없음 (재적용 직후 기존 23건 전부 통과 — `logs/red.log`)
+
+## 확인 필요
+- 버스트 시작 깜빡임이 거슬리면 시작 키프레임을 REST와 맞추는 후속(브리프 언급) 검토.
+
+## 레인 계약 라인
+- 검증: `npx jest src/components/station src/screens/station --watchman=false --maxWorkers=3`(19 suites, 333 passed/1 skipped, exit 0), `npm run type-check`(exit 0), `npx eslint --no-eslintrc -c .eslintrc.js <변경 3파일> --max-warnings 0`(exit 0), RED·변이 2회 확인. 미검증: 실기기 표시·gfxinfo·Codex 리뷰.
+- 위험·영향 범위: 열차 위치 화면 이동 중 카드 화살표만. 원인 추정이 틀렸다면(Android H-A/H-B) 실기기에서 여전히 안 보일 수 있음. 버스트 시작 0.72→0 순간 전환.
+- 되돌리는 법: `git revert 45a4ee6d ba70dd6d d6bf6823`(수정만), `+ f30b5693`(#492까지).
+- 사용 스킬: 없음 — 설치돼 있으나 로드하지 않음, 브리프 RED→GREEN→변이 절차 직접 적용
+- 테스트: 신규 6건(rest-phase guarantee), red 5→green, 역기록 red 1→green, 전체 29/29
+- 기존 실패: 없음
