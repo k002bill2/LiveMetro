@@ -2069,8 +2069,29 @@ describe('RouteGuidanceScreen', () => {
       expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 3분 후 도착');
     });
 
-    it('FIX3: 표시 tick 없이 폴링한 추적 열차가 전부 떠났으면 취소도 예약도 하지 않는다', () => {
-      seedBranchSession({ destinationPreferences: { 'p1|5': ['하남검단산'] } });
+    it('FIX4: 선호에서 미래 열차를 제외하고 남은 열차가 전부 떠났으면 pending을 취소한다', () => {
+      seedBranchSession({ destinationPreferences: { 'p1|5': ['하남검단산', '마천'] } });
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [trainOnLine('HN', 300, '하남검단산', '5'), trainOnLine('MC', -10, '마천', '5')],
+        loading: false, error: null,
+      });
+      const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).toHaveBeenLastCalledWith(
+        expect.objectContaining({ finalDestination: '하남검단산', arrivalTime: new Date(T0 + 300_000) })
+      );
+      (scheduleBoardingAlert as jest.Mock).mockClear();
+      (cancelBoardingAlert as jest.Mock).mockClear();
+      // 표시 tick·새 폴링 없이 실제 시트에서 미래 열차의 종점행을 제외한다.
+      fireEvent.press(getByTestId('guidance-open-destination-filter'));
+      fireEvent.press(getByTestId('destination-option-하남검단산'));
+      rerender(<RouteGuidanceScreen />);
+      expect(getGuidanceSession()?.destinationPreferences?.['p1|5']).toEqual(['마천']);
+      expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+      expect(cancelBoardingAlert).toHaveBeenCalledWith();
+    });
+
+    it.each([false, true])('FIX4: 표시 tick 없이 전부 떠난 열차 폴링 시 선호=%s이면 그에 따라 취소한다', (hasPreference) => {
+      seedBranchSession({ destinationPreferences: hasPreference ? { 'p1|5': ['하남검단산'] } : {} });
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [trainOnLine('HA', 10, '하남검단산', '5')],
         loading: false, error: null,
@@ -2087,7 +2108,11 @@ describe('RouteGuidanceScreen', () => {
       });
       rerender(<RouteGuidanceScreen />);
       expect(scheduleBoardingAlert).not.toHaveBeenCalled();
-      expect(cancelBoardingAlert).not.toHaveBeenCalled();
+      if (hasPreference) {
+        expect(cancelBoardingAlert).toHaveBeenCalledWith();
+      } else {
+        expect(cancelBoardingAlert).not.toHaveBeenCalled();
+      }
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [trainOnLine('HB', 300, '하남검단산', '5')],
         loading: false, error: null,

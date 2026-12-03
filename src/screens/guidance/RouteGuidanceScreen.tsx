@@ -838,22 +838,18 @@ export const RouteGuidanceScreen: React.FC = () => {
     // 재실행되어 자연스럽게 예약된다(별도 재시도 경로 불필요). 취소 분기도 함께
     // 건너뛴다 — 이 창에서는 이 세션 몫으로 예약된 알림이 아직 없다.
     if (destinationPreferencesPending) return;
-    if (!filteredTrains.some((train) => train.arrivalTime !== null)) {
-      // 선호를 골랐는데 추적 대상이 0대가 된 전이 — 앞서 예약된 미발사 알림은 이제
-      // 사용자가 제외한 열차의 것이므로 취소한다("선택한 종점행 열차만 알림"). 기존
-      // cancel 경로를 그대로 재사용하므로 계약은 불변이다: 이미 발사된 알림은 취소
-      // 대상이 아니고(과거 fireAt), 그 경우 dedup 슬롯이 유지돼 대기당 1회 의미론이
-      // 그대로 산다. 미발사 pending을 취소할 때만 슬롯이 비워진다.
+    // 판정은 표시 메모와 분리해 지금 이 순간의 Date.now()로 고른다(useAdaptiveNow 계약
+    // "decision logic must read Date.now() directly"). 표시 시계가 낡아도 이미 떠난 열차를
+    // 예약해 즉시 발사하거나 대기당 1회 dedup을 소진하지 않는다(QA2 P1-R1).
+    const target = pickEarliestUpcomingTrain(filteredTrains, Date.now());
+    if (target?.arrivalTime == null) {
+      // 선호가 있고 다가오는 대상이 없으면 제외된 열차의 미발사 pending을 취소한다.
+      // 서비스는 과거 fireAt에도 취소 API를 호출하지만 발사 이력 dedup 슬롯은 유지한다.
+      // 따라서 다음 폴링에서 같은 대기의 알림을 중복 발사하지 않는다(dedup 창 내).
+      // 선호가 없으면 기존처럼 취소하지 않고 다음 유효 폴링을 기다린다.
       if (selectedDestinations.length > 0) void cancelBoardingAlert();
       return;
     }
-    // 판정은 표시 메모와 분리해 지금 이 순간의 Date.now()로 고른다(useAdaptiveNow 계약
-    // "decision logic must read Date.now() directly"). earliestTrain은 잠금·background에서
-    // 낡을 수 있어, 다른 deps(미확정 게이트 해제 등)로 이 effect가 돌 때 이미 떠난 열차로
-    // 예약 → 즉시 발사 + 대기당 1회 dedup 소진이 된다(QA2 P1-R1). 전부 떠났으면 예약하지
-    // 않고 다음 폴링(filteredTrains 갱신)을 기다린다.
-    const target = pickEarliestUpcomingTrain(filteredTrains, Date.now());
-    if (target?.arrivalTime == null) return;
     void scheduleBoardingAlert({
       context: 'guidance',
       // 화면 마운트 시 고정 read한 세션의 키 — 서비스가 스토어를 다시 읽지 않게
