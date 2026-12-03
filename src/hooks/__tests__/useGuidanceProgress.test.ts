@@ -154,11 +154,17 @@ describe('useGuidanceProgress', () => {
     });
     expect(result.current.remainingSeconds).toBe(5 * 60);
 
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(result.current.remainingSeconds).toBe(4 * 60);
-    expect(result.current.etaMs).toBe(T0 + 60_000 + 4 * 60_000);
+    // Adaptive display clock (guidance-power): outside the 60s imminent window the
+    // clock wakes at minute-resolution change points only (here the wall-clock
+    // minute at +40s and +100s; T0 % 60s = 20s), never per second.
+    for (let i = 0; i < 100; i++) {
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+    }
+    expect(result.current.remainingSeconds).toBe(5 * 60 - 100);
+    // etaMs is minute-quantized for the HH:MM header.
+    expect(result.current.etaMs).toBe(Math.floor((T0 + 5 * 60_000) / 60_000) * 60_000);
   });
 
   it('goPrev clamps at the first step', () => {
@@ -208,6 +214,53 @@ describe('useGuidanceProgress', () => {
     expect(jest.getTimerCount()).toBeGreaterThan(0);
     unmount();
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('advances ride → alight at the step boundary even while backgrounded (locked)', () => {
+    const { AppState } = jest.requireActual('react-native') as typeof import('react-native');
+    const handlers: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_e: string, h: (s: string) => void) => {
+      handlers.push(h);
+      return { remove: () => undefined };
+    }) as never);
+    const { result } = renderHook(() =>
+      useGuidanceProgress(steps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    act(() => {
+      handlers.forEach((h) => h('background'));
+    });
+    act(() => {
+      jest.advanceTimersByTime(5 * 60_000 + 1_000);
+    });
+    expect(result.current.currentIndex).toBe(2);
+    expect(result.current.isAtEnd).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('schedules no ≤1000ms timer while riding outside the imminent window', () => {
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    const { result } = renderHook(() =>
+      useGuidanceProgress(longRideSteps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    for (let i = 0; i < 120; i++) {
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+    }
+    const intervals = iSpy.mock.calls.length;
+    // React/test-renderer internals schedule 0ms timeouts; only real delays count.
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(intervals).toBe(0);
+    delays.forEach((d) => expect(d).toBeGreaterThan(1000));
   });
 
   it('returns a safe snapshot for empty steps', () => {
