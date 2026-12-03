@@ -337,3 +337,79 @@ M10 생존 사유(구조적): `waitPreview` useMemo가 `liveWaitText`의 상류 
 위험·영향 범위: 길안내 화면의 탑승 알림 재판정 시점과 승차 중 keep-awake 진입에 한정됩니다. 위 위험 절 참조.
 되돌리는 법: 위 `git restore --source=664e1e12 --worktree -- <화면 경로> <테스트 경로>` 명령으로 미커밋 FIX3 코드·테스트를 복원합니다. 보고서 복원은 별도 명령입니다.
 남은 작업·차단: FIX3 브리프 범위 내 미완료·차단 없음. 실기기·기존 P3 확인은 위 미검증 항목으로 남깁니다. 사용자 입력은 필요하지 않습니다. 커밋은 Jarvis 담당입니다.
+
+
+## FIX4
+
+### 진행 상태
+- [x] QA4 입력·저장소 규칙·서비스 취소/dedup 계약 확인
+- [x] 회귀 테스트 추가·수정 전 RED 확인: 2 failed / 1 passed (취소 호출 누락)
+- [x] target 우선 판정 수정·GREEN 확인: 화면 103 tests passed
+- [x] 변이 2건 FAIL 확인·원복: 각 EXIT 1, 원복 SHA-256 일치
+- [x] 지정 Jest·type-check·ESLint 및 최종 diff 검증: 모두 EXIT 0
+- [x] 서비스 줄번호·변경 영향·되돌리기 포함 최종 보고
+
+### 변경 요약
+- 기준 HEAD `8b9cea300e6cbaa31bfd9d521a7ea9db91e6c7d8`, 시작 시 tracked 작업 트리 변경 없음. 커밋하지 않았습니다.
+- `src/screens/guidance/RouteGuidanceScreen.tsx:844-851`: `pickEarliestUpcomingTrain(filteredTrains, Date.now())`로 대상을 먼저 계산합니다. 대상이 없고 선호가 있으면 `cancelBoardingAlert()`를 호출합니다. 선호가 없으면 취소하지 않습니다. 기존 `some()` 분기는 제거했습니다.
+- 미확정 선호 게이트, effect deps, keep-awake, 표시 시계·표시 메모 동작은 유지했습니다. 탑승 예약 effect의 주석을 제외한 `nowMs|waitNowMs|earliestTrain` 실행 참조는 0건입니다(`logs/fix4-final-checks.json`).
+- `src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx:2072-2124`: QA4 재현을 기존 서비스 경계 mock에 맞게 이식하고, 기존 FIX3 전부 떠남 테스트를 선호 없음/있음 두 경우로 분리했습니다. 테스트 실행 수는 101→103입니다.
+
+### 서비스 계약 확인 (사실 / 해석 / 확인 필요)
+**사실:** `src/services/notification/boardingAlertService.ts:242-244`의 공개 취소는 직렬화 큐로 실행됩니다. `:267-285`는 guidance 추적 알림의 `fireAt > Date.now()`일 때만 dedup 슬롯을 비웁니다. 과거 fireAt에서는 슬롯이 보존됩니다. `:159-167`은 같은 키의 발사 이력을 dedup 창 안에서 억제합니다.
+
+**브리프 근거 정정:** “서비스가 과거 fireAt 알림을 취소하지 않는다”는 문장은 코드와 문자 그대로 일치하지 않습니다. `:287-289`는 fireAt과 무관하게 추적 ID의 취소 API를 호출하고, `:302-307`은 OS pending 목록의 kind 매칭 알림을 sweep합니다. 과거 fireAt은 실제 배달의 증거가 아니라 배달 추정입니다. 정확한 보장 사항은 **취소 후에도 과거 fireAt의 guidance dedup 이력을 보존한다**는 것입니다.
+
+**최소 대안/해석:** 서비스 API나 취소 정책을 변경할 필요 없이, 브리프의 target 우선 판정·선호 조건부 취소를 그대로 구현하고 잘못된 주석만 정정했습니다. 이미 배달된 알림을 취소 API로 되돌린다고 가정하지 않습니다. dedup 창을 벗어나면 재예약을 허용하는 기존 의미도 그대로입니다. 확인한 소비처는 화면 탑승 예약 effect, 대상 선택 함수, 실제 취소/예약 서비스와 해당 서비스 테스트입니다. 서비스 자체는 수정하지 않았습니다.
+
+**확인 필요:** 실제 OS pending 취소·배달·잠금/background 동작은 기기 금지로 미검증입니다. 이번 화면 회귀는 mock 서비스의 취소 호출과 예약 payload를 검증하며 실제 서비스 pending Map 통합 검증을 수행했다는 뜻이 아닙니다.
+
+### 테스트 RED → GREEN
+QA4의 `input/integration-test.txt` 및 `input/probes.txt`를 참고했습니다. 기존 화면 테스트는 boardingAlertService 전체를 모듈 경계에서 mock하고 있으므로, 브리프가 허용한 `cancelBoardingAlert` 호출 단언으로 조정했습니다.
+
+- 신규 QA4 경로: HN=하남검단산 T0+300초, MC=마천 T0−10초, 두 종점행 선호에서 HN 예약을 확인합니다. 실제 시트에서 하남검단산을 해제하고, 표시 tick·새 폴링 없이 선호가 마천만 남고 예약 추가 없이 취소 호출이 발생하는지 단언합니다.
+- 기존 FIX3 신규 테스트 1의 “선호 있음에도 취소 없음” 기대값은 FIX4가 정정한 계약과 충돌하므로 “선호 있음 → 취소, 선호 없음 → 취소 없음”으로 바꿨습니다. 두 경우 모두 새 예약은 없고, 다음 유효 폴링에서 예약하는 단언을 유지했습니다.
+
+| 단계 / 명령 | 직접 실행 결과 | 로그 |
+|---|---|---|
+| RED: `npx --no-install jest src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --watchman=false --runInBand -t FIX4` (화면 수정 전) | EXIT 1; 2 failed / 1 passed / 100 skipped. 두 실패 모두 취소 호출 0회 | `logs/fix4-red.log` |
+| GREEN: `npx --no-install jest src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --watchman=false --runInBand` | EXIT 0; 103 passed | `logs/fix4-green.log` |
+
+### 변이
+각 변이를 화면 소스에 하나씩 적용한 뒤 RED와 같은 `-t FIX4` 명령을 실행했습니다. 각 실행 후 `finally`에서 수정된 정상 소스로 원복했고, 지정 게이트는 원복 후 실행했습니다.
+
+| 변이 | 결과 | 로그 |
+|---|---|---|
+| (a) `some(arrivalTime !== null)` 취소 분기 및 뒤의 target-null 단순 return 복원 | EXIT 1; 2 failed / 1 passed / 100 skipped | `logs/fix4-mut-a-some.log` |
+| (b) target null 분기의 cancel 호출 제거 | EXIT 1; 2 failed / 1 passed / 100 skipped | `logs/fix4-mut-b-no-cancel.log` |
+
+두 변이의 각 원복 후 및 최종 화면 SHA-256은 `f25c97abcc93fe39ae3b9f227696344cd6dfb79150415b89d8d8c5d2b587380e`로 일치합니다. 증거: `logs/fix4-mutations.json`, `logs/fix4-final-checks.json`.
+
+### 검증
+Jest는 `/tmp`를 쓰지 않도록 `TMPDIR="$PWD/dev/active/guidance-power/logs"`를 지정했습니다. `npx --no-install`은 기존 로컬 패키지만 사용하기 위한 옵션입니다. 의존성 설치·기기·push·커밋은 수행하지 않았습니다.
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npx --no-install jest src/screens/guidance src/hooks src/components/guidance src/services/notification --watchman=false --maxWorkers=3` | EXIT 0; 84 suites / 1545 tests passed | `logs/fix4-jest.log` |
+| `npm run type-check` | EXIT 0; `tsc --noEmit` | `logs/fix4-type-check.log` |
+| `npx --no-install eslint --no-eslintrc -c .eslintrc.js src/screens/guidance/RouteGuidanceScreen.tsx src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --max-warnings 0` | EXIT 0; 출력 없음 | `logs/fix4-eslint.log` |
+| `git diff --check` 및 변경 경로·원복 SHA·예약 effect 실행 참조 검사 | EXIT 0; 지정 tracked 파일 3개만 변경, 표시 시계/메모 실행 참조 없음 | `logs/fix4-final-checks.json` |
+
+### 위험·영향 범위
+길안내 대기 중 선택한 종점행에 다가오는 열차가 없을 때 기존 미발사 pending을 정리하는 경로에 한정됩니다. 잘못되면 탑승 알림이 잘못 유지되거나 취소될 수 있습니다. 공개 cancel의 기존 guidance-kind sweep 범위와 dedup 시간 창은 바꾸지 않았습니다. UI/시계 주기·keep-awake·서비스 API 변경은 없습니다. 전체 앱 테스트·coverage·네이티브 빌드·실기기 OS 배송·전력은 미검증입니다.
+
+### 되돌리는 법
+FIX4 코드·테스트만 되돌리는 명령(실행하지 않음):
+`git restore --source=8b9cea300e6cbaa31bfd9d521a7ea9db91e6c7d8 --worktree -- src/screens/guidance/RouteGuidanceScreen.tsx src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx`
+
+보고서의 FIX4 추가까지 되돌릴 때만 별도로 실행:
+`git restore --source=8b9cea300e6cbaa31bfd9d521a7ea9db91e6c7d8 --worktree -- dev/active/guidance-power/REPORT.md`
+기존 FIX3까지 지우는 rollback이 아닙니다. 실행 로그는 진단 증거로 남깁니다.
+
+사용 스킬: 없음 — Codex 레인(Skill 도구 없음). 직접 읽은 가이드: 프로젝트 `test-automation` → 경계 mock·실제 시트 상호작용 검증; `react-native-development` → 기존 effect 구조 보존; `notification-system` → 예약·취소·dedup 계약 확인; `verification-loop` 및 `verification-before-completion` → 최신 게이트 출력·변이 원복 확인. watch 환경 지침에 따라 해당 문서를 읽고 기존 Python 3.14.6 및 `python3 /Users/younghwankang/.agents/skills/watch/scripts/watch.py --help` EXIT 0을 확인했습니다(`logs/fix4-watch-help.log`). Python은 요구 버전을 이미 충족해 설치하지 않았으며 영상 입력·다운로드·설정 변경은 없습니다.
+테스트: QA4 시트 제외 회귀 1건 추가, FIX3 전부 떠남 1건을 선호 유무 2건으로 분리. RED 2 FAIL/1 PASS → 화면 GREEN 103 PASS → 지정 회귀 1545 PASS, 변이 2건 모두 FAIL 후 원복.
+기존 실패: 관측 없음 — 최종 지정 검증 모두 통과. 기준 HEAD의 전체 검증은 별도로 실행하지 않았으며 RED는 새 기대 계약에 대한 의도적 실패입니다.
+검증: 지정 Jest·type-check·변경 파일 ESLint·diff 검사 통과. 실기기·실제 OS 배달·전체 coverage·빌드는 미검증입니다.
+위험·영향 범위: 길안내 탑승 대기에서 선호 대상 0대 시 pending 취소 경로. 기존 서비스 sweep·dedup 계약 유지.
+되돌리는 법: 위 기준 HEAD `8b9cea300e6cbaa31bfd9d521a7ea9db91e6c7d8`의 화면·테스트 두 경로로 `git restore --worktree`합니다. REPORT 복원은 별도입니다.
+남은 작업·차단: FIX4 브리프 수행 완료, 사용자 입력이 필요한 차단 없음. 변경은 미커밋 상태이며 Jarvis가 검토·커밋합니다. 별도 progress 파일은 브리프에 지정되지 않아 이 절의 체크박스로 진행 상태를 기록했습니다.
