@@ -204,3 +204,51 @@ M10 생존 사유(구조적): `waitPreview` useMemo가 `liveWaitText`의 상류 
 사용 스킬: 없음 — Skill 호출 없이 브리프의 수정안·QA 재현 절차대로 TDD(RED→GREEN→변이)를 직접 적용. react-native-development·test-automation 미로드(시간 예산 20분).
 테스트: `RouteGuidanceScreen.test.tsx` 3건(P1-1·P2-2·P2-3), `useAdaptiveNow.test.ts` 1건(P2-1), `GuidanceNowCard.test.tsx` 4건(P3-1 경계), `useGuidanceProgress.test.ts` 1건(P3-4). red→green은 위 검증 절.
 기존 실패: 없음
+
+
+## FIX2
+
+입력: `input/QA-REPORT.md`(QA2 FAIL) · 기준 HEAD `2bf044f9` · 커밋 `f3d99a5d`(P1-R1), `750b38bf`(P3-R2·M4)
+
+### 결함별 처리
+| 결함 | 처리 | 위치 |
+|------|------|------|
+| P1-R1 (P1) 미확정 게이트 해제 시 낡은 `earliestTrain`(떠난 열차)으로 탑승 알림 예약 | **수정**. 순수 헬퍼 `pickEarliestUpcomingTrain(trains, cutoffMs)` 추출. 표시 메모 `earliestTrain`은 칩·문구 전용으로 남기고, 예약 effect 안에서 `pickEarliestUpcomingTrain(filteredTrains, Date.now())`로 판정 대상을 직접 고름. 후보가 없으면(전부 떠남) 예약하지 않고 다음 폴링을 기다림. deps에 `filteredTrains` 추가(폴링 갱신 시 재판정), `earliestTrain`은 유지(표시 시계가 떠난 열차를 넘길 때 재실행 트리거 + 기존 "추적 0대 → cancel" 분기 그대로) | `src/screens/guidance/RouteGuidanceScreen.tsx` |
+| P3-R2 재포커스 후에도 도착 화면에서 표시 시계가 깨어남 | **수정**. `enabled`가 켜질 때 `setSyncMs(Date.now())` 1회. 경계 effect는 `syncMs`를 deps로 가져 그 안에서 부르면 재실행 루프가 되므로 `[enabled]` 전용 effect로 분리 | `src/hooks/useGuidanceProgress.ts` |
+| M4 `anchor.atMs` 하한 테스트 부재 | **테스트 추가**. 렌더마다 `nowMs`를 기록하고, 벽시계만 60초 전진 후 `goNextAt(atMs)` 직후 모든 렌더에서 `nowMs >= atMs` 단언 | `src/hooks/__tests__/useGuidanceProgress.test.ts` |
+| M10 (P3) | 범위 밖 — QA2가 FIX1 사유 타당으로 판정, `waitPreview` 내용 키 안정화 때 함께 처리 | — |
+
+### 변이표 (전부 원복 확인 — 원복 후 전체 게이트 재실행)
+| 변이 | 결과 | 로그 |
+|------|------|------|
+| effect 판정을 표시 메모로 되돌림 (`const target = earliestTrain`) | 검출 — 3 FAIL (QA2-R1b·R1c·FIX2 전부 떠남) | `logs/fix2-mut-effect-uses-display-memo.log` |
+| "후보 없음 → 예약 안 함" 가드 제거 (`?? earliestTrain` 폴백) | 검출 — 1 FAIL (FIX2 전부 떠남) | `logs/fix2-mut-no-candidate-guard-removed.log` |
+| `anchor.atMs` 하한 제거 (`Math.max(displayNowMs, syncMs)`) | 검출 — 1 FAIL (M4) | `logs/fix2-mut-m4-floor-removed.log` |
+| 재포커스 `setSyncMs` 제거 | 검출 — 1 FAIL (P3-R2) | `logs/fix2-mut-p3r2-sync-removed.log` |
+
+### 검증
+- RED: QA2-R1b·R1c·FIX2(전부 떠남) 3 failed — 떠난 열차 `arrivalTime 2026-06-10T23:00:10.000Z`로 예약됨 (`logs/fix2-red.log`). P3-R2 1 failed, M4는 하한이 이미 있어 처음부터 PASS(변이로 유효성 확인) (`logs/fix2-p3-red.log`)
+- GREEN: `npx jest RouteGuidanceScreen.test.tsx` 95/95 (`logs/fix2-green.log`), `useGuidanceProgress.test.ts` 28/28
+- `npx jest src/hooks src/screens/guidance src/components/guidance --watchman=false --maxWorkers=3` → 66 suites / **1152 passed**, EXIT 0 (`logs/fix2-gates2.log`)
+- `npm run type-check` → EXIT 0
+- `npx eslint --no-eslintrc -c .eslintrc.js <변경 4파일> --max-warnings 0` → EXIT 0, 출력 없음
+- 미검증: 실기기(잠금 중 JS 타이머 생존·실제 알림 발사), Codex 리뷰(이 레인 범위 밖 — Jarvis 게이트)
+
+### 위험·영향 범위
+- 탑승 알림 예약 effect: 판정 대상이 표시 메모와 달라질 수 있음(표시가 늦을 때 칩은 A, 알림은 B). 의도된 분리. 전부 떠났을 때는 다음 폴링까지 예약이 비므로, 폴링이 멈춘 상태(background 폴링 중지)에서는 알림이 늦어질 수 있음 — 떠난 열차 오알림보다 안전한 쪽.
+- effect deps에 `filteredTrains` 추가 → 폴링마다 `scheduleBoardingAlert` 재호출 빈도가 늘 수 있음. 서비스 dedup(같은 열차 재예약은 교체)이 흡수하는 기존 경로와 동일(이전에도 폴링 → `earliestTrain` 참조 변경으로 재실행됨).
+- `useGuidanceProgress`: 재포커스 시 `setSyncMs` 1회 추가 렌더. 마운트 시에도 1회(초기값과 거의 같음).
+
+### 되돌리는 법
+- 전체: `git revert 750b38bf f3d99a5d`
+- P3-R2·M4만: `git revert 750b38bf`
+
+### 남은 항목
+- 실기기 확인: 출퇴근 길안내 시작 직후 잠금 + 15초 안에 첫 열차 출발 → 떠난 열차 알림 없음·다음 열차 알림 도착 (QA2 실기기 항목 1·3)
+- M10: `waitPreview` 내용 키 안정화 시 listHeader deps 테스트 추가
+- Codex 리뷰 미실행(Jarvis 게이트)
+
+사용 스킬: 없음 — 20분 예산으로 스킬 로드는 생략. TDD 절차(RED 먼저 → GREEN → 변이로 테스트 유효성 확인)는 수동으로 그대로 적용했습니다.
+테스트: `RouteGuidanceScreen.test.tsx` +3(QA2-R1b 원문, QA2-R1c, FIX2 전부 떠남), `useGuidanceProgress.test.ts` +2(P3-R2, M4). red→green 위 검증 절 참조.
+기존 실패: 없음
+서브에이전트: 없음(브리프 "서브에이전트 분할: 불필요").
