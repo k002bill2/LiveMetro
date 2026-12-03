@@ -14,7 +14,7 @@
  * Orchestrator only — visual cards live in `SelectableTrainCard`; direction
  * control in `DirectionSegment`.
  */
-import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import React, { useMemo, useState, useCallback, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { RouteProp, useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
@@ -26,6 +26,7 @@ import { AppStackParamList } from '../../navigation/types';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
+import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
 // TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
 // import { useCongestion } from '@/hooks/useCongestion';
 import { DirectionSegment } from '@/components/station/DirectionSegment';
@@ -96,16 +97,6 @@ const TrainSelectionScreen: React.FC = () => {
   const [alertEnabled, setAlertEnabled] = useState<boolean>(true);
 
   const isFocused = useIsFocused();
-
-  // 1Hz tick — keeps the CTA countdown flowing between 30s polls. isFocused
-  // gate stops the timer on inactive screens (subscription-cleanup).
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  useEffect(() => {
-    if (!isFocused) return;
-    setNowMs(Date.now());
-    const tickId = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(tickId);
-  }, [isFocused]);
 
   const {
     trains,
@@ -241,6 +232,16 @@ const TrainSelectionScreen: React.FC = () => {
     if (navigation.canGoBack()) navigation.goBack();
   }, [selectedTrain, stationId, stationName, lineId, direction, effectiveCar, alertEnabled, navigation]);
 
+  // Display clock (useAdaptiveNow): 1Hz only while a listed train (the selected
+  // one is always listed) is within 60s, otherwise one wake per minute boundary
+  // — a ≤1s repeating timer keeps iOS RCTTiming's display link awake every frame
+  // (#498). Gated on focus and AppState. nowMs is display-only: confirm/alert
+  // logic reads selectedTrain.arrivalTime, never nowMs.
+  const etaTargetsMs = directionTrains.flatMap((t) =>
+    t.arrivalTime !== null ? [t.arrivalTime.getTime()] : []
+  );
+  const nowMs = useAdaptiveNow({ enabled: isFocused, countdownTargetsMs: etaTargetsMs });
+
   const selEta = selectedTrain ? etaOf(selectedTrain, nowMs) : null;
   const ctaEtaText = !selEta
     ? ''
@@ -248,7 +249,9 @@ const TrainSelectionScreen: React.FC = () => {
       ? '운행 중'
       : selEta.total === 0
         ? '곧 도착'
-        : `${selEta.minutes}분 ${String(selEta.seconds).padStart(2, '0')}초 후`;
+        : selEta.total > 60
+          ? `${selEta.minutes}분 후` // seconds would go stale between minute wakes
+          : `${selEta.minutes}분 ${String(selEta.seconds).padStart(2, '0')}초 후`;
 
   const renderList = (): React.ReactNode => {
     if (trainsLoading) {

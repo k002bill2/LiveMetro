@@ -73,6 +73,9 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
   const showImminentOnly = hasEta && totalSeconds === 0;
   // Being first only highlights the card; the badge must reflect the actual ETA.
   const showImminentBadge = hasEta && isFirst && totalSeconds < IMMINENT_THRESHOLD_SEC;
+  // Above 60s the parent's display clock wakes only on minute boundaries, so a
+  // seconds digit would go stale — show "N분" only (timer-adaptive).
+  const showSeconds = totalSeconds <= IMMINENT_THRESHOLD_SEC;
 
   // Phase 53b: long-press tooltip on each car bar. Surfaces the level
   // name + percentage (data ArrivalCard already has) without needing the
@@ -190,7 +193,9 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
             <View style={styles.timeRow}>
               <Text style={minutesNumStyle}>{minutes}</Text>
               <Text style={minutesUnitStyle}>분</Text>
-              <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
+              {showSeconds ? (
+                <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
+              ) : null}
             </View>
           )}
         </View>

@@ -615,7 +615,11 @@ describe('StationDetailScreen', () => {
     });
   });
 
-  describe('1Hz arrival countdown tick', () => {
+  const shortDelays = (spy: jest.SpyInstance): number[] =>
+    spy.mock.calls
+      .map((c: unknown[]) => c[1])
+      .filter((d): d is number => typeof d === 'number' && d > 0 && d <= 1000);
+  describe('1Hz arrival countdown tick (imminent only)', () => {
     const trainAt = (secondsAway: number) => ({
       id: 'tick-train',
       lineId: '2',
@@ -635,49 +639,85 @@ describe('StationDetailScreen', () => {
       (useIsFocused as jest.Mock).mockReturnValue(true);
     });
 
-    it('decrements the arrival seconds every second', () => {
+    it('decrements the arrival seconds every second inside the last 60s', () => {
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
       mockedUseRealtimeTrains.mockReturnValue({
-        trains: [trainAt(150)], // 2분 30초
+        trains: [trainAt(45)],
         loading: false,
         error: null,
         refetch: jest.fn(),
       });
       const { getByText, queryByText } = render(<StationDetailScreen />);
-      expect(getByText('30초')).toBeTruthy();
+      expect(getByText('45초')).toBeTruthy();
 
       act(() => {
         jest.advanceTimersByTime(1000);
       });
-      // tick 한 번 → 29초. 30초가 사라진 것이 "얼어붙지 않았다"의 증거.
-      expect(getByText('29초')).toBeTruthy();
-      expect(queryByText('30초')).toBeNull();
+      // tick 한 번 → 44초. 45초가 사라진 것이 "얼어붙지 않았다"의 증거.
+      expect(getByText('44초')).toBeTruthy();
+      expect(queryByText('45초')).toBeNull();
 
       act(() => {
         jest.advanceTimersByTime(3000);
       });
-      expect(getByText('26초')).toBeTruthy();
+      expect(getByText('41초')).toBeTruthy();
+    });
+
+    // timer-adaptive: 60초 초과는 "N분"만 — 초 자리가 낡지 않게 숨기고, 표시 시계는
+    // 분 경계에만 깨어난다(≤1000ms 타이머 0 → RCTTiming display link가 잠든다).
+    it('shows minutes only above 60s and schedules no timer of 1000ms or less', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+      const iSpy = jest.spyOn(global, 'setInterval');
+      const tSpy = jest.spyOn(global, 'setTimeout');
+      try {
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainAt(250)], // 4분 10초
+          loading: false,
+          error: null,
+          refetch: jest.fn(),
+        });
+        const { getByTestId } = render(<StationDetailScreen />);
+        const card = (): ReturnType<typeof within> => within(getByTestId('station-detail-arrival-0'));
+        expect(card().getByText('4')).toBeTruthy();
+        expect(card().queryByText('10초')).toBeNull();
+        act(() => {
+          jest.advanceTimersByTime(10_500); // 분 경계(240초 남음 직후, +10.001초)
+        });
+        expect(card().getByText('3')).toBeTruthy();
+        expect(shortDelays(iSpy)).toEqual([]);
+        expect(shortDelays(tSpy)).toEqual([]);
+      } finally {
+        iSpy.mockRestore();
+        tSpy.mockRestore();
+      }
     });
 
     it('does not tick when the screen is not focused', () => {
       (useIsFocused as jest.Mock).mockReturnValue(false);
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
-      mockedUseRealtimeTrains.mockReturnValue({
-        trains: [trainAt(150)],
-        loading: false,
-        error: null,
-        refetch: jest.fn(),
-      });
-      const { getByText } = render(<StationDetailScreen />);
-      expect(getByText('30초')).toBeTruthy();
+      const iSpy = jest.spyOn(global, 'setInterval');
+      try {
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainAt(45)],
+          loading: false,
+          error: null,
+          refetch: jest.fn(),
+        });
+        const { getByText } = render(<StationDetailScreen />);
+        expect(getByText('45초')).toBeTruthy();
 
-      act(() => {
-        jest.advanceTimersByTime(5000);
-      });
-      // 비활성 화면 — tick 정지, 초 표시 그대로 (subscription-cleanup 게이트).
-      expect(getByText('30초')).toBeTruthy();
+        act(() => {
+          jest.advanceTimersByTime(5000);
+        });
+        // 비활성 화면 — tick 정지, 초 표시 그대로 (subscription-cleanup 게이트).
+        expect(getByText('45초')).toBeTruthy();
+        expect(iSpy.mock.calls.filter((c) => c[1] === 1000)).toEqual([]);
+      } finally {
+        iSpy.mockRestore();
+      }
     });
 
     it('clears the tick interval on unmount', () => {
@@ -689,7 +729,7 @@ describe('StationDetailScreen', () => {
       const setSpy = jest.spyOn(global, 'setInterval');
       const clearSpy = jest.spyOn(global, 'clearInterval');
       mockedUseRealtimeTrains.mockReturnValue({
-        trains: [trainAt(150)],
+        trains: [trainAt(45)],
         loading: false,
         error: null,
         refetch: jest.fn(),

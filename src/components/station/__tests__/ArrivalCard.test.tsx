@@ -23,12 +23,23 @@ describe('ArrivalCard', () => {
     expect(getByText('잠실 방면')).toBeTruthy();
   });
 
-  it('renders the minute and second values separately', () => {
-    const { getByText } = render(<ArrivalCard {...base} />);
+  it('renders the minute and second values separately within the last 60s', () => {
+    const { getByText } = render(<ArrivalCard {...base} minutes={0} seconds={5} />);
+    expect(getByText('0')).toBeTruthy();
+    expect(getByText('분')).toBeTruthy();
+    // seconds padded to 2 digits + 초 unit
+    expect(getByText('05초')).toBeTruthy();
+  });
+
+  // timer-adaptive: above 60s the display clock wakes only on minute boundaries,
+  // so a seconds digit would go stale — show minutes only.
+  it('shows minutes only when more than 60 seconds remain', () => {
+    const { getByText, queryByText, rerender } = render(<ArrivalCard {...base} />);
     expect(getByText('4')).toBeTruthy();
     expect(getByText('분')).toBeTruthy();
-    // seconds always padded to 2 digits + 초 unit
-    expect(getByText('30초')).toBeTruthy();
+    expect(queryByText('30초')).toBeNull();
+    rerender(<ArrivalCard {...base} minutes={1} seconds={0} />);
+    expect(getByText('00초')).toBeTruthy(); // exactly 60s → seconds shown
   });
 
   describe('unknown ETA (hasEta=false)', () => {

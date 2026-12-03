@@ -90,6 +90,9 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
     Math.floor(minutes) * 60 + Math.max(0, Math.floor(seconds))
   );
   const showImminentOnly = totalSeconds === 0;
+  // Above 60s the parent's display clock wakes only on minute boundaries, so a
+  // seconds digit would go stale — show "N분" only (timer-adaptive).
+  const showSeconds = totalSeconds <= 60;
 
   const hasCongestion = !!carCongestion && carCongestion.length > 0;
   const carCount = carCongestion?.length ?? 0;
@@ -153,7 +156,13 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={`${line}호선 ${destination} 방면, ${
-        !hasEta ? '운행 중' : showImminentOnly ? '곧 도착' : `${minutes}분 ${seconds}초 후`
+        !hasEta
+          ? '운행 중'
+          : showImminentOnly
+            ? '곧 도착'
+            : showSeconds
+              ? `${minutes}분 ${seconds}초 후`
+              : `${minutes}분 후`
       }`}
     >
       <View style={styles.headerRow}>
@@ -210,7 +219,9 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             <View style={styles.timeRow}>
               <Text style={minutesNumStyle}>{minutes}</Text>
               <Text style={minutesUnitStyle}>분</Text>
-              <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
+              {showSeconds ? (
+                <Text style={secondsStyle}>{`${String(seconds).padStart(2, '0')}초`}</Text>
+              ) : null}
             </View>
           )}
           {selected && recommendedCar != null ? (

@@ -27,6 +27,7 @@ import { AppStackParamList } from '../../navigation/types';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
+import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
 // TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
 // import { useCongestion } from '@/hooks/useCongestion';
 import { usePublicDataForStation } from '@/hooks/usePublicData';
@@ -167,20 +168,6 @@ const StationDetailScreen: React.FC = () => {
   }, [stationId, stationName, selectedLineId]);
 
   const isFocused = useIsFocused();
-
-  // 1Hz tick — 도착 카드의 "초" 카운트다운을 매초 갱신한다. arrivalViews는
-  // 폴링(30초) 주기에만 재계산되므로 tick이 없으면 "초" 표시가 얼어붙어 false
-  // precision이 발생한다 (메모리: feedback_no_subminute_countdown_false_precision,
-  // feedback_usememo_stale_new_date_prop_sync). 시계 SoT는 이 부모 한 곳 —
-  // ArrivalCard는 갱신된 minutes/seconds props를 받아 표시만 한다.
-  // isFocused 게이트로 비활성 화면에서는 tick을 멈춘다 (subscription-cleanup).
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  useEffect(() => {
-    if (!isFocused) return;
-    setNowMs(Date.now());
-    const tickId = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(tickId);
-  }, [isFocused]);
 
   const {
     trains,
@@ -330,10 +317,20 @@ const StationDetailScreen: React.FC = () => {
     return carsToPercentages(trainCongestion.cars);
   }, [trainCongestion]);
 
-  // nowMs(1Hz tick)를 deps에 포함 → 매초 재계산되어 초 카운트다운이 흐른다.
+  // nowMs(적응형 표시 시계)를 deps에 포함 → 임박 구간에서는 매초 재계산된다.
   // orderedTrains를 소스로 사용 → boarding 선택 열차가 최상단(isFirst)에 온다.
   // 렌더마다 KST로 재판정(30초 refetch가 재렌더를 일으킨다).
   const serviceEnded = isServiceEndWindow(Date.now(), getArrivalSource());
+
+  // 표시 시계(useAdaptiveNow) — 도착 60초 이내 열차가 있을 때만 1Hz로 "초"를
+  // 흘리고, 그 밖에는 분 경계에 한 번만 깨어난다(ArrivalCard는 60초 초과 시 분만
+  // 표시). ≤1초 반복 타이머가 있으면 iOS RCTTiming display link가 매 프레임
+  // 깨어난다(#498). isFocused·AppState 게이트로 비활성/백그라운드에서는 0.
+  // nowMs는 표시 전용 — 이 화면의 판정 로직은 nowMs를 읽지 않는다.
+  const arrivalTargetsMs = orderedTrains.flatMap((t) =>
+    t.arrivalTime !== null ? [t.arrivalTime.getTime()] : []
+  );
+  const nowMs = useAdaptiveNow({ enabled: isFocused, countdownTargetsMs: arrivalTargetsMs });
 
   const arrivalViews = useMemo<ArrivalView[]>(
     () => orderedTrains.map((t) => trainToArrival(t, nowMs)),
