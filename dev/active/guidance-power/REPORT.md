@@ -252,3 +252,88 @@ M10 생존 사유(구조적): `waitPreview` useMemo가 `liveWaitText`의 상류 
 테스트: `RouteGuidanceScreen.test.tsx` +3(QA2-R1b 원문, QA2-R1c, FIX2 전부 떠남), `useGuidanceProgress.test.ts` +2(P3-R2, M4). red→green 위 검증 절 참조.
 기존 실패: 없음
 서브에이전트: 없음(브리프 "서브에이전트 분할: 불필요").
+
+
+## FIX3
+
+### 진행 상태
+- [x] QA3 잔존 참조 해석·소비처 표, 기준 HEAD·규칙 확인
+- [x] 회귀 테스트 추가 및 RED 기록 (6건 중 2건 FAIL, 4건 PASS)
+- [x] 표시 메모 가드·keep-awake 시계 분리 수정
+- [x] 지정 게이트·독립 변이 2건 실행 및 원복 검증
+- [x] 소비처 재조사·최종 결과 기록
+
+
+### 변경 요약
+- 기준 HEAD `664e1e12`. 수정은 화면·화면 테스트·이 보고서의 FIX3 섹션에 한정했습니다. 커밋·push·설치·기기 사용은 하지 않았습니다.
+- `RouteGuidanceScreen.tsx:841`: `filteredTrains.some(train => train.arrivalTime !== null)`로 ETA가 있는 추적 대상의 존재를 판정합니다. 추적 대상이 없고 선택 선호가 있으면 기존처럼 취소합니다. ETA가 있지만 전부 떠났으면 `pickEarliestUpcomingTrain(filteredTrains, Date.now())`가 null을 반환하므로 취소·예약 모두 하지 않습니다.
+- 예약 effect deps에서 `earliestTrain`을 제거했습니다. 표시 tick만으로 예약하지 않으며, `filteredTrains` 변경과 `destinationPreferencesPending` 해제는 재판정을 유발합니다. 선두 열차 객체가 같은 폴링에서도 재판정하는 테스트를 추가했습니다.
+- `RouteGuidanceScreen.tsx:915-928`: keep-awake 창 판정에서 `nowMs`를 제거했습니다. `delay <= 0`이면 전용 시계를 즉시 `Date.now()`로 맞추며, deps에 `isFocused`, `isAppActive`를 추가해 복귀 시에도 재평가합니다. 미래 창의 one-shot 타이머와 cleanup은 유지합니다.
+
+### 판정·표시 시계 참조 재조사
+명령: `rg -n 'nowMs|waitNowMs|earliestTrain' src/screens/guidance/RouteGuidanceScreen.tsx`.
+원문: `logs/fix3-clock-consumers.log`. QA3의 anchor 상쇄식 해석을 그대로 적용했습니다.
+
+| 잔존 위치 | 해석 / 확인 |
+|---|---|
+| `:249`, `:362-383` | 표시 시계 수신·대기 시계 합성·표시 메모 선언. 예약 effect의 의존성으로 사용하지 않음 |
+| `:395-418`, `:1116-1118` | 칩·보조 목록·종점행 시트 옵션 표시 |
+| `:443-444` | `nowMs - elapsedInStepSec * 1000`: 대기 시작 anchor 복원. 시각 비교가 아니라 상쇄식으로, 표시 tick에 불변 |
+| `:876` | 같은 상쇄식 + ride duration: 하차 예정 절대시각. 표시 시계 주기에 불변인 anchor 파생 입력 |
+| `:482`, `:744`, `:755` | `nowMs:`는 객체의 인자명. 값은 `Date.now()` 또는 effect 안에서 한 번 읽은 `detectedAtMs` |
+| `:722`, `:851`, `:871` 등 | 설명 주석. `:799`의 낡은 earliestTrain deps 설명은 filteredTrains 폴링 설명으로 갱신 |
+
+탑승 알림 취소·보류·대상 선택과 keep-awake 창 판정의 **표시 시계·메모 실행 참조는 0건**입니다. 두 영역에서 주석을 제외한 `nowMs|waitNowMs|earliestTrain` 식별자 검사도 빈 결과입니다(`logs/fix3-final-checks.json`). 전체 rg가 0건이라는 뜻은 아닙니다. 표시 소비처와 QA3에서 구분한 anchor 상쇄식은 남습니다.
+
+### 테스트 및 RED → GREEN
+신규 6건(`RouteGuidanceScreen.test.tsx:1189`, `:1211`, `:1224`, `:2072`, `:2101`, `:2125`):
+1. 표시 tick 없이 전부 떠난 열차를 폴링하면 취소·예약 모두 없음, 다음 유효 폴링에서 예약.
+2. 표시 tick만으로 재예약하지 않음, 같은 선두 객체를 유지한 목록 변경은 재판정.
+3. 표시 tick·열차 목록 변경 없이 attach 게이트 해제 시 현재 시각으로 다음 열차 예약.
+4. rebase로 창 시작이 과거로 이동하면 표시 tick 없이 즉시 keep-awake on.
+5. 창 안으로 벽시계만 전진한 뒤 재포커스 시 즉시 on.
+6. 같은 조건에서 AppState active 복귀 시 즉시 on.
+
+- RED: `npx jest src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --watchman=false --runInBand -t FIX3` → 2 failed / 4 passed / 95 skipped (`logs/fix3-red.log`). 기존 코드가 전부 떠남에서 취소하고, 표시 tick의 선두 교체로 재예약한 단언에서 실패했습니다.
+- GREEN: `npx jest src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --watchman=false --runInBand` → 101/101 passed, EXIT 0 (`logs/fix3-green.log`). 기존 keep-awake 13건과 FIX2 테스트는 변경 없이 유지했습니다.
+- keep-awake 신규 3건은 기존 `nowMs` 폴백으로 RED 단계부터 통과했습니다. 대신 해당 폴백을 없앤 최종 구조에서 즉시 set 제거 변이가 3건 모두 실패하는 것으로 보호력을 확인했습니다.
+
+### 검증
+변이 원복 후 다음 명령을 직접 실행했습니다.
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npx jest src/screens/guidance src/hooks src/components/guidance --watchman=false --maxWorkers=3` | 66 suites / 1158 tests passed, EXIT 0 | `logs/fix3-jest.log` |
+| `npm run type-check` | `tsc --noEmit`, EXIT 0 | `logs/fix3-type-check.log` |
+| `npx eslint --no-eslintrc -c .eslintrc.js src/screens/guidance/RouteGuidanceScreen.tsx src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --max-warnings 0` | 출력 없음, EXIT 0 | `logs/fix3-eslint.log` |
+| `git diff --check` | EXIT 0 | 최종 작업 트리 검사 |
+
+전체 앱 테스트·coverage·네이티브 빌드·실기기·실제 OS 알림 발사·전력 실측은 미검증입니다. 브리프의 기기 금지를 지켰습니다. 확인한 소비처는 화면의 예약 effect, keep-awake timer/activation effect, 표시 메모·칩·시트, 대기 시작 및 하차 시각 anchor 파생식입니다. 서비스 API·훅은 수정하지 않았습니다.
+
+### 독립 변이
+각 변이는 화면 소스에 하나씩 적용하고 `npx jest src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --watchman=false --runInBand -t FIX3`를 실행한 후 원복했습니다.
+
+| 변이 | 결과 | 로그 |
+|---|---|---|
+| (a) 취소 가드만 `earliestTrain?.arrivalTime == null`로 원복 | 검출: 1 failed / 5 passed / 95 skipped, EXIT 1. 전부 떠남에서 잘못 취소 | `logs/fix3-mut-a-display-guard.log` |
+| (b) `delay <= 0`의 즉시 `setKeepAwakeClockMs(Date.now())` 제거 | 검출: 3 failed / 3 passed / 95 skipped, EXIT 1. rebase·재포커스·AppState 복귀 모두 off | `logs/fix3-mut-b-no-immediate-set.log` |
+
+원복 증거: `logs/fix3-mutations.json`, `logs/fix3-final-checks.json`. 각 변이 직후 및 최종 소스 SHA-256이 모두 `7ac353943432d22d83699bf429ed8e4a59363407e31b76ca0ac47e3162cc6e1c`로 일치합니다. 이후 지정 회귀·type-check·ESLint를 통과했습니다.
+
+### 위험·영향 범위
+- 탑승 알림은 표시 tick으로 다음 열차를 재예약하지 않고, 목록·선호·게이트 등의 변경에서 재판정합니다. 전부 떠난 동안 기존 pending은 유지되며 다음 폴링을 기다립니다. 이는 FIX3의 명시된 보류 계약입니다. 폴링이 멈추면 다음 열차 예약도 늦어질 수 있습니다.
+- keep-awake는 창 변경·포커스·AppState 전이 때 전용 시계를 갱신합니다. 즉시 set은 deps에 전용 시계 자체를 포함하지 않으므로 자체 effect 루프를 만들지 않습니다. 잘못되면 승차 창의 자동 잠금 방지 시점에 영향이 있습니다.
+- QA3의 짧은 칩/예약 대상 불일치(P3)는 표시·판정 분리의 남은 확인 항목이며 이번 범위에서 수정하지 않았습니다. 실제 기기 동작은 Jarvis의 별도 확인 대상입니다.
+
+### 되돌리는 법
+이번 실행 시작 시 작업 트리는 깨끗했고 커밋은 만들지 않았습니다. FIX3 제품·테스트 변경만 되돌리는 정확한 명령:
+`git restore --source=664e1e12 --worktree -- src/screens/guidance/RouteGuidanceScreen.tsx src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx`
+보고서까지 되돌릴 때만 `git restore --source=664e1e12 --worktree -- dev/active/guidance-power/REPORT.md`를 별도로 실행합니다. 기존 FIX2 커밋을 revert하는 작업은 아닙니다.
+
+사용 스킬: 없음 — Codex 레인(Skill 도구 없음). 프로젝트 `test-automation`, `react-native-development`, `notification-system`, `verification-loop`와 `verification-before-completion` 가이드를 직접 읽고, 서비스 경계 mock·타이머 cleanup·최신 실행 증거 확인에 적용했습니다. 환경의 watch 지침도 확인했습니다: Python 3.14.6이 이미 있어 설치가 필요 없었고, watch 문서 및 `python3 /Users/younghwankang/.agents/skills/watch/scripts/watch.py --help` EXIT 0을 확인했습니다. 영상 입력은 없어 영상 처리는 하지 않았습니다.
+테스트: 신규 6건. RED 2 FAIL → 화면 101 PASS → 지정 회귀 1158 PASS. keep-awake 즉시 set 제거 변이로 신규 3건 FAIL을 별도 확인했습니다.
+기존 실패: 관측 없음 — 최종 지정 게이트 모두 통과했습니다. 기준 HEAD의 전체 게이트를 별도로 실행한 것은 아닙니다.
+검증: 지정 Jest·type-check·ESLint, 변이 2건·원복 SHA, 참조 재조사·diff 검사를 실행했습니다. 기기·OS 배송·전력·빌드·전체 coverage는 미검증입니다.
+위험·영향 범위: 길안내 화면의 탑승 알림 재판정 시점과 승차 중 keep-awake 진입에 한정됩니다. 위 위험 절 참조.
+되돌리는 법: 위 `git restore --source=664e1e12 --worktree -- <화면 경로> <테스트 경로>` 명령으로 미커밋 FIX3 코드·테스트를 복원합니다. 보고서 복원은 별도 명령입니다.
+남은 작업·차단: FIX3 브리프 범위 내 미완료·차단 없음. 실기기·기존 P3 확인은 위 미검증 항목으로 남깁니다. 사용자 입력은 필요하지 않습니다. 커밋은 Jarvis 담당입니다.
