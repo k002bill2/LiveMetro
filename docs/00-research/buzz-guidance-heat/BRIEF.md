@@ -1,7 +1,7 @@
 # Buzz 검토 요청 — LiveMetro 「실시간 길안내」 켤 때 발열·배터리 급증 원인
 
 요청자: 영환님(오너). 작성: Jarvis. 2026-12-03.
-저장소: `/Users/younghwankang/Work/LiveMetro`, 기준 커밋 `0862493b`. 이 worktree는 `/Users/younghwankang/Work/LiveMetro/.claude/worktrees/buzz-guidance-heat`다.
+저장소: LiveMetro 루트, 기준 커밋 `0862493b`. 이 worktree는 `.claude/worktrees/buzz-guidance-heat`다.
 저장소는 **읽기 전용**이다. 코드 수정·커밋·push·기기 조작·네트워크 호출(앱 서버·Firebase)은 하지 않는다. 각자 아래 지정한 출력 파일 1개만 쓴다.
 
 ## §0 해석 (★ 가정)
