@@ -263,6 +263,30 @@ describe('useGuidanceProgress', () => {
     delays.forEach((d) => expect(d).toBeGreaterThan(1000));
   });
 
+  it('시간 경과로 도착 단계에 들어가면 표시 시계 깨움을 더 예약하지 않는다 (FIX1 P3-4)', () => {
+    const { result } = renderHook(() =>
+      useGuidanceProgress(steps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    act(() => {
+      jest.advanceTimersByTime(5 * 60_000 + 1_000);
+    });
+    expect(result.current.isAtEnd).toBe(true);
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    act(() => {
+      jest.advanceTimersByTime(3 * 60_000);
+    });
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    const intervals = iSpy.mock.calls.length;
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(delays).toEqual([]);
+    expect(intervals).toBe(0);
+  });
+
   it('returns a safe snapshot for empty steps', () => {
     const { result } = renderHook(() =>
       useGuidanceProgress([], { startedAt: T0, enabled: true })

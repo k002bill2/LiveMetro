@@ -82,8 +82,11 @@ export const useGuidanceProgress = (
     const boundaries: number[] = [];
     const windows: SecondsWindow[] = [];
     let t = anchor.atMs;
+    // 시간 진행만으로 마지막(도착) 스텝에 닿는 시각 — 없으면 null(앞에 hold가 있음).
+    let arrivalMs: number | null = null;
     for (let i = Math.max(0, anchor.index); i < steps.length; i++) {
       const s = steps[i]!;
+      if (s.kind === 'alight' && i === steps.length - 1 && i > anchor.index) arrivalMs = t;
       if (s.kind === 'board' || s.kind === 'alight') break;
       if (s.kind === 'transfer') {
         windows.push({ fromMs: t, toMs: t + s.durationMinutes * 60_000 });
@@ -97,14 +100,18 @@ export const useGuidanceProgress = (
       t += s.durationMinutes * 60_000;
       boundaries.push(t);
     }
-    return { targets, boundaries, windows };
+    return { targets, boundaries, windows, arrivalMs };
   }, [steps, anchor]);
 
   // Last step boundary has no further transition → no clock needed after arrival.
   const atEndByAnchor = steps.length > 0 && anchor.index >= steps.length - 1;
+  // syncMs는 경계 one-shot이 갱신하는 판정 시계 — 시간 진행으로 도착 스텝에 닿았는지도
+  // 이것으로 본다(표시 시계를 정지 조건에 쓰면 자기 자신을 끄는 순환이 된다).
+  const [syncMs, setSyncMs] = useState<number>(() => Date.now());
+  const atEndByTime = timeline.arrivalMs !== null && syncMs >= timeline.arrivalMs;
   // Display clock — adaptive (1Hz only when imminent), paused while not active.
   const displayNowMs = useAdaptiveNow({
-    enabled: enabled && !atEndByAnchor,
+    enabled: enabled && !atEndByAnchor && !atEndByTime,
     countdownTargetsMs: timeline.targets,
     secondsWindows: timeline.windows,
   });
@@ -112,7 +119,6 @@ export const useGuidanceProgress = (
   // Step-boundary transitions (ride → transfer/alight) fire on a one-shot timer
   // at the anchor-derived boundary, independent of AppState: they must happen
   // behind the lock screen too (guidanceBackgroundLocationTask.ts design).
-  const [syncMs, setSyncMs] = useState<number>(() => Date.now());
   useEffect(() => {
     setSyncMs(Date.now());
   }, [anchor]);
@@ -127,7 +133,9 @@ export const useGuidanceProgress = (
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by boundariesKey
   }, [enabled, boundariesKey, syncMs]);
 
-  const nowMs = Math.max(displayNowMs, syncMs);
+  // anchor.atMs 포함 — anchor 변경 직후 syncMs 갱신 전 한 커밋에서 경과가 음수로 잘려
+  // 하차 시각 등이 이르게 계산되는 것을 막는다(FIX1 P3-2).
+  const nowMs = Math.max(displayNowMs, syncMs, anchor.atMs);
 
   // Notify on every anchor change (mount + each rebase). Held in a ref + read in
   // an effect so a per-render callback identity never re-fires it, and the

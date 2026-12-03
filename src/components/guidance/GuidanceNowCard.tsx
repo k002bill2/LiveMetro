@@ -72,7 +72,7 @@ const formatMinSec = (totalSec: number): string => {
  * (useAdaptiveNow)가 비임박 구간에서는 분 경계에만 깨어나 초 자리가 낡기 때문.
  */
 const formatRideCountdown = (totalSec: number): string =>
-  totalSec > 60 ? `${Math.floor(totalSec / 60)}분` : formatMinSec(totalSec);
+  totalSec > 60 ? `${Math.floor((totalSec - 1) / 60)}분` : formatMinSec(totalSec);
 
 /** Window of rail stations around the next stop (≤4 like the handoff). */
 const railWindow = (
