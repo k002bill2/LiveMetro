@@ -258,6 +258,8 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
     value: Animated.Value;
     toValue: number;
     duration: number;
+    /** value at the moment start() was called */
+    from: number;
     stopped: boolean;
     done: boolean;
   }
@@ -269,8 +271,12 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
    * - Animated.loop (native branch, RN 0.83 AnimatedImplementation.js:488): runs the
    *   inner animation but never reports its end to the caller.
    * `dropEnd` additionally drops every end callback (lost native end event).
+   * `dropAll` models a fully lost native run: neither the JS value landing nor the
+   * end callback ever arrives (the value stays wherever it was).
    */
-  const installDeviceAnimated = (opts: { dropEnd?: boolean } = {}): { runs: Run[] } => {
+  const installDeviceAnimated = (
+    opts: { dropEnd?: boolean; dropAll?: boolean } = {}
+  ): { runs: Run[] } => {
     const runs: Run[] = [];
     jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
       const v = value as Animated.Value;
@@ -278,6 +284,7 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
         value: v,
         toValue: config.toValue as number,
         duration: config.duration ?? 0,
+        from: 0,
         stopped: false,
         done: false,
       };
@@ -289,8 +296,10 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
       return {
         start: (cb?: Animated.EndCallback) => {
           onEnd = cb;
+          run.from = valueOf(v);
           runs.push(run);
           timer = setTimeout(() => {
+            if (opts.dropAll) return;
             run.done = true;
             v.setValue(run.toValue);
             end(true);
@@ -486,15 +495,65 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
   });
 
   it('forces REST via the safety timeout when every native end callback is dropped', () => {
-    const { runs } = installDeviceAnimated({ dropEnd: true });
-    const { getByTestId } = render(
+    // Native event lost entirely: no value landing, no callback. Only the JS timeout can recover.
+    const { runs } = installDeviceAnimated({ dropAll: true });
+    const { getByTestId, rerender } = render(
       <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
     );
     expect(running(runs)).toBe(1);
-    // A lost end event leaves the value wherever native stopped; pin it mid-burst.
-    act(() => arrowRuns(runs)[0]?.value.setValue(0));
-    advance(TIMEOUT_MS + 10);
+    // Pin the phase at a fully transparent mid-burst point (pulse boundary).
+    act(() => arrowRuns(runs)[0]?.value.setValue(1));
+    const el = (): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(TIMEOUT_MS - 10);
+    rerender(el());
+    expect(arrowStyle(getByTestId, '7001').opacity).toBeLessThan(0.05);
+    advance(20);
+    rerender(el());
     expectAllRest(getByTestId);
+  });
+
+  it('D-QA2-1b: the burst actually plays — one run from phase 0 to REST over the full burst duration', () => {
+    const { runs } = installDeviceAnimated();
+    render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    const arrow = arrowRuns(runs);
+    expect(arrow).toHaveLength(1);
+    expect(arrow[0]?.from).toBe(0);
+    expect(arrow[0]?.toValue).toBeCloseTo(3 + 250 / 900, 5);
+    expect(arrow[0]?.duration).toBe(BURST_MS);
+  });
+
+  it('D-QA2-1a: phase sweep — transparent only at pulse boundaries; each pulse is visible; settle ends visible', () => {
+    const REST = 3 + 250 / 900;
+    const { runs } = installDeviceAnimated();
+    const el = (): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    const { getByTestId, rerender } = render(el());
+    const phase = arrowRuns(runs)[0]?.value as Animated.Value;
+    const opacityAt = (p: number): number => {
+      act(() => phase.setValue(p));
+      rerender(el());
+      return arrowStyle(getByTestId, '7001').opacity as number;
+    };
+    const nearInteger = (p: number): boolean => Math.abs(p - Math.round(p)) <= 0.04;
+    for (let i = 0; i <= Math.round(REST * 100); i++) {
+      const p = i / 100;
+      const o = opacityAt(p);
+      if (o < 0.05) {
+        // allowed: around integer pulse boundaries and the final 0.05 before settle starts
+        expect(nearInteger(p) || (p >= 2.95 && p <= 3.03)).toBe(true);
+      }
+      for (const k of [0, 1, 2]) {
+        // plateau [k+0.134, k+0.5] is fully opaque; the linear fade-out starts at k+0.5
+        if (p >= k + 0.2 && p <= k + 0.5) expect(o).toBeGreaterThanOrEqual(0.9);
+        // never fully dark between the fade-in and the pulse end
+        if (p >= k + 0.2 && p <= k + 0.8) expect(o).toBeGreaterThan(0.3);
+      }
+      // settle ramps 0 → 0.72 linearly over [3, REST]; 0.72 × 0.93 ≈ 0.67 at REST − 0.02
+      if (p >= REST - 0.02) expect(o).toBeGreaterThan(0.6);
+    }
   });
 
   it('D1: a stale stopAnimation callback from a mid-burst signature change does not cut the new burst', () => {

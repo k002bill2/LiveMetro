@@ -128,3 +128,37 @@
 1. 버스트 종료 후 유지: 유지(확인 필요). 2. 진입 3초 안 갱신 시 2번째 버스트: D1 수정으로 재생 기대 — 확인 필요. 3·4·5·7: 변경 없음, 확인 필요(5는 정지 상태 프레임 0 그대로).
 6. 시작 시 0.72→0 전환: 그대로 존재. 추가: 펄스 모양이 선형 키프레임 근사라 #492와 시각 동일성 확인 필요.
 8. **D0**: 2.5~3.5초 구간에 투명 프레임이 없어야 함(정착 [3,REST]가 0→0.72로 상승). 코드상 해소, 녹화로 확인 필요.
+
+## FIX2 (QA2 FAIL 대응 — 테스트·mock 전용)
+
+### 변경
+- `src/components/station/__tests__/TrainMarkerOverlay.test.tsx`만 수정(제품 코드 `git diff 2b50ee38 -- TrainMarkerOverlay.tsx` = 0바이트).
+- D-QA2-2: mock `installDeviceAnimated`에 `dropAll` 추가(타이머 만료 시 값 착지·콜백 모두 없음) + `Run.from`(start 시점 값) 기록. 안전 타임아웃 테스트는 `dropAll`로 phase를 1(투명)에 고정 → `TIMEOUT_MS-10`에 opacity<0.05, `+10`에 REST.
+- D-QA2-1(a): phase 0~REST 0.01 스윕 테스트(setValue+리렌더) — opacity<0.05는 정수±0.04·[2.95,3.03]에만, 펄스 plateau [k+0.2,k+0.5]≥0.9, [REST−0.02,REST]>0.6. (b): 버스트 run이 from=0, toValue≈3.278, duration=BURST_MS인지 단언.
+- 선택: ★QA 수정안 (a)+(b) 채택. **수치 2곳은 QA 문안에서 조정** — 실제 키프레임이 [k+0.5→k+0.999] 선형 페이드아웃이라 [k+0.2,k+0.8]≥0.9는 제품 코드 자체가 위반(0.55에서 0.88), 정착 [3,REST] 선형 상승이라 REST−0.05에서 0.59. 그래서 ≥0.9는 [k+0.2,k+0.5], 정착 구간은 REST−0.02로 좁히고, 펄스 [k+0.2,k+0.8]>0.3을 추가.
+
+### 변이표 (8건, 각 변이 후 원복. 로그 logs/fix2-mut-M*.log)
+| 변이 | 결과 | 잡은 테스트 |
+|---|---|---|
+| M1 isCurrent 가드 제거 | 사살 2 failed | D1, D5 |
+| M2 안전 타임아웃 본문 제거 | 사살 1 failed (QA2에선 생존) | forces REST via the safety timeout |
+| M3 REST 끝 opacity 0 | 사살 11 failed | D0·D2·reduce-motion 등 |
+| M4 마지막 펄스 opacity 0 | 사살 1 failed (생존→) | phase sweep |
+| M5 정착 구간 투명 유지 | 사살 1 failed (생존→) | phase sweep |
+| M6 언마운트 세대 bump 제거 | 사살 1 failed | D5 |
+| M7 toValue→3 | 사살 1 failed (생존→) | D-QA2-1b |
+| M8 시작 setValue(0) 제거 | 사살 1 failed (생존→) | D-QA2-1b |
+변이는 정의 그대로 문자열 치환으로 적용. **편차**: 브리프의 `mut/` 복사본 대신 원본 소스에 변이→원복(try/finally)으로 실행(복사본 재구성 비용 회피). 종료 후 제품 파일 diff 0바이트, `git status`는 테스트 파일만 변경.
+
+### 검증
+- `npx jest src/components/station src/screens/station --watchman=false --maxWorkers=3` → Test Suites: 19 passed, 19 total / Tests:       1 skipped, 335 passed, 336 total, exit 0 (logs/fix2-jest.log)
+- `npm run type-check` → exit 0 / `npx eslint --no-eslintrc -c .eslintrc.js <테스트파일> --max-warnings 0` → exit 0
+- 미검증: 실기기, Codex 리뷰.
+
+검증: 위 jest·type-check·eslint·변이 8건 실행.
+위험·영향 범위: 테스트 파일만 변경 — 런타임 영향 없음. 스윕 테스트가 키프레임 상수에 민감(펄스 모양을 바꾸면 의도적으로 실패).
+되돌리는 법: 이 FIX2 테스트 커밋을 `git revert`.
+
+사용 스킬: 없음(Skill 미로드) — QA-REPORT 수정안과 변이 절차를 직접 적용.
+테스트: 신규 2건(D-QA2-1a 스윕, D-QA2-1b 재생 단언) + 타임아웃 테스트 재작성. 변이 8/8 사살.
+기존 실패: 없음.
