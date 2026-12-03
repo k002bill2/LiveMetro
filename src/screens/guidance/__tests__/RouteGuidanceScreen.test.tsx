@@ -2011,5 +2011,93 @@ describe('RouteGuidanceScreen', () => {
       rerender(<RouteGuidanceScreen />);
       expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 3분 후 도착');
     });
+
+    it('QA2-R1b: background에서 15초 상한 타이머로 게이트가 열릴 때 떠난 열차로 예약하지 않는다', () => {
+      const handlers: ((s: string) => void)[] = [];
+      const spy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation(((_type: string, h: (s: string) => void) => {
+          handlers.push(h);
+          return { remove: jest.fn() };
+        }) as unknown as typeof AppState.addEventListener);
+      try {
+        seedBranchSession({ sourceCommuteType: 'morning', ownerUid: 'user-1' });
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainOnLine('HA', 10, '하남검단산', '5'), trainOnLine('HB', 300, '하남검단산', '5')],
+          loading: false, error: null,
+        });
+        render(<RouteGuidanceScreen />);
+        expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+        act(() => handlers.forEach((h) => h('background')));
+        act(() => { jest.advanceTimersByTime(16_000); });
+        expect(scheduleBoardingAlert).toHaveBeenCalled();
+        expect(scheduleBoardingAlert).not.toHaveBeenCalledWith(
+          expect.objectContaining({ arrivalTime: new Date(T0 + 10_000) })
+        );
+      } finally { spy.mockRestore(); }
+    });
+
+    it('QA2-R1c: background에서 12초 뒤 attach settle로 게이트가 열려도 떠난 열차로 예약하지 않고 다음 열차로 예약한다', () => {
+      const handlers: ((s: string) => void)[] = [];
+      const spy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation(((_type: string, h: (s: string) => void) => {
+          handlers.push(h);
+          return { remove: jest.fn() };
+        }) as unknown as typeof AppState.addEventListener);
+      try {
+        seedBranchSession({ sourceCommuteType: 'morning', ownerUid: 'user-1' });
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainOnLine('HA', 10, '하남검단산', '5'), trainOnLine('HB', 300, '하남검단산', '5')],
+          loading: false, error: null,
+        });
+        const { rerender } = render(<RouteGuidanceScreen />);
+        expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+        act(() => handlers.forEach((h) => h('background')));
+        act(() => { jest.advanceTimersByTime(12_000); });
+        expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+        const live = getGuidanceSession();
+        act(() => {
+          setGuidanceSession({ ...live!, destinationPreferences: {} });
+          rerender(<RouteGuidanceScreen />);
+        });
+        expect(scheduleBoardingAlert).not.toHaveBeenCalledWith(
+          expect.objectContaining({ arrivalTime: new Date(T0 + 10_000) })
+        );
+        expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ arrivalTime: new Date(T0 + 300_000) })
+        );
+      } finally { spy.mockRestore(); }
+    });
+
+    it('FIX2: 게이트가 열릴 때 추적 열차가 전부 떠났으면 예약하지 않고 다음 폴링을 기다린다', () => {
+      const handlers: ((s: string) => void)[] = [];
+      const spy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation(((_type: string, h: (s: string) => void) => {
+          handlers.push(h);
+          return { remove: jest.fn() };
+        }) as unknown as typeof AppState.addEventListener);
+      try {
+        seedBranchSession({ sourceCommuteType: 'morning', ownerUid: 'user-1' });
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainOnLine('HA', 10, '하남검단산', '5')],
+          loading: false, error: null,
+        });
+        const { rerender } = render(<RouteGuidanceScreen />);
+        act(() => handlers.forEach((h) => h('background')));
+        act(() => { jest.advanceTimersByTime(16_000); });
+        expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+        // 다음 폴링이 새 열차를 가져오면 그때 예약된다.
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainOnLine('HC', 200, '하남검단산', '5')],
+          loading: false, error: null,
+        });
+        act(() => { rerender(<RouteGuidanceScreen />); });
+        expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ arrivalTime: new Date(T0 + 200_000) })
+        );
+      } finally { spy.mockRestore(); }
+    });
   });
 });

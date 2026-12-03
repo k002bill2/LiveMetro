@@ -151,6 +151,21 @@ const formatWaitText = (totalSec: number, destination: string | null): string =>
 };
 
 /** Contextual confirm label for the manual-correction button. */
+/**
+ * cutoffMs 이후(포함)에 도착하는 가장 이른 열차. 이미 떠난 열차(arrivalTime < cutoffMs)와
+ * 도착 시각 미상은 제외한다. 표시 메모와 알림 예약 판정이 같은 규칙을 공유한다.
+ */
+export const pickEarliestUpcomingTrain = (trains: readonly Train[], cutoffMs: number): Train | null => {
+  let best: { train: Train; ms: number } | null = null;
+  for (const t of trains) {
+    if (t.arrivalTime === null) continue;
+    const ms = t.arrivalTime.getTime();
+    if (ms - cutoffMs < 0) continue;
+    if (best === null || ms < best.ms) best = { train: t, ms };
+  }
+  return best?.train ?? null;
+};
+
 const nextLabelFor = (step: GuidanceStep | undefined, nextStep: GuidanceStep | undefined): string | null => {
   if (!step || step.kind === 'alight') return null;
   switch (step.kind) {
@@ -361,17 +376,12 @@ export const RouteGuidanceScreen: React.FC = () => {
   // Earliest train still ahead — feeds both the live chip and the local alert.
   // 컷오프는 Date.now()와의 max — 표시 시계(waitNowMs)는 분 경계 사이·background에서
   // 늦으므로 그것만 쓰면 이미 떠난 열차가 알림 대상이 되어 대기당 1회 dedup을 소진한다.
-  const earliestTrain = useMemo((): Train | null => {
-    const cutoffMs = Math.max(waitNowMs, Date.now());
-    let best: { train: Train; ms: number } | null = null;
-    for (const t of filteredTrains) {
-      if (t.arrivalTime === null) continue;
-      const ms = t.arrivalTime.getTime();
-      if (ms - cutoffMs < 0) continue;
-      if (best === null || ms < best.ms) best = { train: t, ms };
-    }
-    return best?.train ?? null;
-  }, [filteredTrains, waitNowMs]);
+  // 이 메모는 표시(칩·문구)용이다 — 다시 계산될 때만 Date.now()를 읽으므로 잠금·
+  // background에서는 낡는다. 알림 예약 판정은 아래 effect가 Date.now()로 직접 고른다.
+  const earliestTrain = useMemo(
+    (): Train | null => pickEarliestUpcomingTrain(filteredTrains, Math.max(waitNowMs, Date.now())),
+    [filteredTrains, waitNowMs]
+  );
 
   // 선호를 골랐는데 그 종점행이 지금 도착 목록에 없는 상태 — 로딩("불러오는 중")과
   // 구분해 정직하게 알린다. display가 비어 있으면 그냥 정보 없음이므로 제외한다.
@@ -837,18 +847,25 @@ export const RouteGuidanceScreen: React.FC = () => {
       if (selectedDestinations.length > 0) void cancelBoardingAlert();
       return;
     }
+    // 판정은 표시 메모와 분리해 지금 이 순간의 Date.now()로 고른다(useAdaptiveNow 계약
+    // "decision logic must read Date.now() directly"). earliestTrain은 잠금·background에서
+    // 낡을 수 있어, 다른 deps(미확정 게이트 해제 등)로 이 effect가 돌 때 이미 떠난 열차로
+    // 예약 → 즉시 발사 + 대기당 1회 dedup 소진이 된다(QA2 P1-R1). 전부 떠났으면 예약하지
+    // 않고 다음 폴링(filteredTrains 갱신)을 기다린다.
+    const target = pickEarliestUpcomingTrain(filteredTrains, Date.now());
+    if (target?.arrivalTime == null) return;
     void scheduleBoardingAlert({
       context: 'guidance',
       // 화면 마운트 시 고정 read한 세션의 키 — 서비스가 스토어를 다시 읽지 않게
       // 호출자가 전달한다(in-flight 세션 교체 오스탬프 방지, H2).
       sessionKey: String(session.startedAt),
       stationName: waitingStationName,
-      finalDestination: earliestTrain.finalDestination,
-      arrivalTime: earliestTrain.arrivalTime,
+      finalDestination: target.finalDestination,
+      arrivalTime: target.arrivalTime,
       settings: notificationSettings,
       variant: currentStep?.kind === 'transfer' ? 'transfer' : 'board',
     });
-  }, [session, isWaitingStep, earliestTrain, selectedDestinations, waitingStationName, currentStep?.kind, notificationSettings, destinationPreferencesPending]);
+  }, [session, isWaitingStep, earliestTrain, filteredTrains, selectedDestinations, waitingStationName, currentStep?.kind, notificationSettings, destinationPreferencesPending]);
 
   // 하차 임박 알림 — ride 스텝의 도착 예정 시각으로 pending 알림을 예약한다.
   // `nowMs - elapsedInStepSec*1000`은 현재 스텝의 시작 시각(anchor 파생)이라
