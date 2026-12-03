@@ -301,7 +301,6 @@ const TrainPositionScreen: React.FC = () => {
               key={`${branch?.key ?? ''}-${direction}`}
               trains={overlayTrains}
               lineColor={lineColor}
-              active={isScreenFocused}
               testID="train-position-overlay"
             />
           }
