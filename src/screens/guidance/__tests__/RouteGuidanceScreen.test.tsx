@@ -85,6 +85,23 @@ jest.mock('@/services/guidance/guidanceCommuteLogService', () => ({
   completeGuidanceCommuteLog: jest.fn(() => Promise.resolve()),
 }));
 
+// 시트 렌더 횟수 카운터 — 실제 컴포넌트를 같은 shallow-memo 래퍼로 감싸 센다.
+const mockSheetRenders = { destination: 0, trainSelect: 0 };
+jest.mock('@/components/guidance', () => {
+  const actual = jest.requireActual('@/components/guidance');
+  const R = jest.requireActual('react');
+  const count = (key: 'destination' | 'trainSelect', Inner: unknown) =>
+    R.memo((props: Record<string, unknown>) => {
+      mockSheetRenders[key] += 1;
+      return R.createElement(Inner, props);
+    });
+  return {
+    ...actual,
+    DestinationFilterSheet: count('destination', actual.DestinationFilterSheet),
+    TrainSelectSheet: count('trainSelect', actual.TrainSelectSheet),
+  };
+});
+
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
   deactivateKeepAwake: jest.fn(() => Promise.resolve()),
@@ -1107,6 +1124,21 @@ describe('RouteGuidanceScreen', () => {
       // 세션이 살아있는데 화면만 닫힌 경우 — 절대시각 하차 알림은 유효해야 한다.
       expect(cancelBoardingAlert).not.toHaveBeenCalled();
       expect(cancelAlightAlert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('시트 memo (닫힌 시트는 상위 리렌더에 다시 렌더되지 않는다)', () => {
+    it('대기 중 시트가 닫혀 있으면 상위 리렌더에 DestinationFilterSheet·TrainSelectSheet가 렌더되지 않는다', () => {
+      seedSession();
+      const { rerender } = render(<RouteGuidanceScreen />);
+      const before = { ...mockSheetRenders };
+      rerender(<RouteGuidanceScreen />);
+      act(() => {
+        jest.advanceTimersByTime(30_000); // 대기 표시 시계·폴링 주기 경과
+      });
+      rerender(<RouteGuidanceScreen />);
+      expect(mockSheetRenders.destination).toBe(before.destination);
+      expect(mockSheetRenders.trainSelect).toBe(before.trainSelect);
     });
   });
 

@@ -115,6 +115,10 @@ const SOFT_CONFIRM_AUTO_MS = 4000;
 const KEEP_AWAKE_TAG = 'route-guidance';
 /** 승차 중 하차·환승 경계 이 시간 전부터만 화면을 켜 둔다(그 밖엔 OS 자동 잠금 허용). */
 const KEEP_AWAKE_LEAD_MS = 3 * 60_000;
+/** 닫힌 시트에 넘기는 안정 참조(매 렌더 새 [] → memo 시트 재렌더 방지). */
+const EMPTY_DEPARTED_ENTRIES: readonly DepartedTrainEntry[] = [];
+const EMPTY_DESTINATION_OPTIONS: ReturnType<typeof destinationOptions> = [];
+const EMPTY_SELECTED_DESTINATIONS: readonly string[] = [];
 
 /**
  * attach(저장 선호 원격 읽기) 미확정 창의 상한 — 세션 시작 후 이 시간을 넘기면
@@ -314,8 +318,8 @@ export const RouteGuidanceScreen: React.FC = () => {
       ? buildBoardingKey(currentStep.stationId, waitingLineId)
       : null;
   const selectedDestinations = useMemo((): readonly string[] => {
-    if (boardingKey === null) return [];
-    return liveSession?.destinationPreferences?.[boardingKey] ?? [];
+    if (boardingKey === null) return EMPTY_SELECTED_DESTINATIONS;
+    return liveSession?.destinationPreferences?.[boardingKey] ?? EMPTY_SELECTED_DESTINATIONS;
   }, [liveSession, boardingKey]);
 
   // Canonical-line filter (transfer-station 다노선 혼입 방지) — step lineId와
@@ -942,7 +946,7 @@ export const RouteGuidanceScreen: React.FC = () => {
   // when the sheet was opened (not the live step), within this session and not
   // in the future.
   const trainSelectEntries = useMemo((): readonly DepartedTrainEntry[] => {
-    if (!session || trainSelectContext === null) return [];
+    if (!session || trainSelectContext === null) return EMPTY_DEPARTED_ENTRIES;
     const { stationName, lineId, direction } = trainSelectContext;
     // Canonical line filter — 대기 풀·출발 로그·출발 감지와 같은 술어(canonicalLine.ts).
     // 예전엔 숫자 노선만 걸러, 확장 노선 대기 중엔 같은 역의 타 노선 출발이 "내가 탄
@@ -1017,47 +1021,83 @@ export const RouteGuidanceScreen: React.FC = () => {
 
   const keyExtractor = useCallback((item: GuidanceStep): string => item.id, []);
 
+  // FlatList 헤더를 memo — 시트 열림·폴링 등 헤더와 무관한 상위 리렌더에서 새 엘리먼트를
+  // 만들지 않는다(Buzz A F-3). Hook 순서 때문에 early return 위에 두고 세션 부재는 null.
+  const listHeader = useMemo((): React.ReactElement | null => {
+    if (!session) return null;
+    return (
+      <View>
+        <GuidanceHeader
+          fromStationName={session.fromStationName}
+          toStationName={session.toStationName}
+          etaMs={etaMs}
+          remainingSeconds={remainingSeconds}
+          progress={progress}
+          onClose={handleExit}
+        />
+        {bgPermStatus !== 'hidden' && (
+          <View style={styles.bgPermWrap}>
+            <BackgroundPermissionBanner
+              mode={bgPermStatus}
+              onPrimary={bgPermStatus === 'settings' ? openBgSettings : requestBgPermission}
+              onDismiss={dismissBgPermission}
+            />
+          </View>
+        )}
+        {currentStep !== undefined && (
+          <View style={styles.nowCardWrap}>
+            <GuidanceNowCard
+              step={currentStep}
+              elapsedInStepSec={currentStep.kind === 'board' ? 0 : elapsedInStepSec}
+              liveWaitText={liveWaitText}
+              softConfirm={softConfirmHandlers}
+              onOpenTrainSelect={openTrainSelect}
+              onOpenStationRebase={openStationRebase}
+              waitPreview={waitPreview}
+              destinationFilterLabel={destinationFilterLabel}
+              onOpenDestinationFilter={isWaitingStep ? openDestinationSheet : undefined}
+            />
+          </View>
+        )}
+        <Text style={styles.sectionLabel}>전체 경로</Text>
+      </View>
+    );
+  }, [
+    session,
+    etaMs,
+    remainingSeconds,
+    progress,
+    handleExit,
+    bgPermStatus,
+    styles,
+    openBgSettings,
+    requestBgPermission,
+    dismissBgPermission,
+    currentStep,
+    elapsedInStepSec,
+    liveWaitText,
+    softConfirmHandlers,
+    openTrainSelect,
+    openStationRebase,
+    waitPreview,
+    destinationFilterLabel,
+    isWaitingStep,
+    openDestinationSheet,
+  ]);
+
+  // 종점행 시트 옵션 — 시트가 열렸을 때만 계산(닫힌 동안은 안정 참조라 memo 시트가 쉰다).
+  const destinationSheetOptions = useMemo(
+    (): ReturnType<typeof destinationOptions> =>
+      destinationSheetOpen
+        ? destinationOptions(trainPools.display, selectedDestinations, waitNowMs)
+        : EMPTY_DESTINATION_OPTIONS,
+    [destinationSheetOpen, trainPools.display, selectedDestinations, waitNowMs]
+  );
+
   if (!session || steps.length === 0) {
     return <SafeAreaView style={styles.container} testID="route-guidance-screen" />;
   }
 
-  const listHeader = (
-    <View>
-      <GuidanceHeader
-        fromStationName={session.fromStationName}
-        toStationName={session.toStationName}
-        etaMs={etaMs}
-        remainingSeconds={remainingSeconds}
-        progress={progress}
-        onClose={handleExit}
-      />
-      {bgPermStatus !== 'hidden' && (
-        <View style={styles.bgPermWrap}>
-          <BackgroundPermissionBanner
-            mode={bgPermStatus}
-            onPrimary={bgPermStatus === 'settings' ? openBgSettings : requestBgPermission}
-            onDismiss={dismissBgPermission}
-          />
-        </View>
-      )}
-      {currentStep !== undefined && (
-        <View style={styles.nowCardWrap}>
-          <GuidanceNowCard
-            step={currentStep}
-            elapsedInStepSec={currentStep.kind === 'board' ? 0 : elapsedInStepSec}
-            liveWaitText={liveWaitText}
-            softConfirm={softConfirmHandlers}
-            onOpenTrainSelect={openTrainSelect}
-            onOpenStationRebase={openStationRebase}
-            waitPreview={waitPreview}
-            destinationFilterLabel={destinationFilterLabel}
-            onOpenDestinationFilter={isWaitingStep ? openDestinationSheet : undefined}
-          />
-        </View>
-      )}
-      <Text style={styles.sectionLabel}>전체 경로</Text>
-    </View>
-  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top']} testID="route-guidance-screen">
@@ -1087,7 +1127,7 @@ export const RouteGuidanceScreen: React.FC = () => {
       />
       <DestinationFilterSheet
         visible={destinationSheetOpen}
-        options={destinationOptions(trainPools.display, selectedDestinations, waitNowMs)}
+        options={destinationSheetOptions}
         selected={selectedDestinations}
         onToggle={handleDestinationToggle}
         onClear={handleDestinationClear}
