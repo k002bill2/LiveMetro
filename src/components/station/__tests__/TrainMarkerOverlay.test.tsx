@@ -233,13 +233,14 @@ describe('TrainMarkerOverlay', () => {
     );
     // No drifting loop is started…
     expect(loopSpy).not.toHaveBeenCalled();
-    // …but the direction cue is preserved: the chevron still renders, held at a
-    // fixed visible opacity (the animated opacity rests at 0 = invisible).
+    // …but the direction cue is preserved: the chevron still renders with the
+    // shared phase resting at REST (opacity 0.72). Device check: force reduce-motion
+    // with `adb shell settings put global transition_animation_scale 0` (restore: 1).
     const arrow = getByTestId('overlay-marker-7002-moving', {
       includeHiddenElements: true,
     });
-    // RN flattens the style array into one merged object; the static path pins
-    // opacity to a fixed visible value (vs the animated interpolation that rests at 0).
+    // RN flattens the style array into one merged object; the phase-driven
+    // interpolation resolves to the rest opacity.
     const style = flattenViewStyle(arrow.props.style as StyleProp<ViewStyle>);
     expect(style.opacity).toBe(0.72);
     loopSpy.mockRestore();
@@ -449,7 +450,7 @@ describe('TrainMarkerOverlay arrow burst (battery)', () => {
     const REST = 2;
     const phaseOf = (timingSpy: jest.SpyInstance): Animated.Value => {
       const call = timingSpy.mock.calls.find(
-        ([, config]) => (config as Animated.TimingAnimationConfig).toValue === 1
+        ([, config]) => (config as Animated.TimingAnimationConfig).toValue === REST
       );
       expect(call).toBeDefined();
       return call?.[0] as Animated.Value;

@@ -48,6 +48,8 @@ const ARROW_STATIC_OPACITY = 0.72;
 /** Settle step after the burst: phase 1→2 eases the arrow into the static look. */
 const ARROW_SETTLE_MS = 250;
 const ARROW_REST_PHASE = 2;
+/** Safety net: force REST if no end callback arrives within the burst length + slack. */
+const ARROW_BURST_TIMEOUT_MS = ARROW_LOOP_MS * ARROW_BURST_ITERATIONS + ARROW_SETTLE_MS + 500;
 
 /** A position row joined onto its timeline row index. */
 export interface OverlayTrain {
@@ -88,8 +90,11 @@ const isMoving = (train: TrainPosition): boolean => train.status !== 'arrived';
 /**
  * Chevron above/below the card — "이동 중" cue. All arrows of one overlay
  * share a single `phase` value that plays a short burst only when positions
- * refresh; between bursts (and under reduce-motion) the chevron rests static
- * so the direction cue stays visible without per-frame compositing.
+ * refresh. The view is always bound to `phase` (no static-branch swap): at
+ * rest the phase sits at ARROW_REST_PHASE (opacity 0.72, translate 0), so the
+ * cue stays visible with zero frames. Swapping the animated style for a
+ * constant one detached the native-driven props node and its default-value
+ * restore could leave the chevron transparent on device (#492 regression).
  */
 const MovingArrow: React.FC<{
   direction: TrainPosition['direction'];
@@ -97,9 +102,8 @@ const MovingArrow: React.FC<{
   backgroundColor: string;
   cardWidth: number | null;
   phase: Animated.Value;
-  animating: boolean;
   testID?: string;
-}> = ({ direction, lineColor, backgroundColor, cardWidth, phase, animating, testID }) => {
+}> = ({ direction, lineColor, backgroundColor, cardWidth, phase, testID }) => {
   const Chevron = direction === 'up' ? ChevronUp : ChevronDown;
   const arrowPlacementStyle = direction === 'up' ? styles.movingArrowUp : styles.movingArrowDown;
   const arrowCenterStyle =
@@ -114,23 +118,9 @@ const MovingArrow: React.FC<{
     { backgroundColor, borderColor: arrowTintColor },
   ];
 
-  // Resting state (burst over, unfocused, background, reduce motion): render a
-  // fixed-opacity chevron (phase may be anywhere, e.g. 0 before any burst).
-  if (!animating) {
-    return (
-      <Animated.View
-        style={[...arrowBaseStyle, { opacity: ARROW_STATIC_OPACITY }]}
-        testID={testID}
-      >
-        <Chevron size={ARROW_SIZE} color={arrowTintColor} strokeWidth={ARROW_STROKE_WIDTH} />
-      </Animated.View>
-    );
-  }
-
   // Up trains travel toward row 0 (screen-up); arrow drifts the same way.
-  // Phase 1→2 settles to the static look (translate 0, opacity 0.72), so the
-  // swap to the static branch is seamless — and if the native end callback
-  // never arrives, the animated arrow already rests visible.
+  // Phase 1→2 settles to the rest look (translate 0, opacity 0.72); the hook
+  // pins the phase to ARROW_REST_PHASE whenever no burst runs.
   const translateY = phase.interpolate({
     inputRange: [0, 1, ARROW_REST_PHASE],
     outputRange:
@@ -165,7 +155,6 @@ interface TrainMarkerCardProps {
   targetTop: number;
   lineColor: string;
   arrowPhase: Animated.Value;
-  arrowAnimating: boolean;
   testID?: string;
 }
 
@@ -174,7 +163,6 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
   targetTop,
   lineColor,
   arrowPhase,
-  arrowAnimating,
   testID,
 }) => {
   const semantic = useSemanticTokens();
@@ -231,7 +219,6 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
           backgroundColor={semantic.bgBase}
           cardWidth={cardWidth}
           phase={arrowPhase}
-          animating={arrowAnimating}
           testID={testID ? `${testID}-moving` : undefined}
         />
       ) : null}
@@ -268,25 +255,30 @@ const useAppIsActive = (): boolean => {
   return isActive;
 };
 
+/** Stop any native/JS animation on the phase and pin it to the visible rest look. */
+const restArrowPhase = (phase: Animated.Value): void => {
+  phase.stopAnimation();
+  phase.setValue(ARROW_REST_PHASE);
+};
+
 /**
  * One shared arrow phase per overlay. Plays a short burst (ARROW_BURST_ITERATIONS)
  * on mount, on position refresh, and when focus / foreground returns; stops at
- * once when the screen blurs or the app leaves the foreground.
+ * once when the screen blurs or the app leaves the foreground. Every exit path
+ * (completion, stop, cleanup, timeout, blur, background, reduce-motion) rests
+ * the phase at ARROW_REST_PHASE so the arrow stays visible.
  */
-const useArrowBurst = (
-  trains: readonly OverlayTrain[],
-  active: boolean
-): { phase: Animated.Value; bursting: boolean } => {
+const useArrowBurst = (trains: readonly OverlayTrain[], active: boolean): Animated.Value => {
   const shouldReduceMotion = useShouldReduceMotion();
   const appIsActive = useAppIsActive();
-  const phase = useRef(new Animated.Value(0)).current;
-  const [bursting, setBursting] = useState(false);
+  // Start at rest: never an initial transparent (phase 0) frame.
+  const phase = useRef(new Animated.Value(ARROW_REST_PHASE)).current;
   const signature = useMemo(() => movingSignature(trains), [trains]);
   const canAnimate = active && appIsActive && !shouldReduceMotion && signature !== '';
 
   useEffect(() => {
     if (!canAnimate) {
-      setBursting(false);
+      restArrowPhase(phase);
       return undefined;
     }
     phase.setValue(0);
@@ -306,14 +298,26 @@ const useArrowBurst = (
         useNativeDriver: true,
       }),
     ]);
-    setBursting(true);
-    burst.start(({ finished }) => {
-      if (finished) setBursting(false);
-    });
-    return () => burst.stop();
+    let settled = false;
+    const settle = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(safety);
+      restArrowPhase(phase);
+    };
+    // Native end callbacks can be dropped; never leave the phase mid-burst.
+    const safety = setTimeout(() => {
+      burst.stop();
+      settle();
+    }, ARROW_BURST_TIMEOUT_MS);
+    burst.start(() => settle());
+    return () => {
+      burst.stop();
+      settle();
+    };
   }, [canAnimate, signature, phase]);
 
-  return { phase, bursting: canAnimate && bursting };
+  return phase;
 };
 
 const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
@@ -322,7 +326,7 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
   active = true,
   testID,
 }) => {
-  const arrowBurst = useArrowBurst(trains, active);
+  const arrowPhase = useArrowBurst(trains, active);
   const placed = useMemo(() => {
     const stackCount = new Map<string, number>();
     return trains.map(({ train, stationIndex }) => {
@@ -348,8 +352,7 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
           train={train}
           targetTop={targetTop}
           lineColor={lineColor}
-          arrowPhase={arrowBurst.phase}
-          arrowAnimating={arrowBurst.bursting}
+          arrowPhase={arrowPhase}
           testID={testID ? `${testID}-marker-${train.trainNo}` : undefined}
         />
       ))}
