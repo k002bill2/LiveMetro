@@ -1186,6 +1186,63 @@ describe('RouteGuidanceScreen', () => {
       expect(keepAwakeOn()).toBe(true);
     });
 
+    it('FIX3: 표시 tick 없이 rebase가 승차 창 시작을 과거로 옮기면 즉시 켠다', () => {
+      setGuidanceSession({
+        route: createRoute([
+          hop('s1', '을지로3가', 's2', '시청', 4),
+          hop('s2', '시청', 's3', '산곡', 2),
+        ]),
+        fromStationName: '을지로3가',
+        toStationName: '산곡',
+        startedAt: T0,
+      });
+      const { getByTestId } = render(<RouteGuidanceScreen />);
+      fireEvent.press(getByTestId('guidance-next'));
+      expect(keepAwakeOn()).toBe(false);
+      // 타이머를 실행하지 않고 벽시계만 전진. 보정 후 창 시작은 T0+1분,
+      // 현재는 T0+2분이고 전용 keep-awake 시계는 여전히 T0다.
+      jest.setSystemTime(T0 + 2 * 60_000);
+      fireEvent.press(getByTestId('guidance-rebase-station'));
+      fireEvent.press(getByTestId('station-rebase-item-s2'));
+      expect(getByTestId('guidance-next-station')).toHaveTextContent('산곡');
+      expect(keepAwakeOn()).toBe(true);
+    });
+
+    it('FIX3: 창 안으로 시간이 지난 뒤 표시 tick 없이 재포커스하면 즉시 켠다', () => {
+      seedLongRideSession();
+      const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
+      fireEvent.press(getByTestId('guidance-next'));
+      expect(keepAwakeOn()).toBe(false);
+      (useIsFocused as jest.Mock).mockReturnValue(false);
+      rerender(<RouteGuidanceScreen />);
+      jest.setSystemTime(T0 + 4 * 60_000);
+      (useIsFocused as jest.Mock).mockReturnValue(true);
+      rerender(<RouteGuidanceScreen />);
+      expect(keepAwakeOn()).toBe(true);
+    });
+
+    it('FIX3: 창 안으로 시간이 지난 뒤 표시 tick 없이 AppState 복귀하면 즉시 켠다', () => {
+      const handlers: ((s: string) => void)[] = [];
+      const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(
+        ((_type: string, h: (s: string) => void) => {
+          handlers.push(h);
+          return { remove: jest.fn() };
+        }) as unknown as typeof AppState.addEventListener
+      );
+      try {
+        seedLongRideSession();
+        const { getByTestId } = render(<RouteGuidanceScreen />);
+        fireEvent.press(getByTestId('guidance-next'));
+        expect(keepAwakeOn()).toBe(false);
+        act(() => handlers.forEach((h) => h('background')));
+        jest.setSystemTime(T0 + 4 * 60_000);
+        act(() => handlers.forEach((h) => h('active')));
+        expect(keepAwakeOn()).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it('앱이 background로 가면 끄고, active로 돌아오면 다시 평가해 켠다', () => {
       const handlers: ((s: string) => void)[] = [];
       const spy = jest
@@ -2010,6 +2067,80 @@ describe('RouteGuidanceScreen', () => {
       mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('B', 180)], loading: false, error: null });
       rerender(<RouteGuidanceScreen />);
       expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 3분 후 도착');
+    });
+
+    it('FIX3: 표시 tick 없이 폴링한 추적 열차가 전부 떠났으면 취소도 예약도 하지 않는다', () => {
+      seedBranchSession({ destinationPreferences: { 'p1|5': ['하남검단산'] } });
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [trainOnLine('HA', 10, '하남검단산', '5')],
+        loading: false, error: null,
+      });
+      const { rerender } = render(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).toHaveBeenCalledTimes(1);
+      (scheduleBoardingAlert as jest.Mock).mockClear();
+      (cancelBoardingAlert as jest.Mock).mockClear();
+      jest.setSystemTime(T0 + 12_000);
+      // ETA를 가진 추적 대상은 남아 있지만 모두 과거. 표시 메모는 null이 된다.
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [trainOnLine('HA', 10, '하남검단산', '5')],
+        loading: false, error: null,
+      });
+      rerender(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+      expect(cancelBoardingAlert).not.toHaveBeenCalled();
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [trainOnLine('HB', 300, '하남검단산', '5')],
+        loading: false, error: null,
+      });
+      rerender(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ arrivalTime: new Date(T0 + 300_000) })
+      );
+    });
+
+    it('FIX3: 표시 tick은 예약을 재실행하지 않고 같은 선두 열차를 유지한 폴링은 재판정한다', () => {
+      seedSession();
+      const first = trainOf('A', 10);
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [first, trainOf('B', 300)], loading: false, error: null,
+      });
+      const { rerender } = render(<RouteGuidanceScreen />);
+      (scheduleBoardingAlert as jest.Mock).mockClear();
+      act(() => { jest.advanceTimersByTime(1_000); });
+      expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [first, trainOf('B', 240)], loading: false, error: null,
+      });
+      rerender(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).toHaveBeenCalledTimes(1);
+      expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ arrivalTime: first.arrivalTime })
+      );
+      (scheduleBoardingAlert as jest.Mock).mockClear();
+      // 같은 입력에서 표시 시계가 A를 넘겨도 effect는 재예약하지 않는다.
+      act(() => { jest.advanceTimersByTime(10_000); });
+      expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+    });
+
+    it('FIX3: 표시 tick과 열차 목록 변경 없이 미확정 게이트가 열리면 현재 시각으로 재판정한다', () => {
+      seedBranchSession({ sourceCommuteType: 'morning', ownerUid: 'user-1' });
+      const trains = [
+        trainOnLine('HA', 10, '하남검단산', '5'),
+        trainOnLine('HB', 300, '하남검단산', '5'),
+      ];
+      mockedUseRealtimeTrains.mockReturnValue({ trains, loading: false, error: null });
+      const { rerender } = render(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).not.toHaveBeenCalled();
+      jest.setSystemTime(T0 + 12_000);
+      const live = getGuidanceSession();
+      act(() => {
+        setGuidanceSession({ ...live!, destinationPreferences: {} });
+        rerender(<RouteGuidanceScreen />);
+      });
+      expect(scheduleBoardingAlert).toHaveBeenCalledTimes(1);
+      expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ arrivalTime: new Date(T0 + 300_000) })
+      );
     });
 
     it('QA2-R1b: background에서 15초 상한 타이머로 게이트가 열릴 때 떠난 열차로 예약하지 않는다', () => {

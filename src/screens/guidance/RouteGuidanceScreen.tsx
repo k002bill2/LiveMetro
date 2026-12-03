@@ -796,7 +796,7 @@ export const RouteGuidanceScreen: React.FC = () => {
   ]);
 
   // Local-notification bridge — schedule/reschedule for the earliest train while
-  // waiting. 내용이 바뀔 때만(렌더 가드가 동일 폴링을 생략) earliestTrain 참조가 갱신되어 effect가 재실행되며,
+  // waiting. 폴링으로 filteredTrains가 바뀌면 현재 시각으로 재판정한다(표시 tick과 독립).
   // boardingAlertService가 대기 컨텍스트(세션·역·variant) dedup으로 승강장 대기당
   // 최대 1회만 발사한다 — 대기 중 열차가 A→B로 승계돼도(각기 다른 id) 중복 발사를
   // 막는다(발사된 알림은 취소 불가 — pending만 cancel-then-schedule). The screen
@@ -838,7 +838,7 @@ export const RouteGuidanceScreen: React.FC = () => {
     // 재실행되어 자연스럽게 예약된다(별도 재시도 경로 불필요). 취소 분기도 함께
     // 건너뛴다 — 이 창에서는 이 세션 몫으로 예약된 알림이 아직 없다.
     if (destinationPreferencesPending) return;
-    if (earliestTrain?.arrivalTime == null) {
+    if (!filteredTrains.some((train) => train.arrivalTime !== null)) {
       // 선호를 골랐는데 추적 대상이 0대가 된 전이 — 앞서 예약된 미발사 알림은 이제
       // 사용자가 제외한 열차의 것이므로 취소한다("선택한 종점행 열차만 알림"). 기존
       // cancel 경로를 그대로 재사용하므로 계약은 불변이다: 이미 발사된 알림은 취소
@@ -865,7 +865,7 @@ export const RouteGuidanceScreen: React.FC = () => {
       settings: notificationSettings,
       variant: currentStep?.kind === 'transfer' ? 'transfer' : 'board',
     });
-  }, [session, isWaitingStep, earliestTrain, filteredTrains, selectedDestinations, waitingStationName, currentStep?.kind, notificationSettings, destinationPreferencesPending]);
+  }, [session, isWaitingStep, filteredTrains, selectedDestinations, waitingStationName, currentStep?.kind, notificationSettings, destinationPreferencesPending]);
 
   // 하차 임박 알림 — ride 스텝의 도착 예정 시각으로 pending 알림을 예약한다.
   // `nowMs - elapsedInStepSec*1000`은 현재 스텝의 시작 시각(anchor 파생)이라
@@ -915,13 +915,17 @@ export const RouteGuidanceScreen: React.FC = () => {
   useEffect(() => {
     if (keepAwakeWindowStartMs === null) return undefined;
     const delay = keepAwakeWindowStartMs - Date.now();
-    if (delay <= 0) return undefined;
+    if (delay <= 0) {
+      // 보정·재포커스·앱 복귀로 이미 창 안이면 표시 tick을 기다리지 않는다.
+      setKeepAwakeClockMs(Date.now());
+      return undefined;
+    }
     const id = setTimeout(() => setKeepAwakeClockMs(Date.now()), delay);
     return () => clearTimeout(id);
-  }, [keepAwakeWindowStartMs]);
+  }, [keepAwakeWindowStartMs, isFocused, isAppActive]);
   const isInRideKeepAwakeWindow =
     keepAwakeWindowStartMs !== null &&
-    Math.max(keepAwakeClockMs, nowMs) >= keepAwakeWindowStartMs;
+    keepAwakeClockMs >= keepAwakeWindowStartMs;
   const shouldKeepAwake =
     isFocused &&
     isAppActive &&
