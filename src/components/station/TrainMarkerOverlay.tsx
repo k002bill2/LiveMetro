@@ -45,11 +45,40 @@ const ARROW_LOOP_MS = 900;
 /** Burst length per refresh (~2.7s) — then the arrow rests static. */
 const ARROW_BURST_ITERATIONS = 3;
 const ARROW_STATIC_OPACITY = 0.72;
-/** Settle step after the burst: phase 1→2 eases the arrow into the static look. */
+/** Settle tail after the pulses: eases the arrow into the static look. */
 const ARROW_SETTLE_MS = 250;
-const ARROW_REST_PHASE = 2;
+/**
+ * Phase unit = one pulse: pulse k plays over [k, k+1]; the settle tail runs
+ * [ITERATIONS, REST]. The whole burst is ONE linear native timing 0→REST, so its
+ * final value is the rest look and native end/stop callbacks always arrive
+ * (a native Animated.loop never reports its end — RN 0.83 AnimatedImplementation.js:488).
+ */
+const ARROW_REST_PHASE = ARROW_BURST_ITERATIONS + ARROW_SETTLE_MS / ARROW_LOOP_MS;
+const ARROW_BURST_MS = ARROW_LOOP_MS * ARROW_BURST_ITERATIONS + ARROW_SETTLE_MS;
 /** Safety net: force REST if no end callback arrives within the burst length + slack. */
-const ARROW_BURST_TIMEOUT_MS = ARROW_LOOP_MS * ARROW_BURST_ITERATIONS + ARROW_SETTLE_MS + 500;
+const ARROW_BURST_TIMEOUT_MS = ARROW_BURST_MS + 500;
+/** Linear-time keyframes approximating the former Easing.out(quad) pulse (p=0.25 at t≈0.134, p=0.75 at t=0.5). */
+const PULSE_FADE_IN_T = 0.134;
+const PULSE_MID_T = 0.5;
+/** Tiny step so a pulse's end (opacity 0) can jump back to its start position. */
+const PULSE_WRAP_EPS = 0.001;
+
+const pulseRange = (fn: (k: number) => readonly number[]): number[] =>
+  Array.from({ length: ARROW_BURST_ITERATIONS }, (_, k) => [...fn(k)]).flat();
+
+const ARROW_OPACITY_INPUT = [
+  ...pulseRange((k) => [k, k + PULSE_FADE_IN_T, k + PULSE_MID_T, k + 1 - PULSE_WRAP_EPS]),
+  ARROW_BURST_ITERATIONS,
+  ARROW_REST_PHASE,
+];
+const ARROW_OPACITY_OUTPUT = [...pulseRange(() => [0, 1, 1, 0]), 0, ARROW_STATIC_OPACITY];
+const ARROW_TRAVEL_INPUT = [
+  ...pulseRange((k) => [k, k + PULSE_MID_T, k + 1 - PULSE_WRAP_EPS]),
+  ARROW_BURST_ITERATIONS,
+  ARROW_REST_PHASE,
+];
+/** Travel along the train direction: +1 = start offset, -1 = end offset. */
+const ARROW_TRAVEL_SHAPE = [...pulseRange(() => [1, -0.5, -1]), -1, 0];
 
 /** A position row joined onto its timeline row index. */
 export interface OverlayTrain {
@@ -119,18 +148,16 @@ const MovingArrow: React.FC<{
   ];
 
   // Up trains travel toward row 0 (screen-up); arrow drifts the same way.
-  // Phase 1→2 settles to the rest look (translate 0, opacity 0.72); the hook
+  // The settle tail ends at the rest look (translate 0, opacity 0.72); the hook
   // pins the phase to ARROW_REST_PHASE whenever no burst runs.
+  const travelSign = direction === 'up' ? 1 : -1;
   const translateY = phase.interpolate({
-    inputRange: [0, 1, ARROW_REST_PHASE],
-    outputRange:
-      direction === 'up'
-        ? [ARROW_TRAVEL, -ARROW_TRAVEL, 0]
-        : [-ARROW_TRAVEL, ARROW_TRAVEL, 0],
+    inputRange: ARROW_TRAVEL_INPUT,
+    outputRange: ARROW_TRAVEL_SHAPE.map((shape) => shape * travelSign * ARROW_TRAVEL),
   });
   const opacity = phase.interpolate({
-    inputRange: [0, 0.25, 0.75, 1, ARROW_REST_PHASE],
-    outputRange: [0, 1, 1, 0, ARROW_STATIC_OPACITY],
+    inputRange: ARROW_OPACITY_INPUT,
+    outputRange: ARROW_OPACITY_OUTPUT,
   });
 
   return (
@@ -262,8 +289,12 @@ const useAppIsActive = (): boolean => {
  * setValue; the stopAnimation callback (native getValue, answered after the
  * stop) re-asserts REST.
  */
-const restArrowPhase = (phase: Animated.Value): void => {
-  phase.stopAnimation(() => phase.setValue(ARROW_REST_PHASE));
+const restArrowPhase = (phase: Animated.Value, isCurrent: () => boolean): void => {
+  // Only the effect generation that asked may re-assert: a late callback from a
+  // previous effect must not cut the next burst, nor touch a detached node.
+  phase.stopAnimation(() => {
+    if (isCurrent()) phase.setValue(ARROW_REST_PHASE);
+  });
   phase.setValue(ARROW_REST_PHASE);
 };
 
@@ -281,35 +312,36 @@ const useArrowBurst = (trains: readonly OverlayTrain[], active: boolean): Animat
   const phase = useRef(new Animated.Value(ARROW_REST_PHASE)).current;
   const signature = useMemo(() => movingSignature(trains), [trains]);
   const canAnimate = active && appIsActive && !shouldReduceMotion && signature !== '';
+  // Effect generation; bumped by every effect run and by unmount.
+  const generation = useRef(0);
 
   useEffect(() => {
+    const unmountGeneration = generation;
+    return () => {
+      unmountGeneration.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    const myGeneration = ++generation.current;
+    const isCurrent = (): boolean => generation.current === myGeneration;
     if (!canAnimate) {
-      restArrowPhase(phase);
+      restArrowPhase(phase, isCurrent);
       return undefined;
     }
     phase.setValue(0);
-    const burst = Animated.sequence([
-      Animated.loop(
-        Animated.timing(phase, {
-          toValue: 1,
-          duration: ARROW_LOOP_MS,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        { iterations: ARROW_BURST_ITERATIONS }
-      ),
-      Animated.timing(phase, {
-        toValue: ARROW_REST_PHASE,
-        duration: ARROW_SETTLE_MS,
-        useNativeDriver: true,
-      }),
-    ]);
+    const burst = Animated.timing(phase, {
+      toValue: ARROW_REST_PHASE,
+      duration: ARROW_BURST_MS,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    });
     let settled = false;
     const settle = (): void => {
       if (settled) return;
       settled = true;
       clearTimeout(safety);
-      restArrowPhase(phase);
+      restArrowPhase(phase, isCurrent);
     };
     // Native end callbacks can be dropped; never leave the phase mid-burst.
     const safety = setTimeout(() => {
