@@ -330,6 +330,27 @@ describe('adaptive display clock (no 1Hz tick)', () => {
     expect(getByTestId('imminent')).toHaveTextContent('true');
   });
 
+  // QA P1 (H-S): when the shown train's 60s stale grace ends, the row must move
+  // to the next train within ≤1s — not at the next 30s tick / wall-clock minute.
+  // A at +5s, grace end at +65s; the 30s interval fires at +60s and +90s and the
+  // wall-clock minute at +50s, so only a grace-end wake can switch at +65s.
+  it('switches to the next train within 1s of the shown train\'s grace end (no new data)', () => {
+    useRealtimeTrains.mockReturnValue({
+      trains: [
+        { lineId: '2', direction: 'up', arrivalTime: new Date(T0 + 5_000), finalDestination: '종합운동장' },
+        { lineId: '2', direction: 'up', arrivalTime: new Date(T0 + 400_000), finalDestination: '성수' },
+      ],
+    });
+    const { getByTestId } = renderRow({ isFirst: true });
+    expect(getByTestId('dest')).toHaveTextContent('종합운동장 방면');
+    advanceStepwise(64_900); // 59.9s past A — still within grace
+    expect(getByTestId('dest')).toHaveTextContent('종합운동장 방면');
+    expect(getByTestId('minutes')).toHaveTextContent('0');
+    advanceStepwise(1_100); // grace end at +65s; now +66s → B (334s left → 5분)
+    expect(getByTestId('dest')).toHaveTextContent('성수 방면');
+    expect(getByTestId('minutes')).toHaveTextContent('5');
+  });
+
   it('schedules no display timer while unfocused or in the background', () => {
     const iSpy = jest.spyOn(global, 'setInterval');
     const tSpy = jest.spyOn(global, 'setTimeout');

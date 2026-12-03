@@ -17,7 +17,7 @@ import { FavoriteRow } from '@components/design';
 import type { LineId } from '@components/design';
 import type { Station } from '@models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
-import { isEtaFresh } from '@/utils/arrivalFreshness';
+import { isEtaFresh, STALE_ETA_GRACE_SEC } from '@/utils/arrivalFreshness';
 import { useAdaptiveNow, useIsAppActive } from '@hooks/useAdaptiveNow';
 
 interface HomeFavoriteRowProps {
@@ -81,13 +81,20 @@ export const HomeFavoriteRow: React.FC<HomeFavoriteRowProps> = memo(
     //   nextMinutes m→m-1 at B = 60s·m − 0.5s  → target arrival + 500
     //   imminent on (≤90s)  at B = 90.5s       → target arrival − 90_500
     //   imminent off (0s)   at B = 0.5s        → target arrival − 500
+    //   grace end (next train takes over, isEtaFresh false) at now > arrival +
+    //   STALE_ETA_GRACE_SEC·1000 → target arrival + grace (wake 1ms after)
     // The returned clock is ignored — values are computed from Date.now().
     const nextArrivalMs = next?.arrivalTime != null ? next.arrivalTime.getTime() : null;
     useAdaptiveNow({
       enabled: isFirst && isFocused && nextArrivalMs !== null,
       minuteTargetsMs:
         nextArrivalMs !== null
-          ? [nextArrivalMs + 500, nextArrivalMs - 90_500, nextArrivalMs - 500]
+          ? [
+              nextArrivalMs + 500,
+              nextArrivalMs - 90_500,
+              nextArrivalMs - 500,
+              nextArrivalMs + STALE_ETA_GRACE_SEC * 1000,
+            ]
           : undefined,
     });
 
