@@ -34,6 +34,57 @@ interface UseRealtimeTrainsState {
   isStale: boolean;
 }
 
+const sameTime = (a: Date | null | undefined, b: Date | null | undefined): boolean =>
+  (a?.getTime() ?? null) === (b?.getTime() ?? null);
+
+/**
+ * Same on screen: every Train field consumers render. train.lastUpdated (the
+ * per-fetch anchor) is excluded — no consumer reads it, and it changes on
+ * every tick even when nothing displayed did.
+ */
+const sameDisplayedTrains = (a: readonly Train[], b: readonly Train[]): boolean =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((t, i) => {
+      const u = b[i];
+      return (
+        u !== undefined &&
+        t.id === u.id &&
+        t.lineId === u.lineId &&
+        t.direction === u.direction &&
+        t.directionLabel === u.directionLabel &&
+        t.currentStationId === u.currentStationId &&
+        t.nextStationId === u.nextStationId &&
+        t.finalDestination === u.finalDestination &&
+        t.status === u.status &&
+        sameTime(t.arrivalTime, u.arrivalTime) &&
+        t.delayMinutes === u.delayMinutes &&
+        t.trainType === u.trainType
+      );
+    }));
+
+/**
+ * state.lastUpdated is ignored on purpose: no consumer reads it (blast radius
+ * checked: Home/Favorite rows, Station*, TrainSelection, RouteGuidance), and
+ * it advances on every poll — comparing it would re-render 5 home rows every
+ * 30s for identical content.
+ */
+const sameRenderedState = (a: UseRealtimeTrainsState, b: UseRealtimeTrainsState): boolean =>
+  a.loading === b.loading &&
+  a.error === b.error &&
+  a.errorKind === b.errorKind &&
+  a.isStale === b.isStale &&
+  sameDisplayedTrains(a.trains, b.trains);
+
+const INITIAL_STATE: UseRealtimeTrainsState = Object.freeze({
+  trains: [],
+  loading: true,
+  error: null,
+  errorKind: null,
+  lastUpdated: null,
+  isStale: false,
+});
+
 interface UseRealtimeTrainsOptions {
   enabled?: boolean;
   refetchInterval?: number;
@@ -65,14 +116,12 @@ export const useRealtimeTrains = (
     pollInBackground = false,
   } = options;
 
-  const [state, setState] = useState<UseRealtimeTrainsState>({
-    trains: [],
-    loading: true,
-    error: null,
-    errorKind: null,
-    lastUpdated: null,
-    isStale: false,
-  });
+  const [state, setState] = useState<UseRealtimeTrainsState>(INITIAL_STATE);
+  // Latest state handed to setState. A functional updater returning prev still
+  // costs one render before React bails out (non-eager path), so the skip is
+  // decided here and setState is not called at all for unchanged content.
+  // Every state write goes through updateState, so this mirror stays exact.
+  const latestStateRef = useRef<UseRealtimeTrainsState>(INITIAL_STATE);
 
   const retryCountRef = useRef(0);
   // Key of the error already logged / reported via onError. The dataManager
@@ -105,7 +154,11 @@ export const useRealtimeTrains = (
   });
 
   const updateState = useCallback((updates: Partial<UseRealtimeTrainsState>) => {
-    setState(prevState => ({ ...prevState, ...updates }));
+    const prev = latestStateRef.current;
+    const next = { ...prev, ...updates };
+    if (sameRenderedState(prev, next)) return;
+    latestStateRef.current = next;
+    setState(next);
   }, []);
 
   const handleError = useCallback((error: string, kind: RealtimeTrainsErrorKind = 'generic') => {
