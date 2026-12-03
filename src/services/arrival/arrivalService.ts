@@ -162,7 +162,8 @@ class ArrivalService {
   private serverSnapshots: Map<string, ServerStationResult> = new Map();
   // Last successful result pushed to a station's subscribers + its content
   // fingerprint (see fingerprintOf). Identical server re-writes are skipped;
-  // cleared on detach / error so the next result is always delivered.
+  // cleared on detach, destroy, poll/initial-fetch error (listener errors keep
+  // it; next tick re-attaches) so the next result is always delivered.
   private lastDelivered: Map<string, { fingerprint: string; info: ArrivalInfo }> = new Map();
   // Stations a fresh bucket lacks whose direct call came back empty (6h).
   private stationMissingCache = createStationMissingCache();
@@ -701,7 +702,10 @@ class ArrivalService {
    * it (dataManager.adaptArrivalInfoToRealtimeData, useRouteSearch), so each
    * row contributes its absolute ETA (lastUpdated + arrivalSeconds, in whole
    * seconds) instead of the raw seconds: a moved anchor with an unchanged
-   * countdown is a real change.
+   * countdown is a real change. floor, not round: recptnDt is second-aligned,
+   * so only fetchedAt's ms remainder differs between re-writes. A 0s row
+   * (arrived / corrected to 0) keeps 0 — its anchor moves on every re-write;
+   * message + trainId still distinguish it.
    */
   private fingerprintOf(info: ArrivalInfo): string {
     const anchorMs = info.lastUpdated?.getTime() ?? null;
@@ -713,8 +717,8 @@ class ArrivalService {
       a.arrivalMessage,
       a.trainNumber,
       a.trainType,
-      a.arrivalSeconds !== null && anchorMs !== null
-        ? Math.round((anchorMs + a.arrivalSeconds * 1000) / 1000)
+      a.arrivalSeconds !== null && a.arrivalSeconds > 0 && anchorMs !== null
+        ? Math.floor((anchorMs + a.arrivalSeconds * 1000) / 1000)
         : a.arrivalSeconds,
     ]);
     return JSON.stringify([info.source, info.stationId, rows]);

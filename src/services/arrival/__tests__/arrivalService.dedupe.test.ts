@@ -227,4 +227,78 @@ describe('ArrivalService (server source) — dedupe', () => {
     expect(cb.mock.calls.length - baseCalls).toBe(1);
     stop();
   });
+  it('fetchedAt with a ms remainder ≥ 500 (same ETA) does not re-notify', async () => {
+    mockGetDoc.mockResolvedValue(missingSnap);
+    const cb = jest.fn();
+    const stop = service.subscribe('강남', cb);
+    await jest.advanceTimersByTimeAsync(0);
+    jest.setSystemTime(T0 + 400);
+    pushSnapshot(bucketSnap(T0 + 400, { 강남: ROWS }));
+    const baseCalls = cb.mock.calls.length;
+
+    jest.setSystemTime(T0 + 30_700);
+    pushSnapshot(bucketSnap(T0 + 30_700, { 강남: ROWS }));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(cb.mock.calls.length).toBe(baseCalls);
+    stop();
+  });
+
+  it('a 0s row (arvlCd 1, barvlDt 0) re-written later does not re-notify', async () => {
+    const arrivedRow = {
+      ...ROWS[0], btrainNo: '2237', arvlMsg2: '강남 도착', arvlCd: '1', barvlDt: '0',
+    };
+    const rows = [...ROWS, arrivedRow];
+    mockGetDoc.mockResolvedValue(missingSnap);
+    const cb = jest.fn();
+    const stop = service.subscribe('강남', cb);
+    await jest.advanceTimersByTimeAsync(0);
+    pushSnapshot(bucketSnap(T0, { 강남: rows }));
+    const baseCalls = cb.mock.calls.length;
+    const pushed = cb.mock.calls[baseCalls - 1][0] as ArrivalInfo;
+    expect(pushed.arrivals.some((a) => a.arrivalSeconds === 0)).toBe(true);
+
+    jest.setSystemTime(T0 + 30_000);
+    pushSnapshot(bucketSnap(T0 + 30_000, { 강남: rows }));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(cb.mock.calls.length).toBe(baseCalls);
+    stop();
+  });
+
+  it('a real ETA shift of 1s is delivered (no false "same")', async () => {
+    mockGetDoc.mockResolvedValue(missingSnap);
+    const cb = jest.fn();
+    const stop = service.subscribe('강남', cb);
+    await jest.advanceTimersByTimeAsync(0);
+    pushSnapshot(bucketSnap(T0, { 강남: ROWS }));
+    const baseCalls = cb.mock.calls.length;
+
+    pushSnapshot(bucketSnap(T0, { 강남: rowsWith('601') }));
+
+    expect(cb.mock.calls.length - baseCalls).toBe(1);
+    stop();
+  });
+
+  it('a row with null seconds: an arvlMsg2-only change is delivered once', async () => {
+    const unknownRow = (arvlMsg2: string): Record<string, string>[] => [
+      { ...ROWS[0], arvlMsg2, arvlCd: '99', barvlDt: '0' },
+    ];
+    mockGetDoc.mockResolvedValue(missingSnap);
+    const cb = jest.fn();
+    const stop = service.subscribe('강남', cb);
+    await jest.advanceTimersByTimeAsync(0);
+    pushSnapshot(bucketSnap(T0, { 강남: unknownRow('[5]번째 전역 (서초)') }));
+    const baseCalls = cb.mock.calls.length;
+    const first = cb.mock.calls[baseCalls - 1][0] as ArrivalInfo;
+    expect(first.arrivals[0]?.arrivalSeconds).toBeNull();
+
+    pushSnapshot(bucketSnap(T0, { 강남: unknownRow('[4]번째 전역 (서초)') }));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(cb.mock.calls.length - baseCalls).toBe(1);
+    const pushed = cb.mock.calls[cb.mock.calls.length - 1][0] as ArrivalInfo;
+    expect(pushed.arrivals[0]?.arrivalMessage).toContain('[4]');
+    stop();
+  });
 });
