@@ -154,11 +154,17 @@ describe('useGuidanceProgress', () => {
     });
     expect(result.current.remainingSeconds).toBe(5 * 60);
 
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(result.current.remainingSeconds).toBe(4 * 60);
-    expect(result.current.etaMs).toBe(T0 + 60_000 + 4 * 60_000);
+    // Adaptive display clock (guidance-power): outside the 60s imminent window the
+    // clock wakes at minute-resolution change points only (here the wall-clock
+    // minute at +40s and +100s; T0 % 60s = 20s), never per second.
+    for (let i = 0; i < 100; i++) {
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+    }
+    expect(result.current.remainingSeconds).toBe(5 * 60 - 100);
+    // etaMs is minute-quantized for the HH:MM header.
+    expect(result.current.etaMs).toBe(Math.floor((T0 + 5 * 60_000) / 60_000) * 60_000);
   });
 
   it('goPrev clamps at the first step', () => {
@@ -208,6 +214,123 @@ describe('useGuidanceProgress', () => {
     expect(jest.getTimerCount()).toBeGreaterThan(0);
     unmount();
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('advances ride → alight at the step boundary even while backgrounded (locked)', () => {
+    const { AppState } = jest.requireActual('react-native') as typeof import('react-native');
+    const handlers: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_e: string, h: (s: string) => void) => {
+      handlers.push(h);
+      return { remove: () => undefined };
+    }) as never);
+    const { result } = renderHook(() =>
+      useGuidanceProgress(steps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    act(() => {
+      handlers.forEach((h) => h('background'));
+    });
+    act(() => {
+      jest.advanceTimersByTime(5 * 60_000 + 1_000);
+    });
+    expect(result.current.currentIndex).toBe(2);
+    expect(result.current.isAtEnd).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('schedules no ≤1000ms timer while riding outside the imminent window', () => {
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    const { result } = renderHook(() =>
+      useGuidanceProgress(longRideSteps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    for (let i = 0; i < 120; i++) {
+      act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+    }
+    const intervals = iSpy.mock.calls.length;
+    // React/test-renderer internals schedule 0ms timeouts; only real delays count.
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(intervals).toBe(0);
+    delays.forEach((d) => expect(d).toBeGreaterThan(1000));
+  });
+
+  it('시간 경과로 도착 단계에 들어가면 표시 시계 깨움을 더 예약하지 않는다 (FIX1 P3-4)', () => {
+    const { result } = renderHook(() =>
+      useGuidanceProgress(steps, { startedAt: T0, enabled: true })
+    );
+    act(() => {
+      result.current.goNext();
+    });
+    act(() => {
+      jest.advanceTimersByTime(5 * 60_000 + 1_000);
+    });
+    expect(result.current.isAtEnd).toBe(true);
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    act(() => {
+      jest.advanceTimersByTime(3 * 60_000);
+    });
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    const intervals = iSpy.mock.calls.length;
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(delays).toEqual([]);
+    expect(intervals).toBe(0);
+  });
+
+  it('포커스를 잃은 동안 시간 경과로 도착하면 재포커스 후 표시 시계 깨움을 예약하지 않는다 (FIX2 P3-R2)', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useGuidanceProgress(steps, { startedAt: T0, enabled }),
+      { initialProps: { enabled: true } }
+    );
+    act(() => {
+      result.current.goNext(); // 탑승했어요 → ride
+    });
+    rerender({ enabled: false });
+    act(() => {
+      jest.advanceTimersByTime(6 * 60_000);
+    });
+    rerender({ enabled: true });
+    expect(result.current.isAtEnd).toBe(true);
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    act(() => {
+      jest.advanceTimersByTime(3 * 60_000);
+    });
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    const intervals = iSpy.mock.calls.length;
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(delays).toEqual([]);
+    expect(intervals).toBe(0);
+  });
+
+  it('anchor 변경 직후 렌더에서도 nowMs가 anchor.atMs 아래로 내려가지 않는다 (FIX2 M4 — P3-2 하한)', () => {
+    const seen: number[] = [];
+    const { result } = renderHook(() => {
+      const r = useGuidanceProgress(steps, { startedAt: T0, enabled: true });
+      seen.push(r.nowMs);
+      return r;
+    });
+    // 타이머 없이 벽시계만 전진 — 표시 시계·syncMs는 T0에 머문다(잠금·분 경계 사이).
+    const atMs = T0 + 60_000;
+    jest.setSystemTime(atMs);
+    const from = seen.length;
+    act(() => {
+      result.current.goNextAt(atMs);
+    });
+    const after = seen.slice(from);
+    expect(after.length).toBeGreaterThan(0);
+    after.forEach((n) => expect(n).toBeGreaterThanOrEqual(atMs));
   });
 
   it('returns a safe snapshot for empty steps', () => {

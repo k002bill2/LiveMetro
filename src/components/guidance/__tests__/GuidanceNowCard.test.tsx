@@ -117,6 +117,17 @@ describe('GuidanceNowCard — ride (탑승 중)', () => {
     expect(getByText('곧 하차역')).toBeTruthy();
     expect(getByText('하차')).toBeTruthy();
   });
+
+  it.each([
+    // [elapsedInStepSec, 표시] — secToNextStop은 ceil이라 hop 경계 직후 120이 된다.
+    [0, '1분'], // 120 → "2분"이 아니라 1분대(=floor((120-1)/60))
+    [59, '1분'], // 61
+    [60, '1분 00초'], // 60 → 초 단위
+    [125, '2분'], // 다음 hop(3분) 175
+  ])('승차 카운트다운 분 표기는 실제 잔여의 분 내림과 일치한다 (elapsed=%ss → %s)', (elapsed, text) => {
+    const { getByTestId } = render(<GuidanceNowCard step={ride} elapsedInStepSec={elapsed} />);
+    expect(getByTestId('guidance-countdown')).toHaveTextContent(text, { exact: true });
+  });
 });
 
 describe('GuidanceNowCard — transfer (환승 중)', () => {
