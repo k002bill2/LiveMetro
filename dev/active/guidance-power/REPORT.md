@@ -149,3 +149,58 @@
 테스트: 추가 6건(keep-awake 5·시트 memo 1). RED→GREEN 위 로그. 기존 테스트 기대값 변경 없음.
 기존 실패: 없음(대상 디렉터리 기준).
 선택: ★기존 `useIsAppActive` export 재사용(훅 무변경·브리프 패턴과 동일) / ★경계는 화면의 기존 `rideAlightAtMs` 재사용(훅 export 추가 불필요).
+
+
+## FIX1 — 독립 QA FAIL 대응 (2026-12-03)
+
+커밋: `9545f787`(우선순위 1) · `2a91e565`(우선순위 2). base `2c8d4663`. push 안 함.
+
+### 결함별 처리
+| 결함 | 처리 | 변경 |
+|---|---|---|
+| P1-1 탑승 알림 대상이 표시 시계 기준 | **수정** | `RouteGuidanceScreen.tsx` earliestTrain 컷오프 = `Math.max(waitNowMs, Date.now())`. 다른 `waitNowMs` 사용처(liveWaitText·waitPreview·destinationSheetOptions)는 표시 전용이라 유지 |
+| P2-1 목표 변경 시 시계 미재계산 | **수정** | `useAdaptiveNow.ts` rising-edge effect deps에 countdownKey·minuteKey·windowsKey 추가 |
+| P2-2 출발 감지 Date.now() 테스트 공백 | **테스트 추가** (코드는 이미 맞음) | 늦은 시계+폴링 → departedAtMs === Date.now() |
+| P2-3 listHeader deps 테스트 공백 | **테스트 추가, 단 M10은 여전히 생존** | 아래 변이표 참고 |
+| P3-1 승차 카운트다운 ceil/floor | **수정** | `GuidanceNowCard.tsx` `Math.floor((totalSec - 1) / 60)` + 경계 4건 테스트 |
+| P3-2 anchor 직후 nowMs < anchor | **수정(테스트 없음)** | `useGuidanceProgress.ts` `nowMs = Math.max(displayNowMs, syncMs, anchor.atMs)`. 한 커밋 동안의 글리치라 화면 단위 관측 테스트는 만들지 않음 |
+| P3-4 시간 경과 도착 후 표시 시계 깨움 | **수정** | timeline에 `arrivalMs`(hold 없이 도착 스텝에 닿는 시각) 추가, `syncMs >= arrivalMs`면 표시 시계 off. 판정은 경계 one-shot이 갱신하는 syncMs로 함(표시 시계로 판정하면 순환) |
+| P3-3 대기 중 헤더 ETA 최대 1분 이름 | 기록만 | P2-1로 폴링 직후에는 시계가 맞춰지므로 오차는 "폴링 사이 + 분 경계 사이" 구간으로 줄어듦. 대기 중 nowMs(진행 시계)는 여전히 분 경계까지 늦을 수 있어 최대 1분 이른 ETA는 남음(대기 스텝 경계 없음) |
+
+### 변이표 (로그: `logs/fix1-mut-*.log`, 대상 `-t FIX1` 또는 해당 테스트)
+| 변이 | 결과 |
+|---|---|
+| M3 `detectedAtMs = nowMs` | **검출** (1 FAIL) |
+| M3b 컷오프 → `nowMs` | **검출** (1 FAIL) |
+| M3c 컷오프 → `waitNowMs`(수정 전 코드) | **검출** (1 FAIL) — P1-1 Red-Green |
+| M10 listHeader deps에서 `liveWaitText` 제거 | **생존** |
+| P3-1 `floor(totalSec/60)` 원복 | 검출 |
+| P3-4 `atEndByTime` 게이트 제거 | 검출 |
+| base (원복 후) | 3/3 PASS |
+
+M10 생존 사유(구조적): `waitPreview` useMemo가 `liveWaitText`의 상류 deps(`trainPools`·`waitNowMs`·`selectedDestinations`)를 모두 공유하고 매번 새 배열을 반환한다. 그래서 `liveWaitText`가 바뀌는 모든 경로에서 `waitPreview` 참조도 바뀌어 listHeader가 재계산되고, deps에서 liveWaitText가 빠져도 관측 가능한 차이가 없다. 즉 현재 코드에서는 M10이 실제 결함을 만들지 못한다. 잡으려면 waitPreview를 내용 키로 안정화해야 하는데(GuidanceNowCard memo 효율에도 이득), 동작 변경이라 이번 범위에서 하지 않았다 → 남은 항목.
+
+### 검증
+- `npx jest src/hooks src/screens/guidance src/components/guidance --watchman=false --maxWorkers=3` → Test Suites 66 passed, Tests 1147 passed, EXIT 0 (`logs/fix1-jest-p2.log`; 우선순위 1 시점 1142 passed `logs/fix1-jest.log`)
+- `npm run type-check` → EXIT 0 (`logs/fix1-tsc-p2.log`)
+- `npx eslint --no-eslintrc -c .eslintrc.js <변경 8파일> --max-warnings 0` → EXIT 0
+- RED 증거: 수정 전 P1-1(`Received: arrivalTime T0+20s` 예약됨)·P2-1(`Expected 1700000010000 / Received 1700000000000`) FAIL, P3-1·P3-4 2건 FAIL → 수정 후 PASS
+- 미검증: 실기기(잠금 중 탑승 알림, display link 실측), Codex 리뷰(브리프 범위 밖)
+
+### 위험·영향 범위
+- 탑승 알림 대상 선택(`earliestTrain`)은 칩 문구에도 쓰인다. 이제 표시 시계보다 Date.now()가 앞서면 이미 지난 열차가 칩에서도 빠진다(정확해지는 방향).
+- useAdaptiveNow는 폴링으로 목표가 바뀔 때마다 렌더 1회 추가(30초 폴링 주기, 비용 작음). 호출자는 RouteGuidanceScreen 대기 시계와 useGuidanceProgress 두 곳.
+- useGuidanceProgress: anchor 이전 시각으로 nowMs가 내려가지 않게 하한 추가, 도착 후 표시 시계 off. 도착 후 ETA·remainingSeconds는 syncMs로 고정(도착 상태라 변하지 않는 값).
+
+### 되돌리는 법
+- 전체: `git revert 2a91e565 9545f787`
+- 우선순위 2만: `git revert 2a91e565`
+
+### 남은 항목
+- M10: waitPreview 내용 키 안정화 후 "≤60초 1Hz 구간에서 칩 초만 바뀌고 preview는 '곧 도착' 유지" 테스트로 잡을 수 있음(별건).
+- P3-3: 대기 중 헤더 ETA 최대 1분 이름 — 기록만.
+- 실기기 확인 항목은 QA REPORT의 1~5 그대로.
+
+사용 스킬: 없음 — Skill 호출 없이 브리프의 수정안·QA 재현 절차대로 TDD(RED→GREEN→변이)를 직접 적용. react-native-development·test-automation 미로드(시간 예산 20분).
+테스트: `RouteGuidanceScreen.test.tsx` 3건(P1-1·P2-2·P2-3), `useAdaptiveNow.test.ts` 1건(P2-1), `GuidanceNowCard.test.tsx` 4건(P3-1 경계), `useGuidanceProgress.test.ts` 1건(P3-4). red→green은 위 검증 절.
+기존 실패: 없음
