@@ -19,7 +19,7 @@ const ARRIVAL_MS = Date.UTC(2026, 11, 3, 8, 0, 0);
 
 // Fresh objects each call: identical content, new references and a new
 // per-fetch lastUpdated — exactly what dataManager hands over every tick.
-const makeTrains = (destination = '강남'): Train[] => [
+const makeTrains = (destination = '강남', override: Partial<Train> = {}): Train[] => [
   {
     id: 'train-1',
     lineId: '2',
@@ -31,10 +31,28 @@ const makeTrains = (destination = '강남'): Train[] => [
     arrivalTime: new Date(ARRIVAL_MS),
     delayMinutes: 0,
     lastUpdated: new Date(),
+    ...override,
   },
 ];
 const makeData = (trains: Train[]): RealtimeTrainData =>
   ({ stationId: 'station-1', trains, lastUpdated: new Date() } as RealtimeTrainData);
+
+// Record<…> makes this exhaustive at compile time: adding a field to Train
+// without deciding "compared or excluded" here fails type-check. lastUpdated is
+// the only intentional exclusion (per-fetch anchor, changes every tick).
+const FIELD_CHANGES: Record<Exclude<keyof Train, 'lastUpdated'>, Partial<Train>> = {
+  id: { id: 'train-2' },
+  lineId: { lineId: '3' },
+  direction: { direction: 'down' },
+  directionLabel: { directionLabel: '하행' },
+  currentStationId: { currentStationId: 'station-2' },
+  nextStationId: { nextStationId: 'station-3' },
+  finalDestination: { finalDestination: '역삼' },
+  status: { status: TrainStatus.DELAYED },
+  arrivalTime: { arrivalTime: new Date(ARRIVAL_MS + 60_000) },
+  delayMinutes: { delayMinutes: 5 },
+  trainType: { trainType: 'express' as Train['trainType'] },
+};
 
 describe('useRealtimeTrains render guard', () => {
   let deliver: ((data: RealtimeTrainData | null, error?: unknown) => void) | null;
@@ -84,6 +102,25 @@ describe('useRealtimeTrains render guard', () => {
     act(() => deliver?.(makeData(makeTrains('역삼'))));
     expect(renders()).toBe(afterFirst + 1);
     expect(result.current.trains[0]?.finalDestination).toBe('역삼');
+  });
+
+  it.each(Object.entries(FIELD_CHANGES))(
+    'only %s changed → exactly one more render',
+    (_field, change) => {
+      const { renders } = setup();
+      act(() => deliver?.(makeData(makeTrains())));
+      const afterFirst = renders();
+      act(() => deliver?.(makeData(makeTrains('강남', change))));
+      expect(renders()).toBe(afterFirst + 1);
+    },
+  );
+
+  it('only lastUpdated changed → no extra render', () => {
+    const { renders } = setup();
+    act(() => deliver?.(makeData(makeTrains())));
+    const afterFirst = renders();
+    act(() => deliver?.(makeData(makeTrains('강남', { lastUpdated: new Date(Date.now() + 5_000) }))));
+    expect(renders()).toBe(afterFirst);
   });
 
   it('an error after data is still rendered', () => {

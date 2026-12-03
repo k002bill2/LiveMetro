@@ -30,6 +30,7 @@ interface UseRealtimeTrainsState {
   loading: boolean;
   error: string | null;
   errorKind: RealtimeTrainsErrorKind | null;
+  /** 마지막 "내용 변경" 시각 — 내용이 같은 폴링은 렌더 가드가 setState를 생략하므로 갱신되지 않는다(폴링 시각 아님). */
   lastUpdated: Date | null;
   isStale: boolean;
 }

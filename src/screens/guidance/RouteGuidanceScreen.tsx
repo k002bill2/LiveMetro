@@ -700,7 +700,8 @@ export const RouteGuidanceScreen: React.FC = () => {
   }, [currentIndex, clearAutoTimer]);
 
   // Departure detection — compare successive fresh snapshots. `trains` only
-  // changes on a successful poll (error/stale keep the last array), so this is
+  // changes on a poll whose content differs (or a loading/error transition;
+  // identical re-deliveries are skipped by the hook's render guard), so this is
   // equivalent to an onDataReceived hook but stays mockable. nowMs is read via
   // ref so the 1Hz tick doesn't re-run detection.
   useEffect(() => {
@@ -779,7 +780,7 @@ export const RouteGuidanceScreen: React.FC = () => {
   ]);
 
   // Local-notification bridge — schedule/reschedule for the earliest train while
-  // waiting. 폴링마다 earliestTrain 참조가 갱신되어 effect가 재실행되므로,
+  // waiting. 내용이 바뀔 때만(렌더 가드가 동일 폴링을 생략) earliestTrain 참조가 갱신되어 effect가 재실행되며,
   // boardingAlertService가 대기 컨텍스트(세션·역·variant) dedup으로 승강장 대기당
   // 최대 1회만 발사한다 — 대기 중 열차가 A→B로 승계돼도(각기 다른 id) 중복 발사를
   // 막는다(발사된 알림은 취소 불가 — pending만 cancel-then-schedule). The screen
