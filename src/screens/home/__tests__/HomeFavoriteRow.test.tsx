@@ -13,6 +13,7 @@
  */
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { HomeFavoriteRow } from '../HomeFavoriteRow';
 import type { Station } from '@models/train';
 
@@ -255,5 +256,119 @@ describe('HomeFavoriteRow', () => {
       const { getByTestId } = renderRow({ lineId: 'bundang', direction: 'both' });
       expect(getByTestId('minutes')).toHaveTextContent('null');
     });
+  });
+});
+
+
+// timer-adaptive: RCTTiming keeps the display link awake every frame while any
+// JS timer is due within 1s. The first row never shows seconds, so it must wake
+// only at the boundaries where nextMinutes / imminent actually change.
+describe('adaptive display clock (no 1Hz tick)', () => {
+  const T0 = new Date('2026-10-05T07:00:10.000Z').getTime();
+  const shortDelays = (spy: jest.SpyInstance): number[] =>
+    spy.mock.calls
+      .map((c: unknown[]) => c[1])
+      .filter((d): d is number => typeof d === 'number' && d > 0 && d <= 1000);
+  const firstTrainAt = (ms: number) => ({
+    trains: [{ lineId: '2', direction: 'up', arrivalTime: new Date(T0 + ms), finalDestination: '성수' }],
+  });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(T0);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  });
+
+  it('schedules no timer of 1000ms or less for the first row', () => {
+    const iSpy = jest.spyOn(global, 'setInterval');
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    try {
+      useRealtimeTrains.mockReturnValue(firstTrainAt(150_000));
+      renderRow({ isFirst: true });
+      act(() => {
+        jest.advanceTimersByTime(140_000);
+      });
+      expect(shortDelays(iSpy)).toEqual([]);
+      expect(shortDelays(tSpy)).toEqual([]);
+    } finally {
+      iSpy.mockRestore();
+      tSpy.mockRestore();
+    }
+  });
+
+  // act() batches renders to its end — step like a real clock so each wake renders
+  // (and re-arms) at its own time.
+  const advanceStepwise = (ms: number): void => {
+    for (let done = 0; done < ms; done += 100) {
+      act(() => {
+        jest.advanceTimersByTime(Math.min(100, ms - done));
+      });
+    }
+  };
+
+  // Arrival at +155s keeps the 30s staleness interval (30s, 60s, 90s) off both
+  // boundaries, so only the adaptive wake can flip the value. ≤1s late allowed.
+  it('changes nextMinutes at the minute boundary via a one-shot timeout', () => {
+    useRealtimeTrains.mockReturnValue(firstTrainAt(155_000));
+    const { getByTestId } = renderRow({ isFirst: true });
+    expect(getByTestId('minutes')).toHaveTextContent('2');
+    advanceStepwise(35_400); // 119.6s left → rounds to 120 → 2분
+    expect(getByTestId('minutes')).toHaveTextContent('2');
+    advanceStepwise(1_100); // boundary at 35.5s; now 36.5s → 1분
+    expect(getByTestId('minutes')).toHaveTextContent('1');
+  });
+
+  it('turns imminent on 90s before arrival without a 1Hz tick', () => {
+    useRealtimeTrains.mockReturnValue(firstTrainAt(155_000));
+    const { getByTestId } = renderRow({ isFirst: true });
+    advanceStepwise(64_400); // 90.6s left → 91
+    expect(getByTestId('imminent')).toHaveTextContent('false');
+    advanceStepwise(1_100); // boundary at 64.5s; now 65.5s → 89.5s left → imminent
+    expect(getByTestId('imminent')).toHaveTextContent('true');
+  });
+
+  // QA P1 (H-S): when the shown train's 60s stale grace ends, the row must move
+  // to the next train within ≤1s — not at the next 30s tick / wall-clock minute.
+  // A at +5s, grace end at +65s; the 30s interval fires at +60s and +90s and the
+  // wall-clock minute at +50s, so only a grace-end wake can switch at +65s.
+  it('switches to the next train within 1s of the shown train\'s grace end (no new data)', () => {
+    useRealtimeTrains.mockReturnValue({
+      trains: [
+        { lineId: '2', direction: 'up', arrivalTime: new Date(T0 + 5_000), finalDestination: '종합운동장' },
+        { lineId: '2', direction: 'up', arrivalTime: new Date(T0 + 400_000), finalDestination: '성수' },
+      ],
+    });
+    const { getByTestId } = renderRow({ isFirst: true });
+    expect(getByTestId('dest')).toHaveTextContent('종합운동장 방면');
+    advanceStepwise(64_900); // 59.9s past A — still within grace
+    expect(getByTestId('dest')).toHaveTextContent('종합운동장 방면');
+    expect(getByTestId('minutes')).toHaveTextContent('0');
+    advanceStepwise(1_100); // grace end at +65s; now +66s → B (334s left → 5분)
+    expect(getByTestId('dest')).toHaveTextContent('성수 방면');
+    expect(getByTestId('minutes')).toHaveTextContent('5');
+  });
+
+  it('schedules no display timer while unfocused or in the background', () => {
+    const iSpy = jest.spyOn(global, 'setInterval');
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    try {
+      useRealtimeTrains.mockReturnValue(firstTrainAt(150_000));
+      const unfocused = renderRow({ isFirst: true, isFocused: false });
+      unfocused.unmount();
+      Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+      renderRow({ isFirst: true });
+      const ours = (spy: jest.SpyInstance): number[] =>
+        spy.mock.calls
+          .map((c: unknown[]) => c[1])
+          .filter((d): d is number => typeof d === 'number' && d >= 1000);
+      expect(ours(iSpy)).toEqual([]);
+      expect(ours(tSpy)).toEqual([]);
+    } finally {
+      iSpy.mockRestore();
+      tSpy.mockRestore();
+    }
   });
 });

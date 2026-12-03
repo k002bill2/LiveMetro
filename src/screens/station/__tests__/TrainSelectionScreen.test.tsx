@@ -5,7 +5,7 @@
  * passes (destination / selected / ETA / recommendedCar).
  */
 import React from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, type ViewStyle } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import TrainSelectionScreen from '../TrainSelectionScreen';
 import { useIsFocused } from '@react-navigation/native';
@@ -237,12 +237,12 @@ describe('TrainSelectionScreen', () => {
       ])
     );
     const { getByTestId, getByText } = render(<TrainSelectionScreen />);
-    // u1 selected by default → 2분 00초 후
-    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('2분 00초 후');
+    // u1 selected by default → 2분 후 (timer-adaptive: 60초 초과는 분만)
+    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('2분 후');
 
-    // select the second card (u2 → 5분 00초 후)
+    // select the second card (u2 → 5분 후)
     fireEvent.press(getByText('성수 방면'));
-    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('5분 00초 후');
+    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('5분 후');
   });
 
   it('pads the bottom CTA bar by the bottom safe-area inset (edge-to-edge)', () => {
@@ -379,14 +379,83 @@ describe('TrainSelectionScreen', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 120 })])
+      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
-    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('2분 00초 후');
+    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
     act(() => {
       jest.advanceTimersByTime(5000);
     });
-    // unfocused → no tick → still 2분 00초 후 (no drift to 1분 55초).
-    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('2분 00초 후');
+    // unfocused → no tick → still 0분 45초 후 (no drift to 0분 40초).
+    expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
+  });
+
+  it('does not tick the countdown while the app is in the background', () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+    const iSpy = jest.spyOn(global, 'setInterval');
+    try {
+      mockedUseRealtimeTrains.mockReturnValue(
+        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+      );
+      const { getByTestId } = render(<TrainSelectionScreen />);
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
+      expect(iSpy.mock.calls.filter((c) => c[1] === 1000)).toEqual([]);
+    } finally {
+      iSpy.mockRestore();
+      Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    }
+  });
+
+  // timer-adaptive: 표시 시계는 임박(≤60초)에서만 1Hz, 그 밖에는 분 경계 one-shot.
+  describe('adaptive display clock', () => {
+    const shortDelays = (spy: jest.SpyInstance): number[] =>
+      spy.mock.calls
+        .map((c: unknown[]) => c[1])
+        .filter((d): d is number => typeof d === 'number' && d > 0 && d <= 1000);
+
+    it('counts down per second inside the last 60s', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+      mockedUseRealtimeTrains.mockReturnValue(
+        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+      );
+      const { getByTestId } = render(<TrainSelectionScreen />);
+      expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 44초 후');
+    });
+
+    it('schedules no timer of 1000ms or less above 60s and still flips the minute', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+      const iSpy = jest.spyOn(global, 'setInterval');
+      const tSpy = jest.spyOn(global, 'setTimeout');
+      try {
+        mockedUseRealtimeTrains.mockReturnValue(
+          okState([
+            buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 150 }),
+            buildTrain({ id: 'u2', finalDestination: '성수', direction: 'up', secondsAway: 400 }),
+          ])
+        );
+        const { getByTestId } = render(<TrainSelectionScreen />);
+        expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('2분 후');
+        act(() => {
+          jest.advanceTimersByTime(30_500); // 분 경계 = +30.001초(120초 남음 직후)
+        });
+        expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('1분 후');
+        expect(shortDelays(iSpy)).toEqual([]);
+        expect(shortDelays(tSpy)).toEqual([]);
+      } finally {
+        iSpy.mockRestore();
+        tSpy.mockRestore();
+      }
+    });
   });
 });

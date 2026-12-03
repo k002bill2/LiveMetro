@@ -38,11 +38,21 @@ const baseProps = {
 describe('SelectableTrainCard', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('renders destination 방면 and the arrival time', () => {
-    const { getByText } = render(<SelectableTrainCard {...baseProps} />);
+  it('renders destination 방면 and the arrival time (minutes only above 60s)', () => {
+    const { getByText, queryByText, getByTestId } = render(<SelectableTrainCard {...baseProps} />);
     expect(getByText('잠실 방면')).toBeTruthy();
     expect(getByText('1')).toBeTruthy();
+    // timer-adaptive: 107s left → seconds digit hidden (display clock is minute-resolution).
+    expect(queryByText('47초')).toBeNull();
+    expect(getByTestId('card').props.accessibilityLabel).toContain('1분 후');
+  });
+
+  it('shows the seconds digit within the last 60s', () => {
+    const { getByText, getByTestId } = render(
+      <SelectableTrainCard {...baseProps} minutes={0} seconds={47} />
+    );
     expect(getByText('47초')).toBeTruthy();
+    expect(getByTestId('card').props.accessibilityLabel).toContain('0분 47초 후');
   });
 
   it('shows a "곧 도착" pill when the train is imminent (0 remaining)', () => {

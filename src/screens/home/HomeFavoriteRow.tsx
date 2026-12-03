@@ -4,8 +4,8 @@
  * (project_inactive_screen_polling_gating.md).
  *
  * `isFirst` enables the design-handoff treatment for the topmost favorite:
- * shows an extra "초" countdown and a green "곧 도착" label, ticking once
- * per second (main.jsx:259-294). Subsequent rows show only minutes.
+ * a green "곧 도착" label within 90s (main.jsx:259-294). Every row shows
+ * minutes only, so no row ticks at 1Hz (timer-adaptive).
  *
  * Extracted verbatim from HomeScreen.tsx (file-size split) — no behavior change.
  */
@@ -17,7 +17,8 @@ import { FavoriteRow } from '@components/design';
 import type { LineId } from '@components/design';
 import type { Station } from '@models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
-import { isEtaFresh } from '@/utils/arrivalFreshness';
+import { isEtaFresh, STALE_ETA_GRACE_SEC } from '@/utils/arrivalFreshness';
+import { useAdaptiveNow, useIsAppActive } from '@hooks/useAdaptiveNow';
 
 interface HomeFavoriteRowProps {
   station: Station;
@@ -62,16 +63,40 @@ export const HomeFavoriteRow: React.FC<HomeFavoriteRowProps> = memo(
       undefined,
     );
 
-    // Re-render on a clock while focused: 1Hz for the first row (seconds
-    // countdown), 30s for the rest. The slow tick re-judges ETA staleness even
-    // when no data callback arrives (e.g. quota exhausted, #360) — avoids 1Hz
-    // timers across the whole favorite stack.
+    // Re-render every 30s while focused and foregrounded: re-judges ETA
+    // staleness even when no data callback arrives (e.g. quota exhausted, #360).
+    // A 30s interval lets RCTTiming sleep its display link (only ≤1s timers
+    // keep it awake every frame).
+    const appActive = useIsAppActive();
     const [, setTick] = useState(0);
     useEffect(() => {
-      if (!isFocused) return;
-      const id = setInterval(() => setTick((t) => t + 1), isFirst ? 1000 : 30_000);
+      if (!isFocused || !appActive) return;
+      const id = setInterval(() => setTick((t) => t + 1), 30_000);
       return () => clearInterval(id);
-    }, [isFirst, isFocused]);
+    }, [isFocused, appActive]);
+
+    // The first row also wakes exactly where its display changes, instead of a
+    // 1Hz tick. Values below use Math.round(ms/1000), so a change at "x < B ms
+    // left" is reached by the hook's minute-target wake at arrival − B + 1ms:
+    //   nextMinutes m→m-1 at B = 60s·m − 0.5s  → target arrival + 500
+    //   imminent on (≤90s)  at B = 90.5s       → target arrival − 90_500
+    //   imminent off (0s)   at B = 0.5s        → target arrival − 500
+    //   grace end (next train takes over, isEtaFresh false) at now > arrival +
+    //   STALE_ETA_GRACE_SEC·1000 → target arrival + grace (wake 1ms after)
+    // The returned clock is ignored — values are computed from Date.now().
+    const nextArrivalMs = next?.arrivalTime != null ? next.arrivalTime.getTime() : null;
+    useAdaptiveNow({
+      enabled: isFirst && isFocused && nextArrivalMs !== null,
+      minuteTargetsMs:
+        nextArrivalMs !== null
+          ? [
+              nextArrivalMs + 500,
+              nextArrivalMs - 90_500,
+              nextArrivalMs - 500,
+              nextArrivalMs + STALE_ETA_GRACE_SEC * 1000,
+            ]
+          : undefined,
+    });
 
     const totalSecondsLeft =
       next?.arrivalTime != null
