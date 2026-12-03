@@ -391,7 +391,7 @@ describe('RouteGuidanceScreen', () => {
     });
     const { getByText } = render(<RouteGuidanceScreen />);
     expect(getByText('탑승 대기')).toBeTruthy();
-    expect(getByText('다음 열차 1분 30초 후 도착')).toBeTruthy();
+    expect(getByText('다음 열차 1분 후 도착')).toBeTruthy();
     // Waiting subscription targets the boarding station.
     expect(mockedUseRealtimeTrains).toHaveBeenCalledWith(
       '을지로3가',
@@ -600,7 +600,7 @@ describe('RouteGuidanceScreen', () => {
     const { getByText } = render(<RouteGuidanceScreen />);
     // 칩은 진행 방향 열차(90초) 기준 — 반대 방향(60초)이 아님. 종점행을 알면 칩이
     // 그 열차를 "OO행"으로 지칭한다(종점행 필터 도입).
-    expect(getByText('산곡행 1분 30초 후 도착')).toBeTruthy();
+    expect(getByText('산곡행 1분 후 도착')).toBeTruthy();
     // trainId를 넘기지 않으므로 방향 판별은 finalDestination으로 확인한다
     // (진행 방향 T1='산곡' vs 반대 방향 OPP='을지로3가').
     expect(scheduleBoardingAlert).toHaveBeenCalledWith(
@@ -935,8 +935,13 @@ describe('RouteGuidanceScreen', () => {
     // board(line2) → ride(line2) via 탑승했어요
     fireEvent.press(getByText('탑승했어요'));
     // ride is 2min; advance just past it to land on the transfer (index 2)
+    // 비임박 구간 표시 시계는 효과 체인(one-shot → 1Hz)으로 깨어나므로 경계와 1초를
+    // 별도 act로 나눈다(한 act 안에서는 1Hz 재무장 effect가 돌지 않는다).
     act(() => {
-      jest.advanceTimersByTime(2 * 60_000 + 1_000);
+      jest.advanceTimersByTime(2 * 60_000);
+    });
+    act(() => {
+      jest.advanceTimersByTime(1_000);
     });
     expect(getByText('환승 중')).toBeTruthy();
     // walk elapsed ≈ 1s → 3분 59초 남음 (NOT frozen at 4분 00초)
@@ -1484,7 +1489,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, getByText } = render(<RouteGuidanceScreen />);
       // 칩 = 선호(하남검단산, 5분) 기준 — 더 먼저 오는 마천(2분)이 아니다.
-      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 00초 후 도착');
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 후 도착');
       // 보조 나열은 선호와 무관하게 진행 방향 전체(마천 포함)를 도착 순으로 보여준다.
       const preview = getByTestId('guidance-wait-preview');
       // 한 줄에 라벨("다음")+항목들이 모이므로 부분 일치(정규식) 관용구 — 문자열 매처는 exact.
@@ -1575,7 +1580,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
       // 선호 없음 → 칩은 기존 방면 매칭(하남검단산) 최선두.
-      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 00초 후 도착');
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 후 도착');
       expect(queryByTestId('destination-filter-sheet')).toBeNull();
 
       fireEvent.press(getByTestId('guidance-open-destination-filter'));
@@ -1591,7 +1596,7 @@ describe('RouteGuidanceScreen', () => {
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
-      expect(getByTestId('guidance-live-chip')).toHaveTextContent('마천행 2분 00초 후 도착');
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('마천행 2분 후 도착');
       expect(getByTestId('guidance-destination-badge')).toHaveTextContent('마천행만');
     });
 
@@ -1773,7 +1778,7 @@ describe('RouteGuidanceScreen', () => {
       const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
       expect(scheduleBoardingAlert).not.toHaveBeenCalled();
       // 표시는 게이트하지 않는다 — 칩·카운트다운은 그대로 살아 있다.
-      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 00초 후 도착');
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('하남검단산행 5분 후 도착');
 
       // attach가 "선호 없음"으로 확정 → 미확정 창이 닫히며 자연스럽게 예약된다.
       const live = getGuidanceSession();
@@ -1836,7 +1841,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, queryByTestId } = render(<RouteGuidanceScreen />);
       // 칩·알림은 기존과 동일하게 방면 매칭 열차(90초) 기준.
-      expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 1분 30초 후 도착');
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 1분 후 도착');
       expect(scheduleBoardingAlert).toHaveBeenCalledWith(
         expect.objectContaining({ finalDestination: '산곡' })
       );
