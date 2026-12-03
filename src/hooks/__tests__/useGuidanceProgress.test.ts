@@ -287,6 +287,52 @@ describe('useGuidanceProgress', () => {
     expect(intervals).toBe(0);
   });
 
+  it('포커스를 잃은 동안 시간 경과로 도착하면 재포커스 후 표시 시계 깨움을 예약하지 않는다 (FIX2 P3-R2)', () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useGuidanceProgress(steps, { startedAt: T0, enabled }),
+      { initialProps: { enabled: true } }
+    );
+    act(() => {
+      result.current.goNext(); // 탑승했어요 → ride
+    });
+    rerender({ enabled: false });
+    act(() => {
+      jest.advanceTimersByTime(6 * 60_000);
+    });
+    rerender({ enabled: true });
+    expect(result.current.isAtEnd).toBe(true);
+    const tSpy = jest.spyOn(global, 'setTimeout');
+    const iSpy = jest.spyOn(global, 'setInterval');
+    act(() => {
+      jest.advanceTimersByTime(3 * 60_000);
+    });
+    const delays = tSpy.mock.calls.map((c) => c[1] as number | undefined).filter((d): d is number => typeof d === 'number' && d > 0);
+    const intervals = iSpy.mock.calls.length;
+    tSpy.mockRestore();
+    iSpy.mockRestore();
+    expect(delays).toEqual([]);
+    expect(intervals).toBe(0);
+  });
+
+  it('anchor 변경 직후 렌더에서도 nowMs가 anchor.atMs 아래로 내려가지 않는다 (FIX2 M4 — P3-2 하한)', () => {
+    const seen: number[] = [];
+    const { result } = renderHook(() => {
+      const r = useGuidanceProgress(steps, { startedAt: T0, enabled: true });
+      seen.push(r.nowMs);
+      return r;
+    });
+    // 타이머 없이 벽시계만 전진 — 표시 시계·syncMs는 T0에 머문다(잠금·분 경계 사이).
+    const atMs = T0 + 60_000;
+    jest.setSystemTime(atMs);
+    const from = seen.length;
+    act(() => {
+      result.current.goNextAt(atMs);
+    });
+    const after = seen.slice(from);
+    expect(after.length).toBeGreaterThan(0);
+    after.forEach((n) => expect(n).toBeGreaterThanOrEqual(atMs));
+  });
+
   it('returns a safe snapshot for empty steps', () => {
     const { result } = renderHook(() =>
       useGuidanceProgress([], { startedAt: T0, enabled: true })

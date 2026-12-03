@@ -122,6 +122,13 @@ export const useGuidanceProgress = (
   useEffect(() => {
     setSyncMs(Date.now());
   }, [anchor]);
+  // 재포커스(enabled false→true) 때 판정 시계를 한 번 맞춘다 — 꺼진 동안엔 경계 one-shot이
+  // 무장되지 않아, 그 사이 도착 시각이 지나면 atEndByTime이 영영 false로 남아 표시
+  // 시계가 도착 화면에서도 계속 깨어난다(QA2 P3-R2). 경계 effect는 syncMs를 deps로
+  // 가지므로 거기서 setSyncMs를 부르면 재실행 루프가 되어 별도 effect로 둔다.
+  useEffect(() => {
+    if (enabled) setSyncMs(Date.now());
+  }, [enabled]);
   const boundariesKey = timeline.boundaries.join(',');
   useEffect(() => {
     if (!enabled) return undefined;
