@@ -255,9 +255,15 @@ const useAppIsActive = (): boolean => {
   return isActive;
 };
 
-/** Stop any native/JS animation on the phase and pin it to the visible rest look. */
+/**
+ * Stop any native/JS animation on the phase and pin it to the visible rest look.
+ * RN (Animation.js) writes the native end value back into the JS node *after*
+ * our end callback, so a stopped mid-burst value could overwrite the sync
+ * setValue; the stopAnimation callback (native getValue, answered after the
+ * stop) re-asserts REST.
+ */
 const restArrowPhase = (phase: Animated.Value): void => {
-  phase.stopAnimation();
+  phase.stopAnimation(() => phase.setValue(ARROW_REST_PHASE));
   phase.setValue(ARROW_REST_PHASE);
 };
 

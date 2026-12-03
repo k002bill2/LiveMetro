@@ -535,6 +535,33 @@ describe('TrainMarkerOverlay arrow burst (battery)', () => {
       expect(phaseValue(phase)).toBe(REST);
     });
 
+    it('re-asserts REST after a late native write-back of the stopped mid-burst value', () => {
+      const timingSpy = jest.spyOn(Animated, 'timing');
+      installLoopMock();
+      const el = (active: boolean): React.ReactElement => (
+        <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active={active} testID="overlay" />
+      );
+      const { rerender } = render(el(true));
+      const phase = phaseOf(timingSpy);
+      // Native stop is async: capture the stopAnimation callbacks instead of
+      // resolving them synchronously like the JS driver does.
+      type StopCallback = ((value: number) => void) | null | undefined;
+      const pending: StopCallback[] = [];
+      jest.spyOn(phase, 'stopAnimation').mockImplementation((cb) => {
+        pending.push(cb);
+      });
+      rerender(el(false)); // blur → stop
+      // RN Animation.js: end callback first, then the native value is written
+      // back into the JS node (__onAnimatedValueUpdateReceived).
+      act(() =>
+        (phase as unknown as { __onAnimatedValueUpdateReceived: (v: number) => void })
+          .__onAnimatedValueUpdateReceived(0.4)
+      );
+      expect(phaseValue(phase)).toBe(0.4);
+      act(() => pending.forEach((cb) => cb?.(0.4)));
+      expect(phaseValue(phase)).toBe(REST);
+    });
+
     it('keeps one phase-driven arrow view (no static branch swap) during and after the burst', () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const { handles } = installLoopMock();
