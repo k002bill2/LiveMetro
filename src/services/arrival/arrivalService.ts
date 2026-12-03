@@ -160,6 +160,11 @@ class ArrivalService {
   // The listener follows the polling lifecycle (idle / background / unsubscribe).
   private serverListeners: Map<string, () => void> = new Map();
   private serverSnapshots: Map<string, ServerStationResult> = new Map();
+  // Last successful result pushed to a station's subscribers + its content
+  // fingerprint (see fingerprintOf). Identical server re-writes are skipped;
+  // cleared on detach, destroy, poll/initial-fetch error (listener errors keep
+  // it; next tick re-attaches) so the next result is always delivered.
+  private lastDelivered: Map<string, { fingerprint: string; info: ArrivalInfo }> = new Map();
   // Stations a fresh bucket lacks whose direct call came back empty (6h).
   private stationMissingCache = createStationMissingCache();
 
@@ -315,8 +320,16 @@ class ArrivalService {
       this.initialFetches.set(trimmedName, initial);
       initial
         .then(
-          (arrivals) => notifyIfActive(arrivals),
-          (error) => notifyIfActive(null, error as Error),
+          (arrivals) => {
+            if (this.activeSubscriptions.has(trimmedName)) {
+              this.rememberDelivered(trimmedName, arrivals);
+            }
+            notifyIfActive(arrivals);
+          },
+          (error) => {
+            this.lastDelivered.delete(trimmedName);
+            notifyIfActive(null, error as Error);
+          },
         )
         .finally(() => {
           // 이 Promise가 여전히 등록된 것일 때만 삭제 (이후 사이클 덮어쓰기 보호).
@@ -334,7 +347,14 @@ class ArrivalService {
       } else {
         this.getCachedArrivals(trimmedName).then(
           (cached) => {
-            if (cached) notifyIfActive(cached);
+            // Server mode skips identical cache writes, so the cache can lapse
+            // (60s TTL) while the live data is unchanged — fall back to the
+            // last delivered result so a late subscriber is not left empty.
+            const last = getArrivalSource() === 'server'
+              ? this.lastDelivered.get(trimmedName)?.info
+              : undefined;
+            const initialInfo = cached ?? last;
+            if (initialInfo) notifyIfActive(initialInfo);
           },
           () => {
             // 캐시 미스/오류는 무시 — 다음 폴링 주기가 데이터를 채운다.
@@ -380,6 +400,7 @@ class ArrivalService {
     this.pausedStations.clear();
     this.isInBackground = false;
     this.removeAppStateListener();
+    this.lastDelivered.clear();
     Array.from(this.serverListeners.keys()).forEach((station) =>
       this.detachServerListener(station),
     );
@@ -548,6 +569,7 @@ class ArrivalService {
     const unsubscribe = this.serverListeners.get(stationName);
     this.serverListeners.delete(stationName);
     this.serverSnapshots.delete(stationName);
+    this.lastDelivered.delete(stationName);
     unsubscribe?.();
   }
 
@@ -561,9 +583,14 @@ class ArrivalService {
       if (!fresh) return;
       const info = this.convertServerSnapshot(stationName, fresh);
       this.lastFetchTime.set(stationName, Date.now());
+      // The collector re-writes the bucket every run (new fetchedAt) even when
+      // nothing moved: same content → no cache write, no re-render.
+      const fingerprint = this.fingerprintOf(info);
+      if (this.lastDelivered.get(stationName)?.fingerprint === fingerprint) return;
       if (info.arrivals.length > 0) {
         void this.setCachedArrivals(stationName, info);
       }
+      this.lastDelivered.set(stationName, { fingerprint, info });
       this.notifySubscribers(stationName, info);
     } catch {
       this.serverSnapshots.set(stationName, null);
@@ -661,10 +688,52 @@ class ArrivalService {
   ): Promise<void> {
     try {
       const arrivals = await this.getArrivals(stationName, options);
+      this.rememberDelivered(stationName, arrivals);
       this.notifySubscribers(stationName, arrivals);
     } catch (error) {
+      this.lastDelivered.delete(stationName);
       this.notifySubscribers(stationName, null, error as Error);
     }
+  }
+
+  /**
+   * Content identity of a delivered result. lastUpdated itself is left out
+   * (a collector re-write only moves fetchedAt), but consumers anchor ETAs on
+   * it (dataManager.adaptArrivalInfoToRealtimeData, useRouteSearch), so each
+   * row contributes its absolute ETA (lastUpdated + arrivalSeconds, in whole
+   * seconds) instead of the raw seconds: a moved anchor with an unchanged
+   * countdown is a real change. floor, not round: recptnDt is second-aligned,
+   * so only fetchedAt's ms remainder differs between re-writes. A 0s row
+   * (arrived / corrected to 0) keeps 0 — its anchor moves on every re-write;
+   * message + trainId still distinguish it.
+   */
+  private fingerprintOf(info: ArrivalInfo): string {
+    const anchorMs = info.lastUpdated?.getTime() ?? null;
+    const rows = info.arrivals.map((a) => [
+      a.trainId,
+      a.lineId,
+      a.direction,
+      a.destination,
+      a.arrivalMessage,
+      a.trainNumber,
+      a.trainType,
+      a.arrivalSeconds !== null && a.arrivalSeconds > 0 && anchorMs !== null
+        ? Math.floor((anchorMs + a.arrivalSeconds * 1000) / 1000)
+        : a.arrivalSeconds,
+    ]);
+    return JSON.stringify([info.source, info.stationId, rows]);
+  }
+
+  private rememberDelivered(stationName: string, info: ArrivalInfo): void {
+    this.lastDelivered.set(stationName, { fingerprint: this.fingerprintOf(info), info });
+  }
+
+  /** Server mode with a live listener holding a fresh snapshot (it pushes on change). */
+  private hasFreshLiveSnapshot(stationName: string): boolean {
+    return (
+      this.serverListeners.has(stationName) &&
+      this.freshSnapshot(this.serverSnapshots.get(stationName) ?? null) !== null
+    );
   }
 
   /**
@@ -729,6 +798,9 @@ class ArrivalService {
       }
       // Re-attach a listener dropped by a listen error (no-op when present).
       this.attachServerListener(stationName);
+      // A fresh live snapshot already reached subscribers via the listener:
+      // re-polling would only re-deliver it. Stale/missing → normal path.
+      if (this.hasFreshLiveSnapshot(stationName)) return;
       await this.pollAndNotify(stationName, config.options);
     }, config.intervalMs);
 
