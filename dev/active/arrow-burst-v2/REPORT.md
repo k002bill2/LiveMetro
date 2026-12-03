@@ -79,3 +79,52 @@
 - 사용 스킬: 없음 — 설치돼 있으나 로드하지 않음, 브리프 RED→GREEN→변이 절차 직접 적용
 - 테스트: 신규 6건(rest-phase guarantee), red 5→green, 역기록 red 1→green, 전체 29/29
 - 기존 실패: 없음
+
+
+## FIX1 (QA FAIL 대응: D0~D5)
+
+### 커밋
+| SHA | 내용 |
+|---|---|
+| 8d90fe3e | RED: 기기 의미론 mock(timing 수준, native loop는 완료 미통지)으로 테스트 재설계. 구 코드에서 5 failed / 24 passed (`logs/fix1-red.log`) |
+| d6f80768 | GREEN: 버스트를 단일 native `Animated.timing`(0→REST, 2950ms, linear)으로 교체 + effect 세대 가드 |
+| e5de8ecb | D4 테스트 보강(리렌더로 커밋 style 재조회) → 변이 M5 사살 |
+| (이 커밋) | REPORT FIX1 |
+
+### 결함별 처리
+- **D0 (P1) 해소(코드)**: `Animated.loop`·`sequence` 제거. 버스트 = `timing(phase, {toValue: REST, duration: 3×900+250, easing: linear, useNativeDriver})` 1개.
+  - REST_PHASE = 3 + 250/900(≈3.278). 펄스 k는 phase [k, k+1], 정착은 [3, REST].
+  - opacity interpolate: 펄스마다 [k, k+0.134, k+0.5, k+0.999]→[0,1,1,0], 이어서 [3, REST]→[0, 0.72]. translateY: [k, k+0.5, k+0.999]→[+T, −T/2, −T](방향 부호), [3, REST]→[−T, 0]. 키프레임은 기존 Easing.out(quad)의 p=0.25/0.75 시점을 선형 시간으로 근사.
+  - 단일 timing은 native에서도 완료·stop 콜백이 오고 끝값 자체가 REST(0.72)라서 정착 단계가 없다. 안전 타임아웃 3450ms 유지(=버스트+500).
+- **D1 (P2) 해소**: `generation` ref. effect마다 `++generation`, `restArrowPhase(phase, isCurrent)`의 stopAnimation 콜백은 `isCurrent()`일 때만 `setValue(REST)`. 이전 effect의 늦은 콜백은 무시 → 새 버스트를 끊지 않음.
+- **D5 (P3) 해소**: 언마운트 effect cleanup에서 `generation`을 증가 → 언마운트 뒤 도착한 콜백은 setValue 안 함(테스트로 단언). 동기 `setValue(REST)`는 기존대로 cleanup 시점에 유지.
+- **D2·D3·D4 (변이 생존) 해소**: loop/sequence mock·`finishAll` 삭제. `Animated.timing` mock은 start→duration 후 toValue+`{finished:true}`, stop→중간값+`{finished:false}`, 옵션 `dropEnd`(native 종료 이벤트 유실). 첫 프레임 테스트는 모든 phase 쓰기를 막고 초기값만으로 0.72 확인.
+- 선택: ★브리프 추천안(단일 timing + 세대 토큰). 근거: 남은 투명 경로가 "native 완료 미통지" 하나라서, 완료 통지가 보장되는 단일 timing이 근본 제거.
+
+### 변이 재확인 (`npx jest src/components/station/__tests__/TrainMarkerOverlay.test.tsx --watchman=false --maxWorkers=2`, 각 변이 후 원복)
+| 변이 | 결과 | 잡은 테스트 | 로그 |
+|---|---|---|---|
+| M1 초기 phase 0 | 사살 1 failed | D2 first committed frame | logs/fix1-mut-M1.log |
+| M4 cleanup settle 제거 | 사살 1 failed | D3 previous safety timeout | logs/fix1-mut-M4.log |
+| M5 `!canAnimate` rest 제거 | 사살 1 failed(테스트 보강 후. 보강 전엔 생존 — D4가 리렌더 없이 stale style을 읽음) | D4 blur write-back | logs/fix1-mut-M5.log |
+원복 확인: `git status --short` 비어 있음.
+
+### 검증
+- `npx jest src/components/station src/screens/station --watchman=false --maxWorkers=3` → Test Suites 19 passed, Tests 333 passed / 1 skipped, exit 0 (`logs/fix1-jest.log`, d6f80768 시점. e5de8ecb 후 대상 파일 29/29 `logs/fix1-green-file.log`)
+- `npm run type-check` → exit 0 (`logs/fix1-typecheck.log`)
+- `npx eslint --no-eslintrc -c .eslintrc.js <변경 2파일> --max-warnings 0` → exit 0 (`logs/fix1-eslint.log`)
+- RED: 구 소스 + 새 테스트 → 5 failed(D0·blur·D1·D3·D5) / 24 passed (`logs/fix1-red.log`). D2는 구 코드 초기값이 이미 REST라 통과(변이 M1 사살로 효력 확인).
+- 미검증: 실기기 표시·펄스 모양 동일성(선형 근사), native 콜백 실제 순서. 기기 조작 금지 범위.
+
+검증: 위 jest·type-check·eslint·RED·변이 3건 실행. 실기기·Codex 리뷰는 실행 안 함.
+위험·영향 범위: `TrainMarkerOverlay`의 이동 화살표 애니메이션만. 잘못되면 버스트 펄스 모양이 달라 보이거나(선형 근사) 버스트가 재생되지 않을 수 있음. 정지 상태 opacity 0.72·스타일 블록은 무변경.
+되돌리는 법: `git revert e5de8ecb d6f80768 8d90fe3e` (FIX1 전 상태 e6ec0a9a로 복귀).
+
+사용 스킬: 없음(Skill 미로드) — 20분 예산에서 브리프·QA-REPORT의 TDD 절차(RED→GREEN→변이)를 직접 따름.
+테스트: burst describe 재작성(기기 의미론 15건, 기존 burst 15건 대체) + 상단 loop spy 2건을 timing 기준으로 변경. RED 5 failed → GREEN 29/29.
+기존 실패: 없음.
+
+### 실기기 체크리스트(QA 1~8) 갱신
+1. 버스트 종료 후 유지: 유지(확인 필요). 2. 진입 3초 안 갱신 시 2번째 버스트: D1 수정으로 재생 기대 — 확인 필요. 3·4·5·7: 변경 없음, 확인 필요(5는 정지 상태 프레임 0 그대로).
+6. 시작 시 0.72→0 전환: 그대로 존재. 추가: 펄스 모양이 선형 키프레임 근사라 #492와 시각 동일성 확인 필요.
+8. **D0**: 2.5~3.5초 구간에 투명 프레임이 없어야 함(정착 [3,REST]가 0→0.72로 상승). 코드상 해소, 녹화로 확인 필요.
