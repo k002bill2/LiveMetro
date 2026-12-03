@@ -359,12 +359,15 @@ export const RouteGuidanceScreen: React.FC = () => {
   const waitNowMs = Math.max(nowMs, waitClockMs);
 
   // Earliest train still ahead — feeds both the live chip and the local alert.
+  // 컷오프는 Date.now()와의 max — 표시 시계(waitNowMs)는 분 경계 사이·background에서
+  // 늦으므로 그것만 쓰면 이미 떠난 열차가 알림 대상이 되어 대기당 1회 dedup을 소진한다.
   const earliestTrain = useMemo((): Train | null => {
+    const cutoffMs = Math.max(waitNowMs, Date.now());
     let best: { train: Train; ms: number } | null = null;
     for (const t of filteredTrains) {
       if (t.arrivalTime === null) continue;
       const ms = t.arrivalTime.getTime();
-      if (ms - waitNowMs < 0) continue;
+      if (ms - cutoffMs < 0) continue;
       if (best === null || ms < best.ms) best = { train: t, ms };
     }
     return best?.train ?? null;

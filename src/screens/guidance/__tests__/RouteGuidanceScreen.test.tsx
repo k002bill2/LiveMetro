@@ -1966,4 +1966,50 @@ describe('RouteGuidanceScreen', () => {
       expect(queryByTestId('guidance-destination-badge')).toBeNull();
     });
   });
+
+  describe('판정 시계 분리 (FIX1 — 표시 시계가 늦어도 판정은 Date.now())', () => {
+    it('늦은 표시 시계에서도 이미 떠난 열차로 탑승 알림을 예약하지 않고 다음 열차로 예약한다 (P1-1)', () => {
+      seedSession();
+      mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('B0', 300)], loading: false, error: null });
+      const { rerender } = render(<RouteGuidanceScreen />);
+      (scheduleBoardingAlert as jest.Mock).mockClear();
+      // 타이머 없이 벽시계만 40초 전진 — 비임박 표시 시계는 T0에 머문다(잠금/분 경계 사이).
+      jest.setSystemTime(T0 + 40_000);
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [trainOf('A', 20), trainOf('B', 240)], // A는 T0+20s 도착 = 이미 떠남
+        loading: false,
+        error: null,
+      });
+      rerender(<RouteGuidanceScreen />);
+      expect(scheduleBoardingAlert).not.toHaveBeenCalledWith(
+        expect.objectContaining({ arrivalTime: new Date(T0 + 20_000) })
+      );
+      expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ arrivalTime: new Date(T0 + 240_000) })
+      );
+    });
+
+    it('출발 감지는 폴링 시점 Date.now()로 판정한다 (P2-2)', () => {
+      seedSession();
+      // X: T0 기준 70초(임계 30초 밖·비임박) → 표시 시계는 분 경계 쪽으로만 깨어난다.
+      mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('X', 70)], loading: false, error: null });
+      const { rerender } = render(<RouteGuidanceScreen />);
+      // 타이머 없이 50초 경과 → 실제 잔여 20초(임계 안). X가 사라진 폴링 = 출발.
+      jest.setSystemTime(T0 + 50_000);
+      mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('Y', 400)], loading: false, error: null });
+      rerender(<RouteGuidanceScreen />);
+      const entry = getDepartedTrainLog().find((e) => e.trainId === 'X');
+      expect(entry).toBeDefined();
+      expect(entry?.departedAtMs).toBe(T0 + 50_000);
+    });
+  it('폴링으로 대기 칩 문구가 바뀌면 헤더 칩이 갱신된다 (P2-3)', () => {
+      seedSession();
+      mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('B', 300)], loading: false, error: null });
+      const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 5분 후 도착');
+      mockedUseRealtimeTrains.mockReturnValue({ trains: [trainOf('B', 180)], loading: false, error: null });
+      rerender(<RouteGuidanceScreen />);
+      expect(getByTestId('guidance-live-chip')).toHaveTextContent('산곡행 3분 후 도착');
+    });
+  });
 });

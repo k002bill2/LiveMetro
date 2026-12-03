@@ -93,10 +93,11 @@ export const useAdaptiveNow = (options: AdaptiveNowOptions): number => {
   const windowsKey = windows.map((w) => `${w.fromMs}-${w.toMs}`).join(',');
   const seconds = live && needsSecondResolution(nowMs, countdown, windows);
 
-  // Rising edge (mount / foreground return / re-enable): recompute immediately.
+  // Rising edge (mount / foreground return / re-enable) or a target change (a poll
+  // moved the ETA): recompute immediately so "N분"/1Hz switching uses the real now.
   useEffect(() => {
     if (live) setNowMs(Date.now());
-  }, [live]);
+  }, [live, countdownKey, minuteKey, windowsKey]);
 
   // Imminent: 1Hz.
   useEffect(() => {

@@ -88,4 +88,17 @@ describe('useAdaptiveNow', () => {
     expect(computeCoarseDelayMs(T0, [T0 + 125_000], [])).toBe(5_001);
     expect(computeCoarseDelayMs(T0, [], [T0 + 7_000])).toBe(7_000);
   });
+it('폴링으로 목표가 바뀌면 즉시 현재 시각으로 재계산한다 (FIX1 P2-1)', () => {
+    // 예 2: W=T0 → 10초 뒤(타이머 미발사) 목표 T0+65s 열차가 들어온다.
+    // 실제 잔여 55초 → 초 단위여야 하므로 시계가 Date.now()로 맞춰져야 한다.
+    let targets: readonly number[] = [T0 + 10 * 60_000];
+    const { result, rerender } = renderHook(() =>
+      useAdaptiveNow({ enabled: true, countdownTargetsMs: targets })
+    );
+    expect(result.current).toBe(T0);
+    jest.setSystemTime(T0 + 10_000);
+    targets = [T0 + 65_000];
+    rerender({});
+    expect(result.current).toBe(T0 + 10_000);
+  });
 });
