@@ -5,7 +5,7 @@
  * passes (destination / selected / ETA / recommendedCar).
  */
 import React from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, type ViewStyle } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import TrainSelectionScreen from '../TrainSelectionScreen';
 import { useIsFocused } from '@react-navigation/native';
@@ -388,6 +388,27 @@ describe('TrainSelectionScreen', () => {
     });
     // unfocused → no tick → still 0분 45초 후 (no drift to 0분 40초).
     expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
+  });
+
+  it('does not tick the countdown while the app is in the background', () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+    const iSpy = jest.spyOn(global, 'setInterval');
+    try {
+      mockedUseRealtimeTrains.mockReturnValue(
+        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+      );
+      const { getByTestId } = render(<TrainSelectionScreen />);
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
+      expect(iSpy.mock.calls.filter((c) => c[1] === 1000)).toEqual([]);
+    } finally {
+      iSpy.mockRestore();
+      Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    }
   });
 
   // timer-adaptive: 표시 시계는 임박(≤60초)에서만 1Hz, 그 밖에는 분 경계 one-shot.

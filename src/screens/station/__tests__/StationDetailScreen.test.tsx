@@ -5,7 +5,7 @@
  * exercised in their own __tests__ folders.
  */
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, AppState, Share } from 'react-native';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import StationDetailScreen from '../StationDetailScreen';
 import { useIsFocused, useRoute } from '@react-navigation/native';
@@ -717,6 +717,30 @@ describe('StationDetailScreen', () => {
         expect(iSpy.mock.calls.filter((c) => c[1] === 1000)).toEqual([]);
       } finally {
         iSpy.mockRestore();
+      }
+    });
+
+    it('does not tick while the app is in the background', () => {
+      Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
+      const iSpy = jest.spyOn(global, 'setInterval');
+      try {
+        mockedUseRealtimeTrains.mockReturnValue({
+          trains: [trainAt(45)],
+          loading: false,
+          error: null,
+          refetch: jest.fn(),
+        });
+        const { getByText } = render(<StationDetailScreen />);
+        act(() => {
+          jest.advanceTimersByTime(5000);
+        });
+        expect(getByText('45초')).toBeTruthy();
+        expect(iSpy.mock.calls.filter((c) => c[1] === 1000)).toEqual([]);
+      } finally {
+        iSpy.mockRestore();
+        Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
       }
     });
 
