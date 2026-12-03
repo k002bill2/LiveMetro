@@ -72,3 +72,34 @@
 
 ## 기존 실패
 기존 실패: 없음 — 브리프 명령 범위에서 실패 0. base 커밋·전체 suite는 별도 실행하지 않음.
+
+
+## FIX1 — QA 조건부 PASS 결함 수정 (D1 P2 · D2 P3 · D3 P3)
+
+커밋: `3903ee70` (코드+테스트), 이 섹션은 별도 docs 커밋.
+
+### 변경
+- `src/services/arrival/arrivalService.ts` `fingerprintOf`: ETA 항목을 `arrivalSeconds !== null && arrivalSeconds > 0 && anchorMs !== null ? Math.floor((anchorMs + s*1000)/1000) : arrivalSeconds`로 교체(D1). JSDoc에 floor·0초 행 이유 추가.
+- 같은 파일 `lastDelivered` 주석: "cleared on detach, destroy, poll/initial-fetch error (listener errors keep it; next tick re-attaches)"(D3). 실제 삭제 지점 :330(초기 fetch), :403(destroy), :572(detach), :694(poll) grep 확인.
+- `src/services/arrival/__tests__/arrivalService.dedupe.test.ts`: 테스트 4건 추가(D1 2건 + 거짓 "같음" 방지 1건 + D2 1건).
+
+### RED / GREEN
+- RED(수정 전, `logs/fix1-red.log`): 12건 중 2 failed — "fetchedAt with a ms remainder ≥ 500"(T0+400ms→T0+30,700ms, Expected 2 / Received 3), "a 0s row (arvlCd 1, barvlDt 0)"(Expected 2 / Received 3). 나머지 2건(1초 이동 전달, 초 null 메시지 변경)은 수정 전에도 PASS(현재 정상 동작을 지키는 가드).
+- GREEN(수정 후, `logs/fix1-green.log`): 12 passed.
+
+### 변이
+- 지문에서 `a.arrivalMessage,` 삭제 → "a row with null seconds: an arvlMsg2-only change is delivered once" FAIL(1 failed / 11 passed, `logs/fix1-mut-arrivalMessage.log`). 원복 후 `git diff`로 원본 복구 확인.
+
+### 검증 (fresh, 로그는 `dev/active/arrival-dedupe/logs/fix1-*.log`)
+- `npx jest src/services/arrival --watchman=false` → exit 0, 11 suites, 168 passed.
+- `npx jest src/hooks src/screens/home src/services/data src/services/guidance --watchman=false --maxWorkers=3` → exit 0, 69 suites, 1,371 passed / 23 skipped.
+- `npm run type-check` → exit 0.
+- `npx eslint --no-eslintrc -c .eslintrc.js <두 파일> --max-warnings 0` → exit 0.
+- 미검증: 실기기·실 수집기 데이터. QA가 말한 잔여 한계(recptnDt 없음·경과 600초 초과 행은 재기록마다 "다름")는 그대로 남음 — 정확성 무해, 범위 밖.
+
+검증: 위 4개 명령 fresh 실행 exit 0 + RED/GREEN + 변이 1종. 실기기 미검증.
+위험·영향 범위: 서버 모드 dedupe 지문만 바뀜. 잘못되면 (a) 0초 행의 실제 상태 변화가 메시지·trainId가 그대로일 때 생략될 수 있고 — 0초 행은 메시지("도착")가 같으면 표시도 같으므로 화면 영향 없음 — (b) floor 경계에서 1초 미만 차이가 "같음"으로 묶임(표시 단위가 초라 무해). direct 모드는 지문을 읽지 않아 영향 없음.
+되돌리는 법: `git revert 3903ee70` (이 REPORT 커밋은 문서만).
+사용 스킬: 없음 — 브리프가 최소 수정안·테스트를 확정했고 시간 예산(20분)상 RED→GREEN 절차를 직접 적용(TDD 순서는 지킴: 테스트 먼저, RED 확인 후 수정).
+테스트: dedupe 테스트 4건 추가. RED 2 failed → GREEN 12 passed. 변이(arrivalMessage 삭제)에서 D2 테스트 FAIL.
+기존 실패: 없음.
