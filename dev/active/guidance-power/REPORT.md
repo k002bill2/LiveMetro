@@ -97,3 +97,55 @@
 사용 스킬: 없음 — 20분 예산·브리프 직접 수행(react-native-development·TDD 스킬 미로드). 
 테스트: 신규 단언 없음(15초 상한 기존 테스트가 "tick 없이 풀림"을 단언 — 변이로 확인). 기대값 변경 8곳 위 표.
 기존 실패: 없음(대상 디렉터리 기준).
+
+
+## CONT2 — keep-awake 축소 + memo 복구 (2026-12-03)
+
+커밋: `88060bae`(keep-awake), `bb6e49c4`(memo). 베이스 `2d848f79`.
+
+### 변경 요약
+- `src/screens/guidance/RouteGuidanceScreen.tsx`
+  - keep-awake 조건 = `isFocused && isAppActive && isGuidanceActive && !isAtEnd && (isWaitingStep || 승차 경계 3분 창)`.
+    - 경계 = 기존 `rideAlightAtMs`(anchor 파생, 열차 갱신 무관) − `KEEP_AWAKE_LEAD_MS`(3분).
+    - 창 진입은 경계 시각 one-shot `setTimeout`으로 재평가(1Hz tick 미의존). 창 종료는 스텝 전환(→transfer 대기는 on 유지, →alight는 isAtEnd로 off).
+    - AppState는 기존 `useIsAppActive`(useAdaptiveNow.ts, `sub?.remove()` 방어 포함) 재사용. 훅 변경 없음.
+    - 웹 no-op·activate 실패 무시·태그는 그대로. effect가 RouteGuidance 뒤쪽(rideAlightAtMs 이후)으로 이동.
+  - memo 복구: `DestinationFilterSheet.options`는 시트가 열렸을 때만 계산(`useMemo`), 닫힘=모듈 상수. `trainSelectEntries` 닫힘=모듈 상수. `selectedDestinations`의 빈 값도 모듈 상수(30초 뒤 liveSession 갱신 시 새 [] 때문에 시트가 재렌더되던 것을 테스트로 발견). `listHeader`를 `useMemo`(hook 순서상 early return 위, 세션 부재 시 null)로 감쌈 — 의존성은 eslint exhaustive-deps 통과.
+  - GuidanceHeader ETA: 이미 `useGuidanceProgress.ts:183`에서 분 단위 양자화(CONT1) → 변경 없음.
+- `src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx`: keep-awake 상태 테스트 5건 + 시트 렌더 카운터 테스트 1건, `@/components/guidance` 부분 mock(실제 시트를 memo 래퍼로 감싸 렌더 수 계수).
+
+### UX 변화 (자동 잠금 허용 구간)
+- 이제 화면이 켜져 있는 구간: 승강장 대기(board/transfer), 승차 중 하차·환승 3분 전부터 스텝 전환까지.
+- OS 자동 잠금 허용: 승차 중 경계 3분 밖, 앱 background, 도착 후, 화면 blur/언마운트.
+- 3분 창은 anchor 기준이라 보정(goNext/rebase)이 없으면 늘어나지 않는다.
+
+### 검증
+- `npx jest src/hooks src/screens/guidance src/components/guidance --watchman=false --maxWorkers=3` → 66 suites / 1138 tests PASS, exit 0 (logs/cont2-jest-final.log; 커밋1 시점 1137 PASS logs/cont2-jest-1.log)
+- `npm run type-check` → exit 0 (logs/cont2-tsc-final.log)
+- `npx eslint --no-eslintrc -c .eslintrc.js src/screens/guidance/RouteGuidanceScreen.tsx src/screens/guidance/__tests__/RouteGuidanceScreen.test.tsx --max-warnings 0` → exit 0 (logs/cont2-eslint-final.log)
+- RED: keep-awake 3건 FAIL(logs/cont2-red-keepawake.log), memo 1건 FAIL Expected 1 / Received 3(logs/cont2-red-memo.log).
+- 미검증: 실기기, 전체 jest 스위트(대상 디렉터리만), Codex 리뷰(이 레인에서 미실행 — Jarvis 게이트).
+
+### 변이 (logs/cont2-mutation-*.log)
+- M1 AppState 조건 제거 → ✕ background/active 테스트 FAIL. 원복 → 13 passed.
+- M2 경계 one-shot 타이머 제거 → ✕ 3분 창 진입·✕ 도착 off 2건 FAIL. 원복 → 13 passed.
+- M3 시트 options 인라인 계산 복귀 → ✕ 시트 memo FAIL. 원복 → PASS.
+
+### 위험·영향 범위
+- 승차 중 3분 창 밖에서 화면이 잠긴다 → 사용자가 지도를 계속 보던 습관이면 잠금 해제 필요. 하차 알림(alightAlert)은 절대시각 예약이라 영향 없음.
+- 3분 창 경계가 `rideAlightAtMs` 계산에 의존 — ride→ride 연속 스텝(현 경로 모델상 드묾)은 각 ride 끝 3분 전마다 켜진다.
+- listHeader memo 의존성 누락 시 헤더가 낡을 수 있음(현재 exhaustive-deps 통과·기존 테스트 전부 PASS).
+
+### 되돌리는 법
+- `git revert bb6e49c4 88060bae` (memo → keep-awake 순).
+
+### 실기기 확인 항목
+1. 대기 중 화면 유지, 승차 후(경계 3분 밖) 자동 잠금 시간 경과 시 잠기는지.
+2. 하차 3분 전 화면이 다시 켜진 채 유지되는지(이미 잠긴 화면을 켜지는 않음 — keep-awake는 잠금 방지일 뿐).
+3. 홈으로 나갔다 돌아왔을 때 대기 중이면 다시 유지되는지.
+4. 종점행 시트 열기/선택·열차 선택 시트 정상 동작.
+
+사용 스킬: 없음 — 20분 예산으로 브리프 직접 수행(react-native-development·TDD 스킬 미로드, TDD 절차는 RED→GREEN→변이로 수동 준수).
+테스트: 추가 6건(keep-awake 5·시트 memo 1). RED→GREEN 위 로그. 기존 테스트 기대값 변경 없음.
+기존 실패: 없음(대상 디렉터리 기준).
+선택: ★기존 `useIsAppActive` export 재사용(훅 무변경·브리프 패턴과 동일) / ★경계는 화면의 기존 `rideAlightAtMs` 재사용(훅 export 추가 불필요).
