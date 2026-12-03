@@ -3,7 +3,7 @@
  * marker identity across position updates, and accessibility hiding.
  */
 import React from 'react';
-import { Animated, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import {
   TrainMarkerOverlay,
@@ -204,9 +204,9 @@ describe('TrainMarkerOverlay', () => {
     expect(getByTestId('overlay', { includeHiddenElements: true }).props.children).toEqual([]);
   });
 
-  it('animates the moving arrow with a loop when motion is allowed', () => {
+  it('animates the moving arrow with a native burst when motion is allowed', () => {
     mockReduceMotion.mockReturnValue(false);
-    const loopSpy = jest.spyOn(Animated, 'loop');
+    const timingSpy = jest.spyOn(Animated, 'timing');
     const { getByTestId } = render(
       <TrainMarkerOverlay
         trains={[overlayTrain(2, { trainNo: '7002', status: 'entering' })]}
@@ -214,16 +214,18 @@ describe('TrainMarkerOverlay', () => {
         testID="overlay"
       />
     );
-    expect(loopSpy).toHaveBeenCalled();
+    expect(
+      timingSpy.mock.calls.some(([, c]) => (c.duration ?? 0) >= 900 && c.useNativeDriver)
+    ).toBe(true);
     expect(
       getByTestId('overlay-marker-7002-moving', { includeHiddenElements: true })
     ).toBeTruthy();
-    loopSpy.mockRestore();
+    timingSpy.mockRestore();
   });
 
-  it('renders a static visible chevron with no loop when reduce-motion is enabled', () => {
+  it('renders a static visible chevron with no burst when reduce-motion is enabled', () => {
     mockReduceMotion.mockReturnValue(true);
-    const loopSpy = jest.spyOn(Animated, 'loop');
+    const timingSpy = jest.spyOn(Animated, 'timing');
     const { getByTestId } = render(
       <TrainMarkerOverlay
         trains={[overlayTrain(2, { trainNo: '7002', status: 'entering' })]}
@@ -231,17 +233,407 @@ describe('TrainMarkerOverlay', () => {
         testID="overlay"
       />
     );
-    // No drifting loop is started…
-    expect(loopSpy).not.toHaveBeenCalled();
-    // …but the direction cue is preserved: the chevron still renders, held at a
-    // fixed visible opacity (the animated opacity rests at 0 = invisible).
+    // No drifting burst is started…
+    expect(timingSpy.mock.calls.some(([, c]) => (c.duration ?? 0) >= 900)).toBe(false);
+    // …but the direction cue is preserved: the chevron still renders with the
+    // shared phase resting at REST (opacity 0.72). Device check: force reduce-motion
+    // with `adb shell settings put global transition_animation_scale 0` (restore: 1).
     const arrow = getByTestId('overlay-marker-7002-moving', {
       includeHiddenElements: true,
     });
-    // RN flattens the style array into one merged object; the static path pins
-    // opacity to a fixed visible value (vs the animated interpolation that rests at 0).
+    // RN flattens the style array into one merged object; the phase-driven
+    // interpolation resolves to the rest opacity.
     const style = flattenViewStyle(arrow.props.style as StyleProp<ViewStyle>);
     expect(style.opacity).toBe(0.72);
-    loopSpy.mockRestore();
+    timingSpy.mockRestore();
+  });
+});
+
+describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
+  /** Full burst: 3 pulses × 900ms + 250ms settle. Safety timeout = burst + 500ms. */
+  const BURST_MS = 3 * 900 + 250;
+  const TIMEOUT_MS = BURST_MS + 500;
+
+  interface Run {
+    value: Animated.Value;
+    toValue: number;
+    duration: number;
+    /** value at the moment start() was called */
+    from: number;
+    stopped: boolean;
+    done: boolean;
+  }
+
+  /**
+   * Native-driver semantics at the Animated.timing level (no composite mocks):
+   * - timing.start(cb): after `duration` the value lands on toValue, cb({finished:true})
+   * - timing.stop(): the value is left mid-way, cb({finished:false})
+   * - Animated.loop (native branch, RN 0.83 AnimatedImplementation.js:488): runs the
+   *   inner animation but never reports its end to the caller.
+   * `dropEnd` additionally drops every end callback (lost native end event).
+   * `dropAll` models a fully lost native run: neither the JS value landing nor the
+   * end callback ever arrives (the value stays wherever it was).
+   */
+  const installDeviceAnimated = (
+    opts: { dropEnd?: boolean; dropAll?: boolean } = {}
+  ): { runs: Run[] } => {
+    const runs: Run[] = [];
+    jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+      const v = value as Animated.Value;
+      const run: Run = {
+        value: v,
+        toValue: config.toValue as number,
+        duration: config.duration ?? 0,
+        from: 0,
+        stopped: false,
+        done: false,
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let onEnd: Animated.EndCallback | undefined;
+      const end = (finished: boolean): void => {
+        if (!opts.dropEnd) onEnd?.({ finished });
+      };
+      return {
+        start: (cb?: Animated.EndCallback) => {
+          onEnd = cb;
+          run.from = valueOf(v);
+          runs.push(run);
+          timer = setTimeout(() => {
+            if (opts.dropAll) return;
+            run.done = true;
+            v.setValue(run.toValue);
+            end(true);
+          }, run.duration);
+        },
+        stop: () => {
+          if (run.done || run.stopped || timer === undefined) return;
+          run.stopped = true;
+          clearTimeout(timer);
+          v.setValue(run.toValue / 2);
+          end(false);
+        },
+        reset: jest.fn(),
+      } as unknown as Animated.CompositeAnimation;
+    });
+    jest.spyOn(Animated, 'loop').mockImplementation(
+      (anim) =>
+        ({
+          start: () => anim.start(),
+          stop: () => anim.stop(),
+          reset: jest.fn(),
+        }) as unknown as Animated.CompositeAnimation
+    );
+    return { runs };
+  };
+
+  /** Arrow-phase runs (card fade 250ms / slide 600ms are shorter). */
+  const arrowRuns = (runs: Run[]): Run[] => runs.filter((r) => r.duration >= 900);
+  const running = (runs: Run[]): number =>
+    arrowRuns(runs).filter((r) => !r.done && !r.stopped).length;
+
+  const movingTrains = (offset = 0): OverlayTrain[] => [
+    overlayTrain(1 + offset, { trainNo: '7001', status: 'departed' }),
+    overlayTrain(2 + offset, { trainNo: '7002', status: 'entering' }),
+    overlayTrain(3 + offset, { trainNo: '7003', status: 'departed_prev', direction: 'down' }),
+  ];
+
+  type GetByTestId = (
+    id: string,
+    o: { includeHiddenElements: boolean }
+  ) => { props: { style: unknown } };
+  const arrowStyle = (getByTestId: GetByTestId, trainNo: string): ViewStyle =>
+    flattenViewStyle(
+      getByTestId(`overlay-marker-${trainNo}-moving`, { includeHiddenElements: true }).props
+        .style as StyleProp<ViewStyle>
+    );
+  const expectAllRest = (getByTestId: GetByTestId): void => {
+    ['7001', '7002', '7003'].forEach((no) => {
+      const style = arrowStyle(getByTestId, no);
+      expect(style.opacity).toBeCloseTo(0.72);
+      expect(style.transform).toEqual([{ translateY: 0 }]);
+    });
+  };
+  const advance = (ms: number): void => {
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+  };
+  const valueOf = (v: Animated.Value): number =>
+    (v as unknown as { __getValue: () => number }).__getValue();
+
+  /** Holds stopAnimation callbacks like the async native getValue does. */
+  const holdStopCallbacks = (): { pending: (() => void)[]; phases: Animated.Value[] } => {
+    const pending: (() => void)[] = [];
+    const phases: Animated.Value[] = [];
+    jest
+      .spyOn(Animated.Value.prototype, 'stopAnimation')
+      .mockImplementation(function (this: Animated.Value, cb) {
+        phases.push(this);
+        const value = valueOf(this);
+        pending.push(() => cb?.(value));
+      });
+    return { pending, phases };
+  };
+
+  beforeEach(() => {
+    mockReduceMotion.mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('D2: the first committed frame shows the arrow at rest before any effect writes the phase', () => {
+    // Freeze every phase write: what renders is the initial phase value.
+    jest.spyOn(Animated.Value.prototype, 'setValue').mockImplementation(() => undefined);
+    jest.spyOn(Animated.Value.prototype, 'stopAnimation').mockImplementation(() => undefined);
+    const inert = (): Animated.CompositeAnimation =>
+      ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as unknown as Animated.CompositeAnimation;
+    jest.spyOn(Animated, 'timing').mockImplementation(inert);
+    jest.spyOn(Animated, 'loop').mockImplementation(inert);
+    jest.spyOn(Animated, 'sequence').mockImplementation(inert);
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    expectAllRest(getByTestId);
+  });
+
+  it('runs one shared native burst per overlay regardless of train count', () => {
+    const { runs } = installDeviceAnimated();
+    render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    expect(running(runs)).toBe(1);
+  });
+
+  it('D0: the arrow is visible at rest right after the burst ends — no transparent gap before the safety timeout', () => {
+    const { runs } = installDeviceAnimated();
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(BURST_MS + 10);
+    expect(running(runs)).toBe(0);
+    expectAllRest(getByTestId);
+    advance(TIMEOUT_MS - BURST_MS - 20); // still before the safety timeout
+    expectAllRest(getByTestId);
+    advance(10_000);
+    expectAllRest(getByTestId);
+  });
+
+  it('D0: mid-burst the arrow pulses (not transparent between pulses at full burst end)', () => {
+    installDeviceAnimated();
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    // During the burst the phase is native-driven; JS sees its start value.
+    advance(BURST_MS / 2);
+    expect(getByTestId('overlay-marker-7001-moving', { includeHiddenElements: true })).toBeTruthy();
+    advance(BURST_MS);
+    expectAllRest(getByTestId);
+  });
+
+  it('starts a new burst when train positions change, not on identical content or order', () => {
+    const { runs } = installDeviceAnimated();
+    const { rerender } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(BURST_MS + 10);
+    const started = arrowRuns(runs).length;
+    rerender(<TrainMarkerOverlay trains={[...movingTrains()].reverse()} lineColor="#00A84D" testID="overlay" />);
+    expect(arrowRuns(runs).length).toBe(started);
+    rerender(<TrainMarkerOverlay trains={movingTrains(1)} lineColor="#00A84D" testID="overlay" />);
+    expect(arrowRuns(runs).length).toBeGreaterThan(started);
+    expect(running(runs)).toBe(1);
+  });
+
+  it('stops on blur and replays on refocus; the arrow rests visible meanwhile', () => {
+    const { runs } = installDeviceAnimated();
+    const el = (active: boolean): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active={active} testID="overlay" />
+    );
+    const { rerender, getByTestId } = render(el(true));
+    expect(running(runs)).toBe(1);
+    rerender(el(false));
+    expect(running(runs)).toBe(0);
+    expectAllRest(getByTestId);
+    rerender(el(true));
+    expect(running(runs)).toBe(1);
+    advance(BURST_MS + 10);
+    expectAllRest(getByTestId);
+  });
+
+  it('stops on background and replays on return', () => {
+    let onChange: ((s: string) => void) | undefined;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      onChange = handler as (s: string) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    const { runs } = installDeviceAnimated();
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    expect(running(runs)).toBe(1);
+    act(() => onChange?.('background'));
+    expect(running(runs)).toBe(0);
+    expectAllRest(getByTestId);
+    act(() => onChange?.('active'));
+    expect(running(runs)).toBe(1);
+  });
+
+  it('rests on reduce-motion and starts no burst', () => {
+    mockReduceMotion.mockReturnValue(true);
+    const { runs } = installDeviceAnimated();
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    expect(arrowRuns(runs)).toHaveLength(0);
+    expectAllRest(getByTestId);
+  });
+
+  it('does not start a burst when no train is moving', () => {
+    const { runs } = installDeviceAnimated();
+    render(<TrainMarkerOverlay trains={[overlayTrain(1, { status: 'arrived' })]} lineColor="#00A84D" />);
+    expect(arrowRuns(runs)).toHaveLength(0);
+  });
+
+  it('forces REST via the safety timeout when every native end callback is dropped', () => {
+    // Native event lost entirely: no value landing, no callback. Only the JS timeout can recover.
+    const { runs } = installDeviceAnimated({ dropAll: true });
+    const { getByTestId, rerender } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    expect(running(runs)).toBe(1);
+    // Pin the phase at a fully transparent mid-burst point (pulse boundary).
+    act(() => arrowRuns(runs)[0]?.value.setValue(1));
+    const el = (): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(TIMEOUT_MS - 10);
+    rerender(el());
+    expect(arrowStyle(getByTestId, '7001').opacity).toBeLessThan(0.05);
+    advance(20);
+    rerender(el());
+    expectAllRest(getByTestId);
+  });
+
+  it('D-QA2-1b: the burst actually plays — one run from phase 0 to REST over the full burst duration', () => {
+    const { runs } = installDeviceAnimated();
+    render(<TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />);
+    const arrow = arrowRuns(runs);
+    expect(arrow).toHaveLength(1);
+    expect(arrow[0]?.from).toBe(0);
+    expect(arrow[0]?.toValue).toBeCloseTo(3 + 250 / 900, 5);
+    expect(arrow[0]?.duration).toBe(BURST_MS);
+  });
+
+  it('D-QA2-1a: phase sweep — transparent only at pulse boundaries; each pulse is visible; settle ends visible', () => {
+    const REST = 3 + 250 / 900;
+    const { runs } = installDeviceAnimated();
+    const el = (): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    const { getByTestId, rerender } = render(el());
+    const phase = arrowRuns(runs)[0]?.value as Animated.Value;
+    const opacityAt = (p: number): number => {
+      act(() => phase.setValue(p));
+      rerender(el());
+      return arrowStyle(getByTestId, '7001').opacity as number;
+    };
+    const nearInteger = (p: number): boolean => Math.abs(p - Math.round(p)) <= 0.04;
+    for (let i = 0; i <= Math.round(REST * 100); i++) {
+      const p = i / 100;
+      const o = opacityAt(p);
+      if (o < 0.05) {
+        // allowed: around integer pulse boundaries and the final 0.05 before settle starts
+        expect(nearInteger(p) || (p >= 2.95 && p <= 3.03)).toBe(true);
+      }
+      for (const k of [0, 1, 2]) {
+        // plateau [k+0.134, k+0.5] is fully opaque; the linear fade-out starts at k+0.5
+        if (p >= k + 0.2 && p <= k + 0.5) expect(o).toBeGreaterThanOrEqual(0.9);
+        // never fully dark between the fade-in and the pulse end
+        if (p >= k + 0.2 && p <= k + 0.8) expect(o).toBeGreaterThan(0.3);
+      }
+      // settle ramps 0 → 0.72 linearly over [3, REST]; 0.72 × 0.93 ≈ 0.67 at REST − 0.02
+      if (p >= REST - 0.02) expect(o).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('D1: a stale stopAnimation callback from a mid-burst signature change does not cut the new burst', () => {
+    const { runs } = installDeviceAnimated();
+    const { pending } = holdStopCallbacks();
+    const { rerender, getByTestId } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(1000);
+    rerender(<TrainMarkerOverlay trains={movingTrains(1)} lineColor="#00A84D" testID="overlay" />);
+    const burst2 = arrowRuns(runs)[arrowRuns(runs).length - 1] as Run;
+    expect(burst2.stopped).toBe(false);
+    const before = valueOf(burst2.value);
+    act(() => pending.splice(0).forEach((fn) => fn())); // native getValue answers a frame later
+    expect(valueOf(burst2.value)).toBe(before);
+    advance(BURST_MS + 10);
+    expect(burst2.done).toBe(true);
+    expectAllRest(getByTestId);
+  });
+
+  it('D3: after a signature change with dropped end events, the previous safety timeout does not cut the new burst', () => {
+    const { runs } = installDeviceAnimated({ dropEnd: true });
+    const { rerender } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    advance(1000);
+    rerender(<TrainMarkerOverlay trains={movingTrains(1)} lineColor="#00A84D" testID="overlay" />);
+    const burst2 = arrowRuns(runs)[arrowRuns(runs).length - 1] as Run;
+    const mid = valueOf(burst2.value);
+    // Past the first burst's timeout (t=3450) but inside burst #2 (ends t=3950).
+    advance(TIMEOUT_MS - 1000 + 100);
+    expect(burst2.done).toBe(false);
+    expect(valueOf(burst2.value)).toBe(mid);
+  });
+
+  it('D4: blur rests the phase even when the stop write-back lands after the cleanup', () => {
+    installDeviceAnimated({ dropEnd: true });
+    const { pending, phases } = holdStopCallbacks();
+    const el = (active: boolean): React.ReactElement => (
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" active={active} testID="overlay" />
+    );
+    const { rerender, getByTestId } = render(el(true));
+    rerender(el(false)); // blur → stop
+    const phase = phases[0] as Animated.Value;
+    // RN Animation.js: end callback first, then the native value is written back.
+    act(() =>
+      (phase as unknown as { __onAnimatedValueUpdateReceived: (v: number) => void })
+        .__onAnimatedValueUpdateReceived(0.4)
+    );
+    act(() => pending.splice(0).forEach((fn) => fn()));
+    rerender(el(false)); // re-read the committed style from the current phase value
+    expectAllRest(getByTestId);
+  });
+
+  it('D5: stopAnimation callbacks arriving after unmount do not touch the phase', () => {
+    installDeviceAnimated();
+    const { pending, phases } = holdStopCallbacks();
+    const setSpy = jest.spyOn(Animated.Value.prototype, 'setValue');
+    const { unmount } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    unmount();
+    expect(pending.length).toBeGreaterThan(0);
+    const phase = phases[0] as Animated.Value;
+    const callsBefore = setSpy.mock.contexts.filter((c) => c === phase).length;
+    act(() => pending.splice(0).forEach((fn) => fn()));
+    expect(setSpy.mock.contexts.filter((c) => c === phase).length).toBe(callsBefore);
+  });
+
+  it('removes the AppState listener and stops the burst on unmount', () => {
+    const remove = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(
+      () => ({ remove }) as unknown as ReturnType<typeof AppState.addEventListener>
+    );
+    const { runs } = installDeviceAnimated();
+    const { unmount } = render(
+      <TrainMarkerOverlay trains={movingTrains()} lineColor="#00A84D" testID="overlay" />
+    );
+    unmount();
+    expect(running(runs)).toBe(0);
+    expect(remove).toHaveBeenCalled();
   });
 });
