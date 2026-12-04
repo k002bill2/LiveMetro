@@ -60,11 +60,11 @@ describe('useGuidanceBackgroundLocationSync', () => {
     mockStop.mockResolvedValue(undefined);
   });
 
-  it('starts background location for an active session', () => {
+  it('does not start for an active session — stop-only safety net (keep-alive is owned by the guidance screen)', () => {
     mockUseGuidanceSession.mockReturnValue(makeSession());
     renderHook(() => useGuidanceBackgroundLocationSync());
 
-    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStart).not.toHaveBeenCalled();
     expect(mockStop).not.toHaveBeenCalled();
   });
 
@@ -97,13 +97,13 @@ describe('useGuidanceBackgroundLocationSync', () => {
   it('stops when an active session transitions to locally completed (W1)', () => {
     mockUseGuidanceSession.mockReturnValue(makeSession());
     const { rerender } = renderHook(() => useGuidanceBackgroundLocationSync());
-    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStop).not.toHaveBeenCalled();
 
     mockUseGuidanceSession.mockReturnValue(makeSession({ localCompletedAt: 6_000 }));
     rerender(undefined);
 
     expect(mockStop).toHaveBeenCalledTimes(1);
-    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStart).not.toHaveBeenCalled();
   });
 
   describe('runtime TTL while the process stays alive', () => {

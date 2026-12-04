@@ -1,11 +1,13 @@
 /**
- * Starts native background location while route guidance is active.
+ * App-level STOP-ONLY safety net for the guidance location session.
  *
- * This hook intentionally does not request new background permission on its
- * own. Android 11+ may send users to Settings, so permission education belongs
- * in a foreground UX. If permission is already granted, the native task starts.
+ * Starting is owned by the guidance screen (useGuidanceKeepAlive), which keeps
+ * the session to platform-wait steps only. This hook never starts it: it stops
+ * the native task whenever no session is active (completed / expired / none —
+ * also covers a task expo-task-manager restored on launch) and enforces the
+ * session TTL at runtime while the process stays alive.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import {
@@ -13,39 +15,17 @@ import {
   GUIDANCE_SESSION_TTL_MS,
   isActiveGuidanceSession,
 } from '@/services/guidance/guidanceSessionStore';
-import {
-  startGuidanceBackgroundLocation,
-  stopGuidanceBackgroundLocation,
-} from '@/services/guidance/guidanceBackgroundLocationTask';
+import { stopGuidanceBackgroundLocation } from '@/services/guidance/guidanceBackgroundLocationTask';
 
 export const useGuidanceBackgroundLocationSync = (): void => {
   const session = useGuidanceSession();
-  // 활성 정의 SSOT(W1) — 로컬 완주(localCompletedAt) 세션은 재시작 후에도 비활성이라
-  // 추적을 재시작하지 않는다.
+  // 활성 정의 SSOT(W1) — 로컬 완주(localCompletedAt) 세션은 비활성이라 정지 대상이다.
   const activeSessionKey = session && isActiveGuidanceSession(session)
     ? String(session.startedAt)
     : null;
-  const startedForKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!activeSessionKey) {
-      startedForKeyRef.current = null;
-      void stopGuidanceBackgroundLocation();
-      return;
-    }
-
-    if (startedForKeyRef.current === activeSessionKey) return;
-    startedForKeyRef.current = activeSessionKey;
-
-    startGuidanceBackgroundLocation()
-      .then((started) => {
-        if (!started && startedForKeyRef.current === activeSessionKey) {
-          startedForKeyRef.current = null;
-        }
-      })
-      .catch(() => {
-        startedForKeyRef.current = null;
-      });
+    if (!activeSessionKey) void stopGuidanceBackgroundLocation();
   }, [activeSessionKey]);
 
   // Runtime TTL: the foreground service keeps the process alive, so cold-boot

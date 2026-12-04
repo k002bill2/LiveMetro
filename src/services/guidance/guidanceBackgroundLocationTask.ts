@@ -10,9 +10,13 @@
  * Locking does not change React Navigation focus, so the guidance screen's
  * FOREGROUND JS keeps executing under the lock — the adaptive countdown clock,
  * the 30 s realtime poll, boarding-alert rescheduling, and departure detection
- * all continue. This is the mechanism by which the permission banner's promise
- * ("화면이 꺼져도 안내와 알림이 이어져요") is actually fulfilled. The diagnostic
- * snapshot is incidental; process liveness under lock is the point (AB1).
+ * all continue. The diagnostic snapshot is incidental; process liveness under
+ * lock is the point (AB1).
+ *
+ * 대기 구간 전용 keep-alive: 잠금 중 살아 있는 JS가 필요한 건 승강장 대기(board/
+ * transfer — 출발 감지·탑승 알림 재예약)뿐이다. ride의 하차 알림은 진입 시 로컬
+ * 알림으로 미리 예약되므로 세션은 대기 스텝에서만 켠다(소유: useGuidanceKeepAlive).
+ * 포그라운드에서 시작하므로 「사용하는 동안」 권한으로 충분하다(「항상」 불필요).
  * Accuracy is therefore Lowest (iOS 3 km / Android LOW_POWER): no coordinate
  * is consumed, only liveness is needed, and a 100 m GPS fix heats the phone.
  */
@@ -127,12 +131,16 @@ const hasStaleRegisteredOptions = async (): Promise<boolean> => {
   }
 };
 
-const hasPermissionForBackgroundUpdates = async (): Promise<boolean> => {
+/**
+ * Foreground ("while using") permission is enough: the session is only ever
+ * started while the app is active, and natively iOS (allowsBackgroundLocation
+ * Updates + UIBackgroundModes location) and Android (location-type foreground
+ * service started in the foreground) keep a foreground-started session running
+ * behind the lock without "Always".
+ */
+const hasForegroundPermission = async (): Promise<boolean> => {
   const foreground = await Location.getForegroundPermissionsAsync();
-  if (foreground.status !== 'granted') return false;
-
-  const background = await Location.getBackgroundPermissionsAsync();
-  return background.status === 'granted';
+  return foreground.status === 'granted';
 };
 
 export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
@@ -142,7 +150,7 @@ export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
     const available = await Location.isBackgroundLocationAvailableAsync();
     if (!available) return false;
 
-    const hasPermission = await hasPermissionForBackgroundUpdates();
+    const hasPermission = await hasForegroundPermission();
     if (!hasPermission) return false;
 
     const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(
