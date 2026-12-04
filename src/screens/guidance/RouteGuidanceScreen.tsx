@@ -22,10 +22,7 @@ import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useGuidanceProgress } from '@/hooks/useGuidanceProgress';
 import { useAdaptiveNow, useIsAppActive } from '@/hooks/useAdaptiveNow';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
-import {
-  startGuidanceBackgroundLocation,
-  stopGuidanceBackgroundLocation,
-} from '@/services/guidance/guidanceBackgroundLocationTask';
+import { useGuidanceKeepAlive, useWaitKeepAliveCap } from '@/hooks/useGuidanceKeepAlive';
 import {
   routeToGuidanceSteps,
   computeRideProgress,
@@ -256,19 +253,16 @@ export const RouteGuidanceScreen: React.FC = () => {
     onAnchorChange: handleAnchorChange,
   });
 
-  // Stop background tracking on LOCAL completion (isAtEnd), not just remote — the
-  // Firestore completion write (commuteLogCompletedAt) can never land offline/
-  // logged-out, which would otherwise keep the Android foreground service alive
-  // (killServiceOnDestroy:false) after arrival (S1, same class as the wake lock).
-  // A goPrev correction (true→false) symmetrically retries (permission-checked).
-  // T2: prev를 false로 초기화 — 오프라인 완주(isAtEnd=true) 상태로 복원된 세션도 첫
-  // 렌더에서 false→true로 인식돼 stop이 1회 발동한다(전이 미감지로 서비스 잔존 방지).
+  // LOCAL completion (isAtEnd) marker. The location session itself is stopped by
+  // useGuidanceKeepAlive (isAtEnd → not eligible, S1/T2 still hold: a session
+  // restored at isAtEnd stops on first render). The recovery branch (true→false)
+  // only clears the marker; the keep-alive hook re-evaluates and restarts the
+  // session if the rider is back on a waiting step.
   const prevIsAtEndRef = useRef(false);
   useEffect(() => {
     const prev = prevIsAtEndRef.current;
     prevIsAtEndRef.current = isAtEnd;
     if (isAtEnd && !prev) {
-      void stopGuidanceBackgroundLocation();
       // 로컬 완주를 세션에 영속(W1) — 오프라인/비로그인 도착이 재시작으로 뒤집혀
       // 추적이 되살아나지 않게 한다. SSOT active 정의가 이 마커를 자동 반영한다.
       if (session) updateGuidanceLocalCompletion(Date.now(), session.startedAt);
@@ -280,7 +274,6 @@ export const RouteGuidanceScreen: React.FC = () => {
       // stop하지 않으므로 여기서 start·marker-clear하면 안 된다(T3). 로컬 완주 마커는
       // 복구가 지우는 대상이므로 isGuidanceActive(로컬 포함)로 게이트하면 안 된다.
       if (session) updateGuidanceLocalCompletion(null, session.startedAt);
-      void startGuidanceBackgroundLocation();
     }
   }, [isAtEnd, isRemotelyActive, session]);
 
@@ -299,6 +292,12 @@ export const RouteGuidanceScreen: React.FC = () => {
       : currentStep?.kind === 'board'
         ? currentStep.lineId
         : '';
+  // 대기 keep-alive 상한(20분, background 한정) — 앱 상태는 폴링·keep-alive가 공유한다.
+  const isAppActive = useIsAppActive();
+  const waitCapReached = useWaitKeepAliveCap({
+    waitKey: isWaitingStep && session ? `${session.startedAt}:${currentIndex}` : null,
+    isAppActive,
+  });
   const { trains } = useRealtimeTrains(waitingStationName, {
     enabled: isFocused && isWaitingStep,
     refetchInterval: 30000,
@@ -306,8 +305,9 @@ export const RouteGuidanceScreen: React.FC = () => {
     // guidance session (background location keeps the app alive), so this
     // subscription is exempt from the background polling pause — only while the
     // session is ACTIVE (SSOT incl. runtime TTL expiry), so an expired/completed
-    // session drops the keep-alive exemption (battery).
-    pollInBackground: isGuidanceActive,
+    // session drops the keep-alive exemption (battery), and only until the wait
+    // keep-alive cap (WAIT_KEEPALIVE_CAP_MS in background) is reached.
+    pollInBackground: isGuidanceActive && !waitCapReached,
   });
 
   // Travel-direction endpoint name for the waiting step (board/transfer have it).
@@ -860,6 +860,8 @@ export const RouteGuidanceScreen: React.FC = () => {
       ? Math.round(nowMs - elapsedInStepSec * 1000 + currentStep.durationMinutes * 60_000)
       : null;
   const nextStep = steps[currentIndex + 1];
+  // 하차 알림 예약 promise — keep-alive 정지는 이것이 settle된 뒤에 한다.
+  const alightScheduleRef = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     if (
       rideAlightAtMs === null ||
@@ -867,11 +869,12 @@ export const RouteGuidanceScreen: React.FC = () => {
       (nextStep.kind !== 'transfer' && nextStep.kind !== 'alight')
     ) {
       // ride가 아닌 스텝(대기/도착)으로 이동 — 이전 ride의 pending은 더는 유효하지 않다.
+      alightScheduleRef.current = null;
       void cancelAlightAlert();
       return;
     }
     if (!session) return;
-    void scheduleAlightAlert({
+    alightScheduleRef.current = scheduleAlightAlert({
       stationName: nextStep.stationName,
       nextKind: nextStep.kind,
       toLineName: nextStep.kind === 'transfer' ? nextStep.toLineName : undefined,
@@ -892,7 +895,6 @@ export const RouteGuidanceScreen: React.FC = () => {
   // expo-keep-awake's useKeepAwake requests on web with no Wake Lock check (→
   // unhandled rejection), so web is a no-op; native activates/deactivates. Branch
   // inside the effect (never a conditional hook call).
-  const isAppActive = useIsAppActive();
   const keepAwakeWindowStartMs =
     rideAlightAtMs !== null ? rideAlightAtMs - KEEP_AWAKE_LEAD_MS : null;
   const [keepAwakeClockMs, setKeepAwakeClockMs] = useState<number>(() => Date.now());
@@ -916,6 +918,15 @@ export const RouteGuidanceScreen: React.FC = () => {
     isGuidanceActive &&
     !isAtEnd &&
     (isWaitingStep || isInRideKeepAwakeWindow);
+
+  // 위치 세션(잠금 중 JS 생존) — 승강장 대기 구간 한정. 하차 알림 예약 effect보다
+  // 뒤에 선언해야 ride 진입 커밋에서 예약 promise가 먼저 ref에 담긴다.
+  const getAlightScheduleBarrier = useCallback(() => alightScheduleRef.current, []);
+  useGuidanceKeepAlive({
+    shouldKeepAlive: isGuidanceActive && isFocused && isWaitingStep && !isAtEnd && !waitCapReached,
+    isAppActive,
+    getStopBarrier: getAlightScheduleBarrier,
+  });
   useEffect(() => {
     if (Platform.OS === 'web') return undefined;
     if (!shouldKeepAwake) return undefined;

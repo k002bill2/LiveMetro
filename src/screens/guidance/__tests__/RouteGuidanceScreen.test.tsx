@@ -36,7 +36,10 @@ import { useIsFocused } from '@react-navigation/native';
 import { createRoute, type RouteSegment } from '@/models/route';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
-import { stopGuidanceBackgroundLocation } from '@/services/guidance/guidanceBackgroundLocationTask';
+import {
+  startGuidanceBackgroundLocation,
+  stopGuidanceBackgroundLocation,
+} from '@/services/guidance/guidanceBackgroundLocationTask';
 
 const mockGoBack = jest.fn();
 
@@ -1353,16 +1356,23 @@ describe('RouteGuidanceScreen', () => {
   });
 
   describe('로컬 완료 시 백그라운드 추적 중지 (S1)', () => {
-    it('로컬 완료(isAtEnd) 전이 시 stopGuidanceBackgroundLocation을 호출한다', () => {
+    it('로컬 완료(isAtEnd) 전이 시 stopGuidanceBackgroundLocation을 호출한다', async () => {
       seedSession();
       const { getByTestId } = render(<RouteGuidanceScreen />);
-      fireEvent.press(getByTestId('guidance-next')); // board → ride
       (stopGuidanceBackgroundLocation as jest.Mock).mockClear();
+      fireEvent.press(getByTestId('guidance-next')); // board → ride (keep-alive 정지)
+      (startGuidanceBackgroundLocation as jest.Mock).mockClear();
       act(() => {
         jest.advanceTimersByTime(5 * 60_000 + 1_000); // ride 5분 경과 → isAtEnd(alight)
       });
-      // 원격 완료(commuteLogCompletedAt)와 무관하게 로컬 완주로 추적 중지.
+      // keep-alive 대기 구간 한정: ride 진입에서 이미 정지됐고, 로컬 완주(isAtEnd)까지
+      // 다시 시작되지 않는다(원격 완료 commuteLogCompletedAt와 무관).
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
       expect(stopGuidanceBackgroundLocation).toHaveBeenCalled();
+      expect(startGuidanceBackgroundLocation).not.toHaveBeenCalled();
     });
 
     it('진행 중 마운트에서는 stop을 호출하지 않는다 (전이 기반)', () => {
@@ -1398,6 +1408,44 @@ describe('RouteGuidanceScreen', () => {
         jest.advanceTimersByTime(5 * 60_000 + 1_000); // ride 5분 경과 → isAtEnd(alight)
       });
       expect(typeof getGuidanceSession()?.localCompletedAt).toBe('number');
+    });
+  });
+
+  describe('위치 세션 keep-alive는 대기 구간 한정', () => {
+    it('대기(board) 스텝 + active 마운트 → start 1회', () => {
+      (startGuidanceBackgroundLocation as jest.Mock).mockClear();
+      seedSession();
+      render(<RouteGuidanceScreen />);
+      expect(startGuidanceBackgroundLocation).toHaveBeenCalledTimes(1);
+    });
+
+    it('ride 전이 시 하차 알림 예약이 resolve된 뒤에 stop한다', async () => {
+      let resolveSchedule: (v: string) => void = () => undefined;
+      (scheduleAlightAlert as jest.Mock).mockImplementationOnce(
+        () => new Promise<string>((r) => { resolveSchedule = r; })
+      );
+      seedSession();
+      const { getByTestId } = render(<RouteGuidanceScreen />);
+      (stopGuidanceBackgroundLocation as jest.Mock).mockClear();
+      fireEvent.press(getByTestId('guidance-next')); // board → ride
+      expect(scheduleAlightAlert).toHaveBeenCalled();
+      await act(async () => { await Promise.resolve(); });
+      expect(stopGuidanceBackgroundLocation).not.toHaveBeenCalled();
+      await act(async () => {
+        resolveSchedule('alight-1');
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(stopGuidanceBackgroundLocation).toHaveBeenCalledTimes(1);
+    });
+
+    it('포커스를 잃으면 stop한다', () => {
+      seedSession();
+      const { rerender } = render(<RouteGuidanceScreen />);
+      (stopGuidanceBackgroundLocation as jest.Mock).mockClear();
+      (useIsFocused as jest.Mock).mockReturnValue(false);
+      rerender(<RouteGuidanceScreen />);
+      expect(stopGuidanceBackgroundLocation).toHaveBeenCalledTimes(1);
     });
   });
 
