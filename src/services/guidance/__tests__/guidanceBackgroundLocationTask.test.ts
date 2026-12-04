@@ -278,4 +278,49 @@ describe('guidanceBackgroundLocationTask', () => {
       expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
     });
   });
+
+  describe('start·stop 직렬화', () => {
+    const deferred = (): { promise: Promise<void>; resolve: () => void } => {
+      let resolve: () => void = () => undefined;
+      const promise = new Promise<void>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+    const settle = async (): Promise<void> => {
+      for (let n = 0; n < 20; n += 1) await Promise.resolve();
+    };
+
+    it('stop의 네이티브 호출이 pending인 동안 start를 요청해도 stop 뒤에 평가돼 최종 ON (R11)', async () => {
+      let started = true;
+      const gate = deferred();
+      mockHasStartedLocationUpdatesAsync.mockImplementation(async () => started);
+      mockStopLocationUpdatesAsync.mockImplementation(async () => {
+        await gate.promise;
+        started = false;
+      });
+      mockStartLocationUpdatesAsync.mockImplementation(async () => {
+        started = true;
+      });
+
+      const stopPromise = stopGuidanceBackgroundLocation();
+      await settle();
+      const startPromise = startGuidanceBackgroundLocation();
+      await settle();
+      gate.resolve();
+      await stopPromise;
+
+      await expect(startPromise).resolves.toBe(true);
+      expect(mockStartLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+      expect(started).toBe(true);
+    });
+
+    it('체인 안의 작업 하나가 throw해도 다음 작업이 실행된다', async () => {
+      mockIsBackgroundLocationAvailableAsync.mockRejectedValueOnce(new Error('boom'));
+      await expect(startGuidanceBackgroundLocation()).resolves.toBe(false);
+      mockHasStartedLocationUpdatesAsync.mockResolvedValue(true);
+      await stopGuidanceBackgroundLocation();
+      expect(mockStopLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+    });
+  });
 });
