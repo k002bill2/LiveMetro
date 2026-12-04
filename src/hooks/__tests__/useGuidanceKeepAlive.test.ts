@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import {
   useGuidanceKeepAlive,
   useWaitKeepAliveCap,
+  STOP_BARRIER_TIMEOUT_MS,
   WAIT_KEEPALIVE_CAP_MS,
 } from '@/hooks/useGuidanceKeepAlive';
 import {
@@ -164,6 +165,73 @@ describe('useGuidanceKeepAlive', () => {
         jest.advanceTimersByTime(WAIT_KEEPALIVE_CAP_MS * 2);
       });
       expect(result.current).toBe(false);
+      expect(mockStop).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('정지 barrier 상한 (STOP_BARRIER_TIMEOUT_MS)', () => {
+    const never = (): Promise<unknown> => new Promise<unknown>(() => undefined);
+
+    it('상한은 10초', () => {
+      expect(STOP_BARRIER_TIMEOUT_MS).toBe(10_000);
+    });
+
+    it('영원히 pending인 barrier → 10초 뒤 stop 1회', async () => {
+      const { rerender } = renderHook((p: Props) => useComposed(p), { initialProps: waiting });
+      rerender({ eligible: false, waitKey: null, isAppActive: true, barrier: never() });
+      await flush();
+      act(() => {
+        jest.advanceTimersByTime(STOP_BARRIER_TIMEOUT_MS - 1);
+      });
+      expect(mockStop).not.toHaveBeenCalled();
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(mockStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('언마운트 경로도 10초 뒤 stop 1회', async () => {
+      const { rerender, unmount } = renderHook((p: Props) => useComposed(p), {
+        initialProps: waiting,
+      });
+      rerender({ ...waiting, barrier: never() });
+      unmount();
+      await flush();
+      expect(mockStop).not.toHaveBeenCalled();
+      await act(async () => {
+        jest.advanceTimersByTime(STOP_BARRIER_TIMEOUT_MS);
+      });
+      expect(mockStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('barrier가 3초에 resolve → 그때 stop 1회, 10초가 지나도 추가 stop 없음', async () => {
+      let resolveSchedule: (v: string) => void = () => undefined;
+      const schedule = new Promise<string>((r) => {
+        resolveSchedule = r;
+      });
+      const { rerender } = renderHook((p: Props) => useComposed(p), { initialProps: waiting });
+      rerender({ eligible: false, waitKey: null, isAppActive: true, barrier: schedule });
+      await act(async () => {
+        jest.advanceTimersByTime(3_000);
+      });
+      expect(mockStop).not.toHaveBeenCalled();
+      resolveSchedule('alight-1');
+      await flush();
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        jest.advanceTimersByTime(STOP_BARRIER_TIMEOUT_MS * 2);
+      });
+      expect(mockStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('타임아웃 전에 다시 적격이 되면 stop 0회', async () => {
+      const { rerender } = renderHook((p: Props) => useComposed(p), { initialProps: waiting });
+      rerender({ eligible: false, waitKey: null, isAppActive: true, barrier: never() });
+      await flush();
+      rerender(waiting);
+      await act(async () => {
+        jest.advanceTimersByTime(STOP_BARRIER_TIMEOUT_MS * 2);
+      });
       expect(mockStop).not.toHaveBeenCalled();
     });
   });

@@ -9,8 +9,9 @@
  *   Android 12+ FGS는 포그라운드에서 시작한 세션만 허용한다. background에서 조건이
  *   참이 되면 보류하고 다음 active 전이에서 평가한다(이미 돌던 세션은 유지).
  * - 정지는 `shouldKeepAlive`가 거짓이 되는 즉시(앱 상태 무관) 또는 언마운트 시.
- *   `getStopBarrier`가 promise(예: 하차 알림 예약)를 주면 그것이 settle된 뒤 정지한다 —
- *   정지 직후 iOS가 프로세스를 suspend해도 알림 예약은 끝나 있어야 한다.
+ *   `getStopBarrier`가 promise(예: 하차 알림 예약)를 주면 그것이 settle된 뒤(최대
+ *   STOP_BARRIER_TIMEOUT_MS) 정지한다 — 정지 직후 iOS가 프로세스를 suspend해도 알림
+ *   예약은 끝나 있어야 하지만, 영원히 pending이어도 세션이 남지 않아야 한다.
  * - 앱 레벨 `useGuidanceBackgroundLocationSync`는 정지 전용 안전망이다.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -30,6 +31,21 @@ export interface GuidanceKeepAliveOptions {
   readonly getStopBarrier?: () => Promise<unknown> | null;
 }
 
+/** barrier(예: 알림 예약)가 영원히 pending이어도 위치 세션이 꺼지도록 하는 대기 상한. */
+export const STOP_BARRIER_TIMEOUT_MS = 10_000;
+
+/** barrier settle(성공·실패 무관) 또는 상한 경과 중 먼저 오는 쪽에서 resolve. 타이머는 정리한다. */
+const settleOrTimeout = (barrier: Promise<unknown>): Promise<void> =>
+  new Promise<void>((resolve) => {
+    const id = setTimeout(resolve, STOP_BARRIER_TIMEOUT_MS);
+    void barrier
+      .catch(() => undefined)
+      .then(() => {
+        clearTimeout(id);
+        resolve();
+      });
+  });
+
 const stopAfter = (
   barrier: Promise<unknown> | null,
   stillWanted: () => boolean,
@@ -39,11 +55,9 @@ const stopAfter = (
     stop();
     return;
   }
-  void barrier
-    .catch(() => undefined)
-    .then(() => {
-      if (!stillWanted()) stop();
-    });
+  void settleOrTimeout(barrier).then(() => {
+    if (!stillWanted()) stop();
+  });
 };
 
 export const useGuidanceKeepAlive = ({
