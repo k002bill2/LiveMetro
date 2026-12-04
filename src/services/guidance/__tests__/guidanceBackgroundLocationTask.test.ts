@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { AppState } from 'react-native';
 import {
   GUIDANCE_BACKGROUND_LOCATION_TASK,
   handleGuidanceBackgroundLocationTask,
@@ -110,8 +111,34 @@ describe('guidanceBackgroundLocationTask', () => {
       { taskName: GUIDANCE_BACKGROUND_LOCATION_TASK, taskType: 'location', options: { accuracy } },
     ];
 
+    // RN's jest preset mocks AppState.currentState as a function, so it is
+    // redefined with a plain value per test and the original restored after.
+    const originalCurrentState = Object.getOwnPropertyDescriptor(AppState, 'currentState');
+    const setAppState = (value: string): void => {
+      Object.defineProperty(AppState, 'currentState', { value, configurable: true, writable: true });
+    };
+
     beforeEach(() => {
       mockHasStartedLocationUpdatesAsync.mockResolvedValue(true);
+      setAppState('active');
+    });
+    afterEach(() => {
+      if (originalCurrentState) {
+        Object.defineProperty(AppState, 'currentState', originalCurrentState);
+      }
+    });
+
+    it('does not restart a stale session while the app is backgrounded', async () => {
+      // Android 12+ forbids starting a foreground service from the background:
+      // stop would succeed and start would throw, killing the lock-survival session.
+      setAppState('background');
+      mockGetRegisteredTasksAsync.mockResolvedValue(registered(3));
+
+      const started = await startGuidanceBackgroundLocation();
+
+      expect(started).toBe(true);
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+      expect(mockStartLocationUpdatesAsync).not.toHaveBeenCalled();
     });
 
     it('restarts a session registered with Balanced accuracy using Lowest', async () => {

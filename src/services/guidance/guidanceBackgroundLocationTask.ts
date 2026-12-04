@@ -17,7 +17,7 @@
  * is consumed, only liveness is needed, and a 100 m GPS fix heats the phone.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import {
@@ -149,6 +149,9 @@ export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
       GUIDANCE_BACKGROUND_LOCATION_TASK
     );
     if (alreadyStarted) {
+      // Restart only in the foreground: Android 12+ rejects a foreground-service
+      // start from the background, so stop→start there would end the session.
+      if (AppState.currentState !== 'active') return true;
       if (!(await hasStaleRegisteredOptions())) return true;
       await Location.stopLocationUpdatesAsync(GUIDANCE_BACKGROUND_LOCATION_TASK);
     }
