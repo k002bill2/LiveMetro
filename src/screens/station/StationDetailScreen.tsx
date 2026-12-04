@@ -21,7 +21,7 @@ import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, Touchabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AlertCircle, Moon } from 'lucide-react-native';
+import { AlertCircle, Moon, TrainFront } from 'lucide-react-native';
 
 import { AppStackParamList } from '../../navigation/types';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
@@ -615,6 +615,7 @@ const StationDetailScreen: React.FC = () => {
               />
             ))}
             {/* 탑승 열차 선택 화면 진입 — 도착 카드가 있을 때만 노출. */}
+            <View style={styles.ctaRow} testID="station-detail-cta-row">
             <TouchableOpacity
               testID="station-detail-train-select"
               onPress={handleOpenTrainSelect}
@@ -624,22 +625,42 @@ const StationDetailScreen: React.FC = () => {
               accessibilityLabel="탑승할 열차 선택"
               accessibilityHint="탑승할 열차를 선택하면 칸별 혼잡도와 도착 시간을 안내합니다"
             >
-              <Text style={[styles.trainSelectText, { color: semantic.labelOnColor }]}>탑승할 열차 선택</Text>
+              <Text
+                style={[styles.trainSelectText, { color: semantic.labelOnColor }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
+                탑승할 열차 선택
+              </Text>
             </TouchableOpacity>
             {/* 실시간 열차 위치 — 노선 전체 타임라인 화면 진입. */}
             <TouchableOpacity
               testID="station-detail-train-position"
               onPress={handleOpenTrainPosition}
-              style={[styles.trainPositionButton, { borderColor: semantic.primaryNormal }]}
+              style={[styles.trainPositionButton, { backgroundColor: semantic.bgSubtle }]}
               accessible
               accessibilityRole="button"
               accessibilityLabel="실시간 열차 위치 보기"
               accessibilityHint="노선 전체에서 운행 중인 열차의 현재 위치를 보여줍니다"
             >
-              <Text style={[styles.trainPositionText, { color: semantic.primaryNormal }]}>
+              <TrainFront
+                size={18}
+                strokeWidth={2.2}
+                color={semantic.labelStrong}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+              <Text
+                style={[styles.trainPositionText, { color: semantic.labelStrong }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
                 열차 위치 보기
               </Text>
             </TouchableOpacity>
+            </View>
           </>
         )}
       </View>
@@ -688,27 +709,36 @@ const styles = StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s2,
   },
   // 디자인 wb-btn--lg: height 48 · radius 12 · 16px 700.
+  ctaRow: {
+    flexDirection: 'row',
+    gap: WANTED_TOKENS.spacing.s2,
+    marginTop: WANTED_TOKENS.spacing.s1,
+  },
   trainSelectButton: {
+    flex: 1,
     minHeight: 48,
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: WANTED_TOKENS.spacing.s1,
   },
   trainSelectText: {
     ...typeStyle('body2', '700'),
   },
   trainPositionButton: {
+    flex: 1,
     minHeight: 48,
-    paddingHorizontal: WANTED_TOKENS.spacing.s6,
+    paddingHorizontal: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   trainPositionText: {
     ...typeStyle('body2', '700'),
+    // 아이콘과 같은 행 — 좁은 폭(320pt)에서 남은 슬롯 안으로 줄어들어야 adjustsFontSizeToFit가 작동한다.
+    flexShrink: 1,
   },
   statePanel: {
     alignItems: 'center',
