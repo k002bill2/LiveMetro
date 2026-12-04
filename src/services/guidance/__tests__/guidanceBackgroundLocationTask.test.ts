@@ -180,9 +180,20 @@ describe('guidanceBackgroundLocationTask', () => {
     });
   });
 
-  it('does not start when background permission is missing', async () => {
+  it('starts with foreground ("while using") permission even when background is denied', async () => {
     mockGetBackgroundPermissionsAsync.mockResolvedValue({ status: 'denied' } as Awaited<
       ReturnType<typeof Location.getBackgroundPermissionsAsync>
+    >);
+
+    const started = await startGuidanceBackgroundLocation();
+
+    expect(started).toBe(true);
+    expect(mockStartLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start when foreground permission is denied', async () => {
+    mockGetForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' } as Awaited<
+      ReturnType<typeof Location.getForegroundPermissionsAsync>
     >);
 
     const started = await startGuidanceBackgroundLocation();

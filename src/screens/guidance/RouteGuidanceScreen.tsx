@@ -21,7 +21,6 @@ import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/mod
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useGuidanceProgress } from '@/hooks/useGuidanceProgress';
 import { useAdaptiveNow, useIsAppActive } from '@/hooks/useAdaptiveNow';
-import { useGuidanceBackgroundPermissionPrompt } from '@/hooks/useGuidanceBackgroundPermissionPrompt';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import {
   startGuidanceBackgroundLocation,
@@ -74,7 +73,6 @@ import { updateBoardingPreferences } from '@/services/commute/commuteService';
 import { useAuth } from '@/services/auth/AuthContext';
 import { DestinationFilterSheet, GuidanceControls, GuidanceHeader, GuidanceNowCard, GuidanceStepRow, TrainSelectSheet, type GuidanceStepStatus, type WaitPreviewItem } from '@/components/guidance';
 import { StationRebaseSheet } from '@/components/guidance/StationRebaseSheet';
-import { BackgroundPermissionBanner } from '@/components/guidance/BackgroundPermissionBanner';
 import type { AppStackParamList } from '@/navigation/types';
 import type { GuidanceStep, RideStep } from '@/models/guidance';
 import type { Train } from '@/models/train';
@@ -257,16 +255,6 @@ export const RouteGuidanceScreen: React.FC = () => {
     initialAnchor,
     onAnchorChange: handleAnchorChange,
   });
-
-  // One-time "Always" location nudge — without background permission, guidance and
-  // alerts stop when the phone locks. Suspended on local completion (isAtEnd): the
-  // banner hides and all start paths no-op once the rider has arrived.
-  const {
-    status: bgPermStatus,
-    requestPermission: requestBgPermission,
-    dismiss: dismissBgPermission,
-    openSettings: openBgSettings,
-  } = useGuidanceBackgroundPermissionPrompt({ suspended: isAtEnd });
 
   // Stop background tracking on LOCAL completion (isAtEnd), not just remote — the
   // Firestore completion write (commuteLogCompletedAt) can never land offline/
@@ -1055,15 +1043,6 @@ export const RouteGuidanceScreen: React.FC = () => {
           progress={progress}
           onClose={handleExit}
         />
-        {bgPermStatus !== 'hidden' && (
-          <View style={styles.bgPermWrap}>
-            <BackgroundPermissionBanner
-              mode={bgPermStatus}
-              onPrimary={bgPermStatus === 'settings' ? openBgSettings : requestBgPermission}
-              onDismiss={dismissBgPermission}
-            />
-          </View>
-        )}
         {currentStep !== undefined && (
           <View style={styles.nowCardWrap}>
             <GuidanceNowCard
@@ -1088,11 +1067,7 @@ export const RouteGuidanceScreen: React.FC = () => {
     remainingSeconds,
     progress,
     handleExit,
-    bgPermStatus,
     styles,
-    openBgSettings,
-    requestBgPermission,
-    dismissBgPermission,
     currentStep,
     elapsedInStepSec,
     liveWaitText,
@@ -1180,9 +1155,6 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     nowCardWrap: {
       marginBottom: WANTED_TOKENS.spacing.s3,
-    },
-    bgPermWrap: {
-      marginBottom: WANTED_TOKENS.spacing.s4,
     },
     sectionLabel: {
       ...typeStyle('headline1', '700'),

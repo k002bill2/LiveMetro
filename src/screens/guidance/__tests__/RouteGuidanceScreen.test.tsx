@@ -35,7 +35,6 @@ import { AppState, Platform, StyleSheet, type StyleProp, type TextStyle } from '
 import { useIsFocused } from '@react-navigation/native';
 import { createRoute, type RouteSegment } from '@/models/route';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useGuidanceBackgroundPermissionPrompt } from '@/hooks/useGuidanceBackgroundPermissionPrompt';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import { stopGuidanceBackgroundLocation } from '@/services/guidance/guidanceBackgroundLocationTask';
 
@@ -110,14 +109,6 @@ jest.mock('expo-keep-awake', () => ({
 // The bg-permission hook pulls in the native background-location task chain
 // (expo-task-manager). Mock it at the hook boundary so the screen never loads
 // that chain; hook behavior is covered by its own test.
-jest.mock('@/hooks/useGuidanceBackgroundPermissionPrompt', () => ({
-  useGuidanceBackgroundPermissionPrompt: jest.fn(() => ({
-    status: 'hidden',
-    requestPermission: jest.fn(),
-    dismiss: jest.fn(),
-    openSettings: jest.fn(),
-  })),
-}));
 
 // 실제 스토어를 추적하도록 mock (beforeEach에서 getGuidanceSession에 연결) — wake-lock
 // 게이트의 세션 반응성을 setGuidanceSession + 명시 rerender로 제어한다.
@@ -354,13 +345,6 @@ describe('RouteGuidanceScreen', () => {
     (completeGuidanceCommuteLog as jest.Mock).mockClear();
     (recordDetectionEpisode as jest.Mock).mockClear();
     (updateBoardingPreferences as jest.Mock).mockClear();
-    // Default: bg-permission nudge hidden — wiring tests override per case.
-    (useGuidanceBackgroundPermissionPrompt as jest.Mock).mockReturnValue({
-      status: 'hidden',
-      requestPermission: jest.fn(),
-      dismiss: jest.fn(),
-      openSettings: jest.fn(),
-    });
     // wake-lock 게이트용 — 실제 스토어를 추적하고, focus는 기본 true로 리셋.
     (useGuidanceSession as jest.Mock).mockImplementation(() => getGuidanceSession());
     (useIsFocused as jest.Mock).mockReturnValue(true);
@@ -1417,54 +1401,12 @@ describe('RouteGuidanceScreen', () => {
     });
   });
 
-  describe('백그라운드 권한 유도 배너 (background permission banner)', () => {
-    it('status가 hidden이면 배너를 렌더하지 않는다', () => {
+  describe('「항상」 위치 권한 배너 제거 (keep-alive window)', () => {
+    it('길안내 화면은 백그라운드 권한 배너를 렌더하지 않는다', () => {
       seedSession();
       const { queryByTestId } = render(<RouteGuidanceScreen />);
       expect(queryByTestId('guidance-bg-permission-banner')).toBeNull();
-    });
-
-    it('prompt 모드면 배너를 렌더하고 허용 CTA가 requestPermission을 호출한다', () => {
-      const requestPermission = jest.fn();
-      (useGuidanceBackgroundPermissionPrompt as jest.Mock).mockReturnValue({
-        status: 'prompt',
-        requestPermission,
-        dismiss: jest.fn(),
-        openSettings: jest.fn(),
-      });
-      seedSession();
-      const { getByTestId } = render(<RouteGuidanceScreen />);
-      expect(getByTestId('guidance-bg-permission-banner')).toBeTruthy();
-      fireEvent.press(getByTestId('guidance-bg-permission-primary'));
-      expect(requestPermission).toHaveBeenCalledTimes(1);
-    });
-
-    it('settings 모드면 주 CTA가 openSettings를 호출한다', () => {
-      const openSettings = jest.fn();
-      (useGuidanceBackgroundPermissionPrompt as jest.Mock).mockReturnValue({
-        status: 'settings',
-        requestPermission: jest.fn(),
-        dismiss: jest.fn(),
-        openSettings,
-      });
-      seedSession();
-      const { getByTestId } = render(<RouteGuidanceScreen />);
-      fireEvent.press(getByTestId('guidance-bg-permission-primary'));
-      expect(openSettings).toHaveBeenCalledTimes(1);
-    });
-
-    it('보조 CTA가 dismiss를 호출한다', () => {
-      const dismiss = jest.fn();
-      (useGuidanceBackgroundPermissionPrompt as jest.Mock).mockReturnValue({
-        status: 'prompt',
-        requestPermission: jest.fn(),
-        dismiss,
-        openSettings: jest.fn(),
-      });
-      seedSession();
-      const { getByTestId } = render(<RouteGuidanceScreen />);
-      fireEvent.press(getByTestId('guidance-bg-permission-dismiss'));
-      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(queryByTestId('guidance-bg-permission-primary')).toBeNull();
     });
   });
 

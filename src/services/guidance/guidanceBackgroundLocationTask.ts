@@ -127,12 +127,16 @@ const hasStaleRegisteredOptions = async (): Promise<boolean> => {
   }
 };
 
-const hasPermissionForBackgroundUpdates = async (): Promise<boolean> => {
+/**
+ * Foreground ("while using") permission is enough: the session is only ever
+ * started while the app is active, and natively iOS (allowsBackgroundLocation
+ * Updates + UIBackgroundModes location) and Android (location-type foreground
+ * service started in the foreground) keep a foreground-started session running
+ * behind the lock without "Always".
+ */
+const hasForegroundPermission = async (): Promise<boolean> => {
   const foreground = await Location.getForegroundPermissionsAsync();
-  if (foreground.status !== 'granted') return false;
-
-  const background = await Location.getBackgroundPermissionsAsync();
-  return background.status === 'granted';
+  return foreground.status === 'granted';
 };
 
 export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
@@ -142,7 +146,7 @@ export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
     const available = await Location.isBackgroundLocationAvailableAsync();
     if (!available) return false;
 
-    const hasPermission = await hasPermissionForBackgroundUpdates();
+    const hasPermission = await hasForegroundPermission();
     if (!hasPermission) return false;
 
     const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(
