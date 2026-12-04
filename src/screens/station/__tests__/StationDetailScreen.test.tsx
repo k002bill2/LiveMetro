@@ -5,7 +5,7 @@
  * exercised in their own __tests__ folders.
  */
 import React from 'react';
-import { Alert, AppState, Share } from 'react-native';
+import { Alert, AppState, Share, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import StationDetailScreen from '../StationDetailScreen';
 import { useIsFocused, useRoute } from '@react-navigation/native';
@@ -813,6 +813,24 @@ describe('StationDetailScreen', () => {
     it('does not show the entry button when there are no trains', () => {
       const { queryByTestId } = render(<StationDetailScreen />);
       expect(queryByTestId('station-detail-train-position')).toBeNull();
+    });
+
+    it('lays both CTA buttons out side by side in one row (50:50, no border on position)', () => {
+      mockedUseRealtimeTrains.mockReturnValue({
+        trains: [buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })],
+        loading: false,
+        error: null,
+        refetch: jest.fn(),
+      });
+      const { getByTestId } = render(<StationDetailScreen />);
+      const row = getByTestId('station-detail-cta-row');
+      expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row' });
+      const select = within(row).getByTestId('station-detail-train-select');
+      const position = within(row).getByTestId('station-detail-train-position');
+      expect(StyleSheet.flatten(select.props.style)).toMatchObject({ flex: 1 });
+      const positionStyle = StyleSheet.flatten(position.props.style);
+      expect(positionStyle).toMatchObject({ flex: 1 });
+      expect(positionStyle.borderWidth ?? 0).toBe(0);
     });
   });
 
