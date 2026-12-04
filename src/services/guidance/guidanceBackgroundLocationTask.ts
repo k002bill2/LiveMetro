@@ -143,7 +143,19 @@ const hasForegroundPermission = async (): Promise<boolean> => {
   return foreground.status === 'granted';
 };
 
-export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
+/**
+ * start·stop을 하나의 promise 체인으로 직렬화한다 — stop의 네이티브 호출이 진행 중일 때
+ * start가 hasStarted=true를 읽고 그대로 반환한 뒤 stop이 끝나 최종 OFF가 되는 경합 방지.
+ * 한 작업이 reject해도 체인은 이어진다.
+ */
+let nativeOpChain: Promise<unknown> = Promise.resolve();
+const serialize = <T>(op: () => Promise<T>): Promise<T> => {
+  const run = nativeOpChain.then(op);
+  nativeOpChain = run.catch(() => undefined);
+  return run;
+};
+
+const startUnserialized = async (): Promise<boolean> => {
   if (Platform.OS === 'web') return false;
 
   try {
@@ -190,7 +202,7 @@ export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
   }
 };
 
-export const stopGuidanceBackgroundLocation = async (): Promise<void> => {
+const stopUnserialized = async (): Promise<void> => {
   if (Platform.OS === 'web') return;
 
   try {
@@ -207,3 +219,9 @@ export const stopGuidanceBackgroundLocation = async (): Promise<void> => {
     }
   }
 };
+
+export const startGuidanceBackgroundLocation = (): Promise<boolean> =>
+  serialize(startUnserialized);
+
+export const stopGuidanceBackgroundLocation = (): Promise<void> =>
+  serialize(stopUnserialized);

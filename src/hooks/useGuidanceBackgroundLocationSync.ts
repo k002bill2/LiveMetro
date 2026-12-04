@@ -24,6 +24,8 @@ export const useGuidanceBackgroundLocationSync = (): void => {
     ? String(session.startedAt)
     : null;
 
+  // 콜드부트: 하이드레이션 전 첫 렌더는 session=null이라 여기서 이전 실행에서 복원된
+  // 네이티브 태스크를 끈다. 하이드레이션을 동기로 바꾸면 이 정리가 사라지니 주의(회귀 테스트로 고정).
   useEffect(() => {
     if (!activeSessionKey) void stopGuidanceBackgroundLocation();
   }, [activeSessionKey]);

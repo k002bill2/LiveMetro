@@ -86,6 +86,13 @@ describe('useGuidanceBackgroundLocationSync', () => {
     expect(mockStop).toHaveBeenCalledTimes(1);
   });
 
+  it('cold boot: first render with a not-yet-hydrated (null) session stops the task restored from a previous run', () => {
+    mockUseGuidanceSession.mockReturnValue(null);
+    renderHook(() => useGuidanceBackgroundLocationSync());
+
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
   it('does not start when there is no session', () => {
     mockUseGuidanceSession.mockReturnValue(null);
     renderHook(() => useGuidanceBackgroundLocationSync());
