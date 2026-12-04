@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
 import {
   GUIDANCE_BACKGROUND_LOCATION_TASK,
   handleGuidanceBackgroundLocationTask,
@@ -9,6 +10,7 @@ import {
 jest.mock('expo-task-manager', () => ({
   isTaskDefined: jest.fn(() => false),
   defineTask: jest.fn(),
+  getRegisteredTasksAsync: jest.fn(),
 }));
 
 jest.mock('@/services/guidance/guidanceSessionStore', () => {
@@ -23,7 +25,7 @@ jest.mock('@/services/guidance/guidanceSessionStore', () => {
 });
 
 jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3 },
+  Accuracy: { Lowest: 1, Balanced: 3 },
   ActivityType: { OtherNavigation: 4 },
   isBackgroundLocationAvailableAsync: jest.fn(),
   getForegroundPermissionsAsync: jest.fn(),
@@ -57,6 +59,10 @@ const mockStopLocationUpdatesAsync =
   Location.stopLocationUpdatesAsync as jest.MockedFunction<
     typeof Location.stopLocationUpdatesAsync
   >;
+const mockGetRegisteredTasksAsync =
+  TaskManager.getRegisteredTasksAsync as jest.MockedFunction<
+    typeof TaskManager.getRegisteredTasksAsync
+  >;
 
 describe('guidanceBackgroundLocationTask', () => {
   beforeEach(() => {
@@ -66,6 +72,7 @@ describe('guidanceBackgroundLocationTask', () => {
     mockHasStartedLocationUpdatesAsync.mockReset();
     mockStartLocationUpdatesAsync.mockReset();
     mockStopLocationUpdatesAsync.mockReset();
+    mockGetRegisteredTasksAsync.mockReset();
     mockIsBackgroundLocationAvailableAsync.mockResolvedValue(true);
     mockGetForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' } as Awaited<
       ReturnType<typeof Location.getForegroundPermissionsAsync>
@@ -85,7 +92,7 @@ describe('guidanceBackgroundLocationTask', () => {
     expect(mockStartLocationUpdatesAsync).toHaveBeenCalledWith(
       GUIDANCE_BACKGROUND_LOCATION_TASK,
       expect.objectContaining({
-        accuracy: 3,
+        accuracy: 1,
         activityType: 4,
         foregroundService: expect.objectContaining({
           notificationTitle: 'LiveMetro 길안내 실행 중',
@@ -93,6 +100,57 @@ describe('guidanceBackgroundLocationTask', () => {
         }),
       })
     );
+  });
+
+  describe('already-running session with stale options (battery: accuracy Lowest)', () => {
+    const registered = (accuracy: number): Awaited<
+      ReturnType<typeof TaskManager.getRegisteredTasksAsync>
+    > => [
+      { taskName: 'other-task', taskType: 'location', options: { accuracy: 3 } },
+      { taskName: GUIDANCE_BACKGROUND_LOCATION_TASK, taskType: 'location', options: { accuracy } },
+    ];
+
+    beforeEach(() => {
+      mockHasStartedLocationUpdatesAsync.mockResolvedValue(true);
+    });
+
+    it('restarts a session registered with Balanced accuracy using Lowest', async () => {
+      mockGetRegisteredTasksAsync.mockResolvedValue(registered(3));
+
+      const started = await startGuidanceBackgroundLocation();
+
+      expect(started).toBe(true);
+      expect(mockStopLocationUpdatesAsync).toHaveBeenCalledWith(
+        GUIDANCE_BACKGROUND_LOCATION_TASK
+      );
+      expect(mockStartLocationUpdatesAsync).toHaveBeenCalledWith(
+        GUIDANCE_BACKGROUND_LOCATION_TASK,
+        expect.objectContaining({ accuracy: 1 })
+      );
+      expect(mockStopLocationUpdatesAsync.mock.invocationCallOrder[0]).toBeLessThan(
+        mockStartLocationUpdatesAsync.mock.invocationCallOrder[0] ?? 0
+      );
+    });
+
+    it('keeps a session already registered with Lowest accuracy untouched', async () => {
+      mockGetRegisteredTasksAsync.mockResolvedValue(registered(1));
+
+      const started = await startGuidanceBackgroundLocation();
+
+      expect(started).toBe(true);
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+      expect(mockStartLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
+
+    it('keeps the running session when registered options cannot be read', async () => {
+      mockGetRegisteredTasksAsync.mockRejectedValue(new Error('native unavailable'));
+
+      const started = await startGuidanceBackgroundLocation();
+
+      expect(started).toBe(true);
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+      expect(mockStartLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
   });
 
   it('does not start when background permission is missing', async () => {
