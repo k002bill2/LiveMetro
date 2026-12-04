@@ -100,7 +100,20 @@ const renderSection = (onSwitch?: jest.Mock): ReturnType<typeof render> =>
 
 describe('StationTimetableSection + 실제 useTrainSchedule', () => {
   beforeEach(() => {
+    // 실행 요일에 따라 getCurrentWeekTag의 dayCd(평일 8/토 7/휴일 9)가 바뀌므로 Date만 평일(수 10:00 KST)로 고정
+    jest.useFakeTimers({
+      now: new Date('2026-12-02T10:00:00+09:00'),
+      doNotFake: [
+        'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate',
+        'clearImmediate', 'nextTick', 'queueMicrotask', 'performance',
+        'requestAnimationFrame', 'cancelAnimationFrame',
+      ],
+    });
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('종착역 마운트 → 호출 [현재, 반대], 버튼 표시', async () => {
