@@ -8,14 +8,16 @@
  * the task is running, iOS (UIBackgroundModes: location) and Android (a
  * foreground service) keep the JS process alive even while the phone is locked.
  * Locking does not change React Navigation focus, so the guidance screen's
- * FOREGROUND JS keeps executing under the lock — the 1 Hz countdown tick, the
- * 30 s realtime poll, boarding-alert rescheduling, and departure detection all
- * continue. This is the mechanism by which the permission banner's promise
+ * FOREGROUND JS keeps executing under the lock — the adaptive countdown clock,
+ * the 30 s realtime poll, boarding-alert rescheduling, and departure detection
+ * all continue. This is the mechanism by which the permission banner's promise
  * ("화면이 꺼져도 안내와 알림이 이어져요") is actually fulfilled. The diagnostic
  * snapshot is incidental; process liveness under lock is the point (AB1).
+ * Accuracy is therefore Lowest (iOS 3 km / Android LOW_POWER): no coordinate
+ * is consumed, only liveness is needed, and a 100 m GPS fix heats the phone.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import {
@@ -106,6 +108,25 @@ if (!TaskManager.isTaskDefined(GUIDANCE_BACKGROUND_LOCATION_TASK)) {
   );
 }
 
+const GUIDANCE_BACKGROUND_LOCATION_ACCURACY = Location.Accuracy.Lowest;
+
+/**
+ * expo-task-manager persists a running task's options and restores them on
+ * launch, so a session started by an older build keeps its old accuracy.
+ * Returns true only when the registered options are known to differ; an
+ * unreadable registry keeps the running session (never fail toward stopping).
+ */
+const hasStaleRegisteredOptions = async (): Promise<boolean> => {
+  try {
+    const tasks = await TaskManager.getRegisteredTasksAsync();
+    const task = tasks.find(t => t.taskName === GUIDANCE_BACKGROUND_LOCATION_TASK);
+    const accuracy: unknown = task?.options?.accuracy;
+    return typeof accuracy === 'number' && accuracy !== GUIDANCE_BACKGROUND_LOCATION_ACCURACY;
+  } catch {
+    return false;
+  }
+};
+
 const hasPermissionForBackgroundUpdates = async (): Promise<boolean> => {
   const foreground = await Location.getForegroundPermissionsAsync();
   if (foreground.status !== 'granted') return false;
@@ -127,10 +148,16 @@ export const startGuidanceBackgroundLocation = async (): Promise<boolean> => {
     const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(
       GUIDANCE_BACKGROUND_LOCATION_TASK
     );
-    if (alreadyStarted) return true;
+    if (alreadyStarted) {
+      // Restart only in the foreground: Android 12+ rejects a foreground-service
+      // start from the background, so stop→start there would end the session.
+      if (AppState.currentState !== 'active') return true;
+      if (!(await hasStaleRegisteredOptions())) return true;
+      await Location.stopLocationUpdatesAsync(GUIDANCE_BACKGROUND_LOCATION_TASK);
+    }
 
     await Location.startLocationUpdatesAsync(GUIDANCE_BACKGROUND_LOCATION_TASK, {
-      accuracy: Location.Accuracy.Balanced,
+      accuracy: GUIDANCE_BACKGROUND_LOCATION_ACCURACY,
       activityType: Location.ActivityType.OtherNavigation,
       timeInterval: 60_000,
       distanceInterval: 200,
