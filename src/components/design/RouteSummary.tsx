@@ -9,7 +9,7 @@
  * no storage, navigation or data calls.
  */
 import React, { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
@@ -32,6 +32,8 @@ const NODE_SIZE = 36;
 const BADGE_SIZE = 22;
 const RAIL_MIN_WIDTH = 3;
 const CHAIN_GAP = 2;
+/** summaryRow columnGap: one gap on each side of the badge chain. */
+const ROW_GAP = 6;
 
 /**
  * Approximate ExtraBold glyph width per character, as a fraction of the font size.
@@ -43,16 +45,6 @@ const CHAIN_GAP = 2;
 const HANGUL_GLYPH_RATIO = 0.9;
 const LATIN_GLYPH_RATIO = 0.7;
 const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
-
-/**
- * Floor for time-text auto-shrink (12px → 9px) before it would ellipsize.
- * iOS: honoured (RCTTextShadowView.mm:236, MAX(minimumFontScale·pointSize, 4)).
- * Android (Fabric, RN 0.83): NOT honoured — TextLayoutManager.kt:799-923 reads only
- * paragraphAttributes.minimumFontSize (default 4dp); the public Text prop and view
- * config expose only minimumFontScale (TextProps.js:121, TextNativeComponent.js:44),
- * so there is no public way to pass a floor. Android therefore has no 75% floor.
- */
-const TIME_MIN_FONT_SCALE = 0.75;
 
 /**
  * Estimated rendered width of a {@link LineBadge}. Single-character labels are a
@@ -75,14 +67,26 @@ const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): nu
 };
 
 /**
- * Content minimum of the badge chain: Σ badge widths, 2n rails at their minimum
- * and (3n−1) gaps → 34n−2 for single-character badges. Pill badges count at their
- * estimated width so they cannot overflow onto the destination endpoint.
+ * Content minimum of the badge chain: Σ badge widths, the two outer rails at their
+ * minimum and (3n−1) gaps → 28n+4 for single-character badges. Inner (transfer)
+ * rails may collapse to 0 when narrow, but a 0-wide rail still takes its columnGap
+ * slots (Yoga applies the gap between every child), so the gap count is unchanged.
+ * Pill badges count at their estimated width so they cannot overflow onto the
+ * destination endpoint.
  */
 const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number): number =>
   legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0) +
-  2 * legs.length * RAIL_MIN_WIDTH +
+  2 * RAIL_MIN_WIDTH +
   (3 * legs.length - 1) * CHAIN_GAP;
+
+/**
+ * Per-endpoint max width: half of the summary row left after the chain minimum and
+ * the two row gaps, so a long origin name cannot take the destination's width
+ * (flex shrink is proportional to the content basis). Unbounded until the row is
+ * measured; never below the node so the cap cannot squeeze the node itself.
+ */
+export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: number): number | undefined =>
+  rowWidth === undefined ? undefined : Math.max(NODE_SIZE, (rowWidth - chainMin - 2 * ROW_GAP) / 2);
 
 const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   origin,
@@ -96,7 +100,12 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const semantic = useSemanticTokens();
   const { fontScale } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
+  const [rowWidth, setRowWidth] = useState<number | undefined>(undefined);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
+  const onRowLayout = useCallback((e: LayoutChangeEvent): void => setRowWidth(e.nativeEvent.layout.width), []);
+  const chainMin = chainMinWidth(legs, fontScale);
+  const endpointStyle = [styles.endpoint, { maxWidth: routeEndpointMaxWidth(rowWidth, chainMin) }];
+  const lastLeg = legs.length - 1;
 
   const transferStations = legs.slice(0, -1).map((l) => l.toStationName);
   const transferText = [`환승 ${transferCount}회`, transferStations.join(', ')]
@@ -111,49 +120,46 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
 
   return (
     <View testID={testID ?? 'route-summary'} style={styles.container}>
-      <View style={styles.summaryRow} accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
-        <View testID="route-summary-origin-endpoint" style={styles.endpoint}>
+      <View
+        testID="route-summary-row"
+        style={styles.summaryRow}
+        onLayout={onRowLayout}
+        accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
+        <View testID="route-summary-origin-endpoint" style={endpointStyle}>
           <View testID="route-summary-origin-node" style={[styles.node, { backgroundColor: semantic.primaryBg }]}>
             <HomeIcon size={16} color={semantic.accentText} strokeWidth={2.2} />
           </View>
           <View style={styles.endpointText}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
             {departureTime ? (
-              <Text
-                style={[styles.time, { color: semantic.labelAlt }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={TIME_MIN_FONT_SCALE}
-              >
+              <Text style={[styles.time, { color: semantic.labelAlt }]} numberOfLines={1}>
                 {departureTime}
               </Text>
             ) : null}
           </View>
         </View>
 
-        <View style={[styles.badgeChain, { minWidth: chainMinWidth(legs, fontScale) }]} testID="route-summary-badges">
+        <View style={[styles.badgeChain, { minWidth: chainMin }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
-            const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
+            const color = { backgroundColor: getSubwayLineColor(leg.lineId) };
+            // Outer rails (origin → first badge, last badge → destination) keep 3pt;
+            // inner rails sit at a transfer and collapse first when the row is narrow.
+            const railStyle = (outer: boolean): StyleProp<ViewStyle> => [styles.rail, outer ? null : styles.railInner, color];
             return (
               <React.Fragment key={`${leg.lineId}-${i}`}>
-                <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} />
+                <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle(i === 0)} />
                 <LineBadge line={leg.lineId} size={BADGE_SIZE} testID={`route-summary-badge-${i}`} />
-                <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} />
+                <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle(i === lastLeg)} />
               </React.Fragment>
             );
           })}
         </View>
 
-        <View testID="route-summary-destination-endpoint" style={styles.endpoint}>
+        <View testID="route-summary-destination-endpoint" style={endpointStyle}>
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
-              <Text
-                style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={TIME_MIN_FONT_SCALE}
-              >
+              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]} numberOfLines={1}>
                 {arrivalTime}
               </Text>
             ) : null}
@@ -246,6 +252,9 @@ const styles = StyleSheet.create({
     minWidth: RAIL_MIN_WIDTH,
     height: 4,
     borderRadius: 2,
+  },
+  railInner: {
+    minWidth: 0,
   },
   // Design .nm 13/18 700.
   name: {

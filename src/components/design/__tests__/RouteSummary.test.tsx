@@ -7,7 +7,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
-import { RouteSummary } from '../RouteSummary';
+import { RouteSummary, routeEndpointMaxWidth } from '../RouteSummary';
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
@@ -71,6 +71,30 @@ describe('RouteSummary', () => {
     });
   });
 
+  it('keeps the two outer rails at 3pt and lets the inner (transfer) rails collapse to 0 (route-rail-a1)', () => {
+    const { getByTestId } = renderSummary();
+    const minWidthOf = (id: string): unknown => StyleSheet.flatten(getByTestId(id).props.style).minWidth;
+    expect(minWidthOf('route-summary-rail-0-a')).toBe(3);
+    expect(minWidthOf('route-summary-rail-2-b')).toBe(3);
+    ['route-summary-rail-0-b', 'route-summary-rail-1-a', 'route-summary-rail-1-b', 'route-summary-rail-2-a'].forEach(
+      (id) => expect(minWidthOf(id)).toBe(0),
+    );
+  });
+
+  it('keeps both rails of a single leg as outer rails (3pt)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary
+        origin="서울역"
+        destination="수서"
+        legs={[{ lineId: 'GTX-A', fromStationName: '서울역', toStationName: '수서', stationCount: 3, minutes: 12 }]}
+        transferCount={0}
+      />,
+    );
+    ['a', 'b'].forEach((side) => {
+      expect(StyleSheet.flatten(getByTestId(`route-summary-rail-0-${side}`).props.style).minWidth).toBe(3);
+    });
+  });
+
   it('gives the badge chain only the leftover width (basis 0) with a content minWidth', () => {
     const { getByTestId } = renderSummary();
     const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
@@ -80,17 +104,18 @@ describe('RouteSummary', () => {
     expect(chain.flexGrow).toBe(1);
     expect(chain.flexShrink).toBe(1);
     expect(chain.flexBasis).toBe(0);
-    // Σ badge widths + 2n·3 rails + (3n−1)·2 gaps. 신분당 is a pill:
-    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 18 + 16 = 128.
-    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 2 * 3 * 3 + 8 * 2);
-    expect(chain.minWidth).toBe(128);
+    // Σ badge widths + 2 outer rails·3 + (3n−1)·2 gaps (inner rails collapse to 0
+    // but keep their gaps). 신분당 is a pill:
+    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 6 + 16 = 116.
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 2 * 3 + 8 * 2);
+    expect(chain.minWidth).toBe(116);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
       // P3-A: never narrower than the node, so the node cannot spill onto the chain.
       expect(endpoint.minWidth).toBe(36);
     });
-    // route-rail-p3: slimmer chain minimum (34n−2) — rails 3pt min, 2pt gaps.
+    // route-rail-a1: chain minimum 28n+4 — outer rails 3pt min, inner rails 0, 2pt gaps.
     const chainNow = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
     expect(chainNow.columnGap).toBe(2);
     expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(3);
@@ -98,24 +123,24 @@ describe('RouteSummary', () => {
     expect(node.flexShrink).toBe(0);
   });
 
-  it('scales the pill text estimate by the system font scale (1.3 → 138)', () => {
+  it('scales the pill text estimate by the system font scale (1.3 → 126)', () => {
     const rn = jest.requireActual('react-native');
     jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1.3 });
     const { getByTestId } = renderSummary();
     const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
-    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 2 * 3 * 3 + 8 * 2);
-    expect(chain.minWidth).toBe(138);
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 2 * 3 + 8 * 2);
+    expect(chain.minWidth).toBe(126);
   });
 
-  it('sizes the chain minWidth from the leg count (2 legs = 66)', () => {
+  it('sizes the chain minWidth from the leg count (2 legs = 60)', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="산곡" destination="양재" legs={LEGS.slice(0, 2)} transferCount={1} />,
     );
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(22 + 22 + 2 * 2 * 3 + 5 * 2);
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(66);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(22 + 22 + 2 * 3 + 5 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(60);
   });
 
-  it('keeps the 34n−2 chain minimum for single-character badges (3 numeric legs = 100)', () => {
+  it('counts only the two outer rails in the chain minimum (3 numeric legs = 88)', () => {
     const numericLegs = [
       LEGS[0],
       LEGS[1],
@@ -124,8 +149,8 @@ describe('RouteSummary', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="홍대입구" destination="고속터미널" legs={numericLegs} transferCount={2} />,
     );
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(3 * 22 + 2 * 3 * 3 + 8 * 2);
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(100);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(3 * 22 + 2 * 3 + 8 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(88);
   });
 
   it('widens the chain minimum for a Latin pill label (GTX-A)', () => {
@@ -136,11 +161,11 @@ describe('RouteSummary', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="홍대입구" destination="수서" legs={gtxLegs} transferCount={1} />,
     );
-    // Latin glyphs at 0.7: 22 + (14 + ceil(5·13·0.7)=46 → 60) + 4·3 rails + 5·2 gaps = 104.
+    // Latin glyphs at 0.7: 22 + (14 + ceil(5·13·0.7)=46 → 60) + 2·3 outer rails + 5·2 gaps = 98.
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
-      22 + (14 + Math.ceil(5 * 13 * 0.7)) + 4 * 3 + 5 * 2,
+      22 + (14 + Math.ceil(5 * 13 * 0.7)) + 2 * 3 + 5 * 2,
     );
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(104);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(98);
   });
 
   it('estimates a lone GTX-A pill with the Latin glyph ratio (1 leg = 70, was 73-wide badge)', () => {
@@ -181,16 +206,31 @@ describe('RouteSummary', () => {
     expect(getByText('09:00').props.numberOfLines).toBe(1);
   });
 
-  it('auto-shrinks departure/arrival times down to 0.75 but leaves station names ellipsized (route-rail-p3)', () => {
+  it('never auto-shrinks times or names — Android ignores the floor and shrinks to 4dp (route-rail-a1)', () => {
     const { getByText } = renderSummary();
     ['08:05', '09:00'].forEach((t) => {
-      expect(getByText(t).props.adjustsFontSizeToFit).toBe(true);
-      expect(getByText(t).props.minimumFontScale).toBe(0.75);
+      expect(getByText(t).props.adjustsFontSizeToFit).toBeUndefined();
+      expect(getByText(t).props.minimumFontScale).toBeUndefined();
     });
     ['홍대입구', '판교'].forEach((n) => {
       expect(getByText(n).props.numberOfLines).toBe(1);
       expect(getByText(n).props.adjustsFontSizeToFit).toBeUndefined();
       expect(getByText(n).props.minimumFontScale).toBeUndefined();
+    });
+  });
+
+  it('leaves endpoints uncapped until the summary row is measured', () => {
+    const { getByTestId } = renderSummary();
+    ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
+      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBeUndefined();
+    });
+  });
+
+  it('caps each endpoint at half the row width left by the chain once measured (278 − 116 − 12)/2 = 75', () => {
+    const { getByTestId } = renderSummary();
+    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 40 } } });
+    ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
+      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBe(75);
     });
   });
 
@@ -232,6 +272,22 @@ describe('RouteSummary', () => {
     const toggle = getByTestId('route-summary-toggle');
     expect(toggle.props.accessibilityRole).toBe('button');
     expect(toggle.props.accessibilityLabel).toBe('경로 보기, 환승 2회');
+  });
+});
+
+describe('routeEndpointMaxWidth', () => {
+  it('splits the row width left by the chain and the two 6pt gaps evenly', () => {
+    expect(routeEndpointMaxWidth(278, 116)).toBe(75);
+    expect(routeEndpointMaxWidth(329, 126)).toBe(95.5);
+  });
+
+  it('is unbounded before the row is measured', () => {
+    expect(routeEndpointMaxWidth(undefined, 116)).toBeUndefined();
+  });
+
+  it('never drops below the node size, even when the chain overfills the row', () => {
+    expect(routeEndpointMaxWidth(100, 116)).toBe(36);
+    expect(routeEndpointMaxWidth(150, 116)).toBe(36);
   });
 });
 
