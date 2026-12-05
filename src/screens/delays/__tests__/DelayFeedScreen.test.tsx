@@ -238,6 +238,29 @@ describe('DelayFeedScreen', () => {
       mockNavigatorId = undefined;
     });
 
+    it('add button is a transparent primary link (tab)', () => {
+      mockNavigatorId = undefined;
+      const { getByTestId, getByText, UNSAFE_root } = render(<DelayFeedScreen />);
+      const primary = jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light.primaryNormal;
+      const style = StyleSheet.flatten(getByTestId('delay-feed-add-button').props.style);
+      expect(style.backgroundColor).toBeUndefined();
+      expect(StyleSheet.flatten(getByText('제보하기').props.style).color).toBe(primary);
+      expect(UNSAFE_root.findAllByType('Megaphone')[0].props.color).toBe(primary);
+    });
+
+    it('add button is a transparent primary link (pushed headerRight)', () => {
+      mockNavigatorId = 'RootStack';
+      render(<DelayFeedScreen />);
+      const { headerRight } = mockSetOptions.mock.calls[0][0];
+      const header = render(<>{headerRight()}</>);
+      const primary = jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light.primaryNormal;
+      const style = StyleSheet.flatten(header.getByTestId('delay-feed-add-button').props.style);
+      expect(style.backgroundColor).toBeUndefined();
+      expect(StyleSheet.flatten(header.getByText('제보하기').props.style).color).toBe(primary);
+      expect(header.UNSAFE_root.findAllByType('Megaphone')[0].props.color).toBe(primary);
+      mockNavigatorId = undefined;
+    });
+
     it('renders header with title and report-count subtitle', () => {
       const { getByText, getByTestId } = render(<DelayFeedScreen />);
       expect(getByText('실시간 제보')).toBeTruthy();
