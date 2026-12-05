@@ -24,11 +24,11 @@ describe('buildStackHeaderOptions', () => {
     });
   });
 
-  it('keeps the centred title and icon-only back button', () => {
+  it('keeps the centred title; back button is the custom headerLeft (no native back title keys)', () => {
     const options = buildStackHeaderOptions(WANTED_TOKENS.light);
 
     expect(options.headerTitleAlign).toBe('center');
-    expect(options.headerBackButtonDisplayMode).toBe('minimal');
-    expect(options.headerBackTitle).toBe('뒤로');
+    expect(options.headerBackButtonDisplayMode).toBeUndefined();
+    expect(options.headerBackTitle).toBeUndefined();
   });
 });
