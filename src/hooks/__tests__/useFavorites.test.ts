@@ -1095,3 +1095,99 @@ describe('useFavorites', () => {
     });
   });
 });
+
+
+describe('FavoritesContext — user 객체 churn 재조회 억제 (fav-refresh-stuck)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const authValue = (user: unknown): any => ({ user, firebaseUser: null, loading: false });
+  const baseFavs = [
+    { ...createMockFavorite('fav-1', 'station-1'), addedAt: new Date(0) },
+    { ...createMockFavorite('fav-2', 'station-2'), addedAt: new Date(0) },
+  ];
+  const userWith = (id: string, favs: readonly FavoriteStation[], extra: Record<string, unknown> = {}) => ({
+    id,
+    email: 'test@test.com',
+    preferences: { favoriteStations: favs },
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFavoritesService.getFavorites.mockResolvedValue([]);
+    mockTrainService.getStation.mockResolvedValue(createMockStation('station-1', '강남역'));
+    mockMigrateFavoritesToNewFormat.mockImplementation((favorites) => ({
+      migrated: favorites,
+      hasChanges: false,
+    }));
+  });
+
+  const mount = async (user: unknown) => {
+    mockUseAuth.mockReturnValue(authValue(user));
+    const hook = renderHook(() => useFavorites(), { wrapper });
+    await waitFor(() => {
+      expect(hook.result.current.loading).toBe(false);
+    });
+    return hook;
+  };
+
+  it('마운트 시 getFavorites 는 정확히 1회', async () => {
+    await mount(userWith('user-123', baseFavs));
+    await act(async () => {});
+    expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(1);
+  });
+
+  it('같은 id·favoriteStations 로 user 객체만 새로 바뀌면 추가 조회 0회', async () => {
+    const { result, rerender } = await mount(userWith('user-123', baseFavs));
+    expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(1);
+
+    mockUseAuth.mockReturnValue(
+      authValue(userWith('user-123', baseFavs.map((f) => ({ ...f })), { lastActiveAt: new Date() })),
+    );
+    await act(async () => {
+      rerender(undefined);
+    });
+    expect(result.current.loading).toBe(false);
+    expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(1);
+  });
+
+  it('favoriteStations 내용이 바뀌면 1회 재조회', async () => {
+    const { rerender } = await mount(userWith('user-123', baseFavs));
+    expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(1);
+
+    const changed = baseFavs.map((f, i) => (i === 0 ? { ...f, alias: '집' } : f));
+    mockUseAuth.mockReturnValue(authValue(userWith('user-123', changed)));
+    await act(async () => {
+      rerender(undefined);
+    });
+    await waitFor(() => {
+      expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(2);
+    });
+    await act(async () => {});
+    expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(2);
+  });
+
+  it('userId 가 바뀌면 새 id 로 재조회', async () => {
+    const { rerender } = await mount(userWith('user-123', baseFavs));
+    mockUseAuth.mockReturnValue(authValue(userWith('user-456', baseFavs)));
+    await act(async () => {
+      rerender(undefined);
+    });
+    await waitFor(() => {
+      expect(mockFavoritesService.getFavorites).toHaveBeenLastCalledWith('user-456');
+    });
+  });
+
+  it('로그아웃하면 목록을 비운다', async () => {
+    mockFavoritesService.getFavorites.mockResolvedValue(baseFavs);
+    const { result, rerender } = await mount(userWith('user-123', baseFavs));
+    expect(result.current.favorites).toHaveLength(2);
+    mockUseAuth.mockReturnValue(authValue(null));
+    await act(async () => {
+      rerender(undefined);
+    });
+    await waitFor(() => {
+      expect(result.current.favorites).toEqual([]);
+    });
+    expect(result.current.loading).toBe(false);
+  });
+});

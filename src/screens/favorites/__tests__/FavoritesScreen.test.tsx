@@ -1336,3 +1336,87 @@ describe('FavoritesScreen', () => {
     });
   });
 });
+
+
+describe('FavoritesScreen pull-to-refresh 스피너 분리 (fav-refresh-stuck)', () => {
+  const { RefreshControl } = require('react-native');
+  const fav = {
+    id: 'fav1',
+    stationId: 'station1',
+    lineId: '2',
+    direction: 'both' as const,
+    isCommuteStation: false,
+    alias: null,
+    station: {
+      id: 'station1',
+      name: '강남',
+      nameEn: 'Gangnam',
+      lineId: '2',
+      coordinates: { latitude: 0, longitude: 0 },
+      transfers: [],
+    },
+  };
+  const setup = (overrides: Record<string, unknown>): void => {
+    (useFavorites as jest.Mock).mockReturnValue({
+      favoritesWithDetails: [fav],
+      loading: false,
+      error: null,
+      removeFavorite: jest.fn(),
+      removeFavorites: jest.fn(),
+      updateFavorite: jest.fn(),
+      addFavorite: jest.fn(),
+      setNotificationEnabled: jest.fn(),
+      reorderFavorites: jest.fn(),
+      refresh: jest.fn().mockResolvedValue(undefined),
+      ...overrides,
+    });
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getRC = (r: any): any => r.UNSAFE_getByType(RefreshControl);
+
+  it('컨텍스트 loading=true 여도 목록이 있으면 refreshing=false (백그라운드 재조회)', () => {
+    setup({ loading: true });
+    const r = render(<FavoritesScreen />);
+    expect(getRC(r).props.refreshing).toBe(false);
+  });
+
+  it('빈 상태에서도 컨텍스트 loading 과 무관하게 refreshing=false', () => {
+    setup({ loading: false, favoritesWithDetails: [] });
+    const r = render(<FavoritesScreen />);
+    expect(getRC(r).props.refreshing).toBe(false);
+  });
+
+  it('당겨서 새로고침: refresh 진행 중 true, 완료 후 false', async () => {
+    let resolve: () => void = () => undefined;
+    const refresh = jest.fn(() => new Promise<void>((res) => { resolve = res; }));
+    setup({ refresh });
+    const r = render(<FavoritesScreen />);
+    expect(getRC(r).props.refreshing).toBe(false);
+    await act(async () => {
+      getRC(r).props.onRefresh();
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(getRC(r).props.refreshing).toBe(true);
+    await act(async () => {
+      resolve();
+    });
+    expect(getRC(r).props.refreshing).toBe(false);
+  });
+
+  it('당겨서 새로고침: refresh 실패해도 false 로 복귀', async () => {
+    let reject: (e: Error) => void = () => undefined;
+    const refresh = jest.fn(() => new Promise<void>((_res, rej) => { reject = rej; }));
+    setup({ refresh });
+    const r = render(<FavoritesScreen />);
+    let pending: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      pending = Promise.resolve(getRC(r).props.onRefresh()).catch(() => undefined);
+    });
+    expect(getRC(r).props.refreshing).toBe(true);
+    await act(async () => {
+      reject(new Error('fail'));
+      await pending;
+    });
+    expect(getRC(r).props.refreshing).toBe(false);
+  });
+});
