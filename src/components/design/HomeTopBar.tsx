@@ -2,7 +2,8 @@
  * HomeTopBar — date + greeting + bell icon for the redesigned HomeScreen.
  *
  * Mirrors main.jsx HomeScreen lines 21–34: tiny date/time row, big greeting,
- * circular bell button on the right with a red "unread" dot.
+ * borderless bell icon (24pt, same as header icons) on the right with a red
+ * "unread" dot.
  */
 import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -54,21 +55,17 @@ const HomeTopBarImpl: React.FC<HomeTopBarProps> = ({
         accessibilityLabel={alertLabel}
         style={({ pressed }) => [
           styles.bellWrap,
-          {
-            backgroundColor: semantic.bgBase,
-            borderColor: semantic.lineSubtle,
-            opacity: pressed ? 0.7 : 1,
-          },
+          { opacity: pressed ? 0.7 : 1 },
         ]}
         testID="home-top-bar-bell"
       >
-        <Bell size={20} color={semantic.labelNormal} strokeWidth={1.8} />
+        <Bell size={24} color={semantic.labelNormal} strokeWidth={2} />
         {hasUnread && (
           <View
             testID="home-top-bar-unread-dot"
             style={[
               styles.unreadDot,
-              { borderColor: semantic.bgBase, backgroundColor: semantic.statusNegative },
+              { borderColor: semantic.bgSubtlePage, backgroundColor: semantic.statusNegative },
             ]}
           />
         )}
@@ -103,16 +100,16 @@ const styles = StyleSheet.create({
   bellWrap: {
     width: 44,
     height: 44,
-    borderRadius: WANTED_TOKENS.radius.pill,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: WANTED_TOKENS.spacing.s3,
   },
   unreadDot: {
     position: 'absolute',
-    top: 10,
-    right: 11,
+    // 44pt box, 24pt icon centered → icon spans 10..34 on both axes. Dot (8pt)
+    // centre at (31,13): 3pt inside the icon's right edge, 3pt below its top.
+    top: 9,
+    right: 9,
     width: 8,
     height: 8,
     borderRadius: 4,

@@ -5,13 +5,13 @@
  * accessibility labels, and structural rendering.
  */
 import React from 'react';
-import { Search, Map, Megaphone, FileText } from 'lucide-react-native';
-import { Pressable, Text } from 'react-native';
-import { render, fireEvent } from '@testing-library/react-native';
+import { Search, Map, Megaphone, FileText, Bell } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { render, fireEvent, renderHook } from '@testing-library/react-native';
 import { MLHeroCard } from '../MLHeroCard';
 import { HomeTopBar } from '../HomeTopBar';
 import { QuickActionsGrid } from '../QuickActionsGrid';
-import { ThemeProvider } from '@/services/theme';
+import { ThemeProvider, useSemanticTokens } from '@/services/theme';
 
 // expo-linear-gradient → simple View in tests
 jest.mock('expo-linear-gradient', () => {
@@ -252,6 +252,40 @@ describe('HomeTopBar', () => {
     const { getByTestId } = wrap(<HomeTopBar onBellPress={onBellPress} />);
     fireEvent.press(getByTestId('home-top-bar-bell'));
     expect(onBellPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('bell button (no circular chrome)', () => {
+    const bellStyle = (getByTestId: (id: string) => { props: { style: unknown } }): Record<string, unknown> => {
+      const style = getByTestId('home-top-bar-bell').props.style as
+        | ((s: { pressed: boolean }) => unknown)
+        | unknown;
+      const resolved = typeof style === 'function' ? style({ pressed: false }) : style;
+      return StyleSheet.flatten(resolved as never) as Record<string, unknown>;
+    };
+
+    it('has no background / border, keeps 44x44 touch area', () => {
+      const { getByTestId } = wrap(<HomeTopBar />);
+      const s = bellStyle(getByTestId);
+      expect(s.backgroundColor).toBeUndefined();
+      expect(s.borderWidth).toBeUndefined();
+      expect(s.borderColor).toBeUndefined();
+      expect(s.width).toBe(44);
+      expect(s.height).toBe(44);
+    });
+
+    it('renders a 24pt / stroke 2 bell icon', () => {
+      const { UNSAFE_getByType } = wrap(<HomeTopBar />);
+      const icon = UNSAFE_getByType(Bell);
+      expect(icon.props.size).toBe(24);
+      expect(icon.props.strokeWidth).toBe(2);
+    });
+
+    it('unread dot border matches the page background token', () => {
+      const { result } = renderHook(() => useSemanticTokens(), { wrapper: ThemeProvider });
+      const { getByTestId } = wrap(<HomeTopBar hasUnread />);
+      const dot = StyleSheet.flatten(getByTestId('home-top-bar-unread-dot').props.style) as Record<string, unknown>;
+      expect(dot.borderColor).toBe(result.current.bgSubtlePage);
+    });
   });
 });
 
