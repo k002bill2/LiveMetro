@@ -1154,7 +1154,7 @@ describe('FavoritesContext — user 객체 churn 재조회 억제 (fav-refresh-s
     const { rerender } = await mount(userWith('user-123', baseFavs));
     expect(mockFavoritesService.getFavorites).toHaveBeenCalledTimes(1);
 
-    const changed = [{ ...baseFavs[0], alias: '집' }, baseFavs[1]];
+    const changed = baseFavs.map((f, i) => (i === 0 ? { ...f, alias: '집' } : f));
     mockUseAuth.mockReturnValue(authValue(userWith('user-123', changed)));
     await act(async () => {
       rerender(undefined);

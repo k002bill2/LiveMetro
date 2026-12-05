@@ -11,7 +11,7 @@
  * - Pull to refresh
  */
 
-import React, { useCallback, useState, useMemo, useEffect, memo } from 'react';
+import React, { useCallback, useState, useMemo, useEffect, useRef, memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -58,6 +58,31 @@ export const FavoritesScreen: React.FC = () => {
     reorderFavorites,
     refresh,
   } = useFavorites();
+
+  // Pull-to-refresh spinner is driven only by the user's own pull, never by
+  // the context's `loading` (which flips on background reloads). A
+  // programmatic refreshing=true on iOS Fabric shifts contentOffset by the
+  // spinner height and doesn't restore it, so background reloads while the
+  // tab is hidden pushed the list down and left the spinner stuck.
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const handlePullRefresh = useCallback(async (): Promise<void> => {
+    setIsPullRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      if (isMountedRef.current) {
+        setIsPullRefreshing(false);
+      }
+    }
+  }, [refresh]);
 
   // Station search modal state
   const [isSearchModalVisible, setIsSearchModalVisible] = useState(false);
@@ -611,8 +636,8 @@ export const FavoritesScreen: React.FC = () => {
           contentContainerStyle={styles.contentContainer}
           refreshControl={
             <RefreshControl
-              refreshing={loading}
-              onRefresh={refresh}
+              refreshing={isPullRefreshing}
+              onRefresh={handlePullRefresh}
               tintColor={semantic.labelStrong}
             />
           }
@@ -625,8 +650,8 @@ export const FavoritesScreen: React.FC = () => {
           contentContainerStyle={styles.contentContainer}
           refreshControl={
             <RefreshControl
-              refreshing={loading}
-              onRefresh={refresh}
+              refreshing={isPullRefreshing}
+              onRefresh={handlePullRefresh}
               tintColor={semantic.labelStrong}
             />
           }
@@ -643,8 +668,8 @@ export const FavoritesScreen: React.FC = () => {
           contentContainerStyle={styles.listContainer}
           refreshControl={
             <RefreshControl
-              refreshing={loading}
-              onRefresh={refresh}
+              refreshing={isPullRefreshing}
+              onRefresh={handlePullRefresh}
               tintColor={semantic.labelStrong}
             />
           }

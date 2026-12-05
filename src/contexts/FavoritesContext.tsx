@@ -108,7 +108,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // User-scoped key: user A's in-flight lock must not swallow user B's
       // same-named mutation after an account switch, and A's finally-cleanup
       // must not release a lock B has since taken.
-      const scopedKey = `${user?.id ?? 'anon'}:${key}`;
+      const scopedKey = `${userId ?? 'anon'}:${key}`;
       if (inFlightRef.current.has(scopedKey)) {
         return;
       }
@@ -119,14 +119,14 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         inFlightRef.current.delete(scopedKey);
       }
     },
-    [user],
+    [userId],
   );
 
   /**
    * Load favorites from Firestore
    */
   const loadFavorites = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setState({
         favorites: [],
         loading: false,
@@ -139,19 +139,19 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try {
       setState(prev => ({ ...prev, loading: true, error: null }));
 
-      let favorites = await favoritesService.getFavorites(user.id);
+      let favorites = await favoritesService.getFavorites(userId);
 
       // Migrate legacy stationIds to station_cd format (one-time per session)
-      if (favorites.length > 0 && migrationPerformedRef.current !== user.id) {
+      if (favorites.length > 0 && migrationPerformedRef.current !== userId) {
         const { migrated, hasChanges } = migrateFavoritesToNewFormat(favorites);
 
         if (hasChanges) {
           // Update Firebase with migrated data
-          await favoritesService.reorderFavorites(user.id, migrated);
+          await favoritesService.reorderFavorites(userId, migrated);
           favorites = migrated;
         }
 
-        migrationPerformedRef.current = user.id;
+        migrationPerformedRef.current = userId;
       }
 
       // Load station details for each favorite
@@ -191,7 +191,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         error: '즐겨찾기를 불러올 수 없습니다.',
       }));
     }
-  }, [user]);
+  }, [userId]);
 
   /**
    * Shared mutation pipeline: require auth, run the service call, then
@@ -208,10 +208,10 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       label: string,
       task: (userId: string) => Promise<boolean | void>,
     ): Promise<void> => {
-      if (!user) {
+      if (!userId) {
         throw new Error('로그인이 필요합니다.');
       }
-      const jobUserId = user.id;
+      const jobUserId = userId;
       const jobGeneration = authGenerationRef.current;
       const run = mutationChainRef.current.then(async () => {
         // Reject jobs from a superseded auth generation (logout / account
@@ -238,7 +238,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         throw error;
       }
     },
-    [user, loadFavorites],
+    [userId, loadFavorites],
   );
 
   /**
@@ -447,10 +447,35 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return state.favoritesWithDetails.filter(fav => fav.isCommuteStation);
   }, [state.favoritesWithDetails]);
 
-  // Load favorites on mount and when user changes
+  // Content fingerprint of the user doc's favoriteStations. AuthContext mints
+  // a new user object on every users-doc snapshot (lastActiveAt, settings…);
+  // only a real favorites change (e.g. edited on another device) should
+  // trigger a reload — otherwise every churn flips loading=true.
+  const favoriteStations = user?.preferences?.favoriteStations;
+  const favoritesFingerprint = useMemo(
+    () =>
+      (favoriteStations ?? [])
+        .map((f) =>
+          [
+            f.id,
+            f.stationId,
+            f.lineId,
+            f.alias ?? '',
+            f.direction,
+            f.isCommuteStation ? 1 : 0,
+            f.notificationEnabled === false ? 0 : 1,
+          ].join('|'),
+        )
+        .join(';'),
+    [favoriteStations],
+  );
+
+  // Load favorites on mount, when the account changes (loadFavorites is keyed
+  // on userId) and when the stored favorites content changes. One effect so
+  // mount doesn't fire two loads.
   useEffect(() => {
     loadFavorites();
-  }, [loadFavorites]);
+  }, [loadFavorites, favoritesFingerprint]);
 
   // Memoized so a provider re-render without a state change (e.g. a parent
   // update) doesn't hand every consumer a fresh object reference — Context
