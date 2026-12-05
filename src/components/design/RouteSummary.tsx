@@ -9,7 +9,7 @@
  * no storage, navigation or data calls.
  */
 import React, { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
@@ -47,6 +47,24 @@ const LATIN_GLYPH_RATIO = 0.7;
 const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
 
 /**
+ * Floor for time-text auto-shrink (12px → 9px) before it would ellipsize.
+ * iOS: honoured (RCTTextShadowView.mm:236, MAX(minimumFontScale·pointSize, 4)).
+ * Android (Fabric, RN 0.83): NOT honoured — TextLayoutManager.kt:799-923 reads only
+ * paragraphAttributes.minimumFontSize (default 4dp); the public Text prop and view
+ * config expose only minimumFontScale (TextProps.js:121, TextNativeComponent.js:44),
+ * so there is no public way to pass a floor. Android therefore has no 75% floor;
+ * compact mode (below) widens the endpoints so the shrink stays small.
+ */
+const TIME_MIN_FONT_SCALE = 0.75;
+
+/**
+ * Natural width of a 「08:00」 time label in em: measured ≈33.5dp at 12px on device
+ * (route-rail-a1 FIX1) → 2.8em, rounded up so the comfort width errs wide.
+ */
+const TIME_NATURAL_EM = 2.8;
+const TIME_FONT_SIZE = 12;
+
+/**
  * Estimated rendered width of a {@link LineBadge}. Single-character labels are a
  * `size` circle; longer labels (신분당, GTX-A) are pills: LineBadge's horizontal
  * padding (round(size·0.32) per side) plus the label text. The text part is an
@@ -67,17 +85,35 @@ const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): nu
 };
 
 /**
- * Content minimum of the badge chain: Σ badge widths, the two outer rails at their
- * minimum and (3n−1) gaps → 28n+4 for single-character badges. Inner (transfer)
- * rails may collapse to 0 when narrow, but a 0-wide rail still takes its columnGap
- * slots (Yoga applies the gap between every child), so the gap count is unchanged.
+ * Content minimum of the badge chain. Full: Σ badge widths, 2n rails at their
+ * minimum and (3n−1) gaps → 34n−2 for single-character badges. Compact (inner
+ * rails not rendered): Σ badges, the two outer rails and (n+1) gaps → 24n+8.
  * Pill badges count at their estimated width so they cannot overflow onto the
  * destination endpoint.
  */
-const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number): number =>
-  legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0) +
-  2 * RAIL_MIN_WIDTH +
-  (3 * legs.length - 1) * CHAIN_GAP;
+const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number, compact: boolean): number => {
+  const badges = legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0);
+  return compact
+    ? badges + 2 * RAIL_MIN_WIDTH + (legs.length + 1) * CHAIN_GAP
+    : badges + 2 * legs.length * RAIL_MIN_WIDTH + (3 * legs.length - 1) * CHAIN_GAP;
+};
+
+/**
+ * Whether the summary row is too narrow for the full chain next to two endpoints
+ * at their comfort width (node + gap + natural time width). Compact drops the
+ * inner (transfer) rails from the tree — a 0-min rail still rendered as a 1px tick
+ * and kept its two columnGaps on device. Unmeasured rows and single legs (no
+ * inner rails) are never compact.
+ */
+export const routeChainCompact = (
+  rowWidth: number | undefined,
+  legs: readonly RouteDisplayLeg[],
+  fontScale: number,
+): boolean => {
+  if (rowWidth === undefined || legs.length < 2) return false;
+  const endpointComfort = NODE_SIZE + WANTED_TOKENS.spacing.s2 + Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale);
+  return rowWidth - 2 * ROW_GAP - 2 * endpointComfort < chainMinWidth(legs, fontScale, false);
+};
 
 /**
  * Per-endpoint max width: half of the summary row left after the chain minimum and
@@ -103,7 +139,8 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
   const onRowLayout = useCallback((e: LayoutChangeEvent): void => setRowWidth(e.nativeEvent.layout.width), []);
-  const chainMin = chainMinWidth(legs, fontScale);
+  const compact = routeChainCompact(rowWidth, legs, fontScale);
+  const chainMin = chainMinWidth(legs, fontScale, compact);
   const endpointStyle = [styles.endpoint, { maxWidth: routeEndpointMaxWidth(rowWidth, chainMin) }];
   const lastLeg = legs.length - 1;
 
@@ -132,7 +169,12 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           <View style={styles.endpointText}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
             {departureTime ? (
-              <Text style={[styles.time, { color: semantic.labelAlt }]} numberOfLines={1}>
+              <Text
+                style={[styles.time, { color: semantic.labelAlt }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={TIME_MIN_FONT_SCALE}
+              >
                 {departureTime}
               </Text>
             ) : null}
@@ -141,15 +183,16 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
 
         <View style={[styles.badgeChain, { minWidth: chainMin }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
-            const color = { backgroundColor: getSubwayLineColor(leg.lineId) };
-            // Outer rails (origin → first badge, last badge → destination) keep 3pt;
-            // inner rails sit at a transfer and collapse first when the row is narrow.
-            const railStyle = (outer: boolean): StyleProp<ViewStyle> => [styles.rail, outer ? null : styles.railInner, color];
+            const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
+            // Compact: only the outer rails (origin → first badge, last badge →
+            // destination) are rendered; transfer rails are dropped, not squeezed.
+            const showA = !compact || i === 0;
+            const showB = !compact || i === lastLeg;
             return (
               <React.Fragment key={`${leg.lineId}-${i}`}>
-                <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle(i === 0)} />
+                {showA ? <View testID={`route-summary-rail-${i}-a`} importantForAccessibility="no" style={railStyle} /> : null}
                 <LineBadge line={leg.lineId} size={BADGE_SIZE} testID={`route-summary-badge-${i}`} />
-                <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle(i === lastLeg)} />
+                {showB ? <View testID={`route-summary-rail-${i}-b`} importantForAccessibility="no" style={railStyle} /> : null}
               </React.Fragment>
             );
           })}
@@ -159,7 +202,12 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
-              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]} numberOfLines={1}>
+              <Text
+                style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={TIME_MIN_FONT_SCALE}
+              >
                 {arrivalTime}
               </Text>
             ) : null}
@@ -252,9 +300,6 @@ const styles = StyleSheet.create({
     minWidth: RAIL_MIN_WIDTH,
     height: 4,
     borderRadius: 2,
-  },
-  railInner: {
-    minWidth: 0,
   },
   // Design .nm 13/18 700.
   name: {
