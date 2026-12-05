@@ -1,5 +1,5 @@
 /**
- * HeaderBackButton — 설정 하위 화면 헤더 좌측 아이콘 전용 뒤로 버튼.
+ * HeaderBackButton — 네이티브 스택 헤더 좌측 아이콘 전용 뒤로 버튼(전 화면 공유).
  * 네이티브 back 대신 커스텀 headerLeft로 써서 iOS 26 glass 캡슐을
  * headerLeftBackgroundVisible:false로 끌 수 있게 한다(네이티브 back에는 미적용).
  * 자체적으로 테마를 구독한다 — HeaderSaveLabel 패턴.

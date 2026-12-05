@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { HeaderBackButton } from '../HeaderBackButton';
+import { HeaderBackButton } from '@/components/common/HeaderBackButton';
 
 jest.mock('@/services/theme', () => ({
   useSemanticTokens: jest.fn(() => jest.requireActual('@/styles/modernTheme').WANTED_TOKENS.light),

@@ -7,15 +7,12 @@ import React, { type ComponentType } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import {
   createNativeStackNavigator,
-  type NativeStackNavigationOptions,
-  type NativeStackNavigationProp,
   type NativeStackScreenProps,
 } from '@react-navigation/native-stack';
 
 import { SettingsStackParamList } from './types';
 
-import { buildStackHeaderOptions } from '@/navigation/headerOptions';
-import { HeaderBackButton } from '@/components/settings/HeaderBackButton';
+import { buildStackScreenOptions } from '@/navigation/headerOptions';
 
 // Import screens
 import SettingsScreen from '@/screens/settings/SettingsScreen';
@@ -40,47 +37,18 @@ import { OnboardingStationPickerScreen } from '@/screens/onboarding/OnboardingSt
 
 const SettingsStack = createNativeStackNavigator<SettingsStackParamList>();
 
-/**
- * CommuteSettings header: drop the iOS 26 Liquid Glass capsule behind both
- * items. *BackgroundVisible only applies to custom headerLeft/headerRight
- * elements (not the native back button), so the back chevron is a custom
- * headerLeft here. headerRight (「저장」) is still registered by the screen's
- * useFocusEffect — this static option just hides its capsule.
- * iOS swipe-back stays: react-native-screens owns the pop gesture delegate
- * and gates it on gestureEnabled, not on back-button visibility.
- */
-export const buildCommuteSettingsOptions = ({
-  navigation,
-}: {
-  navigation: Pick<NativeStackNavigationProp<SettingsStackParamList>, 'canGoBack' | 'goBack'>;
-}): NativeStackNavigationOptions => ({
-  title: '출퇴근 설정',
-  headerLeft: () => (
-    <HeaderBackButton
-      onPress={() => {
-        if (navigation.canGoBack()) {
-          navigation.goBack();
-        }
-      }}
-    />
-  ),
-  headerLeftBackgroundVisible: false,
-  headerRightBackgroundVisible: false,
-});
-
 export const SettingsNavigator: React.FC = () => {
   const semantic = useSemanticTokens();
 
   return (
     <SettingsStack.Navigator
       // Shared with the root stack: page-colour bar (bgSubtlePage), no
-      // hairline, 600 title. `headerBackTitle: ''` let iOS fall back to the
-      // previous route's name ("SettingsHome"), so the helper keeps the
-      // icon-only back button (headerBackButtonDisplayMode: 'minimal').
-      screenOptions={{
-        ...buildStackHeaderOptions(semantic),
+      // hairline, 600 title, custom back chevron + no glass capsule behind
+      // the back/right header items.
+      screenOptions={(props) => ({
+        ...buildStackScreenOptions(semantic)(props),
         headerShown: true,
-      }}
+      })}
     >
       <SettingsStack.Screen
         name="SettingsHome"
@@ -96,7 +64,8 @@ export const SettingsNavigator: React.FC = () => {
       <SettingsStack.Screen
         name="CommuteSettings"
         component={CommuteSettingsScreen}
-        options={buildCommuteSettingsOptions}
+        // 「저장」 headerRight is registered by the screen's useFocusEffect.
+        options={{ title: '출퇴근 설정' }}
       />
       {/* Both components carry union Props (Onboarding ∪ Settings); cast
           to this stack's precise Props shape so Stack.Screen's invariant

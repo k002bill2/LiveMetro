@@ -45,7 +45,7 @@ import { RoutesTabScreen } from '../screens/route/RoutesTabScreen';
 import { WeeklyPredictionScreen } from '../screens/prediction';
 import type { RouteSearchInitialParams } from './types';
 import { ROOT_STACK_ID } from './types';
-import { buildStackHeaderOptions } from '@/navigation/headerOptions';
+import { buildStackScreenOptions } from '@/navigation/headerOptions';
 
 // DEBUG: Set to true to always show onboarding screen during development
 const DEBUG_FORCE_ONBOARDING = __DEV__ && false;
@@ -327,7 +327,11 @@ const RootNavigatorContent: React.FC = () => {
       // Pushed screens that show the native header (04·24·32 …) share the
       // Settings stack look: page-colour bar, no hairline, 600 title,
       // labelNeutral chevron — instead of the system font / iOS blue default.
-      screenOptions={{ ...buildStackHeaderOptions(semantic), headerShown: false }}
+      // Custom back chevron + no glass capsule behind back/right items.
+      screenOptions={(props) => ({
+        ...buildStackScreenOptions(semantic)(props),
+        headerShown: false,
+      })}
     >
       <Stack.Screen name="Main" component={MainTabNavigator} />
       <Stack.Screen
