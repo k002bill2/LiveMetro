@@ -80,41 +80,42 @@ describe('RouteSummary', () => {
     expect(chain.flexGrow).toBe(1);
     expect(chain.flexShrink).toBe(1);
     expect(chain.flexBasis).toBe(0);
-    // Σ badge widths + 2n·4 rails + (3n−1)·2 gaps. 신분당 is a pill:
-    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 24 + 16 = 134.
-    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 24 + 16);
-    expect(chain.minWidth).toBe(134);
+    // Σ badge widths + 2n·3 rails + (3n−1)·2 gaps. 신분당 is a pill:
+    // 2·round(22·0.32) + ceil(3·13·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 18 + 16 = 128.
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9)) + 2 * 3 * 3 + 8 * 2);
+    expect(chain.minWidth).toBe(128);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
       const endpoint = StyleSheet.flatten(getByTestId(id).props.style);
       expect(endpoint.flexShrink).toBe(1);
       // P3-A: never narrower than the node, so the node cannot spill onto the chain.
       expect(endpoint.minWidth).toBe(36);
     });
-    // P3-A/B: slimmer chain minimum (36n−2) — rails 4pt min, 2pt gaps.
+    // route-rail-p3: slimmer chain minimum (34n−2) — rails 3pt min, 2pt gaps.
     const chainNow = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
     expect(chainNow.columnGap).toBe(2);
-    expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(4);
+    expect(StyleSheet.flatten(getByTestId('route-summary-rail-0-a').props.style).minWidth).toBe(3);
     const node = StyleSheet.flatten(getByTestId('route-summary-origin-node').props.style);
     expect(node.flexShrink).toBe(0);
   });
 
-  it('scales the pill text estimate by the system font scale (1.3 → 144)', () => {
+  it('scales the pill text estimate by the system font scale (1.3 → 138)', () => {
     const rn = jest.requireActual('react-native');
     jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1.3 });
     const { getByTestId } = renderSummary();
     const chain = StyleSheet.flatten(getByTestId('route-summary-badges').props.style);
-    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 24 + 16);
-    expect(chain.minWidth).toBe(144);
+    expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 13 * 0.9 * 1.3)) + 2 * 3 * 3 + 8 * 2);
+    expect(chain.minWidth).toBe(138);
   });
 
-  it('sizes the chain minWidth from the leg count (2 legs = 70)', () => {
+  it('sizes the chain minWidth from the leg count (2 legs = 66)', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="산곡" destination="양재" legs={LEGS.slice(0, 2)} transferCount={1} />,
     );
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(22 + 22 + 2 * 2 * 3 + 5 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(66);
   });
 
-  it('keeps the 36n−2 chain minimum for single-character badges (3 numeric legs = 106)', () => {
+  it('keeps the 34n−2 chain minimum for single-character badges (3 numeric legs = 100)', () => {
     const numericLegs = [
       LEGS[0],
       LEGS[1],
@@ -123,7 +124,8 @@ describe('RouteSummary', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="홍대입구" destination="고속터미널" legs={numericLegs} transferCount={2} />,
     );
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(106);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(3 * 22 + 2 * 3 * 3 + 8 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(100);
   });
 
   it('widens the chain minimum for a Latin pill label (GTX-A)', () => {
@@ -134,16 +136,62 @@ describe('RouteSummary', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="홍대입구" destination="수서" legs={gtxLegs} transferCount={1} />,
     );
-    // 22 + (14 + ceil(5·13·0.9)=59 → 73) + 4·4 rails + 5·2 gaps = 121.
+    // Latin glyphs at 0.7: 22 + (14 + ceil(5·13·0.7)=46 → 60) + 4·3 rails + 5·2 gaps = 104.
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
-      22 + (14 + Math.ceil(5 * 13 * 0.9)) + 16 + 10,
+      22 + (14 + Math.ceil(5 * 13 * 0.7)) + 4 * 3 + 5 * 2,
     );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(104);
+  });
+
+  it('estimates a lone GTX-A pill with the Latin glyph ratio (1 leg = 70, was 73-wide badge)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary
+        origin="서울역"
+        destination="수서"
+        legs={[{ lineId: 'GTX-A', fromStationName: '서울역', toStationName: '수서', stationCount: 3, minutes: 12 }]}
+        transferCount={0}
+      />,
+    );
+    // 14 + ceil(5·13·0.7) = 60 badge + 2·3 rails + 2·2 gaps = 70.
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
+      14 + Math.ceil(5 * 13 * 0.7) + 2 * 3 + 2 * 2,
+    );
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
+  });
+
+  it('estimates a lone incheon1 (mixed Hangul+digit) pill: 2 Hangul + 1 digit (1 leg = 57)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary
+        origin="계양"
+        destination="송도달빛축제공원"
+        legs={[{ lineId: 'incheon1', fromStationName: '계양', toStationName: '송도달빛축제공원', stationCount: 5, minutes: 10 }]}
+        transferCount={0}
+      />,
+    );
+    // Badge: 14 padding + ceil((0.9+0.9+0.7)·13)=33 → 47; + 2·3 rails + 2·2 gaps = 57.
+    const badge = 14 + Math.ceil((0.9 + 0.9 + 0.7) * 13);
+    expect(badge).toBe(47);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(badge + 2 * 3 + 2 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(57);
   });
 
   it('keeps departure/arrival times on one line (P3-B)', () => {
     const { getByText } = renderSummary();
     expect(getByText('08:05').props.numberOfLines).toBe(1);
     expect(getByText('09:00').props.numberOfLines).toBe(1);
+  });
+
+  it('auto-shrinks departure/arrival times down to 0.75 but leaves station names ellipsized (route-rail-p3)', () => {
+    const { getByText } = renderSummary();
+    ['08:05', '09:00'].forEach((t) => {
+      expect(getByText(t).props.adjustsFontSizeToFit).toBe(true);
+      expect(getByText(t).props.minimumFontScale).toBe(0.75);
+    });
+    ['홍대입구', '판교'].forEach((n) => {
+      expect(getByText(n).props.numberOfLines).toBe(1);
+      expect(getByText(n).props.adjustsFontSizeToFit).toBeUndefined();
+      expect(getByText(n).props.minimumFontScale).toBeUndefined();
+    });
   });
 
   it('exposes the whole route as one accessibility label on the summary row', () => {
