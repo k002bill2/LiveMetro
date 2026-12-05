@@ -30,18 +30,29 @@ interface RouteSummaryProps {
 
 const NODE_SIZE = 36;
 const BADGE_SIZE = 22;
-const RAIL_MIN_WIDTH = 4;
+const RAIL_MIN_WIDTH = 3;
 const CHAIN_GAP = 2;
 
-/** Approximate Bold glyph width per character, as a fraction of the font size. */
-const GLYPH_WIDTH_RATIO = 0.9;
+/**
+ * Approximate ExtraBold glyph width per character, as a fraction of the font size.
+ * Hangul/CJK glyphs are near full-em (measured ≈11.3dp for 13px → 0.87, kept at
+ * 0.9). Latin capitals, digits and hyphens are narrower (Pretendard ExtraBold
+ * capitals ≈0.69em); 0.7 keeps the estimate on the wide side so a pill never
+ * overflows, without the 0.9 over-estimate (GTX-A 73dp vs ≈55dp on device).
+ */
+const HANGUL_GLYPH_RATIO = 0.9;
+const LATIN_GLYPH_RATIO = 0.7;
+const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
+
+/** Floor for time-text auto-shrink (12px → 9px) before it would ellipsize. */
+const TIME_MIN_FONT_SCALE = 0.75;
 
 /**
  * Estimated rendered width of a {@link LineBadge}. Single-character labels are a
  * `size` circle; longer labels (신분당, GTX-A) are pills: LineBadge's horizontal
  * padding (round(size·0.32) per side) plus the label text. The text part is an
- * approximation (≈0.9·fontSize per glyph, measured ≈11.3dp for 13px Hangul Bold),
- * rounded up so the chain errs wide rather than letting a pill overflow. Only the
+ * approximation (per glyph: 0.9·fontSize for Hangul, 0.7·fontSize for Latin/digits/
+ * hyphen), rounded up so the chain errs wide rather than letting a pill overflow. Only the
  * text part scales with the system font scale (LineBadge Text allows font scaling);
  * padding and the fixed-size single-character circle do not.
  */
@@ -49,12 +60,16 @@ const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): nu
   const label = getLineShortLabel(lineId);
   if (label === null || label.length <= 1) return size;
   const padding = 2 * Math.round(size * 0.32);
-  return padding + Math.ceil(label.length * fontSizeFor(size) * GLYPH_WIDTH_RATIO * fontScale);
+  const ems = Array.from(label).reduce(
+    (sum, ch) => sum + (CJK_GLYPH.test(ch) ? HANGUL_GLYPH_RATIO : LATIN_GLYPH_RATIO),
+    0,
+  );
+  return padding + Math.ceil(ems * fontSizeFor(size) * fontScale);
 };
 
 /**
  * Content minimum of the badge chain: Σ badge widths, 2n rails at their minimum
- * and (3n−1) gaps → 36n−2 for single-character badges. Pill badges count at their
+ * and (3n−1) gaps → 34n−2 for single-character badges. Pill badges count at their
  * estimated width so they cannot overflow onto the destination endpoint.
  */
 const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number): number =>
@@ -96,7 +111,16 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           </View>
           <View style={styles.endpointText}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
-            {departureTime ? <Text style={[styles.time, { color: semantic.labelAlt }]} numberOfLines={1}>{departureTime}</Text> : null}
+            {departureTime ? (
+              <Text
+                style={[styles.time, { color: semantic.labelAlt }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={TIME_MIN_FONT_SCALE}
+              >
+                {departureTime}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -117,7 +141,14 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
           <View style={[styles.endpointText, styles.endpointTextEnd]}>
             <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
             {arrivalTime ? (
-              <Text style={[styles.time, styles.timeAccent, { color: semantic.accentText }]} numberOfLines={1}>{arrivalTime}</Text>
+              <Text
+                style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={TIME_MIN_FONT_SCALE}
+              >
+                {arrivalTime}
+              </Text>
             ) : null}
           </View>
           <View style={[styles.node, { backgroundColor: semantic.primaryNormal }]}>
