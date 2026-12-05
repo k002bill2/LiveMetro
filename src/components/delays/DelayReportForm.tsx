@@ -21,7 +21,7 @@ import { ReportType, ReportTypeLabels, ReportSeverity } from '@/models/delayRepo
 import { getLineShortLabel } from '@/components/design/LineBadge';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { getDirectionOptions } from '@/utils/directionOptions';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { DelayDurationStepper } from './DelayDurationStepper';
 import { LineStationBanner } from './LineStationBanner';
 import { DirectionToggle } from './DirectionToggle';
@@ -379,7 +379,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
             <View style={styles.closeButton} />
           )}
         </View>
-        <Text style={styles.title}>지연 제보</Text>
+        <Text style={styles.title} numberOfLines={1}>지연 제보</Text>
         <TouchableOpacity
           testID="draft-save-button"
           onPress={handleDraftSave}
@@ -691,10 +691,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       width: 44,
     },
     title: {
-      fontSize: 17,
-      lineHeight: 24,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
+      ...typeStyle('heading2', '700'),
       color: semantic.labelStrong,
     },
     closeButton: {
@@ -711,11 +708,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'flex-end',
     },
     draftButtonText: {
-      fontSize: 13,
-      lineHeight: 18,
+      ...typeStyle('label2', '600'),
       color: semantic.labelAlt,
-      fontWeight: '600',
-      fontFamily: weightToFontFamily('600'),
     },
     scrollBody: {
       flex: 1,

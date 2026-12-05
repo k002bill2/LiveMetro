@@ -56,13 +56,14 @@ export const DelayFeedScreen: React.FC = () => {
 
   const addButton = (
     <TouchableOpacity
-      style={styles.addButton}
+      style={[styles.addButton, isPushedOnRootStack && styles.addButtonPushed]}
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       accessibilityRole="button"
       accessibilityLabel="제보하기"
       testID="delay-feed-add-button"
       onPress={openReportModal}
     >
-      <Megaphone size={16} color={WANTED_TOKENS.light.labelOnColor} strokeWidth={2.2} />
+      <Megaphone size={16} color={semantic.primaryNormal} strokeWidth={2.2} />
       <Text style={styles.addButtonText}>제보하기</Text>
     </TouchableOpacity>
   );
@@ -265,24 +266,24 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('500'),
       marginTop: WANTED_TOKENS.spacing.s1,
     },
-    // 18: 텍스트 pill — wb-btn--md solid(h40, r9999, padding 0 14, gap 6, 15/700), 그림자 없음.
+    // 텍스트 링크형 — 채움·pill 없음, primaryNormal 아이콘+15/700 라벨(gap 6), minHeight 44 + hitSlop 12.
     addButton: {
       flexDirection: 'row',
       minHeight: 44,
-      height: WANTED_TOKENS.spacing.s10,
-      paddingHorizontal: 14,
       gap: 6,
-      borderRadius: 9999,
-      backgroundColor: semantic.primaryNormal,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    // pushed 헤더 우측: 「저장」(HeaderSaveLabel)과 같은 화면 끝 여백(네이티브 ≈16.7 + s1).
+    addButtonPushed: {
+      paddingRight: WANTED_TOKENS.spacing.s1,
     },
     addButtonText: {
       fontSize: 15,
       lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
-      color: WANTED_TOKENS.light.labelOnColor,
+      color: semantic.primaryNormal,
     },
     listContent: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,

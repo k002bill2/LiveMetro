@@ -100,6 +100,13 @@ describe('DelayReportForm', () => {
     expect(getByText('지연 제보')).toBeTruthy();
   });
 
+  it('header title is 20pt and draft label is 16pt (enlarged)', () => {
+    const { getByText } = render(<DelayReportForm />);
+    const { StyleSheet } = require('react-native');
+    expect(StyleSheet.flatten(getByText('지연 제보').props.style).fontSize).toBe(20);
+    expect(StyleSheet.flatten(getByText('임시저장').props.style).fontSize).toBe(16);
+  });
+
   it('renders draft save button', () => {
     const { getByTestId } = render(<DelayReportForm />);
     expect(getByTestId('draft-save-button')).toBeTruthy();
