@@ -8,6 +8,7 @@ import React from 'react';
 import { Alert, AppState, Share, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import StationDetailScreen from '../StationDetailScreen';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
 import { useIsFocused, useRoute } from '@react-navigation/native';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useFavorites } from '@/hooks/useFavorites';
@@ -815,14 +816,14 @@ describe('StationDetailScreen', () => {
       expect(queryByTestId('station-detail-train-position')).toBeNull();
     });
 
-    it('lays both CTA buttons out side by side in one row (50:50, no border on position)', () => {
+    it('lays both CTA buttons out side by side in one row (50:50, position = white bg + primary outline, no icon)', () => {
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })],
         loading: false,
         error: null,
         refetch: jest.fn(),
       });
-      const { getByTestId } = render(<StationDetailScreen />);
+      const { getByTestId, toJSON } = render(<StationDetailScreen />);
       const row = getByTestId('station-detail-cta-row');
       expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row' });
       const select = within(row).getByTestId('station-detail-train-select');
@@ -830,7 +831,26 @@ describe('StationDetailScreen', () => {
       expect(StyleSheet.flatten(select.props.style)).toMatchObject({ flex: 1 });
       const positionStyle = StyleSheet.flatten(position.props.style);
       expect(positionStyle).toMatchObject({ flex: 1 });
-      expect(positionStyle.borderWidth ?? 0).toBe(0);
+      const light = WANTED_TOKENS.light;
+      expect(positionStyle.borderWidth).toBeGreaterThan(0);
+      expect(positionStyle.borderColor).toBe(light.primaryNormal);
+      expect(positionStyle.backgroundColor).toBe(light.bgElevated);
+      const label = within(position).getByText('열차 위치 보기');
+      expect(StyleSheet.flatten(label.props.style).color).toBe(light.primaryNormal);
+      // 아이콘 제거 — 버튼 자식은 라벨 Text 하나뿐
+      const findNode = (n: unknown): { children?: unknown[] } | null => {
+        if (!n || typeof n !== 'object') return null;
+        const node = n as { props?: { testID?: string }; children?: unknown[] };
+        if (node.props?.testID === 'station-detail-train-position') return node;
+        for (const c of node.children ?? []) {
+          const hit = findNode(c);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      const tree = toJSON();
+      const posNode = (Array.isArray(tree) ? tree : [tree]).map(findNode).find(Boolean);
+      expect(posNode?.children).toHaveLength(1);
     });
   });
 

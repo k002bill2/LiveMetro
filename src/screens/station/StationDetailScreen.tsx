@@ -21,7 +21,7 @@ import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, Touchabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AlertCircle, Moon, TrainFront } from 'lucide-react-native';
+import { AlertCircle, Moon } from 'lucide-react-native';
 
 import { AppStackParamList } from '../../navigation/types';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
@@ -638,21 +638,17 @@ const StationDetailScreen: React.FC = () => {
             <TouchableOpacity
               testID="station-detail-train-position"
               onPress={handleOpenTrainPosition}
-              style={[styles.trainPositionButton, { backgroundColor: semantic.bgSubtle }]}
+              style={[
+                styles.trainPositionButton,
+                { backgroundColor: semantic.bgElevated, borderColor: semantic.primaryNormal },
+              ]}
               accessible
               accessibilityRole="button"
               accessibilityLabel="실시간 열차 위치 보기"
               accessibilityHint="노선 전체에서 운행 중인 열차의 현재 위치를 보여줍니다"
             >
-              <TrainFront
-                size={18}
-                strokeWidth={2.2}
-                color={semantic.labelStrong}
-                accessible={false}
-                importantForAccessibility="no"
-              />
               <Text
-                style={[styles.trainPositionText, { color: semantic.labelStrong }]}
+                style={[styles.trainPositionText, { color: semantic.primaryNormal }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
@@ -730,14 +726,14 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r6,
-    flexDirection: 'row',
+    // 외곽선 시안 — 테두리는 박스 안쪽이라 minHeight 48 그대로 왼쪽 버튼과 높이가 같다.
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
   },
   trainPositionText: {
     ...typeStyle('body2', '700'),
-    // 아이콘과 같은 행 — 좁은 폭(320pt)에서 남은 슬롯 안으로 줄어들어야 adjustsFontSizeToFit가 작동한다.
+    // 좁은 폭(320pt)에서 남은 슬롯 안으로 줄어들어야 adjustsFontSizeToFit가 작동한다.
     flexShrink: 1,
   },
   statePanel: {
