@@ -44,7 +44,14 @@ const HANGUL_GLYPH_RATIO = 0.9;
 const LATIN_GLYPH_RATIO = 0.7;
 const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
 
-/** Floor for time-text auto-shrink (12px → 9px) before it would ellipsize. */
+/**
+ * Floor for time-text auto-shrink (12px → 9px) before it would ellipsize.
+ * iOS: honoured (RCTTextShadowView.mm:236, MAX(minimumFontScale·pointSize, 4)).
+ * Android (Fabric, RN 0.83): NOT honoured — TextLayoutManager.kt:799-923 reads only
+ * paragraphAttributes.minimumFontSize (default 4dp); the public Text prop and view
+ * config expose only minimumFontScale (TextProps.js:121, TextNativeComponent.js:44),
+ * so there is no public way to pass a floor. Android therefore has no 75% floor.
+ */
 const TIME_MIN_FONT_SCALE = 0.75;
 
 /**

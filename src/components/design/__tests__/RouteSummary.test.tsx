@@ -159,6 +159,22 @@ describe('RouteSummary', () => {
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(70);
   });
 
+  it('estimates a lone incheon1 (mixed Hangul+digit) pill: 2 Hangul + 1 digit (1 leg = 57)', () => {
+    const { getByTestId } = wrap(
+      <RouteSummary
+        origin="계양"
+        destination="송도달빛축제공원"
+        legs={[{ lineId: 'incheon1', fromStationName: '계양', toStationName: '송도달빛축제공원', stationCount: 5, minutes: 10 }]}
+        transferCount={0}
+      />,
+    );
+    // Badge: 14 padding + ceil((0.9+0.9+0.7)·13)=33 → 47; + 2·3 rails + 2·2 gaps = 57.
+    const badge = 14 + Math.ceil((0.9 + 0.9 + 0.7) * 13);
+    expect(badge).toBe(47);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(badge + 2 * 3 + 2 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(57);
+  });
+
   it('keeps departure/arrival times on one line (P3-B)', () => {
     const { getByText } = renderSummary();
     expect(getByText('08:05').props.numberOfLines).toBe(1);
