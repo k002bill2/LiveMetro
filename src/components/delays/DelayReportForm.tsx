@@ -789,7 +789,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     linePillText: {
       fontSize: LINE_CHIP_FONT_SIZE,
-      lineHeight: 18,
+      lineHeight: 20,
       maxWidth: 72,
       textAlign: 'center',
     },

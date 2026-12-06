@@ -560,7 +560,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     diagnosticsMetaText: {
       flexShrink: 1,
       ...typeStyle('caption2', '500'),
-      lineHeight: 18,
+      lineHeight: 20,
       color: semantic.labelAlt,
     },
     diagnosticsMetaEmail: {
@@ -571,7 +571,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s4,
       textAlign: 'center',
       ...typeStyle('caption2', '500'),
-      lineHeight: 18,
+      lineHeight: 20,
       color: semantic.labelAlt,
     },
     footer: {
