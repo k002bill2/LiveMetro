@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import { Alert, Switch } from 'react-native';
+import { Alert, StyleSheet, Switch } from 'react-native';
 import { DelayNotificationScreen } from '../DelayNotificationScreen';
 
 // Phase 46 — screen now calls useTheme().isDark to drive WANTED_TOKENS
@@ -1262,6 +1262,32 @@ describe('DelayNotificationScreen', () => {
       await waitFor(() => {
         expect(mockUpdateUserPreferences).toHaveBeenCalledTimes(1);
       });
+    });
+  });
+
+  describe('Line badge padding', () => {
+    // 라벨 Text에서 올라가며 배지 View(minWidth 20)를 찾아 평탄화한 스타일을 반환.
+    type TreeNode = { parent: TreeNode | null; props: { style?: unknown } };
+    const badgeStyle = (node: TreeNode): Record<string, unknown> => {
+      let cur: TreeNode | null = node.parent;
+      while (cur) {
+        const st = StyleSheet.flatten(cur.props.style as never) as Record<string, unknown> | undefined;
+        if (st && st.minWidth === 20) return st;
+        cur = cur.parent;
+      }
+      throw new Error('badge view not found');
+    };
+
+    it('2글자 라벨 배지(공항·분당)는 좌우 패딩 6을 가진다', () => {
+      const { getByText } = render(<DelayNotificationScreen />);
+      for (const label of ['공항', '분당']) {
+        expect(badgeStyle(getByText(label)).paddingHorizontal).toBe(6);
+      }
+    });
+
+    it('1글자(숫자) 배지는 패딩 없이 20 원 유지', () => {
+      const { getByText } = render(<DelayNotificationScreen />);
+      expect(badgeStyle(getByText('1')).paddingHorizontal).toBeUndefined();
     });
   });
 });
