@@ -1,12 +1,13 @@
 ---
 name: verify-livemetro
-description: LiveMetro(React Native Expo) iOS 앱을 시뮬레이터에서 실제로 띄워 사용자처럼 조작하고 스크린샷·접근성 트리로 증명하는 프로젝트 검증 스킬. 표면=iOS 시뮬레이터(iPhone 16 Pro, iOS 18.5) Debug dev client + Metro, 구동=WDIO+Appium(XCUITest, e2e/ 하네스 재사용), 폴백=xcrun simctl 스크린샷. UI 동작 증명(화면이 뜨는지·탭 이동·렌더 회귀)이 필요할 때 사용. tsc·lint·jest 게이트는 verification-loop 담당.
+description: LiveMetro(React Native Expo) 앱을 실제로 띄워 사용자처럼 조작하고 스크린샷·접근성 트리로 증명하는 프로젝트 검증 스킬. 표면=iOS 시뮬레이터(iPhone 16 Pro, iOS 18.5) Debug dev client + Metro, 또는 Android 실기기(Galaxy Note10, 설치본 구동 — §9). 구동=WDIO+Appium(XCUITest/UiAutomator2, e2e/ 하네스 재사용), 폴백=simctl·adb 스크린샷. UI 동작 증명(화면이 뜨는지·탭 이동·렌더 회귀)이 필요할 때 사용. tsc·lint·jest 게이트는 verification-loop 담당.
 ---
 
 # verify-livemetro
 
 LiveMetro 앱을 **실제 iOS 시뮬레이터**에서 띄우고, 기존 `e2e/` WDIO 하네스로 화면을 조작해 증거를 남긴다.
 순서는 항상 **Build(최초 1회) → Launch → Doctor → Drive → Cleanup**. 기능별 조작법은 [features/README.md](features/README.md).
+Android 실기기는 [§9](#9-android-실기기-galaxy-note10-r3cmc08yhmx) — 같은 스펙을 UiAutomator2 로 돌린다(설치본 구동 모드: worktree 코드가 아니라 기기 설치본을 검증).
 
 모든 명령은 저장소 루트에서, **샌드박스 밖**(Claude Code 는 `dangerouslyDisableSandbox: true`)으로 실행한다.
 `xcrun simctl`·`xcodebuild`·`lsof`(남의 포트 확인)·Metro/Appium 포트 바인딩이 샌드박스에서 막힌다.
@@ -118,7 +119,8 @@ VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬�
 | `scripts/doctor.sh` | `scripts/doctor.sh` |
 | `scripts/drive.sh` | `scripts/drive.sh <feature>...` / `scripts/drive.sh screenshot <name>` |
 | `scripts/cleanup.sh` | `[VERIFY_KEEP_SIM=1] scripts/cleanup.sh` |
-| `scripts/_env.sh` | 공용 설정(source 전용). env: `VERIFY_SIM_UDID`, `VERIFY_OUT`, `VERIFY_STATE_DIR`, `VERIFY_METRO_PORT`, `VERIFY_APPIUM_PORT`, `VERIFY_SIM_RUNTIME`, `VERIFY_NODE_BIN` |
+| `scripts/_env.sh` | 공용 설정(source 전용). env: `VERIFY_SIM_UDID`, `VERIFY_OUT`, `VERIFY_STATE_DIR`, `VERIFY_METRO_PORT`, `VERIFY_APPIUM_PORT`, `VERIFY_SIM_RUNTIME`, `VERIFY_NODE_BIN` · Android: `VERIFY_PLATFORM`, `VERIFY_ANDROID_SERIAL`, `VERIFY_ANDROID_MODE`, `VERIFY_UIA2_SYSTEM_PORT`, `VERIFY_JAVA_HOME`, `VERIFY_ANDROID_HOME`, `VERIFY_ANDROID_ARCHS` |
+| `scripts/build-android.sh`, `launch-android.sh`, `doctor-android.sh`, `cleanup-android.sh`, `wdio.verify.android.conf.ts` | Android 실기기 — §9. doctor/cleanup 는 `VERIFY_PLATFORM=android` 로 `doctor.sh`/`cleanup.sh` 를 부르면 넘어간다 |
 | `scripts/wdio.verify.conf.ts`, `scripts/specs/*.spec.ts`, `scripts/specs/support.ts` | drive 가 쓰는 WDIO 설정·여정·공용 헬퍼(`capture`, `tapTab`, `requireSignedInMain`) |
 
 ## 8. 함정 (실측)
@@ -130,4 +132,89 @@ VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬�
 - 시뮬레이터 부팅 직후 첫 drive 에서 WDA 러너가 전면에 올라와 LiveMetro 가 백그라운드로 밀린다(스크린샷이 iOS 홈 화면) → `support.ts` 의 `requireSignedInMain` 이 `mobile: activateApp` 으로 실행 중인 앱을 전면 복귀시킨다(재실행 아님).
 - dev client 를 bundleId 로 새로 띄우면(Appium 기본) Metro 에 안 붙은 dev launcher 가 뜬다 → `autoLaunch:false` + Launch 의 딥링크.
 - 화면 좌하단 톱니 버튼은 Expo dev menu FAB, 하단 `Location error` 토스트는 시뮬레이터에 위치가 없어서다 — 둘 다 정상.
-- Android: 이 스킬은 iOS 만 실측했다. Android 실기기·에뮬레이터 경로는 `npm run e2e:android`(`e2e/config/wdio.android.conf.ts`) 가 있으나 **미검증**.
+- Android: §9(실기기 R3CMC08YHMX, 설치본 구동 모드) 실측. 에뮬레이터·Debug(Metro) 모드는 미실측.
+
+## 9. Android 실기기 (Galaxy Note10 `R3CMC08YHMX`)
+
+순서는 iOS 와 같다: **Launch → Doctor → Drive → Cleanup**. 셸에서 한 번 `export VERIFY_PLATFORM=android` 하면 doctor·drive·cleanup 이 Android 로 간다. 샌드박스 밖에서 실행(adb·포트 확인).
+
+### 9.0 전제와 안전 규칙
+- 대상 기기는 `VERIFY_ANDROID_SERIAL`(기본 `R3CMC08YHMX`, SM-N971N, Android 12) — 모든 adb 는 `-s` 로 고정(`adb_s`). 영환님 **테스트 기기**이며 실사용자 로그인 세션이 있다.
+- 금지: `adb uninstall`·`pm clear`·`install -d`·앱 데이터 삭제·재부팅·설정 변경. Appium 세션은 `noReset:true`, `fullReset:false`, `app` 없음, `autoGrantPermissions` 없음. `e2e/config/wdio.android.conf.ts`(noReset:false — 세션 시작 때 앱 데이터 삭제)는 **쓰지 않는다**.
+- 운영 Firebase 쓰기·서울 API 쿼터 규칙은 §0 과 같다.
+- **화면 잠금**: 보안 잠금(PIN 등)은 사람이 푼다. launch 는 깨우기(`KEYCODE_WAKEUP`)와 `wm dismiss-keyguard` 만 하고, 그래도 잠겨 있으면 `BLOCKED: 기기 잠금 화면` 으로 멈춘다. 잠긴 화면은 `screencap` 도 빈 파일이 된다(2026-12-06 실측).
+- Appium(UiAutomator2)이 세션마다 기기에 하는 일(실측, appium 로그): 헬퍼 `io.appium.settings`·`io.appium.uiautomator2.server(.test)` 설치/갱신(첫 세션), `hidden_api_policy` 를 세션 동안 완화하고 종료 시 기본값 복원, `appops set io.appium.settings android:mock_location allow`(개발자 옵션 범위).
+
+### 9.1 모드 — 설치본 구동(installed) vs Debug(Metro)
+| 모드 | 검증 대상 | 상태 |
+|---|---|---|
+| `installed` | **기기에 이미 설치된 앱**(2026-12-06: `com.livemetro.app` 1.3.0 / versionCode 11, release 서명). worktree 코드가 아니다 — 앱 코드 변경 검증에는 쓸 수 없고, 하네스·설치본 동작 확인용 | **실측** |
+| `debug` | worktree JS(Debug APK + Metro + `adb reverse`) | 미실측 — 설치본과 서명·versionCode 가 달라 설치 불가 |
+
+`launch-android.sh` 기본(`VERIFY_ANDROID_MODE=auto`)은 Debug APK 가 있으면 `adb install -r` 를 시도하고, 실패하면 **지우지 않고** installed 로 간다. 실측: `INSTALL_FAILED_VERSION_DOWNGRADE`(APK versionCode 1 < 11), 서명도 다름(설치본 SHA-256 `d9156b5e…` vs Debug 키 `fac61745…`). worktree 코드를 기기에서 보려면 사람이 설치본 삭제를 승인하거나 같은 서명·더 높은 versionCode 빌드(EAS development)가 필요하다.
+
+(선택, debug 모드용) Build:
+```bash
+GOOGLE_SERVICES_JSON=/Users/younghwankang/Work/LiveMetro/google-services.json \
+  .claude/skills/verify-livemetro/scripts/build-android.sh
+# → [verify] BUILD OK: <repo>/android/app/build/outputs/apk/debug/app-debug.apk
+```
+- `expo run:android` 를 쓰지 않는다(빌드 뒤 설치까지 하고, 서명이 다른 설치본이 있으면 삭제를 시도할 수 있다). prebuild + `gradlew assembleDebug`.
+- JDK 17 필요: 시스템 기본(java_home)은 11 → `VERIFY_JAVA_HOME`(기본 `/opt/homebrew/opt/openjdk@17`). ABI 는 `arm64-v8a` 하나(`VERIFY_ANDROID_ARCHS`).
+- 실측(2026-12-06): android/ 가 이미 있는 상태(prebuild 끝, 1차 빌드 중단 뒤 재실행)에서 46초. 클린 빌드 소요는 미실측.
+
+### 9.2 Launch
+```bash
+export VERIFY_PLATFORM=android
+.claude/skills/verify-livemetro/scripts/launch-android.sh
+# [verify] install -r .../app-debug.apk (uninstall·-d 없이)          ← APK 가 있을 때만
+# [verify] install 실패: INSTALL_FAILED_VERSION_DOWNGRADE — 설치본은 그대로 둔다
+# [verify] MODE=installed — worktree 코드가 아니라 기기 설치본 com.livemetro.app 1.3.0 을 검증한다 (...)
+# [verify] LAUNCH OK (android, installed, 1.3.0) — 스크린샷 .../launch-android.png
+```
+- 하는 일: 기기 연결·남의 uiautomator2 세션·잠금 확인 → (auto) install -r 시도 → `am start -n com.livemetro.app/.MainActivity` → 앱 프로세스·전면 확인. 상태는 `e2e/logs/verify/state-android.env`(iOS `state.env` 와 분리).
+- 설치본은 **마지막 화면으로 복귀**한다(실측: 역 상세가 떠 있었다). 실행 중이면 `am start` 는 기존 인스턴스를 앞으로 가져올 뿐 재시작하지 않는다.
+- `VERIFY_ANDROID_MODE=installed` 는 설치 시도를 건너뛴다(미실측 — auto 로만 실행 확인).
+
+### 9.3 Doctor
+```bash
+VERIFY_PLATFORM=android .claude/skills/verify-livemetro/scripts/doctor.sh   # exit 0 = HEALTHY
+```
+정상 출력(실측):
+```
+INFO  node v24.12.0
+OK    기기 R3CMC08YHMX 연결됨 (SM-N971N, Android 12)
+OK    화면 켜짐·잠금 해제
+OK    앱 설치됨: com.livemetro.app 1.3.0 [release(비 debuggable)]
+OK    앱 프로세스 실행 중 (pid 16748)
+OK    앱이 전면(포커스)
+OK    이 기기를 잡은 다른 uiautomator2 세션 없음(tcp:6790 forward 없음)
+INFO  기기 uiautomator2 서버 프로세스 없음
+INFO  모드 installed: 설치본 1.3.0 검증(worktree 코드 아님, install -r 결과: INSTALL_FAILED_VERSION_DOWNGRADE). Metro·adb reverse 해당 없음
+INFO  Appium 포트 4723 비어 있음
+DOCTOR: HEALTHY
+```
+비정상(실측): `am force-stop com.livemetro.app` 후 → `FAIL 앱 프로세스 미실행`, `FAIL 앱이 전면이 아니다`(exit 1). launch 전 → `FAIL Android 상태 파일 없음`. 남의 uiautomator2 세션(`adb forward … tcp:6790`) → FAIL(미실측 — 그런 세션이 없었다). drive 직후 doctor 는 다시 HEALTHY(우리 세션이 forward 를 남기지 않음 확인).
+debug 모드에서만 Metro PID·`/status`·`adb reverse`·`Android Bundled` 를 본다(미실측).
+
+### 9.4 Drive
+```bash
+VERIFY_PLATFORM=android .claude/skills/verify-livemetro/scripts/drive.sh home tabs
+# [Android #0-0]    ✓ home-render …  ✓ home-stations …  2 passing
+# [Android #0-0]    ✓ tab-favorites … ✓ tab-home …      5 passing
+# [verify] DRIVE OK (tabs)
+```
+- 설정 `scripts/wdio.verify.android.conf.ts`: UiAutomator2, `udid`=시리얼, `appPackage`/`appActivity`, `autoLaunch:false`, `noReset`, `dontStopAppOnReset`, `skipUnlock`, `systemPort`=8201~8299 중 빈 포트(**8200 은 이 호스트에서 docker 가 점유**), `uiautomator2ServerInstallTimeout` 120초, `connectionRetryCount:0`, `specFileRetries:0`.
+- 스펙은 iOS 와 같은 파일(`specs/home.spec.ts`·`tabs.spec.ts`). testID 는 `BasePage` 가 Android 에선 `resourceId` 로 찾는다. 증거 파일 이름은 `android-<feature>-<step>.png/.xml`.
+- 하단 탭(`support.ts` `tapTab`): RN Navigation 이 `"<탭>, tab, n of 5"` 라벨을 **iOS 에만** 붙여 Android 탭 버튼엔 content-desc 가 없다. 같은 텍스트 중 화면 하단 15% 안의 것만 탭으로 본다 — 홈 빠른 실행 「제보」(y=1670)와 탭 「제보」(y=2061)가 공존한다(1080×2280 실측).
+- 탭 바가 안 보이면(역 상세 등 스택 화면) 시스템 뒤로 가기를 최대 3번 누른다(`android-precondition-back-*.png` 남김).
+- 첫 세션은 헬퍼 APK 설치로 수십 초~수 분 걸린다. 실측: 기본 설치 타임아웃 20초 초과로 세션 생성 실패 4회 → 타임아웃 120초·재시도 0 으로 수정 후 home 9초·tabs 21초.
+
+### 9.5 Cleanup
+```bash
+VERIFY_PLATFORM=android .claude/skills/verify-livemetro/scripts/cleanup.sh
+# [verify] 살아 있는 Android Metro 없음
+# [verify] 앱을 백그라운드로(KEYCODE_HOME) — 삭제·종료하지 않음
+# [verify] CLEANUP OK (android)
+```
+- 이 스킬이 띄운 Metro·건 `adb reverse` 만 해제한다. 앱은 지우지도 종료하지도 않고, 전면이면 홈 키로 백그라운드에 둔다(전면이면 30초마다 서울 API 폴링). Appium 은 wdio 서비스가 내린다.
