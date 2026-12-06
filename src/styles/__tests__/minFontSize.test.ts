@@ -34,15 +34,12 @@ const hasSubMinFontLiteral = (line: string): boolean =>
     Array.from(expr.matchAll(NUMBER_LITERAL), (m) => Number(m[0])).some((n) => n < MIN_FONT_SIZE),
   );
 
-/** Comment-only lines (`//`, `/*`, ` *`) may name the props when explaining them. */
-const isCommentLine = (line: string): boolean => /^\s*(\/\/|\/\*|\*)/.test(line);
-
 const RULES: readonly { name: string; test: (line: string, rel: string) => boolean }[] = [
   { name: 'fontSize < 13 literal', test: (line) => hasSubMinFontLiteral(line) },
   {
     name: 'adjustsFontSizeToFit/minimumFontScale outside fontFloor (use autoShrinkProps)',
     test: (line, rel) =>
-      rel !== FONT_FLOOR_HELPER && !isCommentLine(line) && /\b(adjustsFontSizeToFit|minimumFontScale)\b/.test(line),
+      rel !== FONT_FLOOR_HELPER && /\b(adjustsFontSizeToFit|minimumFontScale)\b/.test(line),
   },
 ];
 
@@ -93,7 +90,7 @@ describe('minimum font size guard (13)', () => {
     expect(RULES[1]?.test('<Text adjustsFontSizeToFit>', 'components/X.tsx')).toBe(true);
     expect(RULES[1]?.test('minimumFontScale={SCALE}', 'components/X.tsx')).toBe(true);
     expect(RULES[1]?.test('minimumFontScale: 0.5,', FONT_FLOOR_HELPER)).toBe(false);
-    expect(RULES[1]?.test(' * adjustsFontSizeToFit is off here', 'components/X.tsx')).toBe(false);
+    expect(RULES[1]?.test(' * adjustsFontSizeToFit is off here', 'components/X.tsx')).toBe(true); // token itself, comments too
   });
 
   it('no source file uses a sub-13 fontSize literal or raw auto-shrink props', () => {

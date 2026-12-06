@@ -27,7 +27,7 @@ import {
   ROW_GAP,
   routeEndpointMaxWidth,
   stackedChainWidth,
-  TIME_MIN_FONT_SCALE,
+  TIME_FONT_SIZE,
 } from '@/components/design/routeSummaryLayout';
 
 interface RouteSummaryProps {
@@ -108,8 +108,6 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
         <Text
           style={[styles.time, { color: semantic.labelAlt }]}
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={TIME_MIN_FONT_SCALE}
         >
           {departureTime}
         </Text>
@@ -123,8 +121,6 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
         <Text
           style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={TIME_MIN_FONT_SCALE}
         >
           {arrivalTime}
         </Text>
@@ -297,10 +293,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontFamily: weightToFontFamily('700'),
   },
-  // Design .tm 12/16 600, tabular.
+  // Design .tm 12/16 600, tabular — raised to 13/18 (min-font-13); no auto-shrink.
   time: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: TIME_FONT_SIZE,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],
   },

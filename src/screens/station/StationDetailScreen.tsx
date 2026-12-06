@@ -735,7 +735,7 @@ const styles = StyleSheet.create({
   },
   trainPositionText: {
     ...typeStyle('body2', '700'),
-    // 좁은 폭(320pt)에서 남은 슬롯 안으로 줄어들어야 adjustsFontSizeToFit가 작동한다.
+    // 좁은 폭(320pt)에서 남은 슬롯 안으로 줄어들어야 자동 축소(autoShrinkProps)가 작동한다.
     flexShrink: 1,
   },
   statePanel: {

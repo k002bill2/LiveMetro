@@ -6,7 +6,7 @@
  * is measured on an element whose width does not depend on the chosen mode (so a
  * mode switch cannot feed back into the decision).
  */
-import { WANTED_TOKENS } from '@/styles/modernTheme';
+import { MIN_FONT_SIZE, WANTED_TOKENS } from '@/styles/modernTheme';
 import { fontSizeFor, getLineShortLabel } from '@/components/design/LineBadge';
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 
@@ -35,22 +35,16 @@ const LATIN_GLYPH_RATIO = 0.7;
 const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
 
 /**
- * Floor for time-text auto-shrink (12px → 9px) before it would ellipsize.
- * iOS: honoured (RCTTextShadowView.mm:236, MAX(minimumFontScale·pointSize, 4)).
- * Android (Fabric, RN 0.83): NOT honoured — TextLayoutManager.kt:799-923 reads only
- * paragraphAttributes.minimumFontSize (default 4dp); the public Text prop and view
- * config expose only minimumFontScale (TextProps.js:121, TextNativeComponent.js:44),
- * so there is no public way to pass a floor. {@link chooseRouteLayout} therefore
- * guarantees the floor by layout: below it the summary stacks into two rows.
- */
-export const TIME_MIN_FONT_SCALE = 0.75;
-
-/**
  * Natural width of a 「08:00」 time label in em: measured ≈33.5dp at 12px on device
  * (route-rail-a1 FIX1) → 2.8em, rounded up so the comfort width errs wide.
  */
 const TIME_NATURAL_EM = 2.8;
-const TIME_FONT_SIZE = 12;
+/**
+ * Time label font size (styles.time). It is the app-wide minimum (13, min-font-13),
+ * so the time never auto-shrinks: when the inline row cannot fit it at full size,
+ * {@link chooseRouteLayout} stacks the summary into two rows instead.
+ */
+export const TIME_FONT_SIZE = MIN_FONT_SIZE;
 /** Endpoint name font size (styles.name) for the no-time floor. */
 const NAME_FONT_SIZE = 13;
 
@@ -116,11 +110,11 @@ export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: nu
 
 /**
  * Minimum endpoint text width an inline (compact) row must leave: a time label at
- * the 75% auto-shrink floor, or — with no times shown — two Hangul glyphs of the name.
+ * its natural (unshrunk) width, or — with no times shown — two Hangul glyphs of the name.
  */
 export const routeTimeFloor = (fontScale: number, hasTime: boolean): number =>
   hasTime
-    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale * TIME_MIN_FONT_SCALE)
+    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale)
     : Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
 
 /**

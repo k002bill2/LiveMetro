@@ -144,7 +144,7 @@ export const TransferRouteOption: React.FC<TransferRouteOptionProps> = ({
           ) : (
             <>
               {option.fromLineId ? (
-                <LineBadge line={option.fromLineId} size={14} />
+                <LineBadge line={option.fromLineId} size={18} />
               ) : null}
               <Text
                 style={[
@@ -155,7 +155,7 @@ export const TransferRouteOption: React.FC<TransferRouteOptionProps> = ({
                 ↔
               </Text>
               {option.toLineId ? (
-                <LineBadge line={option.toLineId} size={14} />
+                <LineBadge line={option.toLineId} size={18} />
               ) : null}
               {hasMinutes ? (
                 <Text

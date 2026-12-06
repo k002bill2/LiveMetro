@@ -947,7 +947,7 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.stationBadges}>
             {(NAME_TO_LINES.get(station.stationName) ?? [station.lineId]).map(
               (lineId) => (
-                <LineBadge key={lineId} line={lineId} size={14} />
+                <LineBadge key={lineId} line={lineId} size={18} />
               ),
             )}
           </View>

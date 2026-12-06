@@ -8,7 +8,7 @@
 import React, { memo, useMemo } from 'react';
 import { Text, View, ViewStyle } from 'react-native';
 import { SUBWAY_LINE_COLORS } from '@/utils/colorUtils';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { MIN_FONT_SIZE, weightToFontFamily } from '@/styles/modernTheme';
 
 export type LineId = keyof typeof SUBWAY_LINE_COLORS | string;
 
@@ -104,7 +104,7 @@ interface LineBadgeProps {
 
 /** Label font size LineBadge uses for a given badge size. */
 export const fontSizeFor = (size: number): number => {
-  if (size <= 18) return 11;
+  if (size <= 18) return MIN_FONT_SIZE;
   if (size <= 24) return 13;
   if (size <= 32) return 15;
   return 18;
