@@ -70,14 +70,20 @@ export const estimateBadgeWidth = (lineId: string, size: number, fontScale: numb
 /**
  * Content minimum of the badge chain. Full: Σ badge widths, 2n rails at their
  * minimum and (3n−1) gaps → 34n−2 for single-character badges. Compact (inner
- * rails not rendered): Σ badges, the two 6dp outer rails and (n+1) gaps → 24n+14.
+ * rails not rendered): Σ badges, the two outer rails at outerRailMin (6 or 3) and
+ * (n+1) gaps → 24n+14 at 6dp, 24n+8 at 3dp.
  * Pill badges count at their estimated width so they cannot overflow onto the
  * destination endpoint.
  */
-export const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number, compact: boolean): number => {
+export const chainMinWidth = (
+  legs: readonly RouteDisplayLeg[],
+  fontScale: number,
+  compact: boolean,
+  outerRailMin: number = COMPACT_OUTER_RAIL_MIN,
+): number => {
   const badges = legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0);
   return compact
-    ? badges + 2 * COMPACT_OUTER_RAIL_MIN + (legs.length + 1) * CHAIN_GAP
+    ? badges + 2 * outerRailMin + (legs.length + 1) * CHAIN_GAP
     : badges + 2 * legs.length * RAIL_MIN_WIDTH + (3 * legs.length - 1) * CHAIN_GAP;
 };
 
@@ -106,6 +112,29 @@ export const routeChainCompact = (
  */
 export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: number): number | undefined =>
   rowWidth === undefined ? undefined : Math.max(NODE_SIZE, (rowWidth - chainMin - 2 * ROW_GAP) / 2);
+
+/**
+ * Compact outer-rail minimum: 6dp (reads as a line) unless that leaves the
+ * endpoint text narrower than its comfort width (the natural 13px time width,
+ * or the 2-glyph name width when neither time exists) — then the original 3dp, so
+ * large system fonts keep the station name instead of an ellipsis. Pure and
+ * input-only (row width, legs, font scale, time presence), so it cannot oscillate.
+ */
+export const compactOuterRailMin = (
+  rowWidth: number | undefined,
+  legs: readonly RouteDisplayLeg[],
+  fontScale: number,
+  hasTime: boolean,
+): number => {
+  if (rowWidth === undefined) return COMPACT_OUTER_RAIL_MIN;
+  const textWidth =
+    (routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true, COMPACT_OUTER_RAIL_MIN)) ?? 0) -
+    ENDPOINT_CHROME;
+  const need = hasTime
+    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale)
+    : Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
+  return textWidth >= need ? COMPACT_OUTER_RAIL_MIN : RAIL_MIN_WIDTH;
+};
 
 /**
  * full ↔ compact. Unmeasured rows, single legs and rows with comfortable

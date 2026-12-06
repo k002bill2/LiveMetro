@@ -21,7 +21,7 @@ import {
   CHAIN_GAP,
   chainMinWidth,
   chooseRouteLayout,
-  COMPACT_OUTER_RAIL_MIN,
+  compactOuterRailMin,
   NODE_SIZE,
   RAIL_MIN_WIDTH,
   ROW_GAP,
@@ -59,7 +59,8 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const onRowLayout = useCallback((e: LayoutChangeEvent): void => setRowWidth(e.nativeEvent.layout.width), []);
   const mode = chooseRouteLayout(rowWidth, legs, fontScale);
   const compact = mode === 'compact';
-  const chainMin = chainMinWidth(legs, fontScale, compact);
+  const outerRailMin = compactOuterRailMin(rowWidth, legs, fontScale, Boolean(departureTime || arrivalTime));
+  const chainMin = chainMinWidth(legs, fontScale, compact, outerRailMin);
   const endpointStyle = [styles.endpoint, { maxWidth: routeEndpointMaxWidth(rowWidth, chainMin) }];
   const lastLeg = legs.length - 1;
 
@@ -119,7 +120,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
         const railStyle = [
           styles.rail,
           { backgroundColor: getSubwayLineColor(leg.lineId) },
-          compact ? { minWidth: COMPACT_OUTER_RAIL_MIN } : null,
+          compact ? { minWidth: outerRailMin } : null,
         ];
         // Compact: only the outer rails (origin → first badge, last badge →
         // destination) are rendered; transfer rails are dropped, not squeezed.
