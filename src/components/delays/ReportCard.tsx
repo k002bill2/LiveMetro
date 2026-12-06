@@ -175,8 +175,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.2,
     },
     timeText: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -211,8 +211,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     actionCount: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       color: semantic.labelAlt,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),

@@ -25,7 +25,7 @@ export const SPACING = {
  */
 export const TYPOGRAPHY = {
   sizes: {
-    xs: 12,
+    xs: 13,
     sm: 14,
     base: 17,
     lg: 20,

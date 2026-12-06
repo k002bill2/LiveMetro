@@ -1146,8 +1146,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 6,
     },
     heroEyebrowText: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
       // 27 .cap — label-alt(.acc보다 CSS 뒤라 우선). 아이콘도 같은 색.
       color: semantic.labelAlt,
@@ -1241,7 +1241,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       lineHeight: 18,
@@ -1335,7 +1335,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelNeutral,
     },
     routeRoleText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

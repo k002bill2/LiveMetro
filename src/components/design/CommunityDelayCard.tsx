@@ -143,8 +143,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   meta: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
     marginTop: 4,
   },

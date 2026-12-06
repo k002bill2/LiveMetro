@@ -323,7 +323,7 @@ const sharedStyles = StyleSheet.create({
   },
   summaryLineText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
   },
   segmentContainer: {
@@ -343,7 +343,7 @@ const sharedStyles = StyleSheet.create({
   },
   lineIndicatorText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   linePath: {
@@ -378,7 +378,7 @@ const sharedStyles = StyleSheet.create({
     paddingLeft: 12,
   },
   transferText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
   },
   travelRow: {
@@ -389,7 +389,7 @@ const sharedStyles = StyleSheet.create({
     paddingLeft: 12,
   },
   travelText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
   },
 });

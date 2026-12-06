@@ -124,7 +124,7 @@ const miniStyles = StyleSheet.create({
     marginBottom: 8,
   },
   statusTime: {
-    fontSize: 8,
+    fontSize: 13,
     fontFamily: weightToFontFamily('800'),
   },
   statusDots: {

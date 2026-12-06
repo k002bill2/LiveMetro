@@ -81,9 +81,10 @@ describe('RouteSummary', () => {
     });
   });
 
-  it('drops the inner (transfer) rails entirely in compact mode, keeping the two outer rails (360dp)', () => {
+  // min-font-13-route: 278 (360dp) now stacks (13px time needs 37dp); 290 is inside the compact band 288–301.
+  it('drops the inner (transfer) rails entirely in compact mode, keeping the two outer rails (row 290)', () => {
     const { getByTestId, queryByTestId } = renderSummary();
-    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 40 } } });
+    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 290, height: 40 } } });
     expect(getByTestId('route-summary-rail-0-a')).toBeTruthy();
     expect(getByTestId('route-summary-rail-2-b')).toBeTruthy();
     ['route-summary-rail-0-b', 'route-summary-rail-1-a', 'route-summary-rail-1-b', 'route-summary-rail-2-a'].forEach(
@@ -231,11 +232,13 @@ describe('RouteSummary', () => {
     expect(getByText('09:00').props.numberOfLines).toBe(1);
   });
 
-  it('auto-shrinks times (floor 0.75) but never names (route-rail-a1 FIX1, #511 restored)', () => {
+  // min-font-13-route: the time is 13px, the app minimum, so it can no longer shrink; layout stacks instead.
+  it('never auto-shrinks times or names (13px minimum, min-font-13-route)', () => {
     const { getByText } = renderSummary();
     ['08:05', '09:00'].forEach((t) => {
-      expect(getByText(t).props.adjustsFontSizeToFit).toBe(true);
-      expect(getByText(t).props.minimumFontScale).toBe(0.75);
+      expect(getByText(t).props.adjustsFontSizeToFit).toBeUndefined();
+      expect(getByText(t).props.minimumFontScale).toBeUndefined();
+      expect(StyleSheet.flatten(getByText(t).props.style).fontSize).toBe(13);
     });
     ['홍대입구', '판교'].forEach((n) => {
       expect(getByText(n).props.numberOfLines).toBe(1);
@@ -251,11 +254,12 @@ describe('RouteSummary', () => {
     });
   });
 
-  it('caps each endpoint by the compact chain minimum once measured (278 − 114 − 12)/2 = 76', () => {
+  // min-font-13-route: was row 278 → 76; 278 is stacked now, so the compact case uses row 290.
+  it('caps each endpoint by the compact chain minimum once measured (290 − 114 − 12)/2 = 82', () => {
     const { getByTestId } = renderSummary();
-    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 40 } } });
+    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 290, height: 40 } } });
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
-      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBe(76);
+      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBe(82);
     });
   });
 
@@ -331,11 +335,11 @@ describe('routeChainCompact', () => {
     expect(routeChainCompact(undefined, LEGS, 1)).toBe(false);
   });
 
-  // Endpoint comfort = 36 node + 8 gap + ceil(2.8·12·fs): 78 @1.0, 88 @1.3.
+  // Endpoint comfort = 36 node + 8 gap + ceil(2.8·13·fs): 81 @1.0, 92 @1.3 (min-font-13-route: was 12px → 78/88).
   // Full chain minimum (2 + 3 + 신분당): 128 @1.0, 138 @1.3.
   it('is true at 360dp (row 278) and false at 411dp (row 329) for 3 legs incl. 신분당', () => {
-    expect(routeChainCompact(278, LEGS, 1)).toBe(true); // 278 − 12 − 156 = 110 < 128
-    expect(routeChainCompact(329, LEGS, 1)).toBe(false); // 329 − 12 − 156 = 161 ≥ 128
+    expect(routeChainCompact(278, LEGS, 1)).toBe(true); // 278 − 12 − 162 = 104 < 128
+    expect(routeChainCompact(329, LEGS, 1)).toBe(false); // 329 − 12 − 162 = 155 ≥ 128
   });
 
   it('is never compact for a single leg (no inner rails)', () => {
@@ -343,11 +347,12 @@ describe('routeChainCompact', () => {
     expect(routeChainCompact(278, ONE_LEG, 1.3)).toBe(false);
   });
 
-  it('flips at the fontScale-dependent boundary (1.0: 296, 1.3: 326)', () => {
-    expect(routeChainCompact(295, LEGS, 1)).toBe(true);
-    expect(routeChainCompact(296, LEGS, 1)).toBe(false);
-    expect(routeChainCompact(325, LEGS, 1.3)).toBe(true); // 325 − 12 − 176 = 137 < 138
-    expect(routeChainCompact(326, LEGS, 1.3)).toBe(false);
+  // min-font-13-route: boundaries moved from 296/326 (12px time) to 302/334 (13px time).
+  it('flips at the fontScale-dependent boundary (1.0: 302, 1.3: 334)', () => {
+    expect(routeChainCompact(301, LEGS, 1)).toBe(true);
+    expect(routeChainCompact(302, LEGS, 1)).toBe(false);
+    expect(routeChainCompact(333, LEGS, 1.3)).toBe(true); // 333 − 12 − 184 = 137 < 138
+    expect(routeChainCompact(334, LEGS, 1.3)).toBe(false);
     expect(routeChainCompact(278, LEGS, 1.3)).toBe(true);
   });
 });

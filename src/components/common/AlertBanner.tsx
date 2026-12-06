@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
   },
   dismissButton: {
@@ -230,10 +230,10 @@ const styles = StyleSheet.create({
   },
   expandedContent: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 18,
   },
 });
 

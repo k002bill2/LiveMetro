@@ -70,8 +70,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     eyebrow: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,

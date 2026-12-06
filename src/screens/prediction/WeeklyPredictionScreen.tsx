@@ -700,7 +700,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: spacing.s1,
     },
     tagText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       letterSpacing: 0.3,
     },
@@ -769,7 +769,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       marginBottom: spacing.s5 / 2,
     },
     deltaText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       color: WANTED_TOKENS.status.green700,
     },
@@ -781,13 +781,13 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       justifyContent: 'space-between',
     },
     rangeLabelSide: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
     },
     rangeLabelCenter: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
     },
     rangeTrack: {
@@ -841,7 +841,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       fontVariant: ['tabular-nums'],
     },
     confidenceMeta: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
     },
     // Route header — design: padding 24 20 12, 18/26 bold title + accent action.

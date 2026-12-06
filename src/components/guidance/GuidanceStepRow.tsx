@@ -291,8 +291,8 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     meta: {
       marginLeft: 'auto',
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
     },
     metaActive: {
@@ -371,8 +371,8 @@ const createPredictionStyles = (
       fontVariant: ['tabular-nums'],
     },
     minutesUnit: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

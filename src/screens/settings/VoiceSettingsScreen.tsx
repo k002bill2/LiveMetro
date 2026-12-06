@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   voiceLanguage: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#666',
     marginTop: 2,
   },

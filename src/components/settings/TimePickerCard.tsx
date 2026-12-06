@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   displayUnit: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },

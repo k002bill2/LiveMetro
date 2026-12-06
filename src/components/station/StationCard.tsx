@@ -178,7 +178,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelNeutral,
     },
     transfers: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,

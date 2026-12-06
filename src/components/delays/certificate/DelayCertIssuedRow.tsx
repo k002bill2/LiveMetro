@@ -153,7 +153,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     pdfMiniBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '800',
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,

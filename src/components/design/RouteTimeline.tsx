@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
   },
   // Design .tm 12/16 600 label-alt, tabular.
   time: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],
   },

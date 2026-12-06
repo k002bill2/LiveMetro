@@ -741,8 +741,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.statusPositive,
     },
     locationBadgeText: {
-      fontSize: 12,
-      lineHeight: 14,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('700'),
       color: semantic.positiveText,
     },

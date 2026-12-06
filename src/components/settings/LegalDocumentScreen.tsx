@@ -255,7 +255,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     tocBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
       fontVariant: ['tabular-nums'],

@@ -188,7 +188,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
     emptySubtext: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,
@@ -222,7 +222,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     maxNoticeText: {
       marginLeft: WANTED_TOKENS.spacing.s1,
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

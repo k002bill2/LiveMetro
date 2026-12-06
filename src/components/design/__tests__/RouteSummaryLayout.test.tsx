@@ -39,9 +39,10 @@ const LEGS2: readonly RouteDisplayLeg[] = [leg('7', '가', '나'), leg('3', '나
 
 // Row widths: 360dp screen → 278, 411dp → 329 (card padding as on device).
 describe('chooseRouteLayout', () => {
-  it('derives the time floor from the 75% shrink limit, or 2 Hangul glyphs without times', () => {
-    expect(routeTimeFloor(1, true)).toBe(26); // ceil(2.8·12·0.75)
-    expect(routeTimeFloor(1.3, true)).toBe(33); // ceil(32.76)
+  // min-font-13-route: time is 13px with no auto-shrink, so the floor is its natural width.
+  it('derives the time floor from the natural 13px time width, or 2 Hangul glyphs without times', () => {
+    expect(routeTimeFloor(1, true)).toBe(37); // ceil(2.8·13)
+    expect(routeTimeFloor(1.3, true)).toBe(48); // ceil(47.32)
     expect(routeTimeFloor(1, false)).toBe(24); // ceil(2·0.9·13)
   });
 
@@ -50,11 +51,12 @@ describe('chooseRouteLayout', () => {
     expect(chooseRouteLayout(100, LEGS3.slice(2), 1.3, true)).toBe('full');
   });
 
-  it('3 legs 7·3·신분당: 360·1.0 compact, 360·1.3 stacked, 411 full', () => {
-    expect(chooseRouteLayout(278, LEGS3, 1, true)).toBe('compact'); // text (278−114−12)/2−44 = 32 ≥ 26
-    expect(chooseRouteLayout(278, LEGS3, 1.3, true)).toBe('stacked'); // (278−124−12)/2−44 = 27 < 33
-    expect(chooseRouteLayout(329, LEGS3, 1, true)).toBe('full');
-    expect(chooseRouteLayout(329, LEGS3, 1.3, true)).toBe('full');
+  // min-font-13-route: 360·1.0 was compact (32 ≥ 26) and 411·1.3 was full before the 13px time.
+  it('3 legs 7·3·신분당: 360 stacked, 411·1.0 full, 411·1.3 compact', () => {
+    expect(chooseRouteLayout(278, LEGS3, 1, true)).toBe('stacked'); // text (278−114−12)/2−44 = 32 < 37
+    expect(chooseRouteLayout(278, LEGS3, 1.3, true)).toBe('stacked'); // (278−124−12)/2−44 = 27 < 48
+    expect(chooseRouteLayout(329, LEGS3, 1, true)).toBe('full'); // 329 − 12 − 162 = 155 ≥ 128
+    expect(chooseRouteLayout(329, LEGS3, 1.3, true)).toBe('compact'); // 329 − 12 − 184 = 133 < 138; text 52.5 ≥ 48
   });
 
   it('4 legs 7·2·경의중앙·GTX-A: stacked at 360 for both font scales', () => {
@@ -66,17 +68,34 @@ describe('chooseRouteLayout', () => {
     expect(chooseRouteLayout(278, LEGS2, 1.3, true)).not.toBe('stacked');
   });
 
+  // min-font-13-route: boundaries moved from 266/290 (75% floor) to 288/320 (natural 13px width).
   it('flips compact ↔ stacked at the floor boundary (±1dp)', () => {
-    expect(chooseRouteLayout(266, LEGS3, 1, true)).toBe('compact'); // text 26
-    expect(chooseRouteLayout(265, LEGS3, 1, true)).toBe('stacked'); // text 25.5
-    expect(chooseRouteLayout(290, LEGS3, 1.3, true)).toBe('compact'); // text 33
-    expect(chooseRouteLayout(289, LEGS3, 1.3, true)).toBe('stacked');
+    expect(chooseRouteLayout(288, LEGS3, 1, true)).toBe('compact'); // text 37
+    expect(chooseRouteLayout(287, LEGS3, 1, true)).toBe('stacked'); // text 36.5
+    expect(chooseRouteLayout(320, LEGS3, 1.3, true)).toBe('compact'); // text 48
+    expect(chooseRouteLayout(319, LEGS3, 1.3, true)).toBe('stacked');
   });
 
   it('uses the 2-glyph floor when neither time is shown', () => {
     expect(chooseRouteLayout(262, LEGS3, 1, false)).toBe('compact'); // text 24
     expect(chooseRouteLayout(261, LEGS3, 1, false)).toBe('stacked');
     expect(chooseRouteLayout(265, LEGS3, 1, false)).toBe('compact'); // stacked with times
+  });
+});
+
+/** 산곡 → 선릉: 7 · 수인분당(배지 「분당」), the real home route. */
+const LEGS_HOME: readonly RouteDisplayLeg[] = [leg('7', '산곡', '강남구청'), leg('bundang', '강남구청', '선릉')];
+
+// min-font-13-route §6: rowWidth 278 (360dp), 320 (402pt home: 402 − 82 card/screen padding), 329 (411dp).
+describe('chooseRouteLayout decision table (13px time)', () => {
+  it.each([
+    ['7·3', LEGS2, ['full', 'full', 'full', 'full', 'full', 'full']],
+    ['7·3·신분당', LEGS3, ['stacked', 'stacked', 'full', 'compact', 'full', 'compact']],
+    ['7·2·경의·GTX-A', LEGS4, ['stacked', 'stacked', 'stacked', 'stacked', 'stacked', 'stacked']],
+    ['산곡→선릉 7·분당', LEGS_HOME, ['full', 'stacked', 'full', 'full', 'full', 'full']],
+  ] as const)('%s', (_name, legs, modes) => {
+    const got = [278, 320, 329].flatMap((w) => [1, 1.3].map((s) => chooseRouteLayout(w, legs, s, true)));
+    expect(got).toEqual(modes);
   });
 });
 
@@ -116,7 +135,7 @@ describe('RouteSummary layout modes', () => {
   it.each([
     [undefined, 1, 'full'],
     [329, 1, 'full'],
-    [278, 1, 'compact'],
+    [290, 1, 'compact'], // min-font-13-route: 278·1.0 is stacked now
     [278, 1.3, 'stacked'],
   ] as const)('row %s · fontScale %s → %s wrapper', (width, scale, mode) => {
     mockScale(scale);
@@ -164,10 +183,10 @@ describe('RouteSummary layout modes', () => {
       expect(s.maxWidth).toBeUndefined();
     });
     expect(dest.alignItems).toBe('flex-end');
-    // Times keep the same auto-shrink in every mode.
+    // min-font-13-route: times are 13px (the minimum) and never auto-shrink in any mode.
     ['08:05', '09:00'].forEach((t) => {
-      expect(getByText(t).props.adjustsFontSizeToFit).toBe(true);
-      expect(getByText(t).props.minimumFontScale).toBe(0.75);
+      expect(getByText(t).props.adjustsFontSizeToFit).toBeUndefined();
+      expect(getByText(t).props.minimumFontScale).toBeUndefined();
     });
   });
 

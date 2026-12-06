@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   },
   recoHint: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   congestionWrap: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('800'),
   },
   recoEmoji: {
-    fontSize: 12,
+    fontSize: 13,
   },
   recoBanner: {
     marginTop: WANTED_TOKENS.spacing.s3,

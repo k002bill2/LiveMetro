@@ -67,8 +67,8 @@ function toneColors(
 }
 
 const SIZES: Record<PillSize, { paddingV: number; paddingH: number; fontSize: number; height: number }> = {
-  sm: { paddingV: 2, paddingH: 8,  fontSize: 12, height: 20 },
-  md: { paddingV: 4, paddingH: 10, fontSize: 12, height: 24 },
+  sm: { paddingV: 2, paddingH: 8,  fontSize: 13, height: 20 },
+  md: { paddingV: 4, paddingH: 10, fontSize: 13, height: 24 },
   lg: { paddingV: 6, paddingH: 12, fontSize: 13, height: 28 },
 };
 
@@ -88,7 +88,8 @@ const PillImpl: React.FC<PillProps> = ({
   const containerStyle: ViewStyle = {
     flexDirection: 'row',
     alignItems: 'center',
-    height: isRect ? RECT_HEIGHT : s.height,
+    // 13pt·lineHeight 18 글자가 잘리지 않게 고정 높이 대신 하한만 둔다.
+    minHeight: isRect ? RECT_HEIGHT : s.height,
     paddingVertical: isRect ? 0 : s.paddingV,
     paddingHorizontal: s.paddingH,
     borderRadius: isRect ? RECT_RADIUS : 9999,
@@ -101,7 +102,7 @@ const PillImpl: React.FC<PillProps> = ({
     color: t.fg,
     fontSize: s.fontSize,
     fontFamily: weightToFontFamily('700'),
-    lineHeight: s.fontSize + 2,
+    lineHeight: Math.max(18, s.fontSize + 2),
   };
 
   return (

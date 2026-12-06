@@ -165,8 +165,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     codeChipText: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
     },
@@ -202,7 +202,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     footerCaption: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

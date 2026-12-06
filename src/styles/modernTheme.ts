@@ -88,6 +88,9 @@ export const COLORS = {
   },
 };
 
+/** 화면에 그려지는 글자의 최소 크기(pt/dp). 토큰·리터럴·자동 축소 하한 모두 이 값 이상. */
+export const MIN_FONT_SIZE = 13;
+
 export const TYPOGRAPHY = {
   fontFamily: {
     regular: 'System',
@@ -95,9 +98,9 @@ export const TYPOGRAPHY = {
     bold: 'System',
   },
   // iOS-readable scale: body 17pt, controls 16-17pt, supporting text
-  // 13-15pt, and captions no smaller than 12pt.
+  // 13-15pt, and captions no smaller than 13pt.
   fontSize: {
-    xs: 12,   // caption / minimum readable text
+    xs: 13,   // caption / minimum readable text (MIN_FONT_SIZE)
     sm: 14,   // supporting text
     base: 17, // body
     lg: 20,   // section title
@@ -403,7 +406,7 @@ export const WANTED_TOKENS = {
     label1:    { size: 17, lh: 24, tracking: 0.0145,  weight: '600' as const },
     label2:    { size: 16, lh: 22, tracking: 0.0194,  weight: '600' as const },
     caption1:  { size: 14, lh: 20, tracking: 0.0252,  weight: '600' as const },
-    caption2:  { size: 12, lh: 16, tracking: 0.0311,  weight: '600' as const },
+    caption2:  { size: 13, lh: 18, tracking: 0.0311,  weight: '600' as const },
   },
 
   /* Spacing — 8px base */

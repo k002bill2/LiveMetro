@@ -255,7 +255,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     alightBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },
@@ -269,7 +269,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     hereBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },

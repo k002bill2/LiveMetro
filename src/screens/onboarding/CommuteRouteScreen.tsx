@@ -947,7 +947,7 @@ export const CommuteRouteScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.stationBadges}>
             {(NAME_TO_LINES.get(station.stationName) ?? [station.lineId]).map(
               (lineId) => (
-                <LineBadge key={lineId} line={lineId} size={14} />
+                <LineBadge key={lineId} line={lineId} size={18} />
               ),
             )}
           </View>
@@ -1332,7 +1332,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     footerSummary: {
       textAlign: 'center',
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

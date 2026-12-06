@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   secondaryStatLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#999',
   },
   secondaryStatValue: {
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F0F0F0',
   },
   lastTripText: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#999',
     textAlign: 'center',
   },

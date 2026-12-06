@@ -584,7 +584,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     cardFooter: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -661,12 +661,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: 6,
     },
     lineBadgeText: {
-      fontSize: 11,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,
     },
     lineBadgeTextWide: {
-      fontSize: 10,
+      fontSize: 13,
     },
     linePillText: {
       fontSize: 13,
@@ -756,10 +756,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingTop: WANTED_TOKENS.spacing.s3,
       paddingBottom: WANTED_TOKENS.spacing.s2,
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 16,
+      lineHeight: 18,
     },
   });
 
