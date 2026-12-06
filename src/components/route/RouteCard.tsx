@@ -319,7 +319,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       flexWrap: 'wrap',
     },
     tag: {
-      height: 24,
+      minHeight: 24,
       justifyContent: 'center',
       paddingHorizontal: WANTED_TOKENS.spacing.s2,
       borderRadius: WANTED_TOKENS.radius.r2,

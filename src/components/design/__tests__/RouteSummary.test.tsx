@@ -133,7 +133,7 @@ describe('RouteSummary', () => {
     expect(chain.flexShrink).toBe(1);
     expect(chain.flexBasis).toBe(0);
     // Full (non-compact) chain: Σ badge widths + 2n rails·3 + (3n−1)·2 gaps. 신분당 is a pill:
-    // 2·round(22·0.32) + ceil(3·15·0.9) = 14 + 36 = 50 → 22 + 22 + 50 + 18 + 16 = 128.
+    // 2·round(22·0.32) + ceil(3·15·0.9) = 14 + 41 = 55 → 22 + 22 + 55 + 18 + 16 = 133.
     expect(chain.minWidth).toBe(22 + 22 + (14 + Math.ceil(3 * 15 * 0.9)) + 6 * 3 + 8 * 2);
     expect(chain.minWidth).toBe(133);
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
@@ -187,7 +187,7 @@ describe('RouteSummary', () => {
     const { getByTestId } = wrap(
       <RouteSummary origin="홍대입구" destination="수서" legs={gtxLegs} transferCount={1} />,
     );
-    // Latin glyphs at 0.7: 22 + (14 + ceil(5·15·0.7)=46 → 60) + 4·3 rails + 5·2 gaps = 104.
+    // Latin glyphs at 0.7: 22 + (14 + ceil(5·15·0.7)=53 → 67) + 4·3 rails + 5·2 gaps = 111.
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
       22 + (14 + Math.ceil(5 * 15 * 0.7)) + 4 * 3 + 5 * 2,
     );
@@ -203,7 +203,7 @@ describe('RouteSummary', () => {
         transferCount={0}
       />,
     );
-    // 14 + ceil(5·15·0.7) = 60 badge + 2·3 rails + 2·2 gaps = 70.
+    // 14 + ceil(5·15·0.7) = 67 badge + 2·3 rails + 2·2 gaps = 77.
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(
       14 + Math.ceil(5 * 15 * 0.7) + 2 * 3 + 2 * 2,
     );
@@ -219,7 +219,7 @@ describe('RouteSummary', () => {
         transferCount={0}
       />,
     );
-    // Badge: 14 padding + ceil((0.9+0.9+0.7)·15)=33 → 47; + 2·3 rails + 2·2 gaps = 57.
+    // Badge: 14 padding + ceil((0.9+0.9+0.7)·15)=38 → 52; + 2·3 rails + 2·2 gaps = 62.
     const badge = 14 + Math.ceil((0.9 + 0.9 + 0.7) * 15);
     expect(badge).toBe(52);
     expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(badge + 2 * 3 + 2 * 2);

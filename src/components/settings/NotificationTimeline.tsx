@@ -81,6 +81,28 @@ export const computeQuietBands = (
   return width > 0 ? [{ left: startH, width }] : [];
 };
 
+/** Two 15px Hangul glyphs (출근/퇴근) plus 4dp on each side — narrower bands clip the label. */
+export const TIMELINE_LABEL_MIN_WIDTH = 2 * 15 + 2 * 4;
+
+export type TimelineLabelPlacement = 'inside' | 'outside';
+
+/**
+ * A commute label stays inside its band only when the band is at least the label's min width;
+ * otherwise it moves below the track. Before the track is measured (width 0) it stays inside.
+ */
+export const timelineLabelPlacement = (
+  bandWidthPx: number,
+  trackWidthPx: number
+): TimelineLabelPlacement =>
+  trackWidthPx > 0 && bandWidthPx < TIMELINE_LABEL_MIN_WIDTH ? 'outside' : 'inside';
+
+/** Left (px) of an outside label box centred on the band, clamped to the track. */
+export const outsideLabelLeft = (bandCenterPx: number, trackWidthPx: number): number =>
+  Math.min(
+    Math.max(0, bandCenterPx - TIMELINE_LABEL_MIN_WIDTH / 2),
+    Math.max(0, trackWidthPx - TIMELINE_LABEL_MIN_WIDTH)
+  );
+
 export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
   morningTime,
   eveningTime,
@@ -141,6 +163,17 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
   /** hours [0..24] → pixel x against the measured track width. */
   const px = (hours: number): number => (hours / 24) * trackWidth;
 
+  const commuteLabels = [
+    { key: 'morning', text: '출근', active: morningActive, start: morningStart, end: morningEnd },
+    { key: 'evening', text: '퇴근', active: eveningActive, start: eveningStart, end: eveningEnd },
+  ].map((c) => ({
+    ...c,
+    placement: timelineLabelPlacement(px(c.end - c.start), trackWidth),
+  }));
+  const outsideLabels = commuteLabels.filter((c) => c.active && c.placement === 'outside');
+  const isInside = (key: string): boolean =>
+    commuteLabels.some((c) => c.key === key && c.placement === 'inside');
+
   return (
     <View style={styles.card} testID="notification-timeline">
       <Text style={styles.eyebrow}>24시간 알림</Text>
@@ -168,9 +201,11 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
               { left: pct(morningStart), width: pct(morningEnd - morningStart) },
             ]}
           >
-            <Text style={styles.label} numberOfLines={1}>
-              출근
-            </Text>
+            {isInside('morning') && (
+              <Text style={styles.label} numberOfLines={1}>
+                출근
+              </Text>
+            )}
           </View>
         )}
         {eveningActive && (
@@ -182,9 +217,11 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
               { left: pct(eveningStart), width: pct(eveningEnd - eveningStart) },
             ]}
           >
-            <Text style={styles.label} numberOfLines={1}>
-              퇴근
-            </Text>
+            {isInside('evening') && (
+              <Text style={styles.label} numberOfLines={1}>
+                퇴근
+              </Text>
+            )}
           </View>
         )}
         {/* Quiet hours diagonal-hatch overlay (drawn last so it sits on top).
@@ -237,6 +274,26 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
           <View key={`gap-${h}`} style={[styles.segmentGap, { left: pct(h) }]} />
         ))}
       </View>
+
+      {/* Labels of bands too narrow to hold them, centred below their band. */}
+      {outsideLabels.length > 0 && (
+        <View style={styles.outsideLabelRow}>
+          {outsideLabels.map((c) => (
+            <View
+              key={c.key}
+              testID={`timeline-label-${c.key}-outside`}
+              style={[
+                styles.outsideLabelBox,
+                { left: outsideLabelLeft(px((c.start + c.end) / 2), trackWidth) },
+              ]}
+            >
+              <Text style={[styles.label, styles.outsideLabel]} numberOfLines={1}>
+                {c.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Hour ticks */}
       <View style={styles.tickRow}>
@@ -341,6 +398,20 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
       alignItems: 'center',
       overflow: 'hidden',
+    },
+    outsideLabelRow: {
+      position: 'relative',
+      minHeight: 20,
+      marginTop: WANTED_TOKENS.spacing.s1,
+    },
+    outsideLabelBox: {
+      position: 'absolute',
+      top: 0,
+      width: TIMELINE_LABEL_MIN_WIDTH,
+      alignItems: 'center',
+    },
+    outsideLabel: {
+      color: semantic.primaryNormal,
     },
     hatchOverlay: {
       position: 'absolute',

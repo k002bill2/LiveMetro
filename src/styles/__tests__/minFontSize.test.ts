@@ -35,10 +35,16 @@ const hasSubMinFontLiteral = (line: string): boolean =>
     Array.from(expr.matchAll(NUMBER_LITERAL), (m) => Number(m[0])).some((n) => n < MIN_FONT_SIZE),
   );
 
-/** A font-size constant (`const INFO_FONT_SIZE = 13`, `const BODY_FONT = 14`) below MIN_FONT_SIZE. */
+/**
+ * A font-size constant below MIN_FONT_SIZE: SCREAMING_CASE with FONT (`const INFO_FONT_SIZE = 13`,
+ * `const BODY_FONT = 14`) or any name containing both "font" and "size" (`const bodyFontSize = 13`).
+ */
 const hasSubMinFontConstant = (line: string): boolean => {
-  const m = /\bconst\s+[A-Z0-9_]*FONT[A-Z0-9_]*\s*(?::\s*\w+\s*)?=\s*(\d+(?:\.\d+)?)\b/.exec(line);
-  return m !== null && Number(m[1]) < MIN_FONT_SIZE;
+  const m = /\bconst\s+(\w+)\s*(?::\s*\w+\s*)?=\s*(\d+(?:\.\d+)?)(?![\w.])/.exec(line);
+  if (m === null) return false;
+  const name = m[1] ?? '';
+  const isFontSizeName = /^[A-Z0-9_]*FONT[A-Z0-9_]*$/.test(name) || (/font/i.test(name) && /size/i.test(name));
+  return isFontSizeName && Number(m[2]) < MIN_FONT_SIZE;
 };
 
 /**

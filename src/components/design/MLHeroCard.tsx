@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     flexDirection: 'row',
     alignItems: 'center',
-    height: 24,
+    minHeight: 24,
     marginTop: -(WANTED_TOKENS.spacing.s4 + 24),
     marginBottom: -WANTED_TOKENS.spacing.s1,
   },
