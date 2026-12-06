@@ -26,7 +26,6 @@ import {
   RAIL_MIN_WIDTH,
   ROW_GAP,
   routeEndpointMaxWidth,
-  stackedChainWidth,
   TIME_FONT_SIZE,
 } from '@/components/design/routeSummaryLayout';
 
@@ -40,21 +39,6 @@ interface RouteSummaryProps {
   transferCount: number;
   testID?: string;
 }
-
-/** Stacked rail row: the chain gets the width beside the two nodes, with the
- * full/compact rail rule re-applied to it; if even compact cannot fit, the badge
- * row wraps (no content minimum) instead of overlapping a node. */
-const stackedChain = (
-  rowWidth: number,
-  legs: readonly RouteDisplayLeg[],
-  fontScale: number,
-): { compact: boolean; wrap: boolean } => {
-  const available = stackedChainWidth(rowWidth);
-  return {
-    compact: available < chainMinWidth(legs, fontScale, false),
-    wrap: available < chainMinWidth(legs, fontScale, true),
-  };
-};
 
 const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   origin,
@@ -73,9 +57,8 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
   const onRowLayout = useCallback((e: LayoutChangeEvent): void => setRowWidth(e.nativeEvent.layout.width), []);
-  const mode = chooseRouteLayout(rowWidth, legs, fontScale, Boolean(departureTime || arrivalTime));
-  const stacked = mode === 'stacked' && rowWidth !== undefined ? stackedChain(rowWidth, legs, fontScale) : null;
-  const compact = stacked ? stacked.compact : mode === 'compact';
+  const mode = chooseRouteLayout(rowWidth, legs, fontScale);
+  const compact = mode === 'compact';
   const chainMin = chainMinWidth(legs, fontScale, compact);
   const endpointStyle = [styles.endpoint, { maxWidth: routeEndpointMaxWidth(rowWidth, chainMin) }];
   const lastLeg = legs.length - 1;
@@ -129,7 +112,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   );
   const badgeChain = (
     <View
-      style={[styles.badgeChain, stacked?.wrap ? styles.badgeChainWrap : { minWidth: chainMin }]}
+      style={[styles.badgeChain, { minWidth: chainMin }]}
       testID="route-summary-badges"
     >
       {legs.map((leg, i) => {
@@ -159,33 +142,17 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
         testID="route-summary-row"
         onLayout={onRowLayout}
         accessible accessibilityRole="text" accessibilityLabel={`경로: ${routeA11y}`}>
-        {stacked ? (
-          <View testID="route-summary-layout-stacked" style={styles.stack}>
-            <View testID="route-summary-rail-row" style={styles.inlineRow}>
-              {originNode}
-              {badgeChain}
-              {destinationNode}
-            </View>
-            <View testID="route-summary-text-row" style={styles.inlineRow}>
-              <View testID="route-summary-origin-endpoint" style={styles.stackedEndpoint}>{originText}</View>
-              <View testID="route-summary-destination-endpoint" style={[styles.stackedEndpoint, styles.endpointTextEnd]}>
-                {destinationText}
-              </View>
-            </View>
+        <View testID={`route-summary-layout-${mode}`} style={styles.inlineRow}>
+          <View testID="route-summary-origin-endpoint" style={endpointStyle}>
+            {originNode}
+            {originText}
           </View>
-        ) : (
-          <View testID={`route-summary-layout-${mode}`} style={styles.inlineRow}>
-            <View testID="route-summary-origin-endpoint" style={endpointStyle}>
-              {originNode}
-              {originText}
-            </View>
-            {badgeChain}
-            <View testID="route-summary-destination-endpoint" style={endpointStyle}>
-              {destinationText}
-              {destinationNode}
-            </View>
+          {badgeChain}
+          <View testID="route-summary-destination-endpoint" style={endpointStyle}>
+            {destinationText}
+            {destinationNode}
           </View>
-        )}
+        </View>
       </View>
 
       <Pressable
@@ -231,17 +198,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: ROW_GAP,
   },
-  // Stacked (route-rail-stack §2): rail row above text row.
-  stack: {
-    flexDirection: 'column',
-    rowGap: 4,
-  },
-  stackedEndpoint: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 0,
-    minWidth: 0,
-  },
   endpoint: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -275,11 +231,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: CHAIN_GAP,
-  },
-  badgeChainWrap: {
-    flexWrap: 'wrap',
-    rowGap: CHAIN_GAP,
-    minWidth: 0,
   },
   rail: {
     flex: 1,

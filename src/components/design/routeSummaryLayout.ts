@@ -1,6 +1,6 @@
 /**
  * RouteSummary layout rules (pure): badge-chain width estimates and the
- * deterministic full → compact → stacked choice (route-rail-stack §2).
+ * deterministic full ↔ compact choice (route-rail-unstack).
  *
  * All widths are in dp and derive from one input, the summary row width, which
  * is measured on an element whose width does not depend on the chosen mode (so a
@@ -10,7 +10,7 @@ import { MIN_FONT_SIZE, WANTED_TOKENS } from '@/styles/modernTheme';
 import { fontSizeFor, getLineShortLabel } from '@/components/design/LineBadge';
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 
-export type RouteLayoutMode = 'full' | 'compact' | 'stacked';
+export type RouteLayoutMode = 'full' | 'compact';
 
 export const NODE_SIZE = 36;
 export const BADGE_SIZE = 22;
@@ -41,12 +41,11 @@ const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
 const TIME_NATURAL_EM = 2.8;
 /**
  * Time label font size (styles.time). It is the app-wide minimum (13, min-font-13),
- * so the time never auto-shrinks: when the inline row cannot fit it at full size,
- * {@link chooseRouteLayout} stacks the summary into two rows instead.
+ * so the time never auto-shrinks.
  */
 export const TIME_FONT_SIZE = MIN_FONT_SIZE;
-/** Endpoint name font size (styles.name) for the no-time floor. */
-const NAME_FONT_SIZE = 13;
+/** Endpoint name font size (styles.name). */
+export const NAME_FONT_SIZE = 13;
 
 /**
  * Estimated rendered width of a LineBadge. Single-character labels are a
@@ -109,30 +108,11 @@ export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: nu
   rowWidth === undefined ? undefined : Math.max(NODE_SIZE, (rowWidth - chainMin - 2 * ROW_GAP) / 2);
 
 /**
- * Minimum endpoint text width an inline (compact) row must leave: a time label at
- * its natural (unshrunk) width, or — with no times shown — two Hangul glyphs of the name.
- */
-export const routeTimeFloor = (fontScale: number, hasTime: boolean): number =>
-  hasTime
-    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale)
-    : Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
-
-/**
- * full → compact → stacked. Unmeasured rows and single legs stay full; a row with
- * comfortable endpoints stays full; otherwise compact if its endpoint text width
- * (capCompact − node − gap) still reaches {@link routeTimeFloor}, else stacked.
+ * full ↔ compact. Unmeasured rows, single legs and rows with comfortable
+ * endpoints stay full; everything else is compact (single row, inner rails dropped).
  */
 export const chooseRouteLayout = (
   rowWidth: number | undefined,
   legs: readonly RouteDisplayLeg[],
   fontScale: number,
-  hasTime: boolean,
-): RouteLayoutMode => {
-  if (rowWidth === undefined || legs.length < 2) return 'full';
-  if (!routeChainCompact(rowWidth, legs, fontScale)) return 'full';
-  const cap = routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true)) ?? NODE_SIZE;
-  return cap - ENDPOINT_CHROME >= routeTimeFloor(fontScale, hasTime) ? 'compact' : 'stacked';
-};
-
-/** Width the stacked rail row leaves for the badge chain: row − two nodes − two gaps. */
-export const stackedChainWidth = (rowWidth: number): number => rowWidth - 2 * NODE_SIZE - 2 * ROW_GAP;
+): RouteLayoutMode => (routeChainCompact(rowWidth, legs, fontScale) ? 'compact' : 'full');
