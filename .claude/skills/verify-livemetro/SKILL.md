@@ -126,6 +126,7 @@ VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬�
 - `--spec` 상대경로는 wdio 가 설정 파일 폴더 기준으로 재해석해 0건 실행된다 → drive.sh 가 절대경로를 넘긴다.
 - 여러 spec 을 한 wdio 실행에 넣으면 앞 세션의 WDA 가 뒤 세션 도중 종료돼 `ECONNREFUSED 127.0.0.1:8100` → drive.sh 는 기능마다 wdio 를 따로 돌린다.
 - iOS 탭 버튼 라벨은 `"즐겨찾기, tab, 2 of 5"` 형식이라 `e2e/page-objects/components/bottom-tab.component.ts`(라벨 정확 일치)는 iOS 에서 0건이고, `"제보"` 는 홈 빠른 실행 버튼에 잘못 매칭돼 거짓 통과한다.
+- 시뮬레이터 부팅 직후 첫 drive 에서 WDA 러너가 전면에 올라와 LiveMetro 가 백그라운드로 밀린다(스크린샷이 iOS 홈 화면) → `support.ts` 의 `requireSignedInMain` 이 `mobile: activateApp` 으로 실행 중인 앱을 전면 복귀시킨다(재실행 아님).
 - dev client 를 bundleId 로 새로 띄우면(Appium 기본) Metro 에 안 붙은 dev launcher 가 뜬다 → `autoLaunch:false` + Launch 의 딥링크.
 - 화면 좌하단 톱니 버튼은 Expo dev menu FAB, 하단 `Location error` 토스트는 시뮬레이터에 위치가 없어서다 — 둘 다 정상.
 - Android: 이 스킬은 iOS 만 실측했다. Android 실기기·에뮬레이터 경로는 `npm run e2e:android`(`e2e/config/wdio.android.conf.ts`) 가 있으나 **미검증**.

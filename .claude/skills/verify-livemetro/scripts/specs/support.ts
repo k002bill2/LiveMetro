@@ -37,6 +37,9 @@ export async function tapTab(name: TabName): Promise<void> {
  * 둘러보기(익명 가입)는 운영 Firebase 쓰기라 자동으로 하지 않는다.
  */
 export async function requireSignedInMain(timeout = 60000): Promise<void> {
+  // 시뮬레이터 부팅 직후 첫 세션은 WDA 러너가 전면에 올라와 LiveMetro 를 백그라운드로 민다(autoLaunch:false 라
+  // Appium 이 되돌리지 않는다). 실행 중인 앱을 전면으로만 올린다 — 프로세스가 살아 있으면 재시작하지 않아 Metro 연결이 유지된다.
+  await browser.execute('mobile: activateApp', { bundleId: 'com.livemetro.app' });
   const tabBar = await tabButton('홈');
   const landing = await $('~auth-hero');
   await browser.waitUntil(async () => (await tabBar.isExisting()) || (await landing.isExisting()), {
