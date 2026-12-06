@@ -31,6 +31,8 @@ interface RouteSummaryProps {
 const NODE_SIZE = 36;
 const BADGE_SIZE = 22;
 const RAIL_MIN_WIDTH = 3;
+/** Compact outer rails: long enough to read as a line, not a dot (route-rail-stack §1). */
+const COMPACT_OUTER_RAIL_MIN = 6;
 const CHAIN_GAP = 2;
 /** summaryRow columnGap: one gap on each side of the badge chain. */
 const ROW_GAP = 6;
@@ -87,14 +89,14 @@ const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): nu
 /**
  * Content minimum of the badge chain. Full: Σ badge widths, 2n rails at their
  * minimum and (3n−1) gaps → 34n−2 for single-character badges. Compact (inner
- * rails not rendered): Σ badges, the two outer rails and (n+1) gaps → 24n+8.
+ * rails not rendered): Σ badges, the two 6dp outer rails and (n+1) gaps → 24n+14.
  * Pill badges count at their estimated width so they cannot overflow onto the
  * destination endpoint.
  */
 const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number, compact: boolean): number => {
   const badges = legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0);
   return compact
-    ? badges + 2 * RAIL_MIN_WIDTH + (legs.length + 1) * CHAIN_GAP
+    ? badges + 2 * COMPACT_OUTER_RAIL_MIN + (legs.length + 1) * CHAIN_GAP
     : badges + 2 * legs.length * RAIL_MIN_WIDTH + (3 * legs.length - 1) * CHAIN_GAP;
 };
 
@@ -183,7 +185,11 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
 
         <View style={[styles.badgeChain, { minWidth: chainMin }]} testID="route-summary-badges">
           {legs.map((leg, i) => {
-            const railStyle = [styles.rail, { backgroundColor: getSubwayLineColor(leg.lineId) }];
+            const railStyle = [
+              styles.rail,
+              { backgroundColor: getSubwayLineColor(leg.lineId) },
+              compact ? { minWidth: COMPACT_OUTER_RAIL_MIN } : null,
+            ];
             // Compact: only the outer rails (origin → first badge, last badge →
             // destination) are rendered; transfer rails are dropped, not squeezed.
             const showA = !compact || i === 0;
