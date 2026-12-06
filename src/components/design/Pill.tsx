@@ -67,9 +67,9 @@ function toneColors(
 }
 
 const SIZES: Record<PillSize, { paddingV: number; paddingH: number; fontSize: number; height: number }> = {
-  sm: { paddingV: 2, paddingH: 8,  fontSize: 13, height: 20 },
-  md: { paddingV: 4, paddingH: 10, fontSize: 13, height: 24 },
-  lg: { paddingV: 6, paddingH: 12, fontSize: 13, height: 28 },
+  sm: { paddingV: 2, paddingH: 8,  fontSize: 15, height: 20 },
+  md: { paddingV: 4, paddingH: 10, fontSize: 15, height: 24 },
+  lg: { paddingV: 6, paddingH: 12, fontSize: 15, height: 28 },
 };
 
 const PillImpl: React.FC<PillProps> = ({
@@ -102,7 +102,7 @@ const PillImpl: React.FC<PillProps> = ({
     color: t.fg,
     fontSize: s.fontSize,
     fontFamily: weightToFontFamily('700'),
-    lineHeight: Math.max(18, s.fontSize + 2),
+    lineHeight: Math.max(20, s.fontSize + 2),
   };
 
   return (

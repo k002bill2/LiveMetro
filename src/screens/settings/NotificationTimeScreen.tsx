@@ -498,7 +498,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     leadLabel: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -519,7 +519,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     leadChipText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -528,8 +528,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelOnColor,
     },
     footerText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       paddingVertical: WANTED_TOKENS.spacing.s3,

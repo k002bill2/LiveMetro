@@ -132,8 +132,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.labelStrong,
     },
     chipText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelNormal,
       fontFamily: weightToFontFamily('600'),
     },

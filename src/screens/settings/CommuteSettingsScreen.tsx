@@ -1011,7 +1011,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     loadingText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -1026,7 +1026,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     headerSubtitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -1076,12 +1076,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: WANTED_TOKENS.spacing.s2,
     },
     routeLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     routeValue: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -1090,7 +1090,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     emptyText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -1105,7 +1105,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
     },
     editButtonText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: WANTED_TOKENS.blue[500],
       marginRight: WANTED_TOKENS.spacing.s1,
@@ -1122,7 +1122,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     infoText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -1146,8 +1146,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 6,
     },
     heroEyebrowText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       // 27 .cap — label-alt(.acc보다 CSS 뒤라 우선). 아이콘도 같은 색.
       color: semantic.labelAlt,
@@ -1175,8 +1175,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     heroEtaConfidence: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -1192,8 +1192,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     heroDetailText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -1228,11 +1228,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     dayPillText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
     },
     dayPillTextOn: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
     },
     smartFooter: {
@@ -1241,10 +1241,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 18,
+      lineHeight: 20,
     },
     routeHeaderRow: {
       flexDirection: 'row',
@@ -1255,13 +1255,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: 12,
     },
     routeWeekdayText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     routeEditLink: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.primaryNormal,
     },
@@ -1329,13 +1329,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.15,
     },
     routeMidText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
     routeRoleText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -1348,12 +1348,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: 16,
     },
     routeFooterText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     routeFooterTextSubtle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -1365,7 +1365,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: WANTED_TOKENS.blue[500],
     },
     emptyCtaText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: '#fff',
     },

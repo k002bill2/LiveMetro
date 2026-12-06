@@ -358,8 +358,8 @@ describe('CommuteSettingsScreen', () => {
     const eyebrow = await waitFor(() => getByText('예측 준비 중'));
     const flat = StyleSheet.flatten(eyebrow.props.style);
     expect(flat.color).toBe(WANTED_TOKENS.light.labelAlt);
-    expect(flat.fontSize).toBe(13);
-    expect(flat.lineHeight).toBe(18);
+    expect(flat.fontSize).toBe(15);
+    expect(flat.lineHeight).toBe(20);
   });
 
   it('handles load error gracefully', async () => {

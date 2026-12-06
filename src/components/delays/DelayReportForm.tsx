@@ -28,7 +28,7 @@ import { DirectionToggle } from './DirectionToggle';
 import { autoShrinkProps } from '@/utils/fontFloor';
 
 /** 노선 칩(원·pill) 글자 크기 — 자동 축소 하한 계산 기준. */
-const LINE_CHIP_FONT_SIZE = 13;
+const LINE_CHIP_FONT_SIZE = 15;
 
 interface DelayReportFormProps {
   /** Pre-selected line ID */
@@ -729,8 +729,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s6,
     },
     sectionTitle: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
@@ -743,8 +743,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     sectionTitleSuffix: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -789,7 +789,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     linePillText: {
       fontSize: LINE_CHIP_FONT_SIZE,
-      lineHeight: 18,
+      lineHeight: 20,
       maxWidth: 72,
       textAlign: 'center',
     },
@@ -832,8 +832,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.primaryNormal,
     },
     recommendChipText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelNormal,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
@@ -874,8 +874,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderWidth: 2,
     },
     typeLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelNormal,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
@@ -945,8 +945,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     anonymousHint: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -966,7 +966,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     gpsCardText: {
       flex: 1,
-      fontSize: 13,
+      fontSize: 15,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),

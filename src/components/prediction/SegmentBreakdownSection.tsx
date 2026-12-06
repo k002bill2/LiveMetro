@@ -204,7 +204,7 @@ const createStyles = (semantic: WantedSemanticTheme): {
       gap: WANTED_TOKENS.spacing.s3,
     },
     emptyText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',
@@ -250,7 +250,7 @@ const createRowStyles = (semantic: WantedSemanticTheme): {
       color: semantic.labelNormal,
     },
     sublabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('400'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -262,7 +262,7 @@ const createRowStyles = (semantic: WantedSemanticTheme): {
       color: semantic.labelNormal,
     },
     durationUnit: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

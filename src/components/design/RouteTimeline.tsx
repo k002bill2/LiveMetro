@@ -178,20 +178,20 @@ const styles = StyleSheet.create({
   // Design .lg 13/18 600 label-neutral (no 13pt step — local px).
   legText: {
     flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
   },
   // Design .nm 13/18 700 label-strong.
   name: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
   },
   // Design .tm 12/16 600 label-alt, tabular.
   time: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],
   },

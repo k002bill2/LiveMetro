@@ -620,7 +620,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s1,
       ...typeStyle('caption2', '500'),
-      lineHeight: 17,
+      lineHeight: 20,
       color: semantic.labelAlt,
     },
     infoCard: {
@@ -667,8 +667,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     infoRowSub: {
       ...typeStyle('caption2', '500'),
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelAlt,
       marginTop: 2,
     },
@@ -677,7 +677,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: WANTED_TOKENS.spacing.s3,
       backgroundColor: semantic.bgSubtle,
       ...typeStyle('caption2', '500'),
-      lineHeight: 17,
+      lineHeight: 20,
       color: semantic.labelAlt,
     },
     sampleButton: {

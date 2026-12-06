@@ -317,7 +317,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     emptyText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
@@ -334,7 +334,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     headerTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -352,7 +352,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(255,66,66,0.10)',
     },
     delayText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
     },
@@ -382,7 +382,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     lineChipText: {
       color: '#FFFFFF',
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
     },
     timeContainer: {
@@ -391,7 +391,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     timeText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -402,7 +402,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r4,
     },
     confidenceText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
     },
     alertSuggestion: {
@@ -414,7 +414,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(0,102,255,0.10)',
     },
     alertSuggestionText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.blue[500],
     },
@@ -432,7 +432,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     summaryTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -449,15 +449,15 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     dayLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
     },
     dayTime: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
     },
     summaryFooter: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',

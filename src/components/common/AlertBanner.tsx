@@ -173,15 +173,15 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('600'),
   },
   content: {
     color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     marginTop: WANTED_TOKENS.spacing.s1,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   badge: {
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   dismissButton: {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   expandedIcon: {
-    fontSize: 14,
+    fontSize: 15,
     marginRight: WANTED_TOKENS.spacing.s1,
     marginTop: 2,
   },
@@ -225,15 +225,15 @@ const styles = StyleSheet.create({
   },
   expandedTitle: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   expandedContent: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,
-    lineHeight: 18,
+    lineHeight: 20,
   },
 });
 

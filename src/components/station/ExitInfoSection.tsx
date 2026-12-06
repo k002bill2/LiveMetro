@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   exitCount: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   scrollContent: {
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   },
   exitBadgeText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   exitContent: {
@@ -229,24 +229,24 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   categoryIcon: {
-    fontSize: 14,
+    fontSize: 15,
     marginRight: WANTED_TOKENS.spacing.s1,
     width: 20,
   },
   landmarkText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
-    lineHeight: 18,
+    lineHeight: 20,
   },
   noDataText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,

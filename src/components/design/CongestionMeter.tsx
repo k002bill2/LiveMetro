@@ -48,9 +48,9 @@ const CongestionMeterImpl: React.FC<CongestionMeterProps> = ({
           <Text
             style={{
               color: '#FFFFFF',
-              fontSize: 13,
+              fontSize: 15,
               fontFamily: weightToFontFamily('800'),
-              lineHeight: 18,
+              lineHeight: 20,
             }}
           >
             {tone.label}
@@ -71,9 +71,9 @@ const CongestionMeterImpl: React.FC<CongestionMeterProps> = ({
         <Text
           style={{
             color: tone.color,
-            fontSize: 13,
+            fontSize: 15,
             fontFamily: weightToFontFamily('700'),
-            lineHeight: 18,
+            lineHeight: 20,
           }}
         >
           {tone.label}

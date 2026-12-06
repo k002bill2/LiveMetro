@@ -133,8 +133,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     description: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

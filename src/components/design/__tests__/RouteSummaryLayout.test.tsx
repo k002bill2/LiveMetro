@@ -152,6 +152,7 @@ describe('RouteSummary layout modes', () => {
 const BOTH = { hasDepartureTime: true, hasArrivalTime: true } as const;
 const NONE = { hasDepartureTime: false, hasArrivalTime: false } as const;
 
+// min-font-15: boundaries recomputed for 15px time/name and the 22dp badge floor.
 // route-rail-unstack FIX2: one row always; 13px times (no shrink) are hidden from the
 // row when even 3dp outer rails leave less than their natural width ceil(2.8·13·fs).
 // Compact text = (row − chain(outer) − 12)/2 − 44; chain LEGS3 @1.0: 114 (6dp) / 108 (3dp),
@@ -167,42 +168,42 @@ describe('chooseRouteRow', () => {
     [278, 1, 'compact', 6, false], // text 32 (6dp) / 35 (3dp) < 37 → hide; 32 ≥ nameW 24 → 6
     [278, 1.3, 'compact', 3, false], // text 27 / 30 < 48 → hide; 27 < nameW 31 → 3
     [329, 1, 'full', 6, true], // 329 − 12 − 162 = 155 ≥ 128
-    [329, 1.3, 'compact', 6, true], // 329 − 12 − 184 = 133 < 138; text 52.5 ≥ 48
+    [329, 1.3, 'compact', 6, false], // min-font-15: times hidden below 335 @1.3; text ≥ nameW → 6
   ] as const)('7·3·신분당 row %s · %s → %s, %sdp, showTimes %s', (row, fs, mode, outer, show) => {
     expect(chooseRouteRow(row, LEGS3, fs, BOTH)).toEqual({ mode, outerRailMin: outer, showTimes: show });
   });
 
-  it('flips full ↔ compact at ±1dp (1.0: 302, 1.3: 334)', () => {
-    expect(chooseRouteRow(301, LEGS3, 1, BOTH).mode).toBe('compact');
-    expect(chooseRouteRow(302, LEGS3, 1, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
-    expect(chooseRouteRow(333, LEGS3, 1.3, BOTH).mode).toBe('compact');
-    expect(chooseRouteRow(334, LEGS3, 1.3, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+  it('flips full ↔ compact at ±1dp (1.0: 317, 1.3: 355)', () => {
+    expect(chooseRouteRow(316, LEGS3, 1, BOTH).mode).toBe('compact');
+    expect(chooseRouteRow(317, LEGS3, 1, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(354, LEGS3, 1.3, BOTH).mode).toBe('compact');
+    expect(chooseRouteRow(355, LEGS3, 1.3, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
   });
 
-  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.0: 288 / 282)', () => {
-    expect(chooseRouteRow(288, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
-    expect(chooseRouteRow(287, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
-    expect(chooseRouteRow(282, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
-    expect(chooseRouteRow(281, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.0: 303 / 297)', () => {
+    expect(chooseRouteRow(303, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(302, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(297, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(296, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
   });
 
-  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.3: 320 / 314), rails by nameW after hiding (286)', () => {
-    expect(chooseRouteRow(320, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
-    expect(chooseRouteRow(319, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
-    expect(chooseRouteRow(314, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
-    expect(chooseRouteRow(313, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
-    expect(chooseRouteRow(286, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
-    expect(chooseRouteRow(285, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: false });
+  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.3: 341 / 335), rails by nameW after hiding (303)', () => {
+    expect(chooseRouteRow(341, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(340, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(335, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(334, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+    expect(chooseRouteRow(303, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+    expect(chooseRouteRow(302, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: false });
   });
 
-  it('treats one present time like two (same 13px width)', () => {
+  it('treats one present time like two (same 15px width)', () => {
     expect(chooseRouteRow(278, LEGS3, 1, { hasDepartureTime: true, hasArrivalTime: false }).showTimes).toBe(false);
-    expect(chooseRouteRow(288, LEGS3, 1, { hasDepartureTime: false, hasArrivalTime: true }).showTimes).toBe(true);
+    expect(chooseRouteRow(303, LEGS3, 1, { hasDepartureTime: false, hasArrivalTime: true }).showTimes).toBe(true);
   });
 
-  it('without times: showTimes stays true and rails follow the 2-glyph name width (1.0: 262)', () => {
-    expect(chooseRouteRow(262, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
-    expect(chooseRouteRow(261, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+  it('without times: showTimes stays true and rails follow the 2-glyph name width (1.0: 273)', () => {
+    expect(chooseRouteRow(273, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(272, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
   });
 });
 
@@ -241,7 +242,7 @@ describe('RouteSummary row times (FIX2)', () => {
     [278, 1, false],
     [278, 1.3, false],
     [329, 1, true],
-    [329, 1.3, true],
+    [329, 1.3, false], // min-font-15: 15px times hide below 335 @1.3
     [undefined, 1, true],
   ] as const)('row %s · %s → times shown: %s; names, nodes, badges and a11y label stay', (width, scale, shown) => {
     mockScale(scale);

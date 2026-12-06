@@ -152,7 +152,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     title: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -166,12 +166,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(0,102,255,0.10)',
     },
     aiBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: WANTED_TOKENS.blue[500],
     },
     description: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -185,7 +185,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     settingsText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },

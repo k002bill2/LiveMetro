@@ -307,8 +307,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     eyebrow: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -320,7 +320,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 2,
     },
     label: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
     },
@@ -369,7 +369,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 6,
     },
     tick: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -391,7 +391,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s1,
     },
     legendText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

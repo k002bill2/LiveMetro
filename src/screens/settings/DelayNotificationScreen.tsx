@@ -485,8 +485,8 @@ export const DelayNotificationScreen: React.FC = () => {
 
 DelayNotificationScreen.displayName = 'DelayNotificationScreen';
 
-// Body line height: 13 * 1.6 = 20.8 (relaxed reading rhythm).
-const INFO_FONT_SIZE = 13;
+// Body line height: 15 * 1.6 = 24 (relaxed reading rhythm).
+const INFO_FONT_SIZE = 15;
 const INFO_LINE_HEIGHT = INFO_FONT_SIZE * 1.6;
 
 const createStyles = (semantic: WantedSemanticTheme) =>
@@ -531,8 +531,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     heroSub: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -551,14 +551,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     groupLabelText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     groupLabelHint: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -581,8 +581,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     cardFooter: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       backgroundColor: semantic.bgSubtle,
@@ -615,7 +615,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       elevation: 1,
     },
     segLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -648,8 +648,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryBg,
     },
     lineBadge: {
-      minWidth: 20,
-      height: 20,
+      minWidth: 22,
+      minHeight: 22,
       borderRadius: WANTED_TOKENS.radius.pill,
       justifyContent: 'center',
       alignItems: 'center',
@@ -658,12 +658,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: 6,
     },
     lineBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,
     },
     linePillText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNormal,
     },
@@ -703,10 +703,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     sourceSub: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 18,
+      lineHeight: 20,
       marginTop: 2,
     },
     // ── Legacy sections (unchanged) ──
@@ -724,7 +724,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     testButtonText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: '#FFFFFF',
     },
@@ -750,10 +750,10 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingTop: WANTED_TOKENS.spacing.s3,
       paddingBottom: WANTED_TOKENS.spacing.s2,
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-      lineHeight: 18,
+      lineHeight: 20,
     },
   });
 

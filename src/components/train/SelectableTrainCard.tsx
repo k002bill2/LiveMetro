@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tierBadge: {
-    height: 20,
+    minHeight: 22,
     paddingHorizontal: 6,
     borderRadius: 6,
     justifyContent: 'center',
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   },
   recoHint: {
     marginTop: 2,
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   congestionWrap: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('800'),
   },
   recoEmoji: {
-    fontSize: 13,
+    fontSize: 15,
   },
   recoBanner: {
     marginTop: WANTED_TOKENS.spacing.s3,

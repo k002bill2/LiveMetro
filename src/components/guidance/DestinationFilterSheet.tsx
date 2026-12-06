@@ -195,7 +195,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.19,
     },
     sheetSub: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 4,
@@ -254,7 +254,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.16,
     },
     itemSub: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 2,

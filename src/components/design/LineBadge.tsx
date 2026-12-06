@@ -102,15 +102,20 @@ interface LineBadgeProps {
   testID?: string;
 }
 
+/** Smallest badge diameter that fits a MIN_FONT_SIZE label (min-font-15). */
+export const MIN_BADGE_SIZE = 22;
+
+/** Rendered badge box size: the requested size, raised to MIN_BADGE_SIZE. */
+export const badgeBoxSize = (size: number): number => Math.max(size, MIN_BADGE_SIZE);
+
 /** Label font size LineBadge uses for a given badge size. */
 export const fontSizeFor = (size: number): number => {
-  if (size <= 18) return MIN_FONT_SIZE;
-  if (size <= 24) return 13;
-  if (size <= 32) return 15;
+  if (size <= 32) return MIN_FONT_SIZE;
   return 18;
 };
 
-const LineBadgeImpl: React.FC<LineBadgeProps> = ({ line, size = 24, style, testID }) => {
+const LineBadgeImpl: React.FC<LineBadgeProps> = ({ line, size: requestedSize = 24, style, testID }) => {
+  const size = badgeBoxSize(requestedSize);
   const meta = LINE_LABELS[String(line)];
 
   const computed = useMemo(() => {

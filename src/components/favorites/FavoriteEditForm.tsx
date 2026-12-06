@@ -269,8 +269,8 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s2,
   },
   label: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
   },
@@ -286,8 +286,8 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     color: semantic.labelNormal,
   },
   helperText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
   },
@@ -313,8 +313,8 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     ...WANTED_TOKENS.shadow.flat,
   },
   segmentText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
   },

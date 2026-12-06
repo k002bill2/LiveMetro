@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   liveText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   heroSubtitle: {

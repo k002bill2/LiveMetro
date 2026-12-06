@@ -32,8 +32,8 @@ describe('themeUtils', () => {
 
   describe('TYPOGRAPHY', () => {
     it('should have correct font sizes', () => {
-      expect(TYPOGRAPHY.sizes.xs).toBe(13);
-      expect(TYPOGRAPHY.sizes.sm).toBe(14);
+      expect(TYPOGRAPHY.sizes.xs).toBe(15);
+      expect(TYPOGRAPHY.sizes.sm).toBe(15);
       expect(TYPOGRAPHY.sizes.base).toBe(17);
       expect(TYPOGRAPHY.sizes.xxxl).toBe(34);
     });

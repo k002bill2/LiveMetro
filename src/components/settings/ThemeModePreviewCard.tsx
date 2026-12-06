@@ -124,7 +124,7 @@ const miniStyles = StyleSheet.create({
     marginBottom: 8,
   },
   statusTime: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('800'),
   },
   statusDots: {
@@ -217,7 +217,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     labelText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
     },

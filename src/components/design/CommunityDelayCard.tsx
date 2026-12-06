@@ -137,14 +137,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   description: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     lineHeight: 20,
     marginTop: 4,
   },
   meta: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     marginTop: 4,
   },

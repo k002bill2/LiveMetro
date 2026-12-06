@@ -550,8 +550,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     slotLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -574,8 +574,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     modeHint: {
       flex: 1,
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -598,7 +598,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     modeChipText: {
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       marginLeft: 6,
@@ -668,7 +668,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: 6,
     },
     lineTabText: {
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNormal,
@@ -707,8 +707,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     browseHeaderText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
@@ -756,8 +756,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     recommendLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
@@ -787,7 +787,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     recommendBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
@@ -803,8 +803,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     recommendLine: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -826,7 +826,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginHorizontal: WANTED_TOKENS.spacing.s5,
     },
     emptyText: {
-      fontSize: 13,
+      fontSize: 15,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

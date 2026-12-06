@@ -250,7 +250,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     estimatedBadge: {
       backgroundColor: semantic.bgSubtle,
-      height: 20,
+      minHeight: 22,
       paddingHorizontal: 6,
       borderRadius: 6,
       justifyContent: 'center',

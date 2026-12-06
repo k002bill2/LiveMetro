@@ -586,8 +586,8 @@ const styles = StyleSheet.create({
   },
   // 디자인: 시간표 부제 「첫차 HH:MM ・ 막차 HH:MM」 13/18 500 label-alt.
   firstLastText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },

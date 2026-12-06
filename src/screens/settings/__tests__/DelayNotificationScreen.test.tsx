@@ -1266,13 +1266,13 @@ describe('DelayNotificationScreen', () => {
   });
 
   describe('Line badge padding', () => {
-    // 라벨 Text에서 올라가며 배지 View(minWidth 20)를 찾아 평탄화한 스타일을 반환.
+    // 라벨 Text에서 올라가며 배지 View(minWidth 22)를 찾아 평탄화한 스타일을 반환.
     type TreeNode = { parent: TreeNode | null; props: { style?: unknown } };
     const badgeStyle = (node: TreeNode): Record<string, unknown> => {
       let cur: TreeNode | null = node.parent;
       while (cur) {
         const st = StyleSheet.flatten(cur.props.style as never) as Record<string, unknown> | undefined;
-        if (st && st.minWidth === 20) return st;
+        if (st && st.minWidth === 22) return st;
         cur = cur.parent;
       }
       throw new Error('badge view not found');
@@ -1285,7 +1285,7 @@ describe('DelayNotificationScreen', () => {
       }
     });
 
-    it('1글자(숫자) 배지는 패딩 없이 20 원 유지', () => {
+    it('1글자(숫자) 배지는 패딩 없이 22 원 유지', () => {
       const { getByText } = render(<DelayNotificationScreen />);
       expect(badgeStyle(getByText('1')).paddingHorizontal).toBeUndefined();
     });

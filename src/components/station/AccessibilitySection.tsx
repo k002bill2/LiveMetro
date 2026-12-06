@@ -212,11 +212,11 @@ const styles = StyleSheet.create({
     marginLeft: WANTED_TOKENS.spacing.s2,
   },
   facilityLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   facilityCount: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     marginLeft: WANTED_TOKENS.spacing.s1,
   },
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,

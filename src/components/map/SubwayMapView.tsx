@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 4,
   },
-  scaleText: { fontSize: 13, color: '#666' },
+  scaleText: { fontSize: 15, color: '#666' },
   legend: {
     position: 'absolute',
     left: 16,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   },
   legendItem: { flexDirection: 'row', alignItems: 'center' },
   legendCircle: { width: 12, height: 12, borderRadius: 6, marginRight: 6 },
-  legendText: { fontSize: 13, color: '#666' },
+  legendText: { fontSize: 15, color: '#666' },
 });
 
 export default SubwayMapView;

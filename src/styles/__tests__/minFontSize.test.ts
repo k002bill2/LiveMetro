@@ -1,6 +1,7 @@
 /**
- * 최소 글자 크기(13) 재발 방지 가드.
- * src 전체(테스트 제외)를 읽어 fontSize 식(삼항 포함) 안의 13 미만 숫자 리터럴과,
+ * 최소 글자 크기(15) 재발 방지 가드.
+ * src 전체(테스트 제외)를 읽어 fontSize 식(삼항 포함·줄바꿈 포함) 안의 15 미만 숫자 리터럴,
+ * 글자 크기 상수(`const X_FONT_SIZE = 13`)의 15 미만 값과,
  * fontFloor.ts 밖의 adjustsFontSizeToFit·minimumFontScale 토큰 자체를 금지한다.
  * 자동 축소는 @/utils/fontFloor 의 autoShrinkProps(base) 로만 쓴다.
  */
@@ -8,7 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { MIN_FONT_SIZE, TYPOGRAPHY, WANTED_TOKENS } from '@/styles/modernTheme';
 import { TYPOGRAPHY as UTIL_TYPOGRAPHY } from '@/utils/themeUtils';
-import { fontSizeFor } from '@/components/design/LineBadge';
+import { badgeBoxSize, fontSizeFor } from '@/components/design/LineBadge';
 
 const SRC_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -28,14 +29,30 @@ const NUMBER_LITERAL = /(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g;
 const fontSizeExpressions = (line: string): string[] =>
   Array.from(line.matchAll(/\bfontSize\s*(?::|=\{)([^,;}]*)/g), (m) => m[1] ?? '');
 
-/** Every numeric literal in a fontSize expression (ternary arms included) must be ≥ 13. */
+/** Every numeric literal in a fontSize expression (ternary arms included) must be ≥ MIN_FONT_SIZE. */
 const hasSubMinFontLiteral = (line: string): boolean =>
   fontSizeExpressions(line).some((expr) =>
     Array.from(expr.matchAll(NUMBER_LITERAL), (m) => Number(m[0])).some((n) => n < MIN_FONT_SIZE),
   );
 
+/** A font-size constant (`const INFO_FONT_SIZE = 13`, `const BODY_FONT = 14`) below MIN_FONT_SIZE. */
+const hasSubMinFontConstant = (line: string): boolean => {
+  const m = /\bconst\s+[A-Z0-9_]*FONT[A-Z0-9_]*\s*(?::\s*\w+\s*)?=\s*(\d+(?:\.\d+)?)\b/.exec(line);
+  return m !== null && Number(m[1]) < MIN_FONT_SIZE;
+};
+
+/**
+ * fontSize whose value starts on the next line (`fontSize:\n  13`, `fontSize={\n  13`), which the
+ * per-line rules cannot see. Returns the 1-based line numbers of the fontSize keys.
+ */
+const wrappedSubMinFontLines = (source: string): number[] =>
+  Array.from(source.matchAll(/\bfontSize\s*(?::|=\{)[ \t]*\r?\n\s*(\d+(?:\.\d+)?)(?![\w.])/g))
+    .filter((m) => Number(m[1]) < MIN_FONT_SIZE)
+    .map((m) => source.slice(0, m.index).split('\n').length);
+
 const RULES: readonly { name: string; test: (line: string, rel: string) => boolean }[] = [
-  { name: 'fontSize < 13 literal', test: (line) => hasSubMinFontLiteral(line) },
+  { name: 'fontSize < MIN_FONT_SIZE literal', test: (line) => hasSubMinFontLiteral(line) },
+  { name: 'font size constant < MIN_FONT_SIZE', test: (line) => hasSubMinFontConstant(line) },
   {
     name: 'adjustsFontSizeToFit/minimumFontScale outside fontFloor (use autoShrinkProps)',
     test: (line, rel) =>
@@ -52,9 +69,9 @@ const collectSourceFiles = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(entry.name) ? [full] : [];
   });
 
-describe('minimum font size guard (13)', () => {
-  it('MIN_FONT_SIZE is 13', () => {
-    expect(MIN_FONT_SIZE).toBe(13);
+describe('minimum font size guard (15)', () => {
+  it('MIN_FONT_SIZE is 15', () => {
+    expect(MIN_FONT_SIZE).toBe(15);
   });
 
   it('TYPOGRAPHY.fontSize tokens are all ≥ MIN_FONT_SIZE', () => {
@@ -75,9 +92,10 @@ describe('minimum font size guard (13)', () => {
     });
   });
 
-  it('LineBadge label font is ≥ MIN_FONT_SIZE at every badge size', () => {
+  it('LineBadge label font is ≥ MIN_FONT_SIZE and the badge fits it at every badge size', () => {
     [12, 16, 18, 20, 22, 24, 28, 32, 40].forEach((size) => {
       expect({ size, ok: fontSizeFor(size) >= MIN_FONT_SIZE }).toEqual({ size, ok: true });
+      expect({ size, ok: badgeBoxSize(size) >= 22 }).toEqual({ size, ok: true });
     });
   });
 
@@ -85,15 +103,25 @@ describe('minimum font size guard (13)', () => {
     expect(hasSubMinFontLiteral("{ fontSize: size === 'small' ? 10 : 13 }")).toBe(true);
     expect(hasSubMinFontLiteral('fontSize : 12,')).toBe(true);
     expect(hasSubMinFontLiteral('fontSize={11}')).toBe(true);
-    expect(hasSubMinFontLiteral('fontSize: 13, lineHeight: 10,')).toBe(false);
+    expect(hasSubMinFontLiteral('fontSize: 13,')).toBe(true);
+    expect(hasSubMinFontLiteral('fontSize: 14,')).toBe(true);
+    expect(hasSubMinFontLiteral('fontSize={14}')).toBe(true);
+    expect(hasSubMinFontLiteral('fontSize: 15, lineHeight: 10,')).toBe(false);
+    expect(hasSubMinFontConstant('const INFO_FONT_SIZE = 13;')).toBe(true);
+    expect(hasSubMinFontConstant('export const BODY_FONT: number = 14;')).toBe(true);
+    expect(hasSubMinFontConstant('const NAME_FONT_SIZE = MIN_FONT_SIZE;')).toBe(false);
+    expect(hasSubMinFontConstant('const DOT_SIZE = 12;')).toBe(false);
+    expect(wrappedSubMinFontLines('a: {\n  fontSize:\n    13,\n}')).toEqual([2]);
+    expect(wrappedSubMinFontLines('a: {\n  fontSize:\n    15,\n}')).toEqual([]);
+    expect(RULES[2]?.test('<Text minimumFontScale={0.8}>', 'components/X.tsx')).toBe(true);
     expect(hasSubMinFontLiteral("fontSize: size === 'large' ? 15 : MIN_FONT_SIZE,")).toBe(false);
-    expect(RULES[1]?.test('<Text adjustsFontSizeToFit>', 'components/X.tsx')).toBe(true);
-    expect(RULES[1]?.test('minimumFontScale={SCALE}', 'components/X.tsx')).toBe(true);
-    expect(RULES[1]?.test('minimumFontScale: 0.5,', FONT_FLOOR_HELPER)).toBe(false);
-    expect(RULES[1]?.test(' * adjustsFontSizeToFit is off here', 'components/X.tsx')).toBe(true); // token itself, comments too
+    expect(RULES[2]?.test('<Text adjustsFontSizeToFit>', 'components/X.tsx')).toBe(true);
+    expect(RULES[2]?.test('minimumFontScale={SCALE}', 'components/X.tsx')).toBe(true);
+    expect(RULES[2]?.test('minimumFontScale: 0.5,', FONT_FLOOR_HELPER)).toBe(false);
+    expect(RULES[2]?.test(' * adjustsFontSizeToFit is off here', 'components/X.tsx')).toBe(true); // token itself, comments too
   });
 
-  it('no source file uses a sub-13 fontSize literal or raw auto-shrink props', () => {
+  it('no source file uses a sub-15 fontSize literal or raw auto-shrink props', () => {
     const violations = collectSourceFiles(SRC_ROOT)
       .map((file) => ({ file, rel: path.relative(SRC_ROOT, file).split(path.sep).join('/') }))
       .filter(({ rel }) => !ALLOWLIST.has(rel))
@@ -104,6 +132,11 @@ describe('minimum font size guard (13)', () => {
           .flatMap((line, idx) =>
             RULES.filter((rule) => rule.test(line, rel)).map(
               (rule) => `${path.relative(SRC_ROOT, file)}:${idx + 1} [${rule.name}] ${line.trim()}`,
+            ),
+          )
+          .concat(
+            wrappedSubMinFontLines(fs.readFileSync(file, 'utf8')).map(
+              (lineNo) => `${path.relative(SRC_ROOT, file)}:${lineNo} [wrapped fontSize < MIN_FONT_SIZE]`,
             ),
           ),
       );

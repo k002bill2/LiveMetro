@@ -271,8 +271,8 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   cardCopy: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   privacyText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),

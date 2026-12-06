@@ -276,7 +276,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     directionLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -284,7 +284,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     sectionTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -302,11 +302,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     carButtonText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
     },
     carHint: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
@@ -336,11 +336,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: 6,
     },
     levelName: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
     },
     levelDescription: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
     },
     errorContainer: {
@@ -349,7 +349,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     errorText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
     },
@@ -367,7 +367,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     submitButtonText: {
       color: '#FFFFFF',
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
     },
   });

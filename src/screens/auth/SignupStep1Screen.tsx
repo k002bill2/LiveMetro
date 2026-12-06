@@ -719,8 +719,8 @@ const styles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   fieldHint: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inlineButtonLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -785,8 +785,8 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: WANTED_TOKENS.spacing.s4,
     marginBottom: WANTED_TOKENS.spacing.s2,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   carrierLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
@@ -816,8 +816,8 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   inputLabel: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     marginBottom: WANTED_TOKENS.spacing.s2,
@@ -870,7 +870,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('800'),
   },
   resendLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     textDecorationLine: 'underline',

@@ -202,7 +202,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.19,
     },
     sheetSub: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 4,
@@ -255,7 +255,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     alightBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },
@@ -269,7 +269,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     hereBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },

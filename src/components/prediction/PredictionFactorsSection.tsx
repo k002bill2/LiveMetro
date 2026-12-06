@@ -119,14 +119,14 @@ const createStyles = (semantic: WantedSemanticTheme): {
     },
     label: {
       flex: 1,
-      fontSize: 14,
+      fontSize: 15,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
     value: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
     },
   });
