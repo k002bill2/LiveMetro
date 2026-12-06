@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s1,
-    height: 24,
+    minHeight: 24,
     paddingHorizontal: WANTED_TOKENS.spacing.s2,
     borderRadius: WANTED_TOKENS.radius.r4,
   },

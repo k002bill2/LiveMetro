@@ -780,7 +780,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     recommendBadge: {
       width: 22,
-      height: 22,
+      minHeight: 22,
       borderRadius: 11,
       alignItems: 'center',
       justifyContent: 'center',

@@ -172,7 +172,7 @@ const MainTabNavigator: React.FC = () => {
           // Design tab bar (~75pt): padding 6/8, caption2 labels. Content box =
           // 75 - 6 - 8 - 1(border) = 60pt. bottom-tabs uikit item button adds
           // its own padding 5×2 (+ web <a> border), leaving 50pt for the icon
-          // wrapper (28pt) + caption2 label line (16pt) = 44pt. No extra
+          // wrapper (28pt) + caption2 label line (20pt) = 48pt. No extra
           // item padding (tabBarItemStyle) so nothing stacks on top.
           // bottomInset is added to both height and paddingBottom so the
           // content box stays 60pt on iOS (home indicator) and Android

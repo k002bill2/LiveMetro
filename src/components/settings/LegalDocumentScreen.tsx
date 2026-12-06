@@ -248,7 +248,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     /* design .ix — 24px, r8 */
     tocBadge: {
       width: 24,
-      height: 24,
+      minHeight: 24,
       borderRadius: WANTED_TOKENS.radius.r4,
       backgroundColor: semantic.bgSubtle,
       justifyContent: 'center',

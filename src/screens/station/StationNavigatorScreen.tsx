@@ -605,7 +605,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     directionIndicator: {
       width: 24,
-      height: 24,
+      minHeight: 24,
       borderRadius: WANTED_TOKENS.radius.pill,
       backgroundColor: semantic.bgBase,
       alignItems: 'center',

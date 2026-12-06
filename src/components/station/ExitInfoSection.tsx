@@ -231,7 +231,8 @@ const styles = StyleSheet.create({
   categoryIcon: {
     fontSize: 15,
     marginRight: WANTED_TOKENS.spacing.s1,
-    width: 20,
+    width: 24,
+    textAlign: 'center',
   },
   landmarkText: {
     flex: 1,
