@@ -296,12 +296,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s2,
     },
     headerTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     collapsedCoords: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: MONO_FONT,
       color: semantic.labelNeutral,
     },
@@ -318,7 +318,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     sectionTitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
       marginLeft: WANTED_TOKENS.spacing.s1,
@@ -330,19 +330,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexWrap: 'wrap',
     },
     label: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginRight: WANTED_TOKENS.spacing.s1,
     },
     value: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: MONO_FONT,
       color: semantic.labelStrong,
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     valueHighlight: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: MONO_FONT,
       color: WANTED_TOKENS.blue[500],
     },
@@ -368,19 +368,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     stationName: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       marginLeft: WANTED_TOKENS.spacing.s1,
     },
     loadingText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       fontStyle: 'italic',
     },
     noDataText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -392,7 +392,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s2,
     },
     footerText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginLeft: WANTED_TOKENS.spacing.s1,

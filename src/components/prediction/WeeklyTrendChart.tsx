@@ -190,8 +190,8 @@ const createStyles = (
       color: semantic.labelStrong,
     },
     subtitle: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -209,8 +209,8 @@ const createStyles = (
       flex: 1,
     },
     minuteLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s2,
@@ -230,8 +230,8 @@ const createStyles = (
     // weekday reads as "awaiting data", not a real (very short) commute.
     barGhost: { backgroundColor: semantic.lineNormal, opacity: 0.4 },
     dayLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -241,7 +241,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     emptyText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',

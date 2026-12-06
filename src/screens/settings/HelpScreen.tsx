@@ -405,8 +405,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     contactSub: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -420,14 +420,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     groupLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     groupLabelHint: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -457,7 +457,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     qBadgeOpen: {},
     qBadgeClosed: {},
     qaBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       lineHeight: 22,
       fontFamily: weightToFontFamily('800'),
     },
@@ -490,7 +490,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     faqAnswerText: {
       flex: 1,
-      fontSize: 14,
+      fontSize: 15,
       lineHeight: 22,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
@@ -510,7 +510,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     noResultsSubtitle: {
-      fontSize: 13,
+      fontSize: 15,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -544,8 +544,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     miscSub: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

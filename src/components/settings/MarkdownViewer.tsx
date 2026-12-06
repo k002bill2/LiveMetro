@@ -65,8 +65,8 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({
   );
 };
 
-// Body line height: 14 * 1.6 = 22.4 (relaxed reading rhythm).
-const BODY_FONT_SIZE = 14;
+// Body line height: 15 * 1.6 = 24 (relaxed reading rhythm).
+const BODY_FONT_SIZE = 15;
 const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.6;
 
 const buildStyles = (semantic: WantedSemanticTheme) => ({
@@ -105,14 +105,14 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   heading5: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelStrong,
     marginTop: WANTED_TOKENS.spacing.s3,
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   heading6: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelNeutral,
     marginTop: WANTED_TOKENS.spacing.s3,
@@ -147,7 +147,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 13,
+    fontSize: 15,
     paddingHorizontal: WANTED_TOKENS.spacing.s1,
     paddingVertical: 2,
     borderRadius: WANTED_TOKENS.radius.r2,
@@ -158,7 +158,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 13,
+    fontSize: 15,
     padding: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r4,
     borderWidth: 1,
@@ -169,7 +169,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 13,
+    fontSize: 15,
     padding: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r4,
     borderWidth: 1,

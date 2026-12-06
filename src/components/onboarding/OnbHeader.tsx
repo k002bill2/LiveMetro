@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   skipLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     letterSpacing: 0.2,

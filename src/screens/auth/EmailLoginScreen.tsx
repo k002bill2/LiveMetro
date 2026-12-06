@@ -133,8 +133,8 @@ export const EmailLoginScreen: React.FC = () => {
   };
 
   const labelStyle: TextStyle = {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
     marginBottom: WANTED_TOKENS.spacing.s2,
@@ -295,8 +295,8 @@ const styles = StyleSheet.create({
   },
   persistNote: {
     marginTop: WANTED_TOKENS.spacing.s3,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
   primaryLabel: {

@@ -167,18 +167,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     stationNameEn: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     lineInfo: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     transfers: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,

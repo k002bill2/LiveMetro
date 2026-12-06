@@ -259,8 +259,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       ...typeStyle('title2', '700'),
     },
     headerSubtitle: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelAlt,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),

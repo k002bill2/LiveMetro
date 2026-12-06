@@ -270,9 +270,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#666666',
-    lineHeight: 18,
+    lineHeight: 20,
   },
   section: {
     marginTop: 16,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   stationCount: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#666666',
   },
   stationList: {
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   lineBadgeText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#999999',
   },
   addButton: {
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sliderLabel: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#999999',
   },
   cooldownOptions: {
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2196F3',
   },
   cooldownOptionText: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#666666',
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -426,9 +426,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   settingDescription: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#666666',
     marginTop: 8,
-    lineHeight: 18,
+    lineHeight: 20,
   },
 });

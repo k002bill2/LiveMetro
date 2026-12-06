@@ -416,8 +416,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s1,
     },
     sectionHint: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

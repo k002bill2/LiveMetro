@@ -161,7 +161,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -176,7 +176,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     value: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -197,7 +197,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderBottomColor: semantic.lineSubtle,
     },
     doneButton: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: WANTED_TOKENS.blue[500],
     },

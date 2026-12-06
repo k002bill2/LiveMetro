@@ -1037,7 +1037,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     devSectionLabel: {
       // 섹션 간격은 이제 헤더 상단 패딩(s6)이 맡는다 — 정보 카드 아래 간격 유지.
       paddingTop: WANTED_TOKENS.spacing.s6,
-      fontSize: 13,
+      fontSize: 15,
       letterSpacing: 0.44,
       textTransform: 'uppercase',
       fontWeight: '800',

@@ -242,7 +242,7 @@ const createStyles = (
       color: semantic.labelNormal,
     },
     subtitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 4,
@@ -265,7 +265,7 @@ const createStyles = (
       borderRadius: 4,
     },
     legendText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -289,7 +289,7 @@ const createStyles = (
       borderColor: semantic.labelNormal,
     },
     currentMarker: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
       backgroundColor: semantic.labelNormal,
@@ -299,7 +299,7 @@ const createStyles = (
       marginBottom: 4,
     },
     percentLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: 4,
@@ -309,7 +309,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     timeLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 6,
@@ -319,7 +319,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     emptyText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',

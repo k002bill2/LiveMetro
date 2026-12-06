@@ -214,8 +214,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     metaHeaderText: { flex: 1, minWidth: 0, gap: 2 },
     metaTitle: { fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
-    metaSub: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
-    metaIntro: { fontSize: 14, lineHeight: 22, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
+    metaSub: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    metaIntro: { fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
     /* Group label (목차) — design .gl */
     groupLabelRow: {
       flexDirection: 'row',
@@ -225,8 +225,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
-    groupLabel: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('700'), color: semantic.labelAlt },
-    groupLabelHint: { fontSize: 13, lineHeight: 18, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    groupLabel: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('700'), color: semantic.labelAlt },
+    groupLabelHint: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     /* Table of contents */
     tocCard: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
@@ -255,12 +255,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     tocBadgeText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
       fontVariant: ['tabular-nums'],
     },
-    tocTitle: { flex: 1, fontSize: 14, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
+    tocTitle: { flex: 1, fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
     /* Body sections — design .art */
     section: { paddingTop: 28, paddingHorizontal: WANTED_TOKENS.spacing.s5, gap: WANTED_TOKENS.spacing.s2 },
     /* design .eb — 12/16/700, --accent-text */
@@ -292,7 +292,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     /* design .note .i — margin-top 2 aligns the 16px icon to the 20px line */
     footerIcon: { marginTop: 2 },
-    footerText: { flex: 1, fontSize: 13, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    footerText: { flex: 1, fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     // Footer sits on the bgSubtle note: light accentText there is 4.14:1 (< 4.5),
     // so light sets (labelStrong #000) use primaryPress (7.07:1); dark keeps accentText.
     footerEmail: {

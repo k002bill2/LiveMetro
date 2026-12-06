@@ -64,8 +64,8 @@ const StationDetailHeaderImpl: React.FC<StationDetailHeaderProps> = ({
   // 디자인: 13/18 600 label-alt (타입 스케일에 13/18 단계가 없어 직접 지정).
   const subtitleStyle: TextStyle = {
     marginTop: 2,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
   };

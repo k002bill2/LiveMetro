@@ -12,9 +12,9 @@ describe('modernTheme typography', () => {
     expect(WANTED_TOKENS.type.body2.size).toBe(16);
     expect(WANTED_TOKENS.type.label1.size).toBe(17);
     expect(WANTED_TOKENS.type.label2.size).toBe(16);
-    expect(WANTED_TOKENS.type.caption1.size).toBe(14);
-    expect(typeStyle('caption2').fontSize).toBe(13);
-    expect(typeStyle('caption2').lineHeight).toBe(18);
+    expect(WANTED_TOKENS.type.caption1.size).toBe(15);
+    expect(typeStyle('caption2').fontSize).toBe(15);
+    expect(typeStyle('caption2').lineHeight).toBe(20);
     expect(WANTED_TOKENS.type.title3.size).toBe(24);
     expect(WANTED_TOKENS.type.display2.size).toBe(34);
   });

@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   displayUnit: {
     marginTop: 2,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   pickerDoneText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chipText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     letterSpacing: 0,

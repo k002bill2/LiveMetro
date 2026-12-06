@@ -206,14 +206,14 @@ const styles = StyleSheet.create({
     borderColor: COLORS.semantic.error,
   },
   debugTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: COLORS.semantic.error,
     marginBottom: 8,
   },
   debugText: {
-    fontSize: 13,
+    fontSize: 15,
     color: COLORS.semantic.error,
     fontFamily: 'monospace',
   },

@@ -1272,7 +1272,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     searchInput: {
       flex: 1,
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -1289,7 +1289,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     emptyText: {
       paddingVertical: 24,
       textAlign: 'center',
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -1332,7 +1332,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     footerSummary: {
       textAlign: 'center',
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

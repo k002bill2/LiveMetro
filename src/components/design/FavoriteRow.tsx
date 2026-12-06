@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   commutePillText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   stationName: {
@@ -299,8 +299,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   subText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
   congDot: {
@@ -322,11 +322,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   minutesUnit: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   noArrival: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('600'),
   },
   imminentWrap: {
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   imminentText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
 });

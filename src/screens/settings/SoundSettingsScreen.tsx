@@ -381,14 +381,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
     volumeValue: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     footer: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       backgroundColor: semantic.bgSubtle,

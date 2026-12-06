@@ -667,8 +667,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     infoRowSub: {
       ...typeStyle('caption2', '500'),
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelAlt,
       marginTop: 2,
     },

@@ -497,8 +497,8 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   summaryEmail: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   verifyText: {
-    fontSize: 13,
+    fontSize: 15,
     letterSpacing: 0.3,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -519,8 +519,8 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: WANTED_TOKENS.spacing.s6,
     marginBottom: WANTED_TOKENS.spacing.s2,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -556,19 +556,19 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   checklistSub: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
   nowPill: {
-    height: 20,
+    minHeight: 22,
     justifyContent: 'center',
     paddingHorizontal: 6,
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   nowPillLabel: {
-    fontSize: 13,
+    fontSize: 15,
     letterSpacing: 0.28,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
   },
   bonusText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),

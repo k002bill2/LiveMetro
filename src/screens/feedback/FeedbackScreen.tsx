@@ -414,8 +414,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     sectionTitle: {
       // 22 .gl h2: 13/700 label-alt (13px 토큰 없음 → caption1 + 크기만 맞춤).
       ...typeStyle('caption1', '700'),
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
@@ -443,14 +443,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     tagText: {
       ...typeStyle('caption1', '600'),
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.labelNormal,
     },
     tagTextSelected: {
       ...typeStyle('caption1', '700'),
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       color: semantic.accentText,
     },
     categoryGrid: {

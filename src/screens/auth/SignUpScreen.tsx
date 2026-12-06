@@ -217,15 +217,15 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
   };
 
   const labelStyle: TextStyle = {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
   };
 
   const hintStyle: TextStyle = {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
   };
@@ -688,8 +688,8 @@ const styles = StyleSheet.create({
   },
   agreementLabel: {
     flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
   agreementDetail: {
@@ -722,8 +722,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
 });

@@ -242,8 +242,8 @@ const styles = StyleSheet.create({
   },
   // Design .nm 13/18 700.
   name: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
   },
   // Design .tm 12/16 600, tabular — raised to 13/18 (min-font-13); no auto-shrink.
@@ -268,8 +268,8 @@ const styles = StyleSheet.create({
   toggleText: {
     flex: 1,
     minWidth: 0,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
   },
 });

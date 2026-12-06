@@ -229,8 +229,8 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       marginTop: WANTED_TOKENS.spacing.s2,
     },
     progressLabel: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

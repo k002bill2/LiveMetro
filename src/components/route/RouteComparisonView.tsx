@@ -294,7 +294,7 @@ const sharedStyles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s1,
   },
   summaryLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   summaryStats: {
@@ -308,7 +308,7 @@ const sharedStyles = StyleSheet.create({
     gap: 4,
   },
   summaryStatValue: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('600'),
   },
   summaryLines: {
@@ -323,7 +323,7 @@ const sharedStyles = StyleSheet.create({
   },
   summaryLineText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   segmentContainer: {
@@ -343,7 +343,7 @@ const sharedStyles = StyleSheet.create({
   },
   lineIndicatorText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
   linePath: {
@@ -367,7 +367,7 @@ const sharedStyles = StyleSheet.create({
     borderRadius: 4,
   },
   stationName: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   transferRow: {
@@ -378,7 +378,7 @@ const sharedStyles = StyleSheet.create({
     paddingLeft: 12,
   },
   transferText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
   travelRow: {
@@ -389,7 +389,7 @@ const sharedStyles = StyleSheet.create({
     paddingLeft: 12,
   },
   travelText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('500'),
   },
 });
@@ -415,7 +415,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     timeDiffText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
     },
     routeDetailContainer: {
@@ -425,7 +425,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       padding: WANTED_TOKENS.spacing.s3,
     },
     routeDetailTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       marginBottom: WANTED_TOKENS.spacing.s3,

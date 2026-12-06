@@ -80,7 +80,7 @@ const LineIndicator: React.FC<LineIndicatorProps> = ({ lineId, size = 'medium' }
       <Text
         style={[
           sharedStyles.lineIndicatorText,
-          { fontSize: 13 },
+          { fontSize: 15 },
         ]}
       >
         {lineId}
@@ -316,7 +316,7 @@ const sharedStyles = StyleSheet.create({
     gap: 4,
   },
   timeDifferenceText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: weightToFontFamily('700'),
   },
 });
@@ -369,7 +369,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     stationText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -383,7 +383,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 4,
     },
     statText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -394,7 +394,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     comparisonLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: 4,
@@ -405,7 +405,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     comparisonTime: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

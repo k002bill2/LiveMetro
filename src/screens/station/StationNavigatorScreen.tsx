@@ -447,7 +447,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.3,
     },
     headerSubtitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -478,7 +478,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.labelStrong,
     },
     directionButtonText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -492,7 +492,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     terminalText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -525,7 +525,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.lineNormal,
     },
     upcomingStationName: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
       flex: 1,
@@ -537,12 +537,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     transferTextSmall: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     noStationsText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',
@@ -561,7 +561,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s8,
     },
     sectionLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s2,
@@ -569,7 +569,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       textTransform: 'uppercase',
     },
     currentLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       marginBottom: WANTED_TOKENS.spacing.s3,
@@ -594,7 +594,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     emptyText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -612,7 +612,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     directionText: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -631,7 +631,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.bgBase,
     },
     stationNameEn: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -651,7 +651,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(255,255,255,0.2)',
     },
     transferText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -668,7 +668,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     arrivalsTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -682,7 +682,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: WANTED_TOKENS.spacing.s6,
     },
     listTitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       marginBottom: WANTED_TOKENS.spacing.s3,
@@ -705,7 +705,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.labelStrong,
     },
     chipText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -720,7 +720,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s4,
     },
     loadingText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -734,7 +734,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s4,
     },
     errorTitle: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
@@ -747,7 +747,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r4,
     },
     retryButtonText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: '#FFFFFF',
     },

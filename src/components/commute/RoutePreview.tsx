@@ -180,7 +180,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     emptyText: {
       marginTop: WANTED_TOKENS.spacing.s2,
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -194,7 +194,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     timeText: {
       marginLeft: WANTED_TOKENS.spacing.s1,
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -265,7 +265,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     stationNameCompact: {
-      fontSize: 14,
+      fontSize: 15,
     },
     stationMeta: {
       flexDirection: 'row',
@@ -279,17 +279,17 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s2,
     },
     lineTagText: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: '#FFFFFF',
     },
     stepLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     stepLabelTransfer: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.blue[500],
     },

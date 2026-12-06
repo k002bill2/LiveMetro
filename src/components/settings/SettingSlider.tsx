@@ -111,12 +111,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     subtitle: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -130,7 +130,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     value: {
-      fontSize: 14,
+      fontSize: 15,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
@@ -147,7 +147,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: -WANTED_TOKENS.spacing.s2,
     },
     rangeLabel: {
-      fontSize: 13,
+      fontSize: 15,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

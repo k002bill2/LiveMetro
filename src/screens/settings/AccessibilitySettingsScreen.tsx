@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#666',
     marginTop: 4,
   },
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#666',
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   statusValue: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#999',
   },
   statusActive: {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   rowDescription: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#666',
     marginTop: 2,
   },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   infoText: {
-    fontSize: 13,
+    fontSize: 15,
     color: '#666',
     lineHeight: 20,
   },

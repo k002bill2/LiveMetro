@@ -143,8 +143,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.4,
     },
     filterText: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 15,
+      lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNormal,
