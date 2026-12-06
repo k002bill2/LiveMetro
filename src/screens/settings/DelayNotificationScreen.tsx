@@ -336,15 +336,12 @@ export const DelayNotificationScreen: React.FC = () => {
                 <View
                   style={[
                     styles.lineBadge,
-                    badgeLabel.length > 2 && styles.lineBadgeWide,
+                    badgeLabel.length > 1 && styles.lineBadgeWide,
                     { backgroundColor: lineColor },
                   ]}
                 >
                   <Text
-                    style={[
-                      styles.lineBadgeText,
-                      badgeLabel.length > 2 && styles.lineBadgeTextWide,
-                    ]}
+                    style={styles.lineBadgeText}
                   >
                     {badgeLabel}
                   </Text>
@@ -664,9 +661,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,
-    },
-    lineBadgeTextWide: {
-      fontSize: 13,
     },
     linePillText: {
       fontSize: 13,
