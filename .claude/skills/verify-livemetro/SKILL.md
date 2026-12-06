@@ -207,7 +207,7 @@ VERIFY_PLATFORM=android .claude/skills/verify-livemetro/scripts/drive.sh home ta
 - 설정 `scripts/wdio.verify.android.conf.ts`: UiAutomator2, `udid`=시리얼, `appPackage`/`appActivity`, `autoLaunch:false`, `noReset`, `dontStopAppOnReset`, `skipUnlock`, `systemPort`=8201~8299 중 빈 포트(**8200 은 이 호스트에서 docker 가 점유**), `uiautomator2ServerInstallTimeout` 120초, `connectionRetryCount:0`, `specFileRetries:0`.
 - 스펙은 iOS 와 같은 파일(`specs/home.spec.ts`·`tabs.spec.ts`). testID 는 `BasePage` 가 Android 에선 `resourceId` 로 찾는다. 증거 파일 이름은 `android-<feature>-<step>.png/.xml`.
 - 하단 탭(`support.ts` `tapTab`): RN Navigation 이 `"<탭>, tab, n of 5"` 라벨을 **iOS 에만** 붙여 Android 탭 버튼엔 content-desc 가 없다. 같은 텍스트 중 화면 하단 15% 안의 것만 탭으로 본다 — 홈 빠른 실행 「제보」(y=1670)와 탭 「제보」(y=2061)가 공존한다(1080×2280 실측).
-- 탭 바가 안 보이면(역 상세 등 스택 화면) 시스템 뒤로 가기를 최대 3번 누른다(`android-precondition-back-*.png` 남김).
+- 탭 바가 안 보이면(역 상세 등 스택 화면) 시스템 뒤로 가기를 최대 3번 누른다(`android-precondition-back-*.png` 남김) — **미실측**: 실행 때마다 탭 바가 이미 보여 이 분기를 탄 적이 없다.
 - 첫 세션은 헬퍼 APK 설치로 수십 초~수 분 걸린다. 실측: 기본 설치 타임아웃 20초 초과로 세션 생성 실패 4회 → 타임아웃 120초·재시도 0 으로 수정 후 home 9초·tabs 21초.
 
 ### 9.5 Cleanup
