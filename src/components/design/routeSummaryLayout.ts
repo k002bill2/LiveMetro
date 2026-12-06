@@ -7,7 +7,7 @@
  * mode switch cannot feed back into the decision).
  */
 import { MIN_FONT_SIZE, WANTED_TOKENS } from '@/styles/modernTheme';
-import { fontSizeFor, getLineShortLabel } from '@/components/design/LineBadge';
+import { badgeBoxSize, fontSizeFor, getLineShortLabel } from '@/components/design/LineBadge';
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 
 export type RouteLayoutMode = 'full' | 'compact';
@@ -40,12 +40,12 @@ const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
  */
 const TIME_NATURAL_EM = 2.8;
 /**
- * Time label font size (styles.time). It is the app-wide minimum (13, min-font-13),
+ * Time label font size (styles.time). It is the app-wide minimum (MIN_FONT_SIZE, min-font-15),
  * so the time never auto-shrinks.
  */
 export const TIME_FONT_SIZE = MIN_FONT_SIZE;
 /** Endpoint name font size (styles.name). */
-export const NAME_FONT_SIZE = 13;
+export const NAME_FONT_SIZE = MIN_FONT_SIZE;
 
 /**
  * Estimated rendered width of a LineBadge. Single-character labels are a
@@ -56,7 +56,8 @@ export const NAME_FONT_SIZE = 13;
  * text part scales with the system font scale (LineBadge Text allows font scaling);
  * padding and the fixed-size single-character circle do not.
  */
-export const estimateBadgeWidth = (lineId: string, size: number, fontScale: number): number => {
+export const estimateBadgeWidth = (lineId: string, requestedSize: number, fontScale: number): number => {
+  const size = badgeBoxSize(requestedSize);
   const label = getLineShortLabel(lineId);
   if (label === null || label.length <= 1) return size;
   const padding = 2 * Math.round(size * 0.32);

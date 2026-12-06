@@ -1,10 +1,10 @@
 /**
- * Font floor helpers — 화면에 그려지는 글자가 MIN_FONT_SIZE(13) 아래로 내려가지 않게 한다.
+ * Font floor helpers — 화면에 그려지는 글자가 MIN_FONT_SIZE(15) 아래로 내려가지 않게 한다.
  *
  * adjustsFontSizeToFit 는 플랫폼별로 하한 보장이 다르다.
- * - iOS: minimumFontScale 을 존중하므로 base × scale ≥ 13 이 되도록 scale 을 올림 계산한다.
+ * - iOS: minimumFontScale 을 존중하므로 base × scale ≥ MIN_FONT_SIZE 가 되도록 scale 을 올림 계산한다.
  * - Android(RN 0.83 Fabric): minimumFontScale 을 무시하고 4dp 까지 줄일 수 있어 자동 축소를 끈다.
- * - base ≤ 13: 줄일 여지가 없으므로 끈다(말줄임으로 처리).
+ * - base ≤ MIN_FONT_SIZE: 줄일 여지가 없으므로 끈다(말줄임으로 처리).
  */
 import { Platform } from 'react-native';
 import { MIN_FONT_SIZE } from '@/styles/modernTheme';
