@@ -111,6 +111,12 @@ describe('minimum font size guard (15)', () => {
     expect(hasSubMinFontConstant('export const BODY_FONT: number = 14;')).toBe(true);
     expect(hasSubMinFontConstant('const NAME_FONT_SIZE = MIN_FONT_SIZE;')).toBe(false);
     expect(hasSubMinFontConstant('const DOT_SIZE = 12;')).toBe(false);
+    expect(hasSubMinFontConstant('const bodyFontSize = 13;')).toBe(true);
+    expect(hasSubMinFontConstant('export const labelFontSize: number = 14;')).toBe(true);
+    expect(hasSubMinFontConstant('const fontsizeSmall = 12;')).toBe(true);
+    expect(hasSubMinFontConstant('const bodyFontSize = 15;')).toBe(false);
+    expect(hasSubMinFontConstant('const iconSize = 12;')).toBe(false);
+    expect(hasSubMinFontConstant('const fontWeight = 7;')).toBe(false);
     expect(wrappedSubMinFontLines('a: {\n  fontSize:\n    13,\n}')).toEqual([2]);
     expect(wrappedSubMinFontLines('a: {\n  fontSize:\n    15,\n}')).toEqual([]);
     expect(RULES[2]?.test('<Text minimumFontScale={0.8}>', 'components/X.tsx')).toBe(true);

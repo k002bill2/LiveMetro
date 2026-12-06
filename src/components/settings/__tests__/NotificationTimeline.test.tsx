@@ -6,6 +6,9 @@ import { render, fireEvent } from '@testing-library/react-native';
 import NotificationTimeline, {
   parseTime,
   computeQuietBands,
+  timelineLabelPlacement,
+  outsideLabelLeft,
+  TIMELINE_LABEL_MIN_WIDTH,
 } from '../NotificationTimeline';
 
 /** Fire onLayout so the measured-width hatch overlay can render. */
@@ -128,5 +131,49 @@ describe('NotificationTimeline rendering', () => {
     );
     expect(queryByText('출근')).toBeNull();
     expect(queryByText('퇴근')).toBeTruthy();
+  });
+});
+
+describe('timeline label placement (short band → label outside)', () => {
+  it('min label width fits two 15px glyphs plus 4dp each side', () => {
+    expect(TIMELINE_LABEL_MIN_WIDTH).toBe(2 * 15 + 2 * 4);
+  });
+
+  it('keeps the label inside a band at least the label min width', () => {
+    expect(timelineLabelPlacement(TIMELINE_LABEL_MIN_WIDTH, 335)).toBe('inside');
+    expect(timelineLabelPlacement(42, 335)).toBe('inside');
+  });
+
+  it('moves the label outside a band narrower than the label min width', () => {
+    expect(timelineLabelPlacement(TIMELINE_LABEL_MIN_WIDTH - 0.1, 335)).toBe('outside');
+    expect(timelineLabelPlacement((2 / 24) * 335, 335)).toBe('outside');
+  });
+
+  it('stays inside before the track is measured (width 0)', () => {
+    expect(timelineLabelPlacement(0, 0)).toBe('inside');
+  });
+
+  it('centres the outside label on the band and clamps it to the track', () => {
+    expect(outsideLabelLeft(100, 300)).toBe(100 - TIMELINE_LABEL_MIN_WIDTH / 2);
+    expect(outsideLabelLeft(5, 300)).toBe(0);
+    expect(outsideLabelLeft(298, 300)).toBe(300 - TIMELINE_LABEL_MIN_WIDTH);
+  });
+
+  it('renders a 2h morning label outside the track after layout, 3h evening inside', () => {
+    const { getByTestId, queryByTestId } = render(
+      <NotificationTimeline
+        morningTime="08:00"
+        eveningTime="18:00"
+        quietStart="23:00"
+        quietEnd="07:00"
+        quietEnabled
+      />
+    );
+    expect(queryByTestId('timeline-label-morning-outside')).toBeNull();
+    fireEvent(getByTestId('timeline-track'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 335, height: 36 } },
+    });
+    expect(getByTestId('timeline-label-morning-outside')).toBeTruthy();
+    expect(queryByTestId('timeline-label-evening-outside')).toBeNull();
   });
 });
