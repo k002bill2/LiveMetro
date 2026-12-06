@@ -5,10 +5,10 @@
 ## 기준 상태 (baseline)
 
 - `scripts/launch-ios.sh` 로 띄운 Debug dev client 가 이 스킬의 Metro 에 연결돼 있고 `scripts/doctor.sh` 가 `DOCTOR: HEALTHY`.
-- 앱은 **로그인 세션이 있는 메인 탭 화면**이다. 대상 시뮬레이터(5FB03952…)는 실사용자 세션이 남아 있어 그대로 홈으로 들어간다(2026-12-06 실측).
+- 앱은 **로그인 세션이 있는 메인 탭 화면**이다. 대상 시뮬레이터는 실사용자 세션이 남아 있어 그대로 홈으로 들어간다(2026-12-06 실측).
 - 세션이 없으면(Auth 랜딩) 메인 탭 기능은 `PRECONDITION: 로그인 세션 없음` 으로 실패한다. 이때 둘러보기(익명 가입)를 자동으로 누르지 않는다 — 운영 Firebase 에 Auth 사용자와 `users/{uid}` 문서를 만든다. 사람 승인 후에만.
 - 이 스킬이 띄운 인스턴스가 아니면 조작하지 않는다(doctor 가 Metro PID 소유를 확인한다).
-- Android: `VERIFY_PLATFORM=android` + `scripts/launch-android.sh`(SKILL.md §9). 기기(R3CMC08YHMX) 설치본에 실사용자 세션이 있어 홈으로 들어간다(2026-12-06 실측). 설치본 구동 모드라 **설치된 앱 버전(1.3.0)을 증명**하며 worktree 코드 변경은 증명하지 않는다.
+- Android: `VERIFY_PLATFORM=android` + `scripts/launch-android.sh`(SKILL.md §9). 대상 기기 설치본에 실사용자 세션이 있어 홈으로 들어간다(2026-12-06 실측). 설치본 구동 모드라 **설치된 앱 버전(1.3.0)을 증명**하며 worktree 코드 변경은 증명하지 않는다.
 
 ## 조작 규칙
 

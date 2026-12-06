@@ -25,7 +25,7 @@ Android 실기기는 [§9](#9-android-실기기-galaxy-note10-r3cmc08yhmx) — �
 ## 1. Build (최초 1회, 또는 네이티브 의존성 변경 시)
 
 ```bash
-GOOGLE_SERVICES_INFO_PLIST=/Users/younghwankang/Work/LiveMetro/GoogleService-Info.plist \
+GOOGLE_SERVICES_INFO_PLIST=<메인 체크아웃>/GoogleService-Info.plist \
   .claude/skills/verify-livemetro/scripts/build-ios.sh
 # → [verify] BUILD OK: <repo>/ios/build/Build/Products/Debug-iphonesimulator/LiveMetro.app
 ```
@@ -58,18 +58,22 @@ GOOGLE_SERVICES_INFO_PLIST=/Users/younghwankang/Work/LiveMetro/GoogleService-Inf
 .claude/skills/verify-livemetro/scripts/doctor.sh   # exit 0 = HEALTHY, 1 = UNHEALTHY
 ```
 
-정상 출력(실측):
+정상 출력(실측 — QA `cmd-ios-3-doctor.log`, pid·번들 시간은 매번 다르다):
 ```
 INFO  node v24.12.0 (.nvmrc=22.23.4 아님 — v24.12.0 에서 동작 실측. 이상하면 버전부터 의심)
-OK    앱 빌드 존재: .../ios/build/Build/Products/Debug-iphonesimulator/LiveMetro.app
-OK    시뮬레이터 5FB03952-... Booted (iOS 18.5)
+OK    앱 빌드 존재: <repo>/ios/build/Build/Products/Debug-iphonesimulator/LiveMetro.app
+INFO  GoogleService-Info.plist 미지정 — 재빌드(prebuild) 시 GOOGLE_SERVICES_INFO_PLIST 필요
+OK    시뮬레이터 $VERIFY_SIM_UDID Booted (iOS 18.5)
 OK    앱 설치됨: com.livemetro.app
-OK    앱 프로세스 실행 중 (pid 25548)
-OK    Metro PID 25392 는 우리 프로세스 (expo start, 포트 8081)
+OK    앱 프로세스 실행 중 (pid 72382)
+OK    이 시뮬레이터를 구동 중인 다른 WDA 없음
+OK    Metro PID 72239 는 우리 프로세스 (expo start, 포트 8081)
 OK    Metro 응답 http://127.0.0.1:8081/status
-OK    JS 번들 제공됨: iOS Bundled 11854ms index.js (4248 modules)
+OK    JS 번들 제공됨: iOS Bundled 2238ms index.js (4211 modules)
+INFO  Appium 포트 4723 비어 있음
 DOCTOR: HEALTHY
 ```
+`INFO  GoogleService-Info.plist 미지정` 은 정상이다(빌드가 이미 있으면 plist 는 재빌드 때만 필요).
 앱만 죽은 경우: `FAIL  앱 프로세스 미실행` → `cleanup.sh` 후 `launch-ios.sh`. 아무것도 안 띄운 경우: 시뮬레이터 Shutdown·Metro 상태 파일 없음으로 FAIL.
 
 ## 4. Drive
@@ -98,6 +102,10 @@ DOCTOR: HEALTHY
 | `wdio-<feature>-<시각>.log` | wdio 전체 로그(통과/실패 단언) |
 | `appium/wdio-appium.log` | Appium·WDA 로그(세션 실패 원인) |
 | `FAIL-*.png` | 실패 시점 화면 |
+| `launch-android.png` | Android Launch 직후 화면 |
+| `doctor-before-drive-android.txt` | Android drive 직전 doctor 출력 |
+| `wdio-android-<feature>-<시각>.log` | Android wdio 전체 로그 (예: `wdio-android-home-20261206-225832.log`) |
+| `appium-android/wdio-appium.log` | Android Appium(UiAutomator2) 로그 |
 
 증거 기준: 사용자 경로(탭·버튼 누르기)로만 조작한다. 내부 setter·테스트 전용 엔드포인트 금지. 행동 전·후 화면을 모두 남긴다(예: tabs 는 탭마다 1장). 서버 쓰기가 생기는 여정은 증명 대상에서 뺀다(기능 파일 Gotchas).
 
@@ -132,14 +140,14 @@ VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬�
 - 시뮬레이터 부팅 직후 첫 drive 에서 WDA 러너가 전면에 올라와 LiveMetro 가 백그라운드로 밀린다(스크린샷이 iOS 홈 화면) → `support.ts` 의 `requireSignedInMain` 이 `mobile: activateApp` 으로 실행 중인 앱을 전면 복귀시킨다(재실행 아님).
 - dev client 를 bundleId 로 새로 띄우면(Appium 기본) Metro 에 안 붙은 dev launcher 가 뜬다 → `autoLaunch:false` + Launch 의 딥링크.
 - 화면 좌하단 톱니 버튼은 Expo dev menu FAB, 하단 `Location error` 토스트는 시뮬레이터에 위치가 없어서다 — 둘 다 정상.
-- Android: §9(실기기 R3CMC08YHMX, 설치본 구동 모드) 실측. 에뮬레이터·Debug(Metro) 모드는 미실측.
+- Android: §9(실기기, 설치본 구동 모드) 실측. 에뮬레이터·Debug(Metro) 모드는 미실측.
 
-## 9. Android 실기기 (Galaxy Note10 `R3CMC08YHMX`)
+## 9. Android 실기기 (Galaxy Note10)
 
 순서는 iOS 와 같다: **Launch → Doctor → Drive → Cleanup**. 셸에서 한 번 `export VERIFY_PLATFORM=android` 하면 doctor·drive·cleanup 이 Android 로 간다. 샌드박스 밖에서 실행(adb·포트 확인).
 
 ### 9.0 전제와 안전 규칙
-- 대상 기기는 `VERIFY_ANDROID_SERIAL`(기본 `R3CMC08YHMX`, SM-N971N, Android 12) — 모든 adb 는 `-s` 로 고정(`adb_s`). 영환님 **테스트 기기**이며 실사용자 로그인 세션이 있다.
+- 대상 기기는 `VERIFY_ANDROID_SERIAL`(기본 `R3CMC08YHMX`, SM-N971N, Android 12) — 모든 adb 는 `-s` 로 고정(`adb_s`). 소유자의 **테스트 기기**이며 실사용자 로그인 세션이 있다.
 - 금지: `adb uninstall`·`pm clear`·`install -d`·앱 데이터 삭제·재부팅·설정 변경. Appium 세션은 `noReset:true`, `fullReset:false`, `app` 없음, `autoGrantPermissions` 없음. `e2e/config/wdio.android.conf.ts`(noReset:false — 세션 시작 때 앱 데이터 삭제)는 **쓰지 않는다**.
 - 운영 Firebase 쓰기·서울 API 쿼터 규칙은 §0 과 같다.
 - **화면 잠금**: 보안 잠금(PIN 등)은 사람이 푼다. launch 는 깨우기(`KEYCODE_WAKEUP`)와 `wm dismiss-keyguard` 만 하고, 그래도 잠겨 있으면 `BLOCKED: 기기 잠금 화면` 으로 멈춘다. 잠긴 화면은 `screencap` 도 빈 파일이 된다(2026-12-06 실측).
@@ -151,11 +159,11 @@ VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬�
 | `installed` | **기기에 이미 설치된 앱**(2026-12-06: `com.livemetro.app` 1.3.0 / versionCode 11, release 서명). worktree 코드가 아니다 — 앱 코드 변경 검증에는 쓸 수 없고, 하네스·설치본 동작 확인용 | **실측** |
 | `debug` | worktree JS(Debug APK + Metro + `adb reverse`) | 미실측 — 설치본과 서명·versionCode 가 달라 설치 불가 |
 
-`launch-android.sh` 기본(`VERIFY_ANDROID_MODE=auto`)은 Debug APK 가 있으면 `adb install -r` 를 시도하고, 실패하면 **지우지 않고** installed 로 간다. 실측: `INSTALL_FAILED_VERSION_DOWNGRADE`(APK versionCode 1 < 11), 서명도 다름(설치본 SHA-256 `d9156b5e…` vs Debug 키 `fac61745…`). worktree 코드를 기기에서 보려면 사람이 설치본 삭제를 승인하거나 같은 서명·더 높은 versionCode 빌드(EAS development)가 필요하다.
+`launch-android.sh` 기본(`VERIFY_ANDROID_MODE=auto`)은 Debug APK 가 있으면 `adb install -r` 를 시도하고, 실패하면 **지우지 않고** installed 로 간다. 실측: `INSTALL_FAILED_VERSION_DOWNGRADE`(APK versionCode 1 < 11), 서명도 다름(설치본 서명 ≠ debug 키). worktree 코드를 기기에서 보려면 사람이 설치본 삭제를 승인하거나 같은 서명·더 높은 versionCode 빌드(EAS development)가 필요하다.
 
 (선택, debug 모드용) Build:
 ```bash
-GOOGLE_SERVICES_JSON=/Users/younghwankang/Work/LiveMetro/google-services.json \
+GOOGLE_SERVICES_JSON=<메인 체크아웃>/google-services.json \
   .claude/skills/verify-livemetro/scripts/build-android.sh
 # → [verify] BUILD OK: <repo>/android/app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -183,7 +191,7 @@ VERIFY_PLATFORM=android .claude/skills/verify-livemetro/scripts/doctor.sh   # ex
 정상 출력(실측):
 ```
 INFO  node v24.12.0
-OK    기기 R3CMC08YHMX 연결됨 (SM-N971N, Android 12)
+OK    기기 $VERIFY_ANDROID_SERIAL 연결됨 (SM-N971N, Android 12)
 OK    화면 켜짐·잠금 해제
 OK    앱 설치됨: com.livemetro.app 1.3.0 [release(비 debuggable)]
 OK    앱 프로세스 실행 중 (pid 16748)
