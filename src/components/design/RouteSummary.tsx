@@ -20,8 +20,7 @@ import {
   BADGE_SIZE,
   CHAIN_GAP,
   chainMinWidth,
-  chooseRouteLayout,
-  compactOuterRailMin,
+  chooseRouteRow,
   NODE_SIZE,
   RAIL_MIN_WIDTH,
   ROW_GAP,
@@ -57,9 +56,11 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const [rowWidth, setRowWidth] = useState<number | undefined>(undefined);
   const toggle = useCallback((): void => setExpanded((v) => !v), []);
   const onRowLayout = useCallback((e: LayoutChangeEvent): void => setRowWidth(e.nativeEvent.layout.width), []);
-  const mode = chooseRouteLayout(rowWidth, legs, fontScale);
+  const { mode, outerRailMin, showTimes } = chooseRouteRow(rowWidth, legs, fontScale, {
+    hasDepartureTime: Boolean(departureTime),
+    hasArrivalTime: Boolean(arrivalTime),
+  });
   const compact = mode === 'compact';
-  const outerRailMin = compactOuterRailMin(rowWidth, legs, fontScale, Boolean(departureTime || arrivalTime));
   const chainMin = chainMinWidth(legs, fontScale, compact, outerRailMin);
   const endpointStyle = [styles.endpoint, { maxWidth: routeEndpointMaxWidth(rowWidth, chainMin) }];
   const lastLeg = legs.length - 1;
@@ -88,7 +89,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const originText = (
     <View style={styles.endpointText}>
       <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{origin}</Text>
-      {departureTime ? (
+      {showTimes && departureTime ? (
         <Text
           style={[styles.time, { color: semantic.labelAlt }]}
           numberOfLines={1}
@@ -101,7 +102,7 @@ const RouteSummaryImpl: React.FC<RouteSummaryProps> = ({
   const destinationText = (
     <View style={[styles.endpointText, styles.endpointTextEnd]}>
       <Text style={[styles.name, { color: semantic.labelStrong }]} numberOfLines={1}>{destination}</Text>
-      {arrivalTime ? (
+      {showTimes && arrivalTime ? (
         <Text
           style={[styles.time, styles.timeAccent, { color: semantic.accentText }]}
           numberOfLines={1}

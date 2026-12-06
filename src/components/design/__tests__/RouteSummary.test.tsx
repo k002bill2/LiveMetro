@@ -8,7 +8,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { RouteSummary } from '../RouteSummary';
-import { compactOuterRailMin, routeChainCompact, routeEndpointMaxWidth } from '@/components/design/routeSummaryLayout';
+import { routeChainCompact, routeEndpointMaxWidth } from '@/components/design/routeSummaryLayout';
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
@@ -354,34 +354,6 @@ describe('routeChainCompact', () => {
     expect(routeChainCompact(333, LEGS, 1.3)).toBe(true); // 333 − 12 − 184 = 137 < 138
     expect(routeChainCompact(334, LEGS, 1.3)).toBe(false);
     expect(routeChainCompact(278, LEGS, 1.3)).toBe(true);
-  });
-});
-
-describe('compactOuterRailMin (large text falls back to 3dp rails)', () => {
-  // Endpoint text = routeEndpointMaxWidth(row, chain@6dp) − 44; need ≥ ceil(2.8·13·fs) (13px time, no shrink).
-  it('keeps 6dp when the endpoint text still has the natural time width (row 290·1.0: 38 ≥ 37)', () => {
-    expect(compactOuterRailMin(290, LEGS, 1, true)).toBe(6);
-  });
-
-  it('falls back to 3dp at 360dp (row 278): 1.0 → 32 < 37, 1.3 → 27 < 48', () => {
-    expect(compactOuterRailMin(278, LEGS, 1, true)).toBe(3);
-    expect(compactOuterRailMin(278, LEGS, 1.3, true)).toBe(3);
-  });
-
-  it('flips exactly at the boundary (±1dp): 1.0 → 288, 1.3 → 320', () => {
-    expect(compactOuterRailMin(287, LEGS, 1, true)).toBe(3);
-    expect(compactOuterRailMin(288, LEGS, 1, true)).toBe(6);
-    expect(compactOuterRailMin(319, LEGS, 1.3, true)).toBe(3);
-    expect(compactOuterRailMin(320, LEGS, 1.3, true)).toBe(6);
-  });
-
-  it('uses the name width (ceil(2·0.9·13·fs)) when neither time exists: 1.0 → 262', () => {
-    expect(compactOuterRailMin(261, LEGS, 1, false)).toBe(3);
-    expect(compactOuterRailMin(262, LEGS, 1, false)).toBe(6);
-  });
-
-  it('is 6 before the row is measured', () => {
-    expect(compactOuterRailMin(undefined, LEGS, 1.3, true)).toBe(6);
   });
 });
 

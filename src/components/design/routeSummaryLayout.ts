@@ -113,27 +113,47 @@ export const routeChainCompact = (
 export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: number): number | undefined =>
   rowWidth === undefined ? undefined : Math.max(NODE_SIZE, (rowWidth - chainMin - 2 * ROW_GAP) / 2);
 
+/** Natural width of a 13px time label (no auto-shrink): ceil(2.8·13·fs) → 37 @1.0, 48 @1.3. */
+const timeWidth = (fontScale: number): number => Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale);
+/** Two Hangul glyphs of the station name: ceil(2·0.9·13·fs) → 24 @1.0, 31 @1.3. */
+const nameWidth = (fontScale: number): number => Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
+
+export interface RouteRowChoice {
+  readonly mode: RouteLayoutMode;
+  readonly outerRailMin: 6 | 3;
+  /** false: the row omits both times (the card subtext and a11y label still carry them). */
+  readonly showTimes: boolean;
+}
+
 /**
- * Compact outer-rail minimum: 6dp (reads as a line) unless that leaves the
- * endpoint text narrower than its comfort width (the natural 13px time width,
- * or the 2-glyph name width when neither time exists) — then the original 3dp, so
- * large system fonts keep the station name instead of an ellipsis. Pure and
- * input-only (row width, legs, font scale, time presence), so it cannot oscillate.
+ * Single-row choice (route-rail-unstack FIX2). Deterministic order:
+ * 1. Unmeasured, single leg or comfortable endpoints ({@link routeChainCompact} false) → full with times.
+ * 2. Compact: endpoint text = routeEndpointMaxWidth(row, compact chain at outerRailMin) − node − gap.
+ *    6dp text ≥ time width → (6, times); else 3dp text ≥ time width → (3, times);
+ *    else times hidden and the rails follow the 2-glyph name width (6dp if it fits, else 3dp).
+ * Without any time the name width decides the rails and showTimes stays true.
+ * Times are 13px (the app minimum) and never shrink, so hiding them is the only way to keep one row.
+ * Pure and input-only (row width, legs, font scale, time presence), so it cannot oscillate.
  */
-export const compactOuterRailMin = (
+export const chooseRouteRow = (
   rowWidth: number | undefined,
   legs: readonly RouteDisplayLeg[],
   fontScale: number,
-  hasTime: boolean,
-): number => {
-  if (rowWidth === undefined) return COMPACT_OUTER_RAIL_MIN;
-  const textWidth =
-    (routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true, COMPACT_OUTER_RAIL_MIN)) ?? 0) -
-    ENDPOINT_CHROME;
-  const need = hasTime
-    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale)
-    : Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
-  return textWidth >= need ? COMPACT_OUTER_RAIL_MIN : RAIL_MIN_WIDTH;
+  times: { readonly hasDepartureTime: boolean; readonly hasArrivalTime: boolean },
+): RouteRowChoice => {
+  if (rowWidth === undefined || !routeChainCompact(rowWidth, legs, fontScale)) {
+    return { mode: 'full', outerRailMin: COMPACT_OUTER_RAIL_MIN, showTimes: true };
+  }
+  const textWidth = (outer: number): number =>
+    (routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true, outer)) ?? 0) - ENDPOINT_CHROME;
+  const railFor = (need: number): 6 | 3 => (textWidth(COMPACT_OUTER_RAIL_MIN) >= need ? 6 : 3);
+  if (!times.hasDepartureTime && !times.hasArrivalTime) {
+    return { mode: 'compact', outerRailMin: railFor(nameWidth(fontScale)), showTimes: true };
+  }
+  const timeW = timeWidth(fontScale);
+  if (textWidth(COMPACT_OUTER_RAIL_MIN) >= timeW) return { mode: 'compact', outerRailMin: 6, showTimes: true };
+  if (textWidth(RAIL_MIN_WIDTH) >= timeW) return { mode: 'compact', outerRailMin: 3, showTimes: true };
+  return { mode: 'compact', outerRailMin: railFor(nameWidth(fontScale)), showTimes: false };
 };
 
 /**

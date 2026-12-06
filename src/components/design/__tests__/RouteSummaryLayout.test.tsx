@@ -5,7 +5,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { RouteSummary } from '@/components/design/RouteSummary';
-import { chooseRouteLayout } from '@/components/design/routeSummaryLayout';
+import { chooseRouteLayout, chooseRouteRow } from '@/components/design/routeSummaryLayout';
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
@@ -146,5 +146,120 @@ describe('RouteSummary layout modes', () => {
     // Re-reporting the same width keeps the same mode.
     fireEvent(row, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 80 } } });
     expect(compact.getByTestId('route-summary-layout-compact')).toBeTruthy();
+  });
+});
+
+const BOTH = { hasDepartureTime: true, hasArrivalTime: true } as const;
+const NONE = { hasDepartureTime: false, hasArrivalTime: false } as const;
+
+// route-rail-unstack FIX2: one row always; 13px times (no shrink) are hidden from the
+// row when even 3dp outer rails leave less than their natural width ceil(2.8·13·fs).
+// Compact text = (row − chain(outer) − 12)/2 − 44; chain LEGS3 @1.0: 114 (6dp) / 108 (3dp),
+// @1.3: 124 / 118. timeW 37 @1.0, 48 @1.3; nameW ceil(2·0.9·13·fs) 24 @1.0, 31 @1.3.
+describe('chooseRouteRow', () => {
+  it('is full with times until measured and for a single leg', () => {
+    expect(chooseRouteRow(undefined, LEGS4, 1.3, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(100, LEGS3.slice(2), 1.3, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+  });
+
+  it.each([
+    // [row, fontScale, mode, outerRailMin, showTimes]
+    [278, 1, 'compact', 6, false], // text 32 (6dp) / 35 (3dp) < 37 → hide; 32 ≥ nameW 24 → 6
+    [278, 1.3, 'compact', 3, false], // text 27 / 30 < 48 → hide; 27 < nameW 31 → 3
+    [329, 1, 'full', 6, true], // 329 − 12 − 162 = 155 ≥ 128
+    [329, 1.3, 'compact', 6, true], // 329 − 12 − 184 = 133 < 138; text 52.5 ≥ 48
+  ] as const)('7·3·신분당 row %s · %s → %s, %sdp, showTimes %s', (row, fs, mode, outer, show) => {
+    expect(chooseRouteRow(row, LEGS3, fs, BOTH)).toEqual({ mode, outerRailMin: outer, showTimes: show });
+  });
+
+  it('flips full ↔ compact at ±1dp (1.0: 302, 1.3: 334)', () => {
+    expect(chooseRouteRow(301, LEGS3, 1, BOTH).mode).toBe('compact');
+    expect(chooseRouteRow(302, LEGS3, 1, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(333, LEGS3, 1.3, BOTH).mode).toBe('compact');
+    expect(chooseRouteRow(334, LEGS3, 1.3, BOTH)).toEqual({ mode: 'full', outerRailMin: 6, showTimes: true });
+  });
+
+  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.0: 288 / 282)', () => {
+    expect(chooseRouteRow(288, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(287, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(282, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(281, LEGS3, 1, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+  });
+
+  it('keeps times with 6dp, then 3dp, then hides them (±1dp, 1.3: 320 / 314), rails by nameW after hiding (286)', () => {
+    expect(chooseRouteRow(320, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(319, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(314, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+    expect(chooseRouteRow(313, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+    expect(chooseRouteRow(286, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: false });
+    expect(chooseRouteRow(285, LEGS3, 1.3, BOTH)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: false });
+  });
+
+  it('treats one present time like two (same 13px width)', () => {
+    expect(chooseRouteRow(278, LEGS3, 1, { hasDepartureTime: true, hasArrivalTime: false }).showTimes).toBe(false);
+    expect(chooseRouteRow(288, LEGS3, 1, { hasDepartureTime: false, hasArrivalTime: true }).showTimes).toBe(true);
+  });
+
+  it('without times: showTimes stays true and rails follow the 2-glyph name width (1.0: 262)', () => {
+    expect(chooseRouteRow(262, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 6, showTimes: true });
+    expect(chooseRouteRow(261, LEGS3, 1, NONE)).toEqual({ mode: 'compact', outerRailMin: 3, showTimes: true });
+  });
+});
+
+describe('RouteSummary row times (FIX2)', () => {
+  const mockScale = (fontScale: number): void => {
+    jest
+      .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
+  };
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  const renderRow = (width: number | undefined) => {
+    const utils = render(
+      <ThemeProvider>
+        <RouteSummary
+          origin="가산디지털단지"
+          destination="판교"
+          departureTime="08:05"
+          arrivalTime="09:00"
+          legs={LEGS3}
+          transferCount={2}
+        />
+      </ThemeProvider>,
+    );
+    if (width !== undefined) {
+      fireEvent(utils.getByTestId('route-summary-row'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 40 } },
+      });
+    }
+    return utils;
+  };
+  const LABEL = '경로: 08:05 가산디지털단지 출발, 7호선 3개 역, 3호선 3개 역, 신분당선 3개 역, 09:00 판교 도착';
+
+  it.each([
+    [278, 1, false],
+    [278, 1.3, false],
+    [329, 1, true],
+    [329, 1.3, true],
+    [undefined, 1, true],
+  ] as const)('row %s · %s → times shown: %s; names, nodes, badges and a11y label stay', (width, scale, shown) => {
+    mockScale(scale);
+    const { getByTestId, getByText, queryByText } = renderRow(width);
+    ['08:05', '09:00'].forEach((t) => (shown ? expect(getByText(t)).toBeTruthy() : expect(queryByText(t)).toBeNull()));
+    expect(getByText('가산디지털단지')).toBeTruthy();
+    expect(getByText('판교')).toBeTruthy();
+    ['route-summary-origin-node', 'route-summary-badges', 'route-summary-rail-0-a', 'route-summary-rail-2-b'].forEach(
+      (id) => expect(getByTestId(id)).toBeTruthy(),
+    );
+    expect(getByTestId('route-summary-row').props.accessibilityLabel).toBe(LABEL);
+  });
+
+  it('hidden times free 6dp outer rails at 278·1.0 (name width 24 ≤ 32)', () => {
+    mockScale(1);
+    const { getByTestId } = renderRow(278);
+    ['route-summary-rail-0-a', 'route-summary-rail-2-b'].forEach((id) =>
+      expect(StyleSheet.flatten(getByTestId(id).props.style).minWidth).toBe(6),
+    );
   });
 });
