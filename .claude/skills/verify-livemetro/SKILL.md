@@ -33,7 +33,7 @@ GOOGLE_SERVICES_INFO_PLIST=/Users/younghwankang/Work/LiveMetro/GoogleService-Inf
 - `GoogleService-Info.plist` 는 gitignored 라 새 worktree 엔 없다. 없으면 prebuild 가 `Path to GoogleService-Info.plist is not defined` 로 실패한다 → 기존 파일 경로를 env 로 **가리키기만** 한다(복사·커밋 금지). 가짜 plist 는 쓰지 않는다(App Check·네이티브 Firebase 가 망가진 앱을 증명하게 된다).
 - `expo run:ios` 는 쓰지 않는다: 에이전트 셸에서 `osascript 'id of app "Simulator"'` 가 실패해 `CommandError: Can't determine id of Simulator app` 로 끝난다.
 - prebuild 가 중간에 실패해 반쯤 만들어진 `ios/` 가 남으면 다음 실행이 그 위에 빌드한다 → `rm -rf ios` 후 다시.
-- 실측(2026-12-06): pod install ~1분 + xcodebuild ~3분(캐시된 Hermes 사용).
+- 실측(2026-12-06): 클린(ios/ 없음) 빌드 약 3.5분(pod install 22초 포함), ios/ 가 있으면 증분 약 1분.
 
 ## 2. Launch
 
