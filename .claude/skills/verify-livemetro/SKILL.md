@@ -48,7 +48,7 @@ GOOGLE_SERVICES_INFO_PLIST=/Users/younghwankang/Work/LiveMetro/GoogleService-Inf
 하는 일: 시뮬레이터 부팅(이미 Booted 면 재사용, 우리가 부팅했을 때만 기록) → `simctl install` → `EXPO_NO_METRO_LAZY=1 expo start --dev-client --port <빈 포트>` 를 자기 프로세스 그룹으로 기동(PID·포트를 `e2e/logs/verify/state.env` 에 기록) → `/status` 가 `packager-status:running` 일 때까지 대기 → dev client 딥링크로 Metro 연결 → Metro 로그에 `iOS Bundled` 가 찍히면 준비 완료.
 
 - 준비 완료 = **번들 로드**. 첫 렌더까지 몇 초 더 걸린다(launch.png 는 스플래시일 수 있다). 화면 준비는 drive 스펙이 화면 마커로 기다린다.
-- 포트 지정: `VERIFY_METRO_PORT=8085 scripts/launch-ios.sh`. 이미 이 스킬의 Metro 가 살아 있으면 거부한다 → Cleanup 먼저.
+- 포트 지정: `VERIFY_METRO_PORT=8085 scripts/launch-ios.sh`(미실측 — 기본 자동 선택만 실행 확인). 이미 이 스킬의 Metro 가 살아 있으면 거부한다 → Cleanup 먼저.
 - Metro 로그: `e2e/logs/verify/metro.log`.
 
 ## 3. Doctor (읽기 전용 — 무엇이든 이상하면 먼저)
@@ -104,7 +104,7 @@ DOCTOR: HEALTHY
 
 ```bash
 .claude/skills/verify-livemetro/scripts/cleanup.sh            # Metro 그룹 종료 + 앱 종료 + (우리가 부팅했으면) 시뮬레이터 shutdown
-VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬레이터는 켜 둔다
+VERIFY_KEEP_SIM=1 .claude/skills/verify-livemetro/scripts/cleanup.sh   # 시뮬레이터는 켜 둔다 (미실측)
 ```
 - `state.env` 에 기록된 PID 만, 그것도 명령줄이 `expo … start` 일 때만 프로세스 그룹째 종료한다. 이름으로 kill 하지 않는다.
 - 증거 디렉터리는 지우지 않는다. 실패한 시도 뒤에도 매번 Cleanup 을 돌려 포트·프로세스를 남기지 않는다.
