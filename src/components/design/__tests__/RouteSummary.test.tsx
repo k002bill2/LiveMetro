@@ -7,7 +7,8 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
-import { RouteSummary, routeChainCompact, routeEndpointMaxWidth } from '../RouteSummary';
+import { RouteSummary } from '../RouteSummary';
+import { routeChainCompact, routeEndpointMaxWidth } from '@/components/design/routeSummaryLayout';
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
