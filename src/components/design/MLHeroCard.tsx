@@ -7,8 +7,15 @@
  *
  * Purely presentational — caller wires `useMLPrediction()` data to props.
  */
-import React, { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import React, { memo, useCallback, useState, type ReactNode } from 'react';
+import {
+  LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { ArrowRight, ChevronRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { useSemanticTokens, useTheme } from '@/services/theme';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
@@ -161,6 +168,19 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     return parts.length > 0 ? parts.join(' · ') : null;
   })();
 
+  // The inline 「경로 변경」 link floats over the subtext line's right edge; its
+  // measured width (font-scale aware) is reserved on the subtext so the two
+  // wrap apart instead of overprinting.
+  const [editLinkWidth, setEditLinkWidth] = useState(0);
+  const onEditLinkLayout = useCallback((e: LayoutChangeEvent): void => {
+    setEditLinkWidth(Math.ceil(e.nativeEvent.layout.width));
+  }, []);
+  const editLinkInline = !!(
+    (showTransferSummary || showDirect || showStrip) &&
+    onPressEditRoute &&
+    subtext
+  );
+
   const semantic = useSemanticTokens();
   const ink = usePillInk();
   const surface = {
@@ -222,7 +242,19 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
           )}
         </View>
 
-        {subtext && <Text style={[styles.subtext, { color: semantic.labelAlt }]}>{subtext}</Text>}
+        {subtext && (
+          <Text
+            style={[
+              styles.subtext,
+              { color: semantic.labelAlt },
+              editLinkInline && editLinkWidth > 0
+                ? { paddingRight: editLinkWidth + WANTED_TOKENS.spacing.s2 }
+                : null,
+            ]}
+          >
+            {subtext}
+          </Text>
+        )}
       </View>
     </>
   );
@@ -304,6 +336,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
           accessibilityRole="link"
           accessibilityLabel="경로 변경"
           hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          onLayout={subtext ? onEditLinkLayout : undefined}
           style={subtext ? styles.editLinkInline : styles.editLink}
         >
           <Text style={[styles.editText, { color: semantic.accentText }]}>경로 변경</Text>

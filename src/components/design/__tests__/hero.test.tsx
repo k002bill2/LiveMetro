@@ -177,6 +177,32 @@ describe('MLHeroCard', () => {
       expect(queryByTestId('ml-hero-edit-route')).toBeNull();
     });
 
+    it('reserves the inline 「경로 변경」 width on the subtext so they never overlap', () => {
+      const props = {
+        origin: '홍대입구',
+        destination: '강남',
+        predictedMinutes: 28,
+        route: direct,
+        departureTime: '18:30',
+        arrivalTime: '19:53',
+      };
+      const { getByTestId, getByText } = wrap(<MLHeroCard {...props} onPressEditRoute={jest.fn()} />);
+      fireEvent(getByTestId('ml-hero-edit-route'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 80, height: 24 } },
+      });
+      const style = StyleSheet.flatten(getByText(/18:30 출발 시 19:53 도착/).props.style);
+      expect(style.paddingRight).toBeGreaterThanOrEqual(80);
+      expect(style.fontSize).toBeGreaterThanOrEqual(13);
+    });
+
+    it('leaves the subtext untouched when there is no edit link', () => {
+      const { getByText } = wrap(
+        <MLHeroCard predictedMinutes={28} route={direct} departureTime="18:30" arrivalTime="19:53" />,
+      );
+      const style = StyleSheet.flatten(getByText(/18:30 출발 시 19:53 도착/).props.style);
+      expect(style.paddingRight).toBeUndefined();
+    });
+
     it('renders the D summary + transfer bar for a route with transfers', () => {
       const { getByTestId, queryByTestId, queryByText } = wrap(
         <MLHeroCard origin="홍대입구" destination="양재" predictedMinutes={30} route={transfer} />,
