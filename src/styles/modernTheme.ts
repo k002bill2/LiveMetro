@@ -3,6 +3,8 @@
  * Updated based on designStyle.json - Blue/Indigo Primary (#546FFF)
  */
 
+import { Platform } from 'react-native';
+
 export const COLORS = {
   // Grayscale Palette
   black: '#1A1A1A',
@@ -88,8 +90,12 @@ export const COLORS = {
   },
 };
 
-/** 화면에 그려지는 글자의 최소 크기(pt/dp). 토큰·리터럴·자동 축소 하한 모두 이 값 이상. */
-export const MIN_FONT_SIZE = 15;
+/**
+ * 화면에 그려지는 글자의 최소 크기(pt/dp). 토큰·리터럴·자동 축소 하한 모두 이 값 이상.
+ * Android 는 14: 같은 15dp 라도 Android 기기는 시스템 글꼴 배율(예: Galaxy 기본 1.1)이 곱해져
+ * iOS 15pt 보다 크게 그려지고 좁은 행에서 줄내림이 생긴다. iOS·web 등 나머지는 15.
+ */
+export const MIN_FONT_SIZE = Platform.OS === 'android' ? 14 : 15;
 
 export const TYPOGRAPHY = {
   fontFamily: {
@@ -100,8 +106,8 @@ export const TYPOGRAPHY = {
   // iOS-readable scale: body 17pt, controls 16-17pt, supporting text
   // and captions no smaller than 15pt (MIN_FONT_SIZE).
   fontSize: {
-    xs: 15,   // caption / minimum readable text (MIN_FONT_SIZE)
-    sm: 15,   // supporting text
+    xs: MIN_FONT_SIZE, // caption / minimum readable text
+    sm: MIN_FONT_SIZE, // supporting text
     base: 17, // body
     lg: 20,   // section title
     xl: 22,   // section title large
@@ -405,8 +411,8 @@ export const WANTED_TOKENS = {
     body2:     { size: 16, lh: 24, tracking: 0.0096,  weight: '500' as const },
     label1:    { size: 17, lh: 24, tracking: 0.0145,  weight: '600' as const },
     label2:    { size: 16, lh: 22, tracking: 0.0194,  weight: '600' as const },
-    caption1:  { size: 15, lh: 21, tracking: 0.0252,  weight: '600' as const },
-    caption2:  { size: 15, lh: 20, tracking: 0.0311,  weight: '600' as const },
+    caption1:  { size: MIN_FONT_SIZE, lh: 21, tracking: 0.0252,  weight: '600' as const },
+    caption2:  { size: MIN_FONT_SIZE, lh: 20, tracking: 0.0311,  weight: '600' as const },
   },
 
   /* Spacing — 8px base */

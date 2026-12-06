@@ -11,7 +11,7 @@ import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Building2, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { LineBadge } from './LineBadge';
@@ -142,12 +142,12 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   name: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
   },
   time: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],

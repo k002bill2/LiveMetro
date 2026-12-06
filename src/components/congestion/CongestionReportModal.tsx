@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { X, Users, Check, AlertCircle } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { CongestionLevel, CongestionReportInput, getCongestionLevelName, getCongestionLevelColor, TRAIN_CAR_COUNT } from '@/models/congestion';
 
 interface CongestionReportModalProps {
@@ -276,7 +276,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     directionLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -284,7 +284,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     sectionTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -302,11 +302,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     carButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     carHint: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
@@ -336,11 +336,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: 6,
     },
     levelName: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
     },
     levelDescription: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
     },
     errorContainer: {
@@ -349,7 +349,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     errorText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
     },
@@ -367,7 +367,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     submitButtonText: {
       color: '#FFFFFF',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
   });

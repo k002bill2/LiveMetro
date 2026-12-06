@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, Switch, TouchableOpacity, ViewStyle } from 'react-native';
 import { Bell, BellOff, ChevronRight, Sparkles } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -152,7 +152,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     title: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -166,12 +166,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(0,102,255,0.10)',
     },
     aiBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: WANTED_TOKENS.blue[500],
     },
     description: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -185,7 +185,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     settingsText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },

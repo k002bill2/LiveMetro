@@ -14,7 +14,7 @@ import React, { memo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from './LineBadge';
 import { Pill } from './Pill';
 
@@ -131,19 +131,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontFamily: weightToFontFamily('700'),
     flexShrink: 1,
   },
   description: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     lineHeight: 20,
     marginTop: 4,
   },
   meta: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     marginTop: 4,

@@ -13,7 +13,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { MapPin } from 'lucide-react-native';
 
 import { LineBadge, type LineId } from '@/components/design';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface LineStationBannerProps {
   lineId?: string;
@@ -70,7 +70,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     eyebrow: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),

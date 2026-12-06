@@ -18,7 +18,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { GripVertical, Briefcase } from 'lucide-react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from './LineBadge';
 import { Pill } from './Pill';
 import { CONG_TONE, type CongestionLevel } from './congestion';
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   commutePillText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   stationName: {
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   subText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
@@ -322,11 +322,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   minutesUnit: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   noArrival: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   imminentWrap: {
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   imminentText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
 });

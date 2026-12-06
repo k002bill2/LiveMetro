@@ -40,7 +40,7 @@ import {
 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { useOnboardingCallbacks } from '@/navigation/onboardingCallbacks';
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     ...typeStyle('body2', '500'),
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
   },
   preview: {
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   },
   previewEyebrow: {
     ...typeStyle('caption2', '500'),
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     letterSpacing: 0,
     fontWeight: '500',
@@ -432,25 +432,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   previewApp: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   previewWhen: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
   previewTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   previewBody: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   toggleLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   toggleHint: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),

@@ -56,6 +56,7 @@ import {
   typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { useTheme, useSemanticTokens } from '@/services/theme';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
@@ -1272,7 +1273,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     searchInput: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -1289,7 +1290,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     emptyText: {
       paddingVertical: 24,
       textAlign: 'center',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -1332,7 +1333,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     footerSummary: {
       textAlign: 'center',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

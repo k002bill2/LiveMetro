@@ -12,7 +12,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Clock } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface SettingTimePickerProps {
   label: string;
@@ -161,7 +161,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -176,7 +176,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     value: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -197,7 +197,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderBottomColor: semantic.lineSubtle,
     },
     doneButton: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: WANTED_TOKENS.blue[500],
     },

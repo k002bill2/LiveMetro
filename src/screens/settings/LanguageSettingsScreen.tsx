@@ -12,7 +12,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useI18n, Language } from '@/services/i18n';
 
 import { SettingsStackParamList } from '@/navigation/types';
@@ -125,13 +125,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
     groupLabelText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     groupLabelHint: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -165,7 +165,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     codeChipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
@@ -176,13 +176,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     name: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     native: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -202,7 +202,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     footerCaption: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

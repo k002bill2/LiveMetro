@@ -18,7 +18,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { AlertTriangle, BellOff, BellRing, Mail, Megaphone, Train, Vibrate, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useAuth } from '@/services/auth/AuthContext';
 
@@ -371,7 +371,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       padding: 14,
     },
     alertModeLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
@@ -381,13 +381,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelAlt,
     },
     volumeValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     footer: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

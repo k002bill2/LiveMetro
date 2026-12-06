@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 import type { LucideIcon } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface SettingSliderProps {
   label: string;
@@ -111,12 +111,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     subtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -130,7 +130,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     value: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
@@ -147,7 +147,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: -WANTED_TOKENS.spacing.s2,
     },
     rangeLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

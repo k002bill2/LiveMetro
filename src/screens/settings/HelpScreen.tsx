@@ -16,7 +16,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linkin
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDown, ChevronRight, ChevronUp, Mail, MessageSquare, Phone, Search, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { SettingsStackParamList } from '@/navigation/types';
 import { FAQ_DATA, SUPPORT_EMAIL, SUPPORT_PHONE, FAQItem } from '@/utils/helpContent';
@@ -360,7 +360,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     searchInput: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNormal,
       padding: 0,
@@ -399,13 +399,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
     },
     contactLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     contactSub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -420,13 +420,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     groupLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     groupLabelHint: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -457,7 +457,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     qBadgeOpen: {},
     qBadgeClosed: {},
     qaBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('800'),
     },
@@ -469,7 +469,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     faqQuestionText: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
@@ -490,7 +490,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     faqAnswerText: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
@@ -510,7 +510,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s2,
     },
     noResultsSubtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -538,13 +538,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     miscLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     miscSub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

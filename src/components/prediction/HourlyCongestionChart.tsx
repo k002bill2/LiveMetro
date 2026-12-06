@@ -23,6 +23,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import type { HourlySlot } from '@/services/congestion/congestionService';
 import { CongestionLevel } from '@/models/train';
@@ -242,7 +243,7 @@ const createStyles = (
       color: semantic.labelNormal,
     },
     subtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 4,
@@ -265,7 +266,7 @@ const createStyles = (
       borderRadius: 4,
     },
     legendText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -289,7 +290,7 @@ const createStyles = (
       borderColor: semantic.labelNormal,
     },
     currentMarker: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
       backgroundColor: semantic.labelNormal,
@@ -299,7 +300,7 @@ const createStyles = (
       marginBottom: 4,
     },
     percentLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: 4,
@@ -309,7 +310,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     timeLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 6,
@@ -319,7 +320,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',

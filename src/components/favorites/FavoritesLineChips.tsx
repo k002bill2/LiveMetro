@@ -16,6 +16,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 
 interface FavoritesLineChipsProps {
@@ -132,7 +133,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.labelStrong,
     },
     chipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelNormal,
       fontFamily: weightToFontFamily('600'),

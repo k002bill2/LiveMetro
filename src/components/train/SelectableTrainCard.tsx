@@ -20,7 +20,7 @@ import React, { memo, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
 import { Info, Star } from 'lucide-react-native';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
 import type { TrainType } from '@/models/train';
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   },
   recoHint: {
     marginTop: 2,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   congestionWrap: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('800'),
   },
   recoEmoji: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
   },
   recoBanner: {
     marginTop: WANTED_TOKENS.spacing.s3,

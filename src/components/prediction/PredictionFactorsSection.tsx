@@ -18,6 +18,7 @@ import {
   typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import type { PredictionFactor, FactorImpact } from '@/hooks/usePredictionFactors';
 
@@ -119,13 +120,13 @@ const createStyles = (semantic: WantedSemanticTheme): {
     },
     label: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
     value: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
     },

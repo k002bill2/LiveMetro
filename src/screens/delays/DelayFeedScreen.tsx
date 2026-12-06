@@ -22,7 +22,7 @@ import { DelayReportForm } from '@/components/delays/DelayReportForm';
 import { ReportCard } from '@/components/delays/ReportCard';
 import { ReportCardSkeleton } from '@/components/delays/ReportCardSkeleton';
 import { ReportFilterBar, type FilterCategory } from '@/components/delays/ReportFilterBar';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
 
 export const DelayFeedScreen: React.FC = () => {
@@ -259,7 +259,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       ...typeStyle('title2', '700'),
     },
     headerSubtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelAlt,
       fontWeight: '500',
@@ -279,7 +279,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingRight: WANTED_TOKENS.spacing.s1,
     },
     addButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),

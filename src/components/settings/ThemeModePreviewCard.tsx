@@ -6,7 +6,7 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { type ThemeMode, useSemanticTokens } from '@/services/theme';
 
 interface ThemeModePreviewCardProps {
@@ -124,7 +124,7 @@ const miniStyles = StyleSheet.create({
     marginBottom: 8,
   },
   statusTime: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('800'),
   },
   statusDots: {
@@ -217,7 +217,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     labelText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
     },

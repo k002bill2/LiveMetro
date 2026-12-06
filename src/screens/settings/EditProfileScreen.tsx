@@ -17,7 +17,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useAuth } from '@/services/auth/AuthContext';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { SettingsStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'EditProfile'>;
@@ -343,7 +343,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineSubtle,
     },
     sectionTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
       marginBottom: WANTED_TOKENS.spacing.s4,
@@ -352,7 +352,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s4,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
       marginBottom: WANTED_TOKENS.spacing.s2,
@@ -365,7 +365,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r6,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s3,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -381,19 +381,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     readOnlyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       flex: 1,
     },
     helperText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,
     },
     errorText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
       marginTop: WANTED_TOKENS.spacing.s1,
@@ -410,7 +410,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
       paddingVertical: WANTED_TOKENS.spacing.s3,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -431,7 +431,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.5,
     },
     saveButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: '#FFFFFF',
     },
@@ -447,7 +447,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.labelStrong,
     },
     changePasswordButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },

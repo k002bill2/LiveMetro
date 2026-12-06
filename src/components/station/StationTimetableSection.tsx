@@ -29,7 +29,7 @@ import {
   displayTimeOf,
   type DayTypeOverride,
 } from '@/hooks/useTrainSchedule';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { formatClockHHMM } from '@/utils/dateUtils';
 import { LineBadge, type LineId } from '@/components/design';
 import { directionToDisplay } from '@/models/route';
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   },
   // 디자인: 시간표 부제 「첫차 HH:MM ・ 막차 HH:MM」 13/18 500 label-alt.
   firstLastText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),

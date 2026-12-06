@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet } from 'react-native';
 import { GitBranch, Clock, ArrowLeftRight, MapPin, Flag } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { routeToSteps, CommuteRoute } from '@/models/commute';
@@ -180,7 +180,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     emptyText: {
       marginTop: WANTED_TOKENS.spacing.s2,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -194,7 +194,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     timeText: {
       marginLeft: WANTED_TOKENS.spacing.s1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -265,7 +265,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     stationNameCompact: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
     },
     stationMeta: {
       flexDirection: 'row',
@@ -279,17 +279,17 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s2,
     },
     lineTagText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: '#FFFFFF',
     },
     stepLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     stepLabelTransfer: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.blue[500],
     },

@@ -26,7 +26,7 @@ import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface TimePickerCardProps {
   title: string;
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   displayUnit: {
     marginTop: 2,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   pickerDoneText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chipText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     letterSpacing: 0,

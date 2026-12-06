@@ -9,7 +9,7 @@ import React, { memo, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import type { ExitInfo, LandmarkCategory } from '@/models/publicData';
 
 // ============================================================================
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   exitCount: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },
   scrollContent: {
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   },
   exitBadgeText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   exitContent: {
@@ -229,25 +229,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   categoryIcon: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     marginRight: WANTED_TOKENS.spacing.s1,
     width: 24,
     textAlign: 'center',
   },
   landmarkText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     lineHeight: 20,
   },
   noDataText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,
   },
   loadingText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,

@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { ArrowLeftRight, XCircle, PlusCircle, Info } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { TransferStation, MAX_TRANSFER_STATIONS } from '@/models/commute';
@@ -130,13 +130,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     headerText: {
       marginLeft: WANTED_TOKENS.spacing.s2,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       flex: 1,
     },
     countText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -165,12 +165,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     transferName: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
     transferLine: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -183,12 +183,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: WANTED_TOKENS.spacing.s4,
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     emptySubtext: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,
@@ -209,7 +209,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     addButtonText: {
       marginLeft: WANTED_TOKENS.spacing.s2,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.blue[500],
     },
@@ -222,7 +222,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     maxNoticeText: {
       marginLeft: WANTED_TOKENS.spacing.s1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

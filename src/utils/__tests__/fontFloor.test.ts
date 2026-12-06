@@ -37,4 +37,17 @@ describe('autoShrinkProps', () => {
     expect(autoShrinkProps(16)).toEqual({});
     expect(autoShrinkProps(24)).toEqual({});
   });
+
+  it('Android 하한(14) 모듈 로드: 하한 이하·이상 모두 자동 축소 끔', () => {
+    jest.isolateModules(() => {
+      const rn = require('react-native') as typeof import('react-native');
+      jest.replaceProperty(rn.Platform, 'OS', 'android');
+      const theme = require('@/styles/modernTheme') as typeof import('@/styles/modernTheme');
+      const floor = require('@/utils/fontFloor') as typeof import('@/utils/fontFloor');
+      expect(theme.MIN_FONT_SIZE).toBe(14);
+      expect(floor.autoShrinkProps(14)).toEqual({});
+      expect(floor.autoShrinkProps(15)).toEqual({});
+      expect(floor.autoShrinkProps(20)).toEqual({});
+    });
+  });
 });

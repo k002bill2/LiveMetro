@@ -15,7 +15,7 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { resolveCanonicalLineId } from '@/utils/canonicalLine';
@@ -178,19 +178,19 @@ const styles = StyleSheet.create({
   // Design .lg 13/18 600 label-neutral (no 13pt step — local px).
   legText: {
     flexShrink: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
   },
   // Design .nm 13/18 700 label-strong.
   name: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
   },
   // Design .tm 12/16 600 label-alt, tabular.
   time: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],

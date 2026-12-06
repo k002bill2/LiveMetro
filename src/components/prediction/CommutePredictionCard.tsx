@@ -13,7 +13,7 @@ import { Clock, TrendingUp, AlertTriangle, Bell, ChevronRight, Brain, RefreshCw 
 
 import { useMLPrediction } from '@/hooks/useMLPrediction';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { MIN_LOGS_FOR_ML_TRAINING } from '@/models/ml';
 
 // ============================================================================
@@ -309,7 +309,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     title: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -322,7 +322,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     badgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -341,7 +341,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       marginTop: WANTED_TOKENS.spacing.s1,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -353,7 +353,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       color: semantic.labelStrong,
     },
     delayValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     confidenceContainer: {
@@ -365,7 +365,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderTopColor: semantic.lineSubtle,
     },
     confidenceLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginRight: WANTED_TOKENS.spacing.s2,
@@ -382,7 +382,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     confidenceValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -407,7 +407,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     actionText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -418,7 +418,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       padding: WANTED_TOKENS.spacing.s4,
     },
     loadingText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -428,14 +428,14 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       paddingVertical: WANTED_TOKENS.spacing.s3,
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     emptySubtext: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s3,
@@ -453,7 +453,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     errorText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
       marginBottom: WANTED_TOKENS.spacing.s3,
@@ -469,7 +469,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     retryText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -479,7 +479,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     trainingText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },

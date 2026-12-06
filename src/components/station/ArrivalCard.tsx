@@ -15,7 +15,7 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
 
@@ -334,11 +334,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   congestionLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   congestionAxis: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   barRow: {
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   /* Phase 53b: tooltip text rendered IN the header row when active —
      no absolute positioning, no overlap/clipping risk. */
   tooltipText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     flex: 1,
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   barNum: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   /* Phase 55: empty state row */
@@ -379,12 +379,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   emptyHint: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,

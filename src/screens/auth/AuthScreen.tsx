@@ -30,7 +30,7 @@ import { ChevronRight, Eye, Mail } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { isBiometricAvailable, isBiometricLoginEnabled, getBiometricTypeName, performBiometricLogin } from '@/services/auth/biometricService';
@@ -242,7 +242,7 @@ export const AuthScreen: React.FC = () => {
 
   const browseLabel: TextStyle = {
     ...typeStyle('headline2', '700'),
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: semantic.labelNeutral,
   };
 

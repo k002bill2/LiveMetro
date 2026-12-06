@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { Users, AlertTriangle } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { CongestionLevel, CarCongestion, TrainCongestionSummary, getCongestionLevelName, getCongestionLevelColor, MIN_REPORTS_FOR_RELIABILITY, createEmptyCarCongestions } from '@/models/congestion';
 
 interface TrainCongestionViewProps {
@@ -197,14 +197,14 @@ const sharedStyles = StyleSheet.create({
     maxHeight: 36,
   },
   carNumber: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   carNumberCompact: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
   },
   reportCount: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,
   },
@@ -225,7 +225,7 @@ const sharedStyles = StyleSheet.create({
     borderRadius: 2,
   },
   legendText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },
 });
@@ -246,7 +246,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     headerTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -257,7 +257,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     overallText: {
       color: '#FFFFFF',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     trainContainer: {
@@ -272,7 +272,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     directionText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       minWidth: 24,
@@ -284,13 +284,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 4,
     },
     noDataText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',
     },
     reportCountText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',

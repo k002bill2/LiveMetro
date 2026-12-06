@@ -10,7 +10,7 @@ import { Text, View, ViewStyle } from 'react-native';
 import { CongestionBar } from './CongestionBar';
 import { CongestionDots } from './CongestionDots';
 import { CONG_TONE, type CongestionLevel } from './congestion';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 export type CongestionStyle = 'bar' | 'dots' | 'heat';
 
@@ -48,7 +48,7 @@ const CongestionMeterImpl: React.FC<CongestionMeterProps> = ({
           <Text
             style={{
               color: '#FFFFFF',
-              fontSize: 15,
+              fontSize: MIN_FONT_SIZE,
               fontFamily: weightToFontFamily('800'),
               lineHeight: 20,
             }}
@@ -71,7 +71,7 @@ const CongestionMeterImpl: React.FC<CongestionMeterProps> = ({
         <Text
           style={{
             color: tone.color,
-            fontSize: 15,
+            fontSize: MIN_FONT_SIZE,
             fontFamily: weightToFontFamily('700'),
             lineHeight: 20,
           }}

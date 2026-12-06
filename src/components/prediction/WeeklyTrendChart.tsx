@@ -19,6 +19,7 @@ import {
   typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { truncateMinutes } from '@/utils/dateUtils';
 
@@ -190,7 +191,7 @@ const createStyles = (
       color: semantic.labelStrong,
     },
     subtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -209,7 +210,7 @@ const createStyles = (
       flex: 1,
     },
     minuteLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -230,7 +231,7 @@ const createStyles = (
     // weekday reads as "awaiting data", not a real (very short) commute.
     barGhost: { backgroundColor: semantic.lineNormal, opacity: 0.4 },
     dayLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
@@ -241,7 +242,7 @@ const createStyles = (
       fontFamily: weightToFontFamily('700'),
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',

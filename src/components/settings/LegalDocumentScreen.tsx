@@ -21,7 +21,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type LayoutChange
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, FileText, Mail } from 'lucide-react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { SettingsStackParamList } from '@/navigation/types';
 
 const CONTACT_EMAIL = 'privacy@livemetro.kr';
@@ -213,9 +213,9 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     metaHeaderText: { flex: 1, minWidth: 0, gap: 2 },
-    metaTitle: { fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
-    metaSub: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
-    metaIntro: { fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
+    metaTitle: { fontSize: MIN_FONT_SIZE, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
+    metaSub: { fontSize: MIN_FONT_SIZE, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    metaIntro: { fontSize: MIN_FONT_SIZE, lineHeight: 22, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
     /* Group label (목차) — design .gl */
     groupLabelRow: {
       flexDirection: 'row',
@@ -225,8 +225,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
     },
-    groupLabel: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('700'), color: semantic.labelAlt },
-    groupLabelHint: { fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    groupLabel: { fontSize: MIN_FONT_SIZE, lineHeight: 20, fontFamily: weightToFontFamily('700'), color: semantic.labelAlt },
+    groupLabelHint: { fontSize: MIN_FONT_SIZE, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     /* Table of contents */
     tocCard: {
       marginHorizontal: WANTED_TOKENS.spacing.s5,
@@ -255,12 +255,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     tocBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelNeutral,
       fontVariant: ['tabular-nums'],
     },
-    tocTitle: { flex: 1, fontSize: 15, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
+    tocTitle: { flex: 1, fontSize: MIN_FONT_SIZE, lineHeight: 22, fontFamily: weightToFontFamily('700'), color: semantic.labelStrong },
     /* Body sections — design .art */
     section: { paddingTop: 28, paddingHorizontal: WANTED_TOKENS.spacing.s5, gap: WANTED_TOKENS.spacing.s2 },
     /* design .eb — 12/16/700, --accent-text */
@@ -276,7 +276,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
       backgroundColor: semantic.labelNeutral,
     },
-    bulletText: { flex: 1, fontSize: 15, lineHeight: 26, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
+    bulletText: { flex: 1, fontSize: MIN_FONT_SIZE, lineHeight: 26, fontFamily: weightToFontFamily('500'), color: semantic.labelNeutral },
     /* Contact footer — design .note */
     footerCard: {
       flexDirection: 'row',
@@ -292,7 +292,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     /* design .note .i — margin-top 2 aligns the 16px icon to the 20px line */
     footerIcon: { marginTop: 2 },
-    footerText: { flex: 1, fontSize: 15, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
+    footerText: { flex: 1, fontSize: MIN_FONT_SIZE, lineHeight: 20, fontFamily: weightToFontFamily('500'), color: semantic.labelAlt },
     // Footer sits on the bgSubtle note: light accentText there is 4.14:1 (< 4.5),
     // so light sets (labelStrong #000) use primaryPress (7.07:1); dark keeps accentText.
     footerEmail: {

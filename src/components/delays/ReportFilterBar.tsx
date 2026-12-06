@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 
 import { ReportType } from '@/models/delayReport';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 export type FilterCategory = 'all' | ReportType.DELAY | ReportType.SIGNAL_ISSUE | ReportType.CROWDED;
 
@@ -143,7 +143,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.4,
     },
     filterText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),

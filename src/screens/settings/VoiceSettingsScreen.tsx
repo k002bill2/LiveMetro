@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Slider from '@react-native-community/slider';
 import { ttsService, TTSSettings, VoiceOption } from '@/services/speech/ttsService';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 // ============================================================================
 // Component
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 4,
   },
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#666',
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   rowDescription: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 2,
   },
@@ -354,13 +354,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   voiceName: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
     color: '#333',
   },
   voiceLanguage: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 2,
   },
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   },
   sliderLabel: {
     width: 60,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#333',
   },
   slider: {
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   sliderValue: {
     width: 50,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     textAlign: 'right',
   },
@@ -421,14 +421,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   infoTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#333',
     marginBottom: 8,
   },
   infoText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     lineHeight: 20,
   },

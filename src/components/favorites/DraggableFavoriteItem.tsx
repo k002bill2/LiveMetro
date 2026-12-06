@@ -8,7 +8,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { AlertCircle, Trash2, Bell, BellOff, CheckCircle2, Circle, Pencil, MoreHorizontal } from 'lucide-react-native';
 import { Swipeable } from 'react-native-gesture-handler';
-import { SPACING, RADIUS, TYPOGRAPHY, WantedSemanticTheme, weightToFontFamily } from '../../styles/modernTheme';
+import { SPACING, RADIUS, TYPOGRAPHY, WantedSemanticTheme, weightToFontFamily, MIN_FONT_SIZE } from '../../styles/modernTheme';
 import { useTheme, ThemeColors } from '../../services/theme';
 import { FavoriteWithDetails } from '../../hooks/useFavorites';
 import { useRealtimeTrains } from '../../hooks/useRealtimeTrains';
@@ -487,7 +487,7 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     backgroundColor: semantic.bgSubtle,
   },
   swipeActionMuteLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: semantic.labelStrong,
     fontFamily: weightToFontFamily('700'),
   },
@@ -495,12 +495,12 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     backgroundColor: semantic.statusNegative,
   },
   swipeActionDeleteLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: semantic.labelOnColor,
     fontFamily: weightToFontFamily('700'),
   },
   pillText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     color: semantic.primaryPress,

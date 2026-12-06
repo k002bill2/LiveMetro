@@ -13,7 +13,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { isBiometricAvailable, isBiometricLoginEnabled, getBiometricTypeName, enableBiometricLogin } from '@/services/auth/biometricService';
@@ -126,14 +126,14 @@ export const EmailLoginScreen: React.FC = () => {
     borderWidth: 1,
     borderColor: semantic.lineNormal,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelNormal,
     backgroundColor: semantic.bgBase,
   };
 
   const labelStyle: TextStyle = {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 6,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 24,
     fontFamily: weightToFontFamily('500'),
   },
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   },
   persistNote: {
     marginTop: WANTED_TOKENS.spacing.s3,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   linkText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontFamily: weightToFontFamily('600'),
   },

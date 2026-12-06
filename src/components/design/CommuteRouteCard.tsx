@@ -37,7 +37,7 @@ import {
   TrainFront,
 } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { resolveCanonicalLineId } from '@/utils/canonicalLine';
@@ -482,7 +482,7 @@ CommuteRouteCardPlaceholder.displayName = 'CommuteRouteCardPlaceholder';
 const placeholderStyles = StyleSheet.create({
   message: {
     marginTop: 10,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
@@ -493,7 +493,7 @@ const placeholderStyles = StyleSheet.create({
     gap: 4,
   },
   ctaText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
 });
@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('800'),
     letterSpacing: 0.5,
   },
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   editText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   timeline: {
@@ -549,12 +549,12 @@ const styles = StyleSheet.create({
   },
   nodeLabel: {
     marginTop: 6,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('800'),
   },
   nodeMeta: {
     marginTop: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   leg: {
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
   },
   legSubLabel: {
     marginTop: 4,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   factGrid: {
@@ -612,17 +612,17 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
   },
   factValue: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('800'),
     letterSpacing: -0.1,
   },
   factCurrency: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     marginLeft: 1,
   },
   factLabel: {
     marginTop: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   startCta: {
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   },
   startCtaText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
 });
