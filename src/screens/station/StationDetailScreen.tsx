@@ -55,7 +55,11 @@ import {
 import { buildStationHeaderLines, canonicalLineId } from '@/screens/station/stationHeaderLines';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 import { isServiceEndWindow } from '@/utils/serviceEndWindow';
+import { autoShrinkProps } from '@/utils/fontFloor';
 import { getArrivalSource } from '@/services/arrival/arrivalSource';
+
+/** trainSelectText·trainPositionText 의 typeStyle('body2') 글자 크기 — 자동 축소 하한 계산 기준. */
+const TRAIN_ACTION_FONT_SIZE = WANTED_TOKENS.type.body2.size;
 
 
 /**
@@ -628,8 +632,7 @@ const StationDetailScreen: React.FC = () => {
               <Text
                 style={[styles.trainSelectText, { color: semantic.labelOnColor }]}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                {...autoShrinkProps(TRAIN_ACTION_FONT_SIZE)}
               >
                 탑승할 열차 선택
               </Text>
@@ -650,8 +653,7 @@ const StationDetailScreen: React.FC = () => {
               <Text
                 style={[styles.trainPositionText, { color: semantic.primaryNormal }]}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+                {...autoShrinkProps(TRAIN_ACTION_FONT_SIZE)}
               >
                 열차 위치 보기
               </Text>

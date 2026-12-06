@@ -209,8 +209,8 @@ const createStyles = (
       flex: 1,
     },
     minuteLabel: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s2,

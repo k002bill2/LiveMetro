@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tagText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     fontFamily: weightToFontFamily('800'),
     letterSpacing: 0.2,
@@ -238,12 +238,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaConnector: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   metaMuted: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },

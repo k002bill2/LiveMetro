@@ -1332,7 +1332,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     footerSummary: {
       textAlign: 'center',
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

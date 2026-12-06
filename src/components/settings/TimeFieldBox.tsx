@@ -187,8 +187,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     label: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },

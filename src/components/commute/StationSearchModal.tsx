@@ -615,7 +615,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryBg,
     },
     alreadyAddedText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       color: semantic.primaryNormal,
     },
@@ -712,7 +712,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     favoriteAlias: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
       marginBottom: 2,
@@ -723,7 +723,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     favoriteLineName: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

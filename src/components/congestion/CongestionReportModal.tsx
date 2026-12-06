@@ -306,7 +306,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('700'),
     },
     carHint: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',

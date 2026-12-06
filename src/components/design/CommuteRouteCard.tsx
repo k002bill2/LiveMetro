@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('800'),
     letterSpacing: 0.5,
   },
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   editText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   timeline: {
@@ -549,12 +549,12 @@ const styles = StyleSheet.create({
   },
   nodeLabel: {
     marginTop: 6,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('800'),
   },
   nodeMeta: {
     marginTop: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('600'),
   },
   leg: {
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
   },
   legSubLabel: {
     marginTop: 4,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   factGrid: {
@@ -617,12 +617,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   factCurrency: {
-    fontSize: 12,
+    fontSize: 13,
     marginLeft: 1,
   },
   factLabel: {
     marginTop: 1,
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   startCta: {

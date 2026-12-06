@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   commutePillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
   stationName: {
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   imminentText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('700'),
   },
 });

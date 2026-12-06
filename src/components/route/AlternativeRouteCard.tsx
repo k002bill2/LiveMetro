@@ -80,7 +80,7 @@ const LineIndicator: React.FC<LineIndicatorProps> = ({ lineId, size = 'medium' }
       <Text
         style={[
           sharedStyles.lineIndicatorText,
-          { fontSize: size === 'small' ? 10 : 12 },
+          { fontSize: 13 },
         ]}
       >
         {lineId}
@@ -394,7 +394,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     comparisonLabel: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: 4,
@@ -405,7 +405,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     comparisonTime: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

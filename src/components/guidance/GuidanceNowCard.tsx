@@ -480,7 +480,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     alightBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },
@@ -500,7 +500,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     countdownCaption: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 1,
@@ -558,7 +558,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     railStopName: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -627,7 +627,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 8,
     },
     destinationBadgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('800'),
     },
     waitPreviewRow: {
@@ -638,7 +638,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 10,
     },
     waitPreviewLabel: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },

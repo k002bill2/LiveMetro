@@ -487,7 +487,7 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     backgroundColor: semantic.bgSubtle,
   },
   swipeActionMuteLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: semantic.labelStrong,
     fontFamily: weightToFontFamily('700'),
   },
@@ -495,12 +495,12 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => {
     backgroundColor: semantic.statusNegative,
   },
   swipeActionDeleteLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: semantic.labelOnColor,
     fontFamily: weightToFontFamily('700'),
   },
   pillText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     color: semantic.primaryPress,

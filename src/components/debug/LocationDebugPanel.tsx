@@ -330,7 +330,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flexWrap: 'wrap',
     },
     label: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginRight: WANTED_TOKENS.spacing.s1,
@@ -392,7 +392,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s2,
     },
     footerText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginLeft: WANTED_TOKENS.spacing.s1,

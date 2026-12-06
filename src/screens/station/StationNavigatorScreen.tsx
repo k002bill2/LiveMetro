@@ -447,7 +447,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.3,
     },
     headerSubtitle: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -537,7 +537,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     transferTextSmall: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -561,7 +561,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s8,
     },
     sectionLabel: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s2,
@@ -631,7 +631,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.bgBase,
     },
     stationNameEn: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -651,7 +651,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: 'rgba(255,255,255,0.2)',
     },
     transferText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },

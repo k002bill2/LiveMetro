@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   debugText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.semantic.error,
     fontFamily: 'monospace',
   },

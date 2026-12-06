@@ -518,13 +518,13 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r2,
   },
   heroPillText: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
   },
   heroPillCaption: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
   },

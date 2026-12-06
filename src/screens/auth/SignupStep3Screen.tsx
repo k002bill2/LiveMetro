@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   verifyText: {
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 0.3,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   nowPillLabel: {
-    fontSize: 11,
+    fontSize: 13,
     letterSpacing: 0.28,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),

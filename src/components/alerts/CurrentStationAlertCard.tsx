@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sliderLabel: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#999999',
   },
   cooldownOptions: {

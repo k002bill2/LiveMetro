@@ -25,6 +25,10 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme 
 import { DelayDurationStepper } from './DelayDurationStepper';
 import { LineStationBanner } from './LineStationBanner';
 import { DirectionToggle } from './DirectionToggle';
+import { autoShrinkProps } from '@/utils/fontFloor';
+
+/** 노선 칩(원·pill) 글자 크기 — 자동 축소 하한 계산 기준. */
+const LINE_CHIP_FONT_SIZE = 13;
 
 interface DelayReportFormProps {
   /** Pre-selected line ID */
@@ -438,8 +442,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
                 >
                   <Text
                     numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
+                    {...autoShrinkProps(LINE_CHIP_FONT_SIZE)}
                     style={[
                       styles.lineCircleText,
                       isLongLabel && styles.linePillText,
@@ -780,13 +783,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.45,
     },
     lineCircleText: {
-      fontSize: 13,
+      fontSize: LINE_CHIP_FONT_SIZE,
       fontWeight: '800',
       fontFamily: weightToFontFamily('800'),
     },
     linePillText: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: LINE_CHIP_FONT_SIZE,
+      lineHeight: 18,
       maxWidth: 72,
       textAlign: 'center',
     },

@@ -322,7 +322,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     badgeText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -365,7 +365,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderTopColor: semantic.lineSubtle,
     },
     confidenceLabel: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginRight: WANTED_TOKENS.spacing.s2,
@@ -382,7 +382,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     confidenceValue: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -435,7 +435,7 @@ const createStyles = (semantic: WantedSemanticTheme, compact: boolean) =>
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     emptySubtext: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s3,

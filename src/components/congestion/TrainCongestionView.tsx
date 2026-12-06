@@ -201,10 +201,10 @@ const sharedStyles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   carNumberCompact: {
-    fontSize: 12,
+    fontSize: 13,
   },
   reportCount: {
-    fontSize: 8,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,
   },
@@ -225,7 +225,7 @@ const sharedStyles = StyleSheet.create({
     borderRadius: 2,
   },
   legendText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: weightToFontFamily('500'),
   },
 });
@@ -257,7 +257,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     overallText: {
       color: '#FFFFFF',
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('700'),
     },
     trainContainer: {
@@ -272,7 +272,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     directionText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       minWidth: 24,
@@ -290,7 +290,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       textAlign: 'center',
     },
     reportCountText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',

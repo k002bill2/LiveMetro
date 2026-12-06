@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     fontFamily: weightToFontFamily('700'),
   },
   time: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: weightToFontFamily('600'),
     fontVariant: ['tabular-nums'],
   },

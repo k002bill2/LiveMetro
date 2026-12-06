@@ -382,7 +382,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     lineChipText: {
       color: '#FFFFFF',
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('600'),
     },
     timeContainer: {
@@ -402,7 +402,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r4,
     },
     confidenceText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
     },
     alertSuggestion: {
@@ -453,11 +453,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontFamily: weightToFontFamily('600'),
     },
     dayTime: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
     },
     summaryFooter: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       textAlign: 'center',

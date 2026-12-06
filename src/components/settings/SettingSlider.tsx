@@ -147,7 +147,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: -WANTED_TOKENS.spacing.s2,
     },
     rangeLabel: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

@@ -387,13 +387,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     helperText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,
     },
     errorText: {
-      fontSize: 12,
+      fontSize: 13,
       fontFamily: weightToFontFamily('500'),
       color: WANTED_TOKENS.status.red500,
       marginTop: WANTED_TOKENS.spacing.s1,

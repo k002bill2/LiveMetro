@@ -550,8 +550,8 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     slotLabel: {
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -787,7 +787,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     recommendBadgeText: {
-      fontSize: 11,
+      fontSize: 13,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,

@@ -16,7 +16,7 @@ const ALLOWLIST: ReadonlySet<string> = new Set([
   'components/design/LineBadge.tsx',
 ]);
 
-const RULES: ReadonlyArray<{ name: string; re: RegExp }> = [
+const RULES: readonly { name: string; re: RegExp }[] = [
   { name: 'fontSize < 13 literal', re: /fontSize:\s*([0-9]|1[0-2])(\.[0-9]+)?\b/ },
   { name: 'fontSize={< 13} prop', re: /fontSize=\{\s*([0-9]|1[0-2])(\.[0-9]+)?\s*\}/ },
   { name: 'minimumFontScale literal (use autoShrinkProps)', re: /minimumFontScale=\{\s*[0-9.]+\s*\}/ },

@@ -276,7 +276,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     modeCaption: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s2,
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -303,7 +303,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     cardFooter: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 12,
+      fontSize: 13,
       lineHeight: 18,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

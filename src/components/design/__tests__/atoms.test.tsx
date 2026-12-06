@@ -110,11 +110,11 @@ describe('design atoms — Phase 1 foundation', () => {
       expect(getByText('검증됨')).toHaveStyle({ color: WANTED_TOKENS.light.primaryPress });
     });
 
-    it('supports the rect shape (24pt tall, r6)', () => {
+    it('supports the rect shape (24pt min tall, r6)', () => {
       const { getByTestId } = render(
         withTheme(<Pill tone="primary" shape="rect" testID="pill-rect">출근</Pill>),
       );
-      expect(getByTestId('pill-rect')).toHaveStyle({ height: 24, borderRadius: 6 });
+      expect(getByTestId('pill-rect')).toHaveStyle({ minHeight: 24, borderRadius: 6 });
     });
 
     it('accepts composed Text children for icon+label use cases', () => {
