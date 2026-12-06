@@ -19,6 +19,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { LineBadge } from '@/components/design/LineBadge';
 import { CongestionDots } from '@/components/design/CongestionDots';
@@ -204,7 +205,7 @@ const createStyles = (semantic: WantedSemanticTheme): {
       gap: WANTED_TOKENS.spacing.s3,
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       textAlign: 'center',
@@ -250,7 +251,7 @@ const createRowStyles = (semantic: WantedSemanticTheme): {
       color: semantic.labelNormal,
     },
     sublabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('400'),
       color: semantic.labelAlt,
       marginTop: 2,
@@ -262,7 +263,7 @@ const createRowStyles = (semantic: WantedSemanticTheme): {
       color: semantic.labelNormal,
     },
     durationUnit: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

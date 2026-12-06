@@ -22,6 +22,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import type { Station } from '@/models/train';
 
@@ -167,18 +168,18 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     stationNameEn: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     lineInfo: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     transfers: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s1,

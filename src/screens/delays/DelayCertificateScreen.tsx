@@ -26,7 +26,7 @@ import { DelayCertHeroCard } from '@/components/delays/certificate/DelayCertHero
 import { DelayCertEligibleRow } from '@/components/delays/certificate/DelayCertEligibleRow';
 import { DelayCertIssuedRow } from '@/components/delays/certificate/DelayCertIssuedRow';
 import { CERT_VALID_DAYS, formatBoardTime, isEntryExpired, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 type TabId = 'eligible' | 'issued';
 
@@ -661,13 +661,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     // 32: 디자인 .row-l 15/22/700, .row-s 13/18/500
     infoRowLabel: {
       ...typeStyle('label2', '700'),
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       color: semantic.labelStrong,
     },
     infoRowSub: {
       ...typeStyle('caption2', '500'),
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelAlt,
       marginTop: 2,

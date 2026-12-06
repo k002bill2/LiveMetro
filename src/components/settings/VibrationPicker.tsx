@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, TouchableOpacity, Modal, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
 import { ChevronRight, X, Check } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { VibrationPatternId } from '@/models/user';
 import { VibrationOption, soundService } from '@/services/sound/soundService';
@@ -206,13 +206,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     subtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -227,7 +227,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     selectedValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -300,13 +300,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     optionLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     optionDescription: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Play } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { NotificationSoundId } from '@/models/user';
 import { SoundOption, soundService } from '@/services/sound/soundService';
 
@@ -127,13 +127,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     label: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     description: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

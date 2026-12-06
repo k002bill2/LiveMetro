@@ -15,7 +15,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { MapPin, X } from 'lucide-react-native';
 
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import type { RideStep } from '@/models/guidance';
 
 export interface StationRebaseSheetProps {
@@ -202,7 +202,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.19,
     },
     sheetSub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 4,
@@ -255,7 +255,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     alightBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },
@@ -269,7 +269,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     hereBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },

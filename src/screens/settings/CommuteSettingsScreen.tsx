@@ -22,7 +22,7 @@ import { Pill } from '@/components/design/Pill';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { SettingsStackParamList, OnboardingRouteData } from '@/navigation/types';
 import { useAuth } from '@/services/auth/AuthContext';
@@ -1011,7 +1011,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     loadingText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -1026,7 +1026,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s1,
     },
     headerSubtitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -1076,12 +1076,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingVertical: WANTED_TOKENS.spacing.s2,
     },
     routeLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
     routeValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -1090,7 +1090,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginTop: WANTED_TOKENS.spacing.s2,
@@ -1105,7 +1105,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
     },
     editButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: WANTED_TOKENS.blue[500],
       marginRight: WANTED_TOKENS.spacing.s1,
@@ -1122,7 +1122,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginBottom: WANTED_TOKENS.spacing.s3,
     },
     infoText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
       marginLeft: WANTED_TOKENS.spacing.s2,
@@ -1146,7 +1146,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 6,
     },
     heroEyebrowText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       // 27 .cap — label-alt(.acc보다 CSS 뒤라 우선). 아이콘도 같은 색.
@@ -1175,7 +1175,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     heroEtaConfidence: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -1186,13 +1186,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 6,
     },
     heroRouteText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     heroDetailText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -1228,11 +1228,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     dayPillText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
     },
     dayPillTextOn: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     smartFooter: {
@@ -1241,7 +1241,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.bgSubtle,
       borderTopWidth: 1,
       borderTopColor: semantic.lineSubtle,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       lineHeight: 20,
@@ -1255,13 +1255,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: 12,
     },
     routeWeekdayText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
     routeEditLink: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.primaryNormal,
     },
@@ -1323,19 +1323,19 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       transform: [{ rotate: '45deg' }],
     },
     routeStationText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
       letterSpacing: -0.15,
     },
     routeMidText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
     },
     routeRoleText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -1348,12 +1348,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: 16,
     },
     routeFooterText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     routeFooterTextSubtle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },
@@ -1365,7 +1365,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: WANTED_TOKENS.blue[500],
     },
     emptyCtaText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: '#fff',
     },

@@ -28,7 +28,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Asset } from 'expo-asset';
 import { Circle, Svg, SvgXml } from 'react-native-svg';
 import { useSubwayLineSvgXml } from '@hooks/useSubwayLineSvgXml';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import {
   FALLBACK_MAP_HEIGHT,
   FALLBACK_MAP_WIDTH,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 4,
   },
-  scaleText: { fontSize: 15, color: '#666' },
+  scaleText: { fontSize: MIN_FONT_SIZE, color: '#666' },
   legend: {
     position: 'absolute',
     left: 16,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   },
   legendItem: { flexDirection: 'row', alignItems: 'center' },
   legendCircle: { width: 12, height: 12, borderRadius: 6, marginRight: 6 },
-  legendText: { fontSize: 15, color: '#666' },
+  legendText: { fontSize: MIN_FONT_SIZE, color: '#666' },
 });
 
 export default SubwayMapView;

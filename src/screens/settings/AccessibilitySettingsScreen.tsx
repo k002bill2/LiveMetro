@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 // ============================================================================
 // Component
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 4,
   },
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#666',
@@ -185,11 +185,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   statusLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#333',
   },
   statusValue: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#999',
   },
   statusActive: {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   rowDescription: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 2,
   },
@@ -242,14 +242,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   infoTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#333',
     marginBottom: 8,
   },
   infoText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     lineHeight: 20,
   },

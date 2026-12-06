@@ -20,7 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BellRing, ChevronRight, Crosshair, MapPin, Navigation, Route, RotateCw, Settings, ShieldCheck, TrainFront, Zap, type LucideIcon } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { SettingsStackParamList } from '@/navigation/types';
 import SettingToggle from '@/components/settings/SettingToggle';
@@ -518,12 +518,12 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r2,
   },
   heroPillText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
   },
   heroPillCaption: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
@@ -535,7 +535,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     color: semantic.labelStrong,
   },
   heroSub: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
@@ -578,7 +578,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     paddingHorizontal: WANTED_TOKENS.spacing.s5,
   },
   groupLabelText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelAlt,
@@ -625,13 +625,13 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     gap: 2,
   },
   purposeLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelStrong,
   },
   purposeSub: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
@@ -650,7 +650,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
   },
   privacyText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,

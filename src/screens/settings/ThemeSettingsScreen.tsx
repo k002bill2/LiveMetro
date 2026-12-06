@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Contrast, MoonStar, RefreshCw, Type } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useTheme, ThemeMode, useSemanticTokens } from '@/services/theme';
 import {
   getAccentColorOption,
@@ -254,13 +254,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s2,
     },
     groupLabelText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     groupLabelHint: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -276,7 +276,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     modeCaption: {
       paddingHorizontal: WANTED_TOKENS.spacing.s5,
       paddingTop: WANTED_TOKENS.spacing.s2,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -303,7 +303,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     cardFooter: {
       paddingVertical: WANTED_TOKENS.spacing.s3,
       paddingHorizontal: WANTED_TOKENS.spacing.s4,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

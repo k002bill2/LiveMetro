@@ -10,7 +10,7 @@ import React, { useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface DirectionToggleProps {
   /** "{인접역} 방면" 라벨 목록 (0–2개). 빈 배열이면 null 렌더. */
@@ -76,7 +76,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       ...WANTED_TOKENS.shadow.flat,
     },
     segmentText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),

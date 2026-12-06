@@ -22,7 +22,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { Footprints, MapPin } from 'lucide-react-native';
 
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from './LineBadge';
 import { CONG_TONE, type CongestionLevel } from './congestion';
 
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     columnGap: 3,
   },
   distanceText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
     fontVariant: ['tabular-nums'],
   },
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     columnGap: 4,
   },
   walkMeta: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
     flexShrink: 1,
   },
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   arrivalDest: {
     flex: 1,
     minWidth: 0,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   arrivalMinutes: {
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   arrivalUnit: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   congRow: {
@@ -308,11 +308,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   congLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   trailingLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
     marginLeft: 6,
   },

@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { ArrowRight, ChevronRight, Sparkles, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { useSemanticTokens, useTheme } from '@/services/theme';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { Pill } from './Pill';
 import { JourneyStrip, type JourneyStripLeg } from './JourneyStrip';
 import { RouteSummary } from './RouteSummary';
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   },
   // Design 13/18 600 label-alt (no 13pt step in modernTheme — local px).
   confidenceText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),

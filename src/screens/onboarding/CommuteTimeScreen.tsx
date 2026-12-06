@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { TimePickerCard } from '@/components/settings/TimePickerCard';
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 6,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 24,
     fontFamily: weightToFontFamily('500'),
   },

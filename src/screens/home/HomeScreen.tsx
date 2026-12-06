@@ -36,7 +36,7 @@ import { CommunityDelayCard, CommuteRouteCard, CommuteRouteCardPlaceholder, Home
 import type { LineId } from '../../components/design';
 import { GuidanceActiveBanner } from '../../components/guidance/GuidanceActiveBanner';
 import { useToast } from '../../components/common/Toast';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '../../styles/modernTheme';
 
 import { Station } from '../../models/train';
 import { AppStackParamList, type RouteSearchInitialParams } from '../../navigation/types';
@@ -741,7 +741,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.statusPositive,
     },
     locationBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
       color: semantic.positiveText,

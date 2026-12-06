@@ -16,7 +16,7 @@ import { useAuth } from '@/services/auth/AuthContext';
 
 import { feedbackService } from '@/services/feedback/feedbackService';
 import { FeedbackCategory, FeedbackCategoryLabels, FeedbackCategoryDescriptions, FEEDBACK_TAGS, FeedbackTag, FeedbackDiagnostics, isFeedbackSubmittable } from '@/models/feedback';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface FeedbackScreenProps {
   onClose?: () => void;
@@ -414,7 +414,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     sectionTitle: {
       // 22 .gl h2: 13/700 label-alt (13px 토큰 없음 → caption1 + 크기만 맞춤).
       ...typeStyle('caption1', '700'),
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelAlt,
       marginBottom: WANTED_TOKENS.spacing.s3,
@@ -443,13 +443,13 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     tagText: {
       ...typeStyle('caption1', '600'),
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelNormal,
     },
     tagTextSelected: {
       ...typeStyle('caption1', '700'),
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.accentText,
     },

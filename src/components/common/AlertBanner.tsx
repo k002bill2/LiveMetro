@@ -11,7 +11,7 @@ import React, { memo, useMemo, useState, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, LayoutAnimation } from 'react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import type { SubwayAlert, AlertType } from '@/models/publicData';
 
 
@@ -173,12 +173,12 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   content: {
     color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     marginTop: WANTED_TOKENS.spacing.s1,
     lineHeight: 20,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },
   dismissButton: {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   expandedIcon: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     marginRight: WANTED_TOKENS.spacing.s1,
     marginTop: 2,
   },
@@ -225,12 +225,12 @@ const styles = StyleSheet.create({
   },
   expandedTitle: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },
   expandedContent: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     marginTop: 2,
     lineHeight: 20,

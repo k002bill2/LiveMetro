@@ -15,6 +15,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 
 export type PillTone = 'neutral' | 'primary' | 'pos' | 'neg' | 'warn' | 'cool';
@@ -67,9 +68,9 @@ function toneColors(
 }
 
 const SIZES: Record<PillSize, { paddingV: number; paddingH: number; fontSize: number; height: number }> = {
-  sm: { paddingV: 2, paddingH: 8,  fontSize: 15, height: 20 },
-  md: { paddingV: 4, paddingH: 10, fontSize: 15, height: 24 },
-  lg: { paddingV: 6, paddingH: 12, fontSize: 15, height: 28 },
+  sm: { paddingV: 2, paddingH: 8,  fontSize: MIN_FONT_SIZE, height: 20 },
+  md: { paddingV: 4, paddingH: 10, fontSize: MIN_FONT_SIZE, height: 24 },
+  lg: { paddingV: 6, paddingH: 12, fontSize: MIN_FONT_SIZE, height: 28 },
 };
 
 const PillImpl: React.FC<PillProps> = ({

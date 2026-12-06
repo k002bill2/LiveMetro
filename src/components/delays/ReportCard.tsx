@@ -11,7 +11,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Share } from 'react-native';
 import { ThumbsUp, MessageCircle, Share2 } from 'lucide-react-native';
 
 import { DelayReport, ReportTypeLabels } from '@/models/delayReport';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge, Pill, type LineId } from '@/components/design';
 
 interface ReportCardProps {
@@ -175,14 +175,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.2,
     },
     timeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
     bodyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 24,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
@@ -211,7 +211,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.r2,
     },
     actionCount: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelAlt,
       fontWeight: '600',

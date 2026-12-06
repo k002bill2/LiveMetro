@@ -12,7 +12,7 @@
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight, Navigation } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import { isActiveGuidanceSession } from '@/services/guidance/guidanceSessionStore';
 
@@ -86,12 +86,12 @@ const styles = StyleSheet.create({
   },
   label: {
     color: 'rgba(255,255,255,0.85)',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   route: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
 });

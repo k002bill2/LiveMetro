@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, Square } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface GuidanceControlsProps {
   /** Contextual confirm label ("탑승했어요" 등); null hides the pair (journey end). */
@@ -123,7 +123,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       opacity: 0.5,
     },
     prevText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelNeutral,
     },
@@ -142,7 +142,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       backgroundColor: semantic.bgSubtle,
     },
     nextText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,
       letterSpacing: -0.15,
@@ -160,7 +160,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       backgroundColor: semantic.bgSubtle,
     },
     exitText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
       letterSpacing: -0.15,

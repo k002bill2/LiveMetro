@@ -15,7 +15,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { ArrowUp, ArrowDown, ArrowUpDown, Briefcase, Check } from 'lucide-react-native';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useSemanticTokens } from '@/services/theme';
 import { FavoriteWithDetails } from '../../hooks/useFavorites';
 
@@ -269,7 +269,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s2,
   },
   label: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
@@ -281,12 +281,12 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     borderColor: semantic.lineNormal,
     borderRadius: WANTED_TOKENS.radius.r6,
     paddingHorizontal: 14,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelNormal,
   },
   helperText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
@@ -313,7 +313,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     ...WANTED_TOKENS.shadow.flat,
   },
   segmentText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelAlt,
@@ -334,7 +334,7 @@ const createStyles = (semantic: WantedSemanticTheme) => StyleSheet.create({
     gap: WANTED_TOKENS.spacing.s3,
   },
   switchText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelStrong,

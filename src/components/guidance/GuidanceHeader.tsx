@@ -16,6 +16,7 @@ import {
   typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 
 interface GuidanceHeaderProps {
@@ -192,7 +193,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       fontVariant: ['tabular-nums'],
     },
     remainUnit: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.accentText,
     },
@@ -229,7 +230,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       marginTop: WANTED_TOKENS.spacing.s2,
     },
     progressLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,

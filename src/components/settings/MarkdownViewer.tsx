@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Alert, Linking } from 'react-native';
 import Markdown from 'react-native-markdown-display';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface MarkdownViewerProps {
   content: string;
@@ -66,7 +66,7 @@ export const MarkdownViewer: React.FC<MarkdownViewerProps> = ({
 };
 
 // Body line height: 15 * 1.6 = 24 (relaxed reading rhythm).
-const BODY_FONT_SIZE = 15;
+const BODY_FONT_SIZE = MIN_FONT_SIZE;
 const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.6;
 
 const buildStyles = (semantic: WantedSemanticTheme) => ({
@@ -105,14 +105,14 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   heading5: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelStrong,
     marginTop: WANTED_TOKENS.spacing.s3,
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   heading6: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
     color: semantic.labelNeutral,
     marginTop: WANTED_TOKENS.spacing.s3,
@@ -147,7 +147,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     paddingHorizontal: WANTED_TOKENS.spacing.s1,
     paddingVertical: 2,
     borderRadius: WANTED_TOKENS.radius.r2,
@@ -158,7 +158,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     padding: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r4,
     borderWidth: 1,
@@ -169,7 +169,7 @@ const buildStyles = (semantic: WantedSemanticTheme) => ({
     backgroundColor: semantic.bgSubtle,
     color: semantic.labelStrong,
     fontFamily: WANTED_TOKENS.fontFamily.mono,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     padding: WANTED_TOKENS.spacing.s3,
     borderRadius: WANTED_TOKENS.radius.r4,
     borderWidth: 1,

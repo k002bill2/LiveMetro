@@ -10,7 +10,7 @@ import {
   FavoriteDiff,
   computeFavoriteDiff,
 } from '@screens/map/lineFavoriteResolver';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface LineFavoritePickerProps {
   readonly options: readonly LineFavoriteOption[];
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
   },
-  chipText: { fontSize: 15, fontWeight: '600', fontFamily: weightToFontFamily('600') },
+  chipText: { fontSize: MIN_FONT_SIZE, fontWeight: '600', fontFamily: weightToFontFamily('600') },
   saveButton: {
     minHeight: 44,
     borderRadius: 12,

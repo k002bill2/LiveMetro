@@ -36,7 +36,7 @@ import {
 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { OnbHeader } from '@/components/onboarding/OnbHeader';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     ...typeStyle('body2', '500'),
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
   },
   cards: {
@@ -265,13 +265,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   cardCopy: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   privacyText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),

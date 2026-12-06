@@ -20,6 +20,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { useTheme, ThemeColors, useSemanticTokens } from '../../services/theme';
 
@@ -282,7 +283,7 @@ const createStyles = (colors: ThemeColors, semantic: WantedSemanticTheme) => Sty
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelNormal,
     paddingVertical: 0,

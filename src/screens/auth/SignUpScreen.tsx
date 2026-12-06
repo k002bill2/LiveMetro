@@ -21,7 +21,7 @@ import { ArrowRight, Check, ChevronRight, Eye, EyeOff, Lock, Mail, User } from '
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { analyzeAuthError, printFirebaseDebugInfo } from '@/utils/firebaseDebug';
@@ -210,21 +210,21 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
 
   const inputInside: TextStyle = {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelNormal,
     paddingVertical: 0,
   };
 
   const labelStyle: TextStyle = {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
     color: semantic.labelNeutral,
   };
 
   const hintStyle: TextStyle = {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
     color: semantic.labelAlt,
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 6,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 24,
     fontFamily: weightToFontFamily('500'),
   },
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: WANTED_TOKENS.spacing.s4,
   },
   agreementHeaderLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontFamily: weightToFontFamily('700'),
   },
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   },
   agreementLabel: {
     flexShrink: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('500'),
   },

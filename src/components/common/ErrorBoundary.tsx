@@ -6,7 +6,7 @@
 import React, { Component, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { performanceMonitor } from '../../utils/performanceUtils';
-import { COLORS, weightToFontFamily } from '../../styles/modernTheme';
+import { COLORS, weightToFontFamily, MIN_FONT_SIZE } from '../../styles/modernTheme';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -206,14 +206,14 @@ const styles = StyleSheet.create({
     borderColor: COLORS.semantic.error,
   },
   debugTitle: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: COLORS.semantic.error,
     marginBottom: 8,
   },
   debugText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: COLORS.semantic.error,
     fontFamily: 'monospace',
   },

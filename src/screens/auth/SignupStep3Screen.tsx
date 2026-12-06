@@ -40,7 +40,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 import { useAuth } from '@/services/auth/AuthContext';
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 24,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -491,13 +491,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   summaryName: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   summaryEmail: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   verifyText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     letterSpacing: 0.3,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: WANTED_TOKENS.spacing.s6,
     marginBottom: WANTED_TOKENS.spacing.s2,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -550,13 +550,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   checklistLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 22,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   checklistSub: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
     borderRadius: WANTED_TOKENS.radius.r4,
   },
   nowPillLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     letterSpacing: 0.28,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
   },
   bonusText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },

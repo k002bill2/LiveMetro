@@ -34,7 +34,7 @@ import { ArrowRight, Calendar, ShieldCheck, Smartphone, User } from 'lucide-reac
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { useTheme } from '@/services/theme/themeContext';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 import { SignupHeader } from '@/components/auth/SignupHeader';
@@ -710,7 +710,7 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s2,
     ...typeStyle('body2'),
     // design lead = 15/24 (off-scale) → body2 16/24
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
   },
   fieldHeader: {
     flexDirection: 'row',
@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
     marginBottom: WANTED_TOKENS.spacing.s2,
   },
   fieldHint: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -738,7 +738,7 @@ const styles = StyleSheet.create({
   },
   inputInside: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     paddingVertical: 0,
   },
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inlineButtonLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginTop: WANTED_TOKENS.spacing.s4,
     marginBottom: WANTED_TOKENS.spacing.s2,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   carrierLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },
@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   inputLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
@@ -865,12 +865,12 @@ const styles = StyleSheet.create({
     marginTop: WANTED_TOKENS.spacing.s5,
   },
   timer: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '800',
     fontFamily: weightToFontFamily('800'),
   },
   resendLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     textDecorationLine: 'underline',

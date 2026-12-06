@@ -17,6 +17,7 @@ import {
   typeStyle,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge, type LineId } from '@/components/design/LineBadge';
@@ -428,7 +429,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     cardHeaderTitle: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
@@ -458,7 +459,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s5,
     },
     smallLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
@@ -480,7 +481,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     alightBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.primaryNormal,
     },
@@ -500,7 +501,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelStrong,
     },
     countdownCaption: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 1,
@@ -558,7 +559,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     railStopName: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,
     },
@@ -577,7 +578,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: WANTED_TOKENS.spacing.s4,
     },
     alightSummaryText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNeutral,
@@ -593,7 +594,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 6,
     },
     walkText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelNeutral,
     },
@@ -614,7 +615,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderRadius: WANTED_TOKENS.radius.pill,
     },
     liveChipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
@@ -627,7 +628,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 8,
     },
     destinationBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
     },
     waitPreviewRow: {
@@ -638,12 +639,12 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 10,
     },
     waitPreviewLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
     waitPreviewItem: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
@@ -661,7 +662,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginTop: 12,
     },
     trainSelectLinkText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
@@ -675,7 +676,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       alignItems: 'center',
     },
     softConfirmOtherText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
     },
@@ -684,7 +685,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 8,
     },
     softConfirmLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelStrong,
       letterSpacing: -0.14,
@@ -702,7 +703,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     softConfirmNotYetText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelNeutral,
     },
@@ -715,7 +716,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'center',
     },
     softConfirmYesText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,
     },
@@ -742,7 +743,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       letterSpacing: -0.19,
     },
     arrivedSub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelAlt,
       marginTop: 2,

@@ -14,7 +14,7 @@ import { Download, FileText, Share2, Trash2 } from 'lucide-react-native';
 import { DelayCertificate } from '@/models/delayCertificate';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { formatIssuedDate, toDate } from '@/components/delays/certificate/delayCertFormat';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 interface DelayCertIssuedRowProps {
   cert: DelayCertificate;
@@ -153,7 +153,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     pdfMiniBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '800',
       fontFamily: weightToFontFamily('800'),
       color: semantic.labelOnColor,

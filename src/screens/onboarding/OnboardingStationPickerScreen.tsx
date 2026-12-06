@@ -25,7 +25,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { getLocalStation, getLocalStationsByLine } from '@/services/data/stationsDataService';
@@ -550,7 +550,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     slotLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
@@ -574,7 +574,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     modeHint: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
@@ -598,7 +598,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.lineNormal,
     },
     modeChipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       marginLeft: 6,
@@ -627,7 +627,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     searchInput: {
       flex: 1,
       marginLeft: WANTED_TOKENS.spacing.s2,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       color: semantic.labelNormal,
       fontFamily: weightToFontFamily('500'),
     },
@@ -668,7 +668,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: 6,
     },
     lineTabText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '600',
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelNormal,
@@ -707,7 +707,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     browseHeaderText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
@@ -740,7 +740,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     browseRowName: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
@@ -756,7 +756,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s2,
     },
     recommendLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
@@ -787,7 +787,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginRight: WANTED_TOKENS.spacing.s3,
     },
     recommendBadgeText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelOnColor,
@@ -796,14 +796,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       flex: 1,
     },
     recommendName: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     recommendLine: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
@@ -826,7 +826,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       marginHorizontal: WANTED_TOKENS.spacing.s5,
     },
     emptyText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

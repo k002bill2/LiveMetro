@@ -12,7 +12,7 @@ import React, { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { ArrowLeftRight, Building2, ChevronDown, ChevronUp, Home as HomeIcon } from 'lucide-react-native';
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge } from './LineBadge';
 import { RouteTimeline, routeLineLabel, type RouteDisplayLeg } from './RouteTimeline';
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   },
   // Design .nm 13/18 700.
   name: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('700'),
   },
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   toggleText: {
     flex: 1,
     minWidth: 0,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     lineHeight: 20,
     fontFamily: weightToFontFamily('600'),
   },

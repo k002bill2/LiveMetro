@@ -2,7 +2,7 @@
  * High Contrast Theme
  * Accessibility-focused theme with enhanced contrast ratios
  */
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -138,7 +138,7 @@ export const standardLightTheme: Theme = {
     h3: { fontSize: 20, fontWeight: '600', fontFamily: weightToFontFamily('600'), lineHeight: 28 },
     body: { fontSize: 16, fontWeight: 'normal', fontFamily: weightToFontFamily('normal'), lineHeight: 24 },
     bodyLarge: { fontSize: 18, fontWeight: 'normal', fontFamily: weightToFontFamily('normal'), lineHeight: 26 },
-    caption: { fontSize: 15, fontWeight: 'normal', fontFamily: weightToFontFamily('normal'), lineHeight: 20 },
+    caption: { fontSize: MIN_FONT_SIZE, fontWeight: 'normal', fontFamily: weightToFontFamily('normal'), lineHeight: 20 },
     button: { fontSize: 16, fontWeight: '600', fontFamily: weightToFontFamily('600'), lineHeight: 24 },
   },
   borderRadius: {

@@ -17,7 +17,7 @@ import {
 } from '@components/map/subwayMapViewData';
 import { useCurrentStationId } from '@hooks/useCurrentStationId';
 import { useSemanticTokens } from '@/services/theme';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 const headerCopy = (
   status: 'locating' | 'located' | 'unavailable',
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('600'),
   },
   mapWrap: {

@@ -10,7 +10,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { ArrowRight, Clock, ArrowRightLeft, TrendingUp, TrendingDown, Minus } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { JourneyStrip, type JourneyStripLeg } from '@/components/design';
 import { AlternativeRoute, Route, formatTimeDifference, getTimeDifferenceSeverity } from '@/models/route';
@@ -80,7 +80,7 @@ const LineIndicator: React.FC<LineIndicatorProps> = ({ lineId, size = 'medium' }
       <Text
         style={[
           sharedStyles.lineIndicatorText,
-          { fontSize: 15 },
+          { fontSize: MIN_FONT_SIZE },
         ]}
       >
         {lineId}
@@ -316,7 +316,7 @@ const sharedStyles = StyleSheet.create({
     gap: 4,
   },
   timeDifferenceText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
 });
@@ -369,7 +369,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s1,
     },
     stationText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelStrong,
     },
@@ -383,7 +383,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 4,
     },
     statText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelStrong,
     },
@@ -394,7 +394,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderTopColor: semantic.lineSubtle,
     },
     comparisonLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
       marginBottom: 4,
@@ -405,7 +405,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     comparisonTime: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
     },

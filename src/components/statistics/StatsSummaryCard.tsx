@@ -6,7 +6,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { StatsSummary } from '@/services/statistics/statisticsService';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 // ============================================================================
 // Types
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     color: '#007AFF',
   },
   mainStatLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#666',
     marginTop: 4,
   },
@@ -188,11 +188,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   secondaryStatLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#999',
   },
   secondaryStatValue: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: '#333',
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F0F0F0',
   },
   lastTripText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: '#999',
     textAlign: 'center',
   },

@@ -8,7 +8,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, View } from 'react-native';
 import { Check, Flag, Footprints, MoveRight, TrainFront } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge, type LineId } from '@/components/design/LineBadge';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import type { GuidanceStep } from '@/models/guidance';
@@ -281,7 +281,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     title: {
       flexShrink: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
@@ -291,7 +291,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
     },
     meta: {
       marginLeft: 'auto',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
     },
@@ -302,7 +302,7 @@ const createStyles = (semantic: WantedSemanticTheme): ReturnType<typeof StyleShe
       color: semantic.positiveText,
     },
     sub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -347,13 +347,13 @@ const createPredictionStyles = (
     },
     title: {
       flexShrink: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     sub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -371,7 +371,7 @@ const createPredictionStyles = (
       fontVariant: ['tabular-nums'],
     },
     minutesUnit: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
       color: semantic.labelAlt,

@@ -4,6 +4,7 @@
  */
 
 import { Dimensions, Platform } from 'react-native';
+import { MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,8 +26,8 @@ export const SPACING = {
  */
 export const TYPOGRAPHY = {
   sizes: {
-    xs: 15,
-    sm: 15,
+    xs: MIN_FONT_SIZE,
+    sm: MIN_FONT_SIZE,
     base: 17,
     lg: 20,
     xl: 22,

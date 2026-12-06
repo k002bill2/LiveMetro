@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertCircle, BellRing, Moon, TrainFront } from 'lucide-react-native';
 
 import { AppStackParamList } from '../../navigation/types';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   liveText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
   },
   heroSubtitle: {

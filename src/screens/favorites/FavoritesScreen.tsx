@@ -31,7 +31,7 @@ import { DraggableFavoriteItem } from '../../components/favorites/DraggableFavor
 import { StationSearchModal } from '../../components/commute/StationSearchModal';
 import { StationSelection } from '../../models/commute';
 import { Station } from '../../models/train';
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '../../styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
 import { typeStyle } from '@/styles/modernTheme';
 
@@ -741,7 +741,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingBottom: WANTED_TOKENS.spacing.s4,
     },
     editHintText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
@@ -773,7 +773,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       opacity: 0.4,
     },
     editButtonText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       color: semantic.primaryNormal,
       fontFamily: weightToFontFamily('700'),

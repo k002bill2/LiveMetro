@@ -42,6 +42,7 @@ import {
   WANTED_TOKENS,
   weightToFontFamily,
   type WantedSemanticTheme,
+  MIN_FONT_SIZE,
 } from '@/styles/modernTheme';
 import { useAuth } from '@/services/auth/AuthContext';
 import { useToast } from '@/components/common/Toast';
@@ -498,7 +499,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       justifyContent: 'space-between',
     },
     leadLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -519,7 +520,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       backgroundColor: semantic.primaryNormal,
     },
     leadChipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNeutral,
     },
@@ -528,7 +529,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       color: semantic.labelOnColor,
     },
     footerText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,

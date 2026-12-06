@@ -17,7 +17,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Zap } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { LineBadge } from '@/components/design/LineBadge';
 import { Radio } from '@/components/design/Radio';
 
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   leadDigit: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '800',
     fontFamily: weightToFontFamily('800'),
   },
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '800',
     fontFamily: weightToFontFamily('800'),
     flexShrink: 1,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tagText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '800',
     fontFamily: weightToFontFamily('800'),
     letterSpacing: 0.2,
@@ -238,12 +238,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaConnector: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
   },
   metaMuted: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
   },

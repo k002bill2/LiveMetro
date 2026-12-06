@@ -12,7 +12,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
-import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 export type OnbStep = 1 | 2 | 3 | 4 | 5;
 
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   skipLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '700',
     fontFamily: weightToFontFamily('700'),
     letterSpacing: 0.2,

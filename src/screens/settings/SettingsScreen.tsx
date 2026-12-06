@@ -48,7 +48,7 @@ import { useOnboarding } from '@/contexts/OnboardingContext';
 import { AppStackParamList, ROOT_STACK_ID } from '@/navigation/types';
 import { useI18n } from '../../services/i18n';
 import { useTheme } from '../../services/theme';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '../../styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '../../styles/modernTheme';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
 import { SettingsStackParamList } from '@/navigation/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -1037,7 +1037,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     devSectionLabel: {
       // 섹션 간격은 이제 헤더 상단 패딩(s6)이 맡는다 — 정보 카드 아래 간격 유지.
       paddingTop: WANTED_TOKENS.spacing.s6,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       letterSpacing: 0.44,
       textTransform: 'uppercase',
       fontWeight: '800',

@@ -21,14 +21,14 @@ import { ReportType, ReportTypeLabels, ReportSeverity } from '@/models/delayRepo
 import { getLineShortLabel } from '@/components/design/LineBadge';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { getDirectionOptions } from '@/utils/directionOptions';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { DelayDurationStepper } from './DelayDurationStepper';
 import { LineStationBanner } from './LineStationBanner';
 import { DirectionToggle } from './DirectionToggle';
 import { autoShrinkProps } from '@/utils/fontFloor';
 
 /** 노선 칩(원·pill) 글자 크기 — 자동 축소 하한 계산 기준. */
-const LINE_CHIP_FONT_SIZE = 15;
+const LINE_CHIP_FONT_SIZE = MIN_FONT_SIZE;
 
 interface DelayReportFormProps {
   /** Pre-selected line ID */
@@ -729,7 +729,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       paddingTop: WANTED_TOKENS.spacing.s6,
     },
     sectionTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
@@ -743,7 +743,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: WANTED_TOKENS.spacing.s2,
     },
     sectionTitleSuffix: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
@@ -807,7 +807,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     stationInput: {
       flex: 1,
       paddingVertical: 0,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelNormal,
@@ -832,7 +832,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderColor: semantic.primaryNormal,
     },
     recommendChipText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelNormal,
       fontWeight: '600',
@@ -874,7 +874,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       borderWidth: 2,
     },
     typeLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       color: semantic.labelNormal,
       fontWeight: '600',
@@ -898,7 +898,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     descriptionInput: {
       minHeight: 66,
       textAlignVertical: 'top',
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       color: semantic.labelNormal,
       paddingVertical: 0,
@@ -938,14 +938,14 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       gap: 2,
     },
     anonymousTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontWeight: '700',
       fontFamily: weightToFontFamily('700'),
       color: semantic.labelStrong,
     },
     anonymousHint: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
@@ -966,7 +966,7 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     gpsCardText: {
       flex: 1,
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),

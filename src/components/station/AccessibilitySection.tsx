@@ -10,7 +10,7 @@ import React, { memo, useMemo } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet } from 'react-native';
 
-import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme } from '@/styles/modernTheme';
+import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import type { AccessibilityInfo } from '@/models/publicData';
 
 // ============================================================================
@@ -212,11 +212,11 @@ const styles = StyleSheet.create({
     marginLeft: WANTED_TOKENS.spacing.s2,
   },
   facilityLabel: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },
   facilityCount: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     marginLeft: WANTED_TOKENS.spacing.s1,
   },
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   loadingText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     textAlign: 'center',
     padding: WANTED_TOKENS.spacing.s3,

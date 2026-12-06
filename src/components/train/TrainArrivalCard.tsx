@@ -40,7 +40,7 @@ import {
   getLineTextColor,
 } from '@/utils/colorUtils';
 import { useTheme, ThemeColors } from '@/services/theme';
-import { weightToFontFamily } from '@/styles/modernTheme';
+import { weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 export interface TrainArrivalCardProps {
   /** Train data to display */
@@ -452,7 +452,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   lineText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: 'bold',
     fontFamily: weightToFontFamily('bold'),
     textAlign: 'center',
@@ -467,7 +467,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignSelf: 'center',
   },
   trainTypeText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: 'bold',
     fontFamily: weightToFontFamily('bold'),
     textAlign: 'center',
@@ -496,7 +496,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignSelf: 'flex-start',
   },
   directionText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     marginLeft: 4,
@@ -505,7 +505,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // 같은 row로 배치. flex: 1로 줄여 long 목적지명도 한 줄 ellipsis.
   destinationLabel: {
     flex: 1,
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
   },
@@ -517,7 +517,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     color: colors.textInverse,
@@ -542,13 +542,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 4,
   },
   delayText: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     fontWeight: '600',
     fontFamily: weightToFontFamily('600'),
     marginLeft: 4,
   },
   stationName: {
-    fontSize: 15,
+    fontSize: MIN_FONT_SIZE,
     color: colors.textSecondary,
     marginTop: 4,
   },

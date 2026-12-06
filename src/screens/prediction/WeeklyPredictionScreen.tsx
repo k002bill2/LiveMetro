@@ -34,7 +34,7 @@ import { useIntegratedAlerts } from '@/hooks/useIntegratedAlerts';
 import { useCommuteHeroEstimate } from '@/hooks/useCommuteHeroEstimate';
 import { useCommuteRouteSteps } from '@/hooks/useCommuteRouteSteps';
 import { useSemanticTokens } from '@/services/theme';
-import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernTheme';
+import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { truncateMinutes } from '@/utils/dateUtils';
 import { Pill } from '@/components/design';
 import { WeeklyTrendChart, PredictionFactorsSection, type DayBarData, type WeekdayLabel } from '@/components/prediction';
@@ -665,7 +665,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       paddingRight: spacing.s3,
     },
     topBarLeftText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
     },
     topBarIconButton: {
@@ -687,7 +687,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: spacing.s2,
     },
     heroTagTime: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
     },
@@ -700,7 +700,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: spacing.s1,
     },
     tagText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       letterSpacing: 0.3,
     },
@@ -732,7 +732,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       padding: spacing.s4,
     },
     hourlyUnavailableBody: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('500'),
     },
@@ -769,7 +769,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       marginBottom: spacing.s5 / 2,
     },
     deltaText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
       color: WANTED_TOKENS.status.green700,
     },
@@ -781,12 +781,12 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       justifyContent: 'space-between',
     },
     rangeLabelSide: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
     },
     rangeLabelCenter: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('700'),
     },
@@ -826,7 +826,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: spacing.s2,
     },
     confidenceLabel: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 20,
       fontFamily: weightToFontFamily('600'),
     },
@@ -836,12 +836,12 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: 6,
     },
     confidenceValue: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('800'),
       fontVariant: ['tabular-nums'],
     },
     confidenceMeta: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('600'),
     },
     // Route header — design: padding 24 20 12, 18/26 bold title + accent action.
@@ -867,7 +867,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: 2,
     },
     routeAction: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     routeSetupPad: {
@@ -888,13 +888,13 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       flex: 1,
     },
     routeSetupTitle: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       lineHeight: 22,
       fontFamily: weightToFontFamily('700'),
       letterSpacing: -0.2,
     },
     routeSetupSub: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('500'),
       marginTop: 2,
       lineHeight: 20,
@@ -905,7 +905,7 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
       gap: 2,
     },
     routeSetupCtaText: {
-      fontSize: 15,
+      fontSize: MIN_FONT_SIZE,
       fontFamily: weightToFontFamily('700'),
     },
     ctaFooter: {
