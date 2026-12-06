@@ -26,6 +26,34 @@ METRO_LOG="$STATE_DIR/metro.log"
 # 증거(스크린샷·wdio 로그·페이지 소스) — gitignored(e2e/screenshots/). cleanup 이 지우지 않는다.
 OUT_DIR="${VERIFY_OUT:-$REPO_ROOT/e2e/screenshots/verify}"
 
+# ---- Android (실기기) ----
+# 모든 adb 는 시리얼을 고정한다(다른 기기·에뮬레이터를 건드리지 않는다).
+ANDROID_SERIAL_ID="${VERIFY_ANDROID_SERIAL:-R3CMC08YHMX}"   # Galaxy Note10 SM-N971N (테스트 기기)
+APP_ACTIVITY=".MainActivity"
+APK_PATH="$REPO_ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+# RN 0.83 Gradle 은 JDK 17 이 필요하다(시스템 기본 java_home 은 11 — 2026-12-06 실측).
+VERIFY_JAVA_HOME="${VERIFY_JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
+VERIFY_ANDROID_HOME="${VERIFY_ANDROID_HOME:-${ANDROID_HOME:-/Users/younghwankang/Library/Android/sdk}}"
+adb_s() { adb -s "$ANDROID_SERIAL_ID" "$@"; }
+# iOS 와 상태 파일을 나눈다 — iOS cleanup 이 Android 상태를 읽고 simctl 을 부르거나 그 반대가 되지 않게.
+ANDROID_STATE_FILE="$STATE_DIR/state-android.env"
+ANDROID_METRO_LOG="$STATE_DIR/metro-android.log"
+# uiautomator2 기본 systemPort 8200 은 이 호스트에서 docker 가 쓴다(2026-12-06 실측) → 8201~8299 중 빈 포트.
+# 이 기기로 향하는 남의 uiautomator2 세션 = 이 시리얼의 adb forward 중 기기 tcp:6790(UiA2 서버)을 가리키는 것.
+foreign_uia2_forwards() { { adb_s forward --list 2>/dev/null | grep -F "$ANDROID_SERIAL_ID" | grep -F "tcp:6790"; } || true; }
+android_keyguard_showing() { adb_s shell dumpsys window 2>/dev/null | grep -q "isKeyguardShowing=true"; }
+android_awake() { adb_s shell dumpsys power 2>/dev/null | grep -q "mWakefulness=Awake"; }
+android_app_pid() { adb_s shell pidof "$BUNDLE_ID" 2>/dev/null | tr -d '\r' || true; }
+android_focus() { adb_s shell dumpsys window 2>/dev/null | grep -m1 "mCurrentFocus" | tr -d '\r' || true; }
+android_version() { adb_s shell dumpsys package "$BUNDLE_ID" 2>/dev/null | grep -m1 "versionName=" | sed 's/.*versionName=//' | tr -d '\r' || true; }
+android_debuggable() { adb_s shell dumpsys package "$BUNDLE_ID" 2>/dev/null | grep -m1 "pkgFlags=" | grep -q DEBUGGABLE; }
+load_android_state() {
+  if [ -f "$ANDROID_STATE_FILE" ]; then
+    # shellcheck disable=SC1090
+    . "$ANDROID_STATE_FILE"
+  fi
+}
+
 log() { printf '[verify] %s\n' "$*"; }
 die() { printf '[verify] ERROR: %s\n' "$*" >&2; exit 1; }
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # 읽기 전용 상태 점검: "지금 이 인스턴스를 조작해도 되는가?"
 #   사용: scripts/doctor.sh        → 항목별 OK/FAIL/INFO, 전부 OK 면 exit 0, 하나라도 FAIL 이면 exit 1
+#         VERIFY_PLATFORM=android scripts/doctor.sh   → doctor-android.sh (실기기)
 # 아무것도 시작·종료·수정하지 않는다.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
+# Android 실기기는 별도 스크립트(상태 파일도 분리). iOS 경로는 아래 그대로.
+[ "${VERIFY_PLATFORM:-ios}" = "android" ] && exec "$SKILL_DIR/scripts/doctor-android.sh" "$@"
 load_state
 FAILS=0
 ok()   { printf 'OK    %s\n' "$*"; }

@@ -2,9 +2,12 @@
 # 이 스킬이 띄운 것만 정리한다: Metro(기록된 PID 의 프로세스 그룹), 이 스킬이 부팅한 시뮬레이터.
 #   사용: scripts/cleanup.sh            앱 종료 + Metro 종료 + (우리가 부팅했으면) 시뮬레이터 shutdown
 #         VERIFY_KEEP_SIM=1 scripts/cleanup.sh   시뮬레이터는 켜 둔다
+#         VERIFY_PLATFORM=android scripts/cleanup.sh   → cleanup-android.sh (실기기)
 # 이름으로 kill 하지 않는다. 증거($OUT_DIR)는 지우지 않는다. Appium 은 wdio 서비스가 세션 종료 시 내린다.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/_env.sh"
+# Android 실기기는 별도 스크립트(상태 파일도 분리). iOS 경로는 아래 그대로.
+[ "${VERIFY_PLATFORM:-ios}" = "android" ] && exec "$SKILL_DIR/scripts/cleanup-android.sh" "$@"
 load_state
 
 if [ -n "${METRO_PID:-}" ] && kill -0 "$METRO_PID" 2>/dev/null; then
