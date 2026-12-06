@@ -12,7 +12,7 @@
  * presentational — it persists nothing.
  */
 import React, { useId, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, Pattern, Line, Rect } from 'react-native-svg';
 import {
   WANTED_TOKENS,
@@ -103,6 +103,54 @@ export const outsideLabelLeft = (bandCenterPx: number, trackWidthPx: number): nu
     Math.max(0, trackWidthPx - TIMELINE_LABEL_MIN_WIDTH)
   );
 
+/** Minimum horizontal gap (dp) kept between two outside labels on the same row. */
+export const OUTSIDE_LABEL_GAP = 4;
+const OUTSIDE_LABEL_LINE_HEIGHT = 20;
+
+export interface OutsideLabelInput {
+  readonly key: string;
+  readonly centerPx: number;
+}
+
+export interface OutsideLabelLayout {
+  readonly key: string;
+  readonly left: number;
+  readonly row: number;
+}
+
+/** Label box width after system font scaling (never below the 1x minimum). */
+export const outsideLabelBoxWidth = (fontScale: number): number =>
+  TIMELINE_LABEL_MIN_WIDTH * Math.max(1, fontScale);
+
+/** Row height (dp) of one outside-label line after system font scaling. */
+export const outsideLabelRowHeight = (fontScale: number): number =>
+  Math.ceil(OUTSIDE_LABEL_LINE_HEIGHT * Math.max(1, fontScale));
+
+/**
+ * Places outside labels (input order = priority). Each is centred on its band and clamped to
+ * the track; a label that would sit closer than OUTSIDE_LABEL_GAP to one already on row 0
+ * drops to row 1 instead of being pushed sideways (which can re-collide at the track ends).
+ */
+export const layoutOutsideLabels = (
+  labels: readonly OutsideLabelInput[],
+  trackWidthPx: number,
+  fontScale: number
+): readonly OutsideLabelLayout[] => {
+  const boxWidth = outsideLabelBoxWidth(fontScale);
+  const placed: OutsideLabelLayout[] = [];
+  for (const l of labels) {
+    const left = Math.min(
+      Math.max(0, l.centerPx - boxWidth / 2),
+      Math.max(0, trackWidthPx - boxWidth)
+    );
+    const collides = placed.some(
+      (p) => p.row === 0 && Math.abs(p.left - left) < boxWidth + OUTSIDE_LABEL_GAP
+    );
+    placed.push({ key: l.key, left, row: collides ? 1 : 0 });
+  }
+  return placed;
+};
+
 export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
   morningTime,
   eveningTime,
@@ -113,6 +161,7 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
   eveningActive = true,
 }) => {
   const semantic = useSemanticTokens();
+  const { fontScale } = useWindowDimensions();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
   // Unique, stable per-instance suffix for SVG pattern ids — avoids url(#id)
@@ -171,6 +220,13 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
     placement: timelineLabelPlacement(px(c.end - c.start), trackWidth),
   }));
   const outsideLabels = commuteLabels.filter((c) => c.active && c.placement === 'outside');
+  const outsideLayout = layoutOutsideLabels(
+    outsideLabels.map((c) => ({ key: c.key, centerPx: px((c.start + c.end) / 2) })),
+    trackWidth,
+    fontScale
+  );
+  const outsideRows = outsideLayout.reduce((m, l) => Math.max(m, l.row + 1), 0);
+  const rowHeight = outsideLabelRowHeight(fontScale);
   const isInside = (key: string): boolean =>
     commuteLabels.some((c) => c.key === key && c.placement === 'inside');
 
@@ -277,21 +333,24 @@ export const NotificationTimeline: React.FC<NotificationTimelineProps> = ({
 
       {/* Labels of bands too narrow to hold them, centred below their band. */}
       {outsideLabels.length > 0 && (
-        <View style={styles.outsideLabelRow}>
-          {outsideLabels.map((c) => (
-            <View
-              key={c.key}
-              testID={`timeline-label-${c.key}-outside`}
-              style={[
-                styles.outsideLabelBox,
-                { left: outsideLabelLeft(px((c.start + c.end) / 2), trackWidth) },
-              ]}
-            >
-              <Text style={[styles.label, styles.outsideLabel]} numberOfLines={1}>
-                {c.text}
-              </Text>
-            </View>
-          ))}
+        <View style={[styles.outsideLabelRow, { minHeight: outsideRows * rowHeight }]}>
+          {outsideLabels.map((c) => {
+            const slot = outsideLayout.find((l) => l.key === c.key);
+            return (
+              <View
+                key={c.key}
+                testID={`timeline-label-${c.key}-outside`}
+                style={[
+                  styles.outsideLabelBox,
+                  { left: slot?.left ?? 0, top: (slot?.row ?? 0) * rowHeight, minHeight: rowHeight },
+                ]}
+              >
+                <Text style={[styles.label, styles.outsideLabel]} numberOfLines={1}>
+                  {c.text}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -401,13 +460,11 @@ const createStyles = (semantic: WantedSemanticTheme) =>
     },
     outsideLabelRow: {
       position: 'relative',
-      minHeight: 20,
       marginTop: WANTED_TOKENS.spacing.s1,
     },
     outsideLabelBox: {
       position: 'absolute',
-      top: 0,
-      width: TIMELINE_LABEL_MIN_WIDTH,
+      minWidth: TIMELINE_LABEL_MIN_WIDTH,
       alignItems: 'center',
     },
     outsideLabel: {
