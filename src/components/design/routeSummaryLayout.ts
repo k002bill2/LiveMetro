@@ -1,6 +1,6 @@
 /**
  * RouteSummary layout rules (pure): badge-chain width estimates and the
- * deterministic full → compact → stacked choice (route-rail-stack §2).
+ * deterministic full ↔ compact choice (route-rail-unstack).
  *
  * All widths are in dp and derive from one input, the summary row width, which
  * is measured on an element whose width does not depend on the chosen mode (so a
@@ -10,7 +10,7 @@ import { MIN_FONT_SIZE, WANTED_TOKENS } from '@/styles/modernTheme';
 import { fontSizeFor, getLineShortLabel } from '@/components/design/LineBadge';
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 
-export type RouteLayoutMode = 'full' | 'compact' | 'stacked';
+export type RouteLayoutMode = 'full' | 'compact';
 
 export const NODE_SIZE = 36;
 export const BADGE_SIZE = 22;
@@ -41,12 +41,11 @@ const CJK_GLYPH = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/;
 const TIME_NATURAL_EM = 2.8;
 /**
  * Time label font size (styles.time). It is the app-wide minimum (13, min-font-13),
- * so the time never auto-shrinks: when the inline row cannot fit it at full size,
- * {@link chooseRouteLayout} stacks the summary into two rows instead.
+ * so the time never auto-shrinks.
  */
 export const TIME_FONT_SIZE = MIN_FONT_SIZE;
-/** Endpoint name font size (styles.name) for the no-time floor. */
-const NAME_FONT_SIZE = 13;
+/** Endpoint name font size (styles.name). */
+export const NAME_FONT_SIZE = 13;
 
 /**
  * Estimated rendered width of a LineBadge. Single-character labels are a
@@ -71,14 +70,20 @@ export const estimateBadgeWidth = (lineId: string, size: number, fontScale: numb
 /**
  * Content minimum of the badge chain. Full: Σ badge widths, 2n rails at their
  * minimum and (3n−1) gaps → 34n−2 for single-character badges. Compact (inner
- * rails not rendered): Σ badges, the two 6dp outer rails and (n+1) gaps → 24n+14.
+ * rails not rendered): Σ badges, the two outer rails at outerRailMin (6 or 3) and
+ * (n+1) gaps → 24n+14 at 6dp, 24n+8 at 3dp.
  * Pill badges count at their estimated width so they cannot overflow onto the
  * destination endpoint.
  */
-export const chainMinWidth = (legs: readonly RouteDisplayLeg[], fontScale: number, compact: boolean): number => {
+export const chainMinWidth = (
+  legs: readonly RouteDisplayLeg[],
+  fontScale: number,
+  compact: boolean,
+  outerRailMin: number = COMPACT_OUTER_RAIL_MIN,
+): number => {
   const badges = legs.reduce((sum, leg) => sum + estimateBadgeWidth(leg.lineId, BADGE_SIZE, fontScale), 0);
   return compact
-    ? badges + 2 * COMPACT_OUTER_RAIL_MIN + (legs.length + 1) * CHAIN_GAP
+    ? badges + 2 * outerRailMin + (legs.length + 1) * CHAIN_GAP
     : badges + 2 * legs.length * RAIL_MIN_WIDTH + (3 * legs.length - 1) * CHAIN_GAP;
 };
 
@@ -108,31 +113,55 @@ export const routeChainCompact = (
 export const routeEndpointMaxWidth = (rowWidth: number | undefined, chainMin: number): number | undefined =>
   rowWidth === undefined ? undefined : Math.max(NODE_SIZE, (rowWidth - chainMin - 2 * ROW_GAP) / 2);
 
-/**
- * Minimum endpoint text width an inline (compact) row must leave: a time label at
- * its natural (unshrunk) width, or — with no times shown — two Hangul glyphs of the name.
- */
-export const routeTimeFloor = (fontScale: number, hasTime: boolean): number =>
-  hasTime
-    ? Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale)
-    : Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
+/** Natural width of a 13px time label (no auto-shrink): ceil(2.8·13·fs) → 37 @1.0, 48 @1.3. */
+const timeWidth = (fontScale: number): number => Math.ceil(TIME_NATURAL_EM * TIME_FONT_SIZE * fontScale);
+/** Two Hangul glyphs of the station name: ceil(2·0.9·13·fs) → 24 @1.0, 31 @1.3. */
+const nameWidth = (fontScale: number): number => Math.ceil(2 * HANGUL_GLYPH_RATIO * NAME_FONT_SIZE * fontScale);
+
+export interface RouteRowChoice {
+  readonly mode: RouteLayoutMode;
+  readonly outerRailMin: 6 | 3;
+  /** false: the row omits both times (the card subtext and a11y label still carry them). */
+  readonly showTimes: boolean;
+}
 
 /**
- * full → compact → stacked. Unmeasured rows and single legs stay full; a row with
- * comfortable endpoints stays full; otherwise compact if its endpoint text width
- * (capCompact − node − gap) still reaches {@link routeTimeFloor}, else stacked.
+ * Single-row choice (route-rail-unstack FIX2). Deterministic order:
+ * 1. Unmeasured, single leg or comfortable endpoints ({@link routeChainCompact} false) → full with times.
+ * 2. Compact: endpoint text = routeEndpointMaxWidth(row, compact chain at outerRailMin) − node − gap.
+ *    6dp text ≥ time width → (6, times); else 3dp text ≥ time width → (3, times);
+ *    else times hidden and the rails follow the 2-glyph name width (6dp if it fits, else 3dp).
+ * Without any time the name width decides the rails and showTimes stays true.
+ * Times are 13px (the app minimum) and never shrink, so hiding them is the only way to keep one row.
+ * Pure and input-only (row width, legs, font scale, time presence), so it cannot oscillate.
+ */
+export const chooseRouteRow = (
+  rowWidth: number | undefined,
+  legs: readonly RouteDisplayLeg[],
+  fontScale: number,
+  times: { readonly hasDepartureTime: boolean; readonly hasArrivalTime: boolean },
+): RouteRowChoice => {
+  if (rowWidth === undefined || !routeChainCompact(rowWidth, legs, fontScale)) {
+    return { mode: 'full', outerRailMin: COMPACT_OUTER_RAIL_MIN, showTimes: true };
+  }
+  const textWidth = (outer: number): number =>
+    (routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true, outer)) ?? 0) - ENDPOINT_CHROME;
+  const railFor = (need: number): 6 | 3 => (textWidth(COMPACT_OUTER_RAIL_MIN) >= need ? 6 : 3);
+  if (!times.hasDepartureTime && !times.hasArrivalTime) {
+    return { mode: 'compact', outerRailMin: railFor(nameWidth(fontScale)), showTimes: true };
+  }
+  const timeW = timeWidth(fontScale);
+  if (textWidth(COMPACT_OUTER_RAIL_MIN) >= timeW) return { mode: 'compact', outerRailMin: 6, showTimes: true };
+  if (textWidth(RAIL_MIN_WIDTH) >= timeW) return { mode: 'compact', outerRailMin: 3, showTimes: true };
+  return { mode: 'compact', outerRailMin: railFor(nameWidth(fontScale)), showTimes: false };
+};
+
+/**
+ * full ↔ compact. Unmeasured rows, single legs and rows with comfortable
+ * endpoints stay full; everything else is compact (single row, inner rails dropped).
  */
 export const chooseRouteLayout = (
   rowWidth: number | undefined,
   legs: readonly RouteDisplayLeg[],
   fontScale: number,
-  hasTime: boolean,
-): RouteLayoutMode => {
-  if (rowWidth === undefined || legs.length < 2) return 'full';
-  if (!routeChainCompact(rowWidth, legs, fontScale)) return 'full';
-  const cap = routeEndpointMaxWidth(rowWidth, chainMinWidth(legs, fontScale, true)) ?? NODE_SIZE;
-  return cap - ENDPOINT_CHROME >= routeTimeFloor(fontScale, hasTime) ? 'compact' : 'stacked';
-};
-
-/** Width the stacked rail row leaves for the badge chain: row − two nodes − two gaps. */
-export const stackedChainWidth = (rowWidth: number): number => rowWidth - 2 * NODE_SIZE - 2 * ROW_GAP;
+): RouteLayoutMode => (routeChainCompact(rowWidth, legs, fontScale) ? 'compact' : 'full');

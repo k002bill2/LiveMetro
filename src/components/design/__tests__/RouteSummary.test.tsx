@@ -81,7 +81,7 @@ describe('RouteSummary', () => {
     });
   });
 
-  // min-font-13-route: 278 (360dp) now stacks (13px time needs 37dp); 290 is inside the compact band 288–301.
+  // Row 290 (1.0): compact (< 302) and 6dp outer rails (text 38 ≥ 37, 13px time).
   it('drops the inner (transfer) rails entirely in compact mode, keeping the two outer rails (row 290)', () => {
     const { getByTestId, queryByTestId } = renderSummary();
     fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 290, height: 40 } } });
@@ -232,7 +232,7 @@ describe('RouteSummary', () => {
     expect(getByText('09:00').props.numberOfLines).toBe(1);
   });
 
-  // min-font-13-route: the time is 13px, the app minimum, so it can no longer shrink; layout stacks instead.
+  // min-font-13-route: the time is 13px, the app minimum, so it never auto-shrinks.
   it('never auto-shrinks times or names (13px minimum, min-font-13-route)', () => {
     const { getByText } = renderSummary();
     ['08:05', '09:00'].forEach((t) => {
@@ -254,7 +254,7 @@ describe('RouteSummary', () => {
     });
   });
 
-  // min-font-13-route: was row 278 → 76; 278 is stacked now, so the compact case uses row 290.
+  // Row 290 keeps 6dp outer rails (row 278 falls back to 3dp with the 13px time).
   it('caps each endpoint by the compact chain minimum once measured (290 − 114 − 12)/2 = 82', () => {
     const { getByTestId } = renderSummary();
     fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 290, height: 40 } } });
@@ -354,6 +354,22 @@ describe('routeChainCompact', () => {
     expect(routeChainCompact(333, LEGS, 1.3)).toBe(true); // 333 − 12 − 184 = 137 < 138
     expect(routeChainCompact(334, LEGS, 1.3)).toBe(false);
     expect(routeChainCompact(278, LEGS, 1.3)).toBe(true);
+  });
+});
+
+describe('RouteSummary compact outer rails at large font scale', () => {
+  it('renders 6dp outer rails at 278·1.0 and 3dp at 278·1.3 (chain min follows)', () => {
+    const rn = jest.requireActual('react-native');
+    const spy = jest.spyOn(rn, 'useWindowDimensions');
+    spy.mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1.3 });
+    const { getByTestId } = renderSummary();
+    fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 40 } } });
+    ['route-summary-rail-0-a', 'route-summary-rail-2-b'].forEach((id) =>
+      expect(StyleSheet.flatten(getByTestId(id).props.style).minWidth).toBe(3),
+    );
+    // badges 104 + 2·3 + 4·2 = 118; endpoint cap (278 − 118 − 12)/2 = 74 → text 30.
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(118);
+    expect(StyleSheet.flatten(getByTestId('route-summary-origin-endpoint').props.style).maxWidth).toBe(74);
   });
 });
 
