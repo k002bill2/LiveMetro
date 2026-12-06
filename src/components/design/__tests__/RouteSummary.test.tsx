@@ -7,7 +7,8 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
-import { RouteSummary, routeChainCompact, routeEndpointMaxWidth } from '../RouteSummary';
+import { RouteSummary } from '../RouteSummary';
+import { routeChainCompact, routeEndpointMaxWidth } from '@/components/design/routeSummaryLayout';
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
@@ -89,9 +90,13 @@ describe('RouteSummary', () => {
       (id) => expect(queryByTestId(id)).toBeNull(),
     );
     [0, 1, 2].forEach((i) => expect(getByTestId(`route-summary-badge-${i}`)).toBeTruthy());
-    // Compact minimum: Σ badges 94 + 2 outer rails·3 + (n+1)·2 gaps = 108.
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(94 + 2 * 3 + 4 * 2);
-    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(108);
+    // Compact minimum: Σ badges 94 + 2 outer rails·6 + (n+1)·2 gaps = 114.
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(94 + 2 * 6 + 4 * 2);
+    expect(StyleSheet.flatten(getByTestId('route-summary-badges').props.style).minWidth).toBe(114);
+    // Outer rails read as short lines, not dots (route-rail-stack §1).
+    ['route-summary-rail-0-a', 'route-summary-rail-2-b'].forEach((id) =>
+      expect(StyleSheet.flatten(getByTestId(id).props.style).minWidth).toBe(6),
+    );
   });
 
   it('keeps every rail when the measured row is wide enough (411dp → 329)', () => {
@@ -246,11 +251,11 @@ describe('RouteSummary', () => {
     });
   });
 
-  it('caps each endpoint by the compact chain minimum once measured (278 − 108 − 12)/2 = 79', () => {
+  it('caps each endpoint by the compact chain minimum once measured (278 − 114 − 12)/2 = 76', () => {
     const { getByTestId } = renderSummary();
     fireEvent(getByTestId('route-summary-row'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 278, height: 40 } } });
     ['route-summary-origin-endpoint', 'route-summary-destination-endpoint'].forEach((id) => {
-      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBe(79);
+      expect(StyleSheet.flatten(getByTestId(id).props.style).maxWidth).toBe(76);
     });
   });
 
