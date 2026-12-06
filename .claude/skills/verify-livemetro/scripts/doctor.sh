@@ -46,6 +46,13 @@ if [ "$SIM" = "Booted" ]; then
   fi
 fi
 
+FOREIGN="$(foreign_driver_pids)"
+if [ -n "$FOREIGN" ]; then
+  fail "다른 Appium/WDA(xcodebuild pid $FOREIGN)가 이 시뮬레이터를 구동 중 — 동시 조작 금지. 끝날 때까지 기다리거나 소유자 확인(죽이지 말 것)"
+else
+  ok "이 시뮬레이터를 구동 중인 다른 WDA 없음"
+fi
+
 if [ -z "${METRO_PID:-}" ]; then
   fail "Metro 상태 파일 없음($STATE_FILE) — 이 스킬이 띄운 Metro 가 없다"
 elif ! kill -0 "$METRO_PID" 2>/dev/null; then

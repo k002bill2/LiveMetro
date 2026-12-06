@@ -49,6 +49,12 @@ sim_runtime() {
   xcrun simctl list devices | awk -v id="($UDID)" '/^-- iOS /{v=$3} index($0,id){print v; exit}'
 }
 
+# 이 시뮬레이터를 다른 Appium 세션이 구동 중인지: 호스트의 WDA xcodebuild 가 이 UDID 를 대상으로 돌고 있으면 그 PID.
+# drive.sh 는 doctor 를 Appium 기동 전에 부르므로, 이 시점에 보이는 것은 남의 것(또는 우리 잔재)이다.
+foreign_driver_pids() {
+  ps -axo pid=,command= | grep -F "$UDID" | grep -E "xcodebuild .*WebDriverAgent" | grep -v grep | awk '{print $1}' | tr '\n' ' '
+}
+
 load_state() {
   if [ -f "$STATE_FILE" ]; then
     # shellcheck disable=SC1090

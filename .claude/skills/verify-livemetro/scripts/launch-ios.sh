@@ -15,6 +15,9 @@ if [ -n "${METRO_PID:-}" ] && kill -0 "$METRO_PID" 2>/dev/null; then
   die "이 스킬이 띄운 Metro(PID $METRO_PID, 포트 ${METRO_PORT:-?})가 아직 살아 있다 → scripts/cleanup.sh 후 다시"
 fi
 
+FOREIGN="$(foreign_driver_pids)"
+[ -z "$FOREIGN" ] || die "다른 Appium/WDA(xcodebuild pid $FOREIGN)가 시뮬레이터 $UDID 를 구동 중 — 공유 인스턴스를 동시에 조작하지 않는다. 끝난 뒤 다시"
+
 # 1) 시뮬레이터 부팅 (이미 Booted 면 손대지 않고, 우리가 부팅한 경우만 기록해 cleanup 이 끈다)
 BOOTED_BY_VERIFY=0
 case "$(sim_state)" in

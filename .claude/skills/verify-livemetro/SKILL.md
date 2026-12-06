@@ -17,6 +17,7 @@ LiveMetro 앱을 **실제 iOS 시뮬레이터**에서 띄우고, 기존 `e2e/` W
 - **이 시뮬레이터에는 실사용자 로그인 세션이 남아 있다**(앱 데이터 컨테이너 유지). 로그아웃·앱 삭제(`simctl uninstall`/`erase`)는 세션을 파괴하므로 하지 않는다.
 - 운영 Firebase 쓰기 금지: 둘러보기(익명 가입)·회원가입·즐겨찾기 추가/삭제·제보 작성·설정 토글·**역 상세 진입**(방문마다 commuteLogs 기록)은 drive 에서 하지 않는다. 각 기능 파일의 Gotchas 참고.
 - 서울 열린데이터 API 쿼터(일 1,000회, `.claude/rules/seoul-api-limits.md`): 홈이 30초마다 도착정보를 폴링한다. 앱을 띄워 둔 채 방치하지 말고 증명이 끝나면 바로 Cleanup. drive 반복 루프 금지(`specFileRetries: 0`).
+- **동시 사용 금지**: 다른 세션의 Appium 이 같은 시뮬레이터를 부팅·구동할 수 있다(2026-12-06 실측: 메인 체크아웃 Appium 이 이 UDID 에 WDA 를 띄움). launch·doctor 는 이 UDID 를 대상으로 한 남의 WDA xcodebuild 가 보이면 거부/FAIL 한다. 그 프로세스는 죽이지 말고 끝나길 기다린다.
 - 포트: Metro 는 8081~8090 중 빈 포트, Appium 은 4723(사용 중이면 4724~4730). **남의 프로세스는 죽이지 않는다**(2026-12-06 실측: 메인 체크아웃의 다른 Appium 이 4723 을 쓰고 있었다).
 - 증거 기본 경로 `e2e/screenshots/verify/`(gitignored). `VERIFY_OUT=<경로>`로 바꾼다. 증거에는 실사용자 이름·이메일·출퇴근 경로가 찍힌다 — 커밋·외부 공유 금지.
 
