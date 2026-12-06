@@ -1,6 +1,6 @@
 ---
 name: verification-loop
-description: Boris Cherny style verification feedback loop automation. Run type check, lint, test, and build verification. Use after completing a feature/refactor/bugfix and BEFORE declaring completion or opening a PR — enforces fresh-run evidence. NOT for CI/hook 작성(update-config), 테스트 작성(test-automation), 빌드 에러 수정(build-error-resolver).
+description: Boris Cherny style verification feedback loop automation. Run type check, lint, test, and build verification. Use after completing a feature/refactor/bugfix and BEFORE declaring completion or opening a PR — enforces fresh-run evidence. NOT for CI/hook 작성(update-config), 테스트 작성(test-automation), 빌드 에러 수정(build-error-resolver). UI 동작 증명(실제 앱을 시뮬레이터에서 조작)은 verify-livemetro.
 allowed-tools: Bash(npm run*), Bash(npx tsc*), Bash(npx jest*), Bash(npx eslint*), Bash(npx expo*)
 ---
 
