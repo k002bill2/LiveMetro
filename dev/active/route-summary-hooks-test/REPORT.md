@@ -31,3 +31,28 @@ type-check EXIT=0, eslint(--no-ignore --max-warnings 0, 변경 5파일) EXIT=0. 
 사용 스킬: 없음 — 소규모 테스트 수정(스킬 미호출).
 테스트: renderErrorGuard.test.tsx 추가, RED=logs/red-node26.log. 기존 실패: 없음(Node 24/26 기준 전체 통과).
 확인 필요: 없음.
+
+## FIX1 (QA 결함 보완)
+커밋: FIX1 커밋(`git log --grep "late-throwing"`로 조회) (test(guard): exercise render-error guard through a real late-throwing component)
+
+| 항목 | 처리 | 내용 |
+|---|---|---|
+| P2-1 | fixed | 가짜 console.warn 호출 제거. 마운트 후 setTimeout→setState로 늦게 throw하는 LateBoom을 실제 렌더, React가 낸 "An error occurred in the <LateBoom> component"를 takeRenderErrors로 단언 후 비움(전역 afterEach 실패 방지). 무관 경고 무시 케이스 유지 |
+| P3-1 | documented | 아래 한계 참조. 코드 변경 없음, 후속 후보 |
+
+Node 26 분기 근거: React의 reportGlobalError가 window.dispatchEvent 부재로 TypeError를 던져 warn 경로에 도달하지 못함(Node 26 jest env). 테스트가 dispatchEvent 부재 시에만 `() => true` 스텁을 임시 설치→finally 복원해 양쪽 Node에서 동일하게 warn 경로를 타도록 함.
+
+가드 범위 한계(P3-1): 테스트가 `jest.spyOn(console,'warn'|'error').mockImplementation()`을 쓰는 구간은 래퍼가 교체되어 가드가 보지 못한다(후속 후보: spy 사용 테스트의 렌더 오류 은폐 점검). 본 가드 테스트 자체도 console.error/log를 spy하지만 warn은 유지.
+
+변이 확인: 래퍼에서 포착 분기 제거 → 가드 테스트 FAIL (Node 24·26 EXIT=1: logs/fix1/mutation-node24.log, mutation-node26.log), git checkout -- 원복.
+
+FIX1 EXIT 표 (logs/fix1/)
+| 명령 | Node 24 | Node 26 |
+|---|---|---|
+| 가드 테스트 | EXIT=0 | EXIT=0 |
+| 변이 시 가드 테스트 | EXIT=1 | EXIT=1 |
+| 전체 jest | EXIT=0 | EXIT=0 |
+type-check EXIT=0, eslint(--no-ignore --max-warnings 0) EXIT=0.
+검증: 위 명령 전부 실행. 실기기 미사용.
+위험·영향 범위: 테스트 파일 1개만 변경, 제품 코드 무변경.
+되돌리는 법: FIX1 커밋(`git log --grep "late-throwing"`로 조회) 를 git revert.
