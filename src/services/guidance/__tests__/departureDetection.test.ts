@@ -578,3 +578,52 @@ describe('detectDeparture — line 2 circular trunk (QA2-P2-A)', () => {
     expect(result).toEqual({ departed: false, trainId: null });
   });
 });
+
+describe('line 2 loop: endpoint-name shortcut must not bypass the loop direction (QA3-P2-A)', () => {
+  const stationIdOn = (name: string): string => {
+    const id = (LINE_STATIONS['2']?.[0] ?? []).find(s => STATIONS[s]?.name === name);
+    if (!id) throw new Error(`no ${name} on 2`);
+    return id;
+  };
+  const awaitedOf = (from: string, to: string, directionName: string) => ({
+    lineId: '2',
+    directionName,
+    ride: { lineId: '2', boardStationId: stationIdOn(from), alightStationId: stationIdOn(to) },
+  });
+  const cases = [
+    { from: '강남', to: '교대', dn: '충정로', opposite: 'down', same: 'up' },
+    { from: '교대', to: '강남', dn: '시청', opposite: 'up', same: 'down' },
+  ] as const;
+
+  for (const c of cases) {
+    it(`${c.from}→${c.to}: ${c.dn}행 반대 방향 열차가 정차 후 사라져도 출발로 감지하지 않는다`, () => {
+      const result = detectDeparture({
+        prev: [arriving('OPP', 0, { finalDestination: c.dn, direction: c.opposite })],
+        next: [arriving('OTHER', 600, { finalDestination: '성수', direction: c.opposite })],
+        awaited: awaitedOf(c.from, c.to, c.dn),
+        nowMs: NOW,
+      });
+      expect(result).toEqual({ departed: false, trainId: null });
+    });
+
+    it(`${c.from}→${c.to}: ${c.dn}행 같은 방향 열차의 출발은 감지한다`, () => {
+      const result = detectDeparture({
+        prev: [arriving('MINE', 0, { finalDestination: c.dn, direction: c.same })],
+        next: [arriving('OTHER', 600, { finalDestination: '성수', direction: c.opposite })],
+        awaited: awaitedOf(c.from, c.to, c.dn),
+        nowMs: NOW,
+      });
+      expect(result).toEqual({ departed: true, trainId: 'MINE' });
+    });
+
+    it(`${c.from}→${c.to}: nearestAwaitedEtaSec는 ${c.dn}행 반대 방향 열차를 세지 않는다`, () => {
+      const awaited = awaitedOf(c.from, c.to, c.dn);
+      expect(
+        nearestAwaitedEtaSec([arriving('OPP', 0, { finalDestination: c.dn, direction: c.opposite })], awaited, NOW)
+      ).toBeNull();
+      expect(
+        nearestAwaitedEtaSec([arriving('MINE', 90, { finalDestination: c.dn, direction: c.same })], awaited, NOW)
+      ).toBe(90);
+    });
+  }
+});

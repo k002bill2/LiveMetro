@@ -358,3 +358,31 @@ describe('partitionWaitingTrains — 2호선 순환 본선 ride (QA2-P2-A)', () 
     expect(tracked.map(t => t.id)).toEqual(['sd']);
   });
 });
+
+describe('partitionWaitingTrains — 2호선 방면명 단축이 순환 방향을 우회하지 않는다 (QA3-P2-A)', () => {
+  const trunkId = (name: string): string => {
+    const id = (LINE_STATIONS['2']?.[0] ?? []).find(s => STATIONS[s]?.name === name);
+    if (!id) throw new Error(`no ${name} on 2`);
+    return id;
+  };
+  const l2 = (id: string, dest: string, direction: Train['direction']): Train =>
+    train({ id, lineId: '2', finalDestination: dest, direction, arrivalTime: new Date(NOW + 60_000) });
+  const trackedIds = (from: string, to: string, dn: string, trains: Train[]): string[] =>
+    partitionWaitingTrains({
+      trains,
+      lineId: '2',
+      directionName: dn,
+      preferredDestinations: [],
+      ride: { lineId: '2', boardStationId: trunkId(from), alightStationId: trunkId(to) },
+    }).tracked.map(t => t.id);
+
+  it('강남→교대(방면 충정로): 충정로행 외선은 제외, 충정로행 내선은 tracked', () => {
+    expect(trackedIds('강남', '교대', '충정로', [l2('opp', '충정로', 'down')])).toEqual([]);
+    expect(trackedIds('강남', '교대', '충정로', [l2('opp', '충정로', 'down'), l2('mine', '충정로', 'up')])).toEqual(['mine']);
+  });
+
+  it('교대→강남(방면 시청): 시청행 내선은 제외, 시청행 외선은 tracked', () => {
+    expect(trackedIds('교대', '강남', '시청', [l2('opp', '시청', 'up')])).toEqual([]);
+    expect(trackedIds('교대', '강남', '시청', [l2('opp', '시청', 'up'), l2('mine', '시청', 'down')])).toEqual(['mine']);
+  });
+});
