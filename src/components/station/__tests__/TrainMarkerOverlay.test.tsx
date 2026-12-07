@@ -9,9 +9,12 @@ import {
   TrainMarkerOverlay,
   computeMarkerTop,
   TRAIN_MARKER_HEIGHT,
+  getTrainMarkerHeight,
+  MARKER_MAX_FONT_SCALE,
   type OverlayTrain,
 } from '../TrainMarkerOverlay';
 import { TIMELINE_ROW_HEIGHT } from '../StationTimelineRow';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
 import type { TrainPosition } from '@/models/trainPosition';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 
@@ -635,5 +638,33 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
     unmount();
     expect(running(runs)).toBe(0);
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe('marker card height fits two text lines (overflow regression)', () => {
+  const { type } = WANTED_TOKENS;
+  const lines = type.caption1.lh + type.caption2.lh;
+  const chrome = 2 * 4 + 2 * 1.5;
+
+  it.each([1, 1.15, 1.3])('height >= lineHeights*fontScale + padding + border at fontScale %s', (scale) => {
+    expect(getTrainMarkerHeight(scale)).toBeGreaterThanOrEqual(lines * scale + chrome);
+  });
+
+  it('caps the scale at MARKER_MAX_FONT_SCALE', () => {
+    expect(getTrainMarkerHeight(2)).toBe(getTrainMarkerHeight(MARKER_MAX_FONT_SCALE));
+  });
+
+  it('stacked cards stay non-overlapping and an at-station card fits its row at 1.3', () => {
+    const h = getTrainMarkerHeight(1.3);
+    expect(computeMarkerTop(0, true, 1, h) - computeMarkerTop(0, true, 0, h)).toBeGreaterThan(h);
+    expect(computeMarkerTop(0, false, 0, h)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('rendered card height follows device fontScale', () => {
+    const { getByTestId } = render(
+      <TrainMarkerOverlay trains={[overlayTrain(0)]} lineColor="#00A84D" testID="o" />
+    );
+    const h = flattenViewStyle(getByTestId('o-marker-2438', { includeHiddenElements: true }).props.style).height as number;
+    expect(h).toBeGreaterThanOrEqual(lines * 1 + chrome);
   });
 });

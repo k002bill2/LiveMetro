@@ -7,9 +7,9 @@ import { render, fireEvent } from '@testing-library/react-native';
 import TrainPositionScreen from '../TrainPositionScreen';
 import { useTrainPositions } from '@/hooks/useTrainPositions';
 import type { TrainPosition } from '@/models/trainPosition';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { getLineBranches, buildStationNameToIdMap } from '@/utils/subwayMapData';
-import { computeMarkerTop } from '@/components/station/TrainMarkerOverlay';
+import { computeMarkerTop, getTrainMarkerHeight } from '@/components/station/TrainMarkerOverlay';
 
 const mockUseRoute = jest.fn(
   (): { params: { lineId: string; focusStationId?: string } } => ({
@@ -162,7 +162,7 @@ describe('TrainPositionScreen', () => {
       const marker = getByTestId(`train-position-overlay-marker-${trainNo}`, { includeHiddenElements: true });
       const style = StyleSheet.flatten(marker.props.style) as { transform?: { translateY?: unknown }[] };
       const translateY = style.transform?.find((t) => t.translateY !== undefined)?.translateY;
-      expect(translateY).toBe(computeMarkerTop(stationIndex, false, 0));
+      expect(translateY).toBe(computeMarkerTop(stationIndex, false, 0, getTrainMarkerHeight(Dimensions.get('window').fontScale)));
     }
   });
 
