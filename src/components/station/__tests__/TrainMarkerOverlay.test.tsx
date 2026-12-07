@@ -3,18 +3,26 @@
  * marker identity across position updates, and accessibility hiding.
  */
 import React from 'react';
-import { Animated, AppState, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import {
   TrainMarkerOverlay,
   computeMarkerTop,
   TRAIN_MARKER_HEIGHT,
+  getTrainMarkerHeight,
+  MARKER_MAX_TEXT_SCALE,
   type OverlayTrain,
 } from '../TrainMarkerOverlay';
 import { TIMELINE_ROW_HEIGHT } from '../StationTimelineRow';
+import { WANTED_TOKENS } from '@/styles/modernTheme';
 import type { TrainPosition } from '@/models/trainPosition';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 
+const mockFontScale = { value: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale.value }),
+}));
 jest.mock('@/services/theme/themeContext', () => ({
   useTheme: jest.fn(() => ({ isDark: false })),
 }));
@@ -23,6 +31,8 @@ jest.mock('@/contexts/AccessibilityContext', () => ({
 }));
 
 const mockReduceMotion = useShouldReduceMotion as jest.Mock;
+
+type Instance = ReturnType<ReturnType<typeof render>['getByTestId']>;
 
 const flattenViewStyle = (style: StyleProp<ViewStyle>): ViewStyle =>
   StyleSheet.flatten(style) ?? {};
@@ -57,8 +67,8 @@ describe('computeMarkerTop', () => {
     );
   });
 
-  it('places a between marker at the top of its row (toward the previous station)', () => {
-    expect(computeMarkerTop(3, true, 0)).toBe(3 * TIMELINE_ROW_HEIGHT);
+  it('centers a between marker on the boundary with the previous station', () => {
+    expect(computeMarkerTop(3, true, 0)).toBe(3 * TIMELINE_ROW_HEIGHT - TRAIN_MARKER_HEIGHT / 2);
   });
 
   it('stacks same-slot markers downward so they do not overlap', () => {
@@ -635,5 +645,109 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
     unmount();
     expect(running(runs)).toBe(0);
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe('marker card height fits two text lines (overflow regression)', () => {
+  const { type } = WANTED_TOKENS;
+  const lines = type.caption1.size * 1.2 + type.caption2.size * 1.2;
+  const chrome = 2 * 1.5;
+
+  afterEach(() => {
+    mockFontScale.value = 1;
+  });
+
+  const renderCard = (trains: OverlayTrain[], fontScale: number) => {
+    mockFontScale.value = fontScale;
+    const view = render(<TrainMarkerOverlay trains={trains} lineColor="#00A84D" testID="o" />);
+    return (trainNo: string) => {
+      const node = view.getByTestId(`o-marker-${trainNo}`, { includeHiddenElements: true });
+      const style = flattenViewStyle(node.props.style) as ViewStyle & {
+        transform?: { translateY?: number }[];
+      };
+      const texts: Instance[] = node.findAll((n: Instance) => n.type === Text, { deep: true });
+      const top = style.transform?.find((t) => t.translateY !== undefined)?.translateY as number;
+      return { style, texts, top, height: Number(style.height) };
+    };
+  };
+
+  it.each([1, 1.15, 1.3])('height >= lineHeights*fontScale + border at fontScale %s', (scale) => {
+    expect(getTrainMarkerHeight(scale)).toBeGreaterThanOrEqual(lines * scale + chrome);
+  });
+
+  it.each([1, 1.15, 1.3, 1.5, 2])(
+    'rendered card holds its rendered text lines with visible padding at fontScale %s',
+    (fs) => {
+      const card = renderCard([overlayTrain(0)], fs)('2438');
+      expect(card.texts).toHaveLength(2);
+      // RN scales lineHeight by min(fontScale, maxFontSizeMultiplier); no cap = full fontScale.
+      const effective = Math.max(
+        ...card.texts.map((t) => {
+          const cap = t.props.maxFontSizeMultiplier as number | undefined;
+          return cap !== undefined && cap >= 1 ? Math.min(fs, cap) : fs;
+        })
+      );
+      const lineSum = card.texts.reduce(
+        (sum, t) => sum + Number((StyleSheet.flatten(t.props.style) as TextStyle).lineHeight),
+        0
+      );
+      const pad = Number(card.style.paddingVertical ?? 0);
+      const border = Number(card.style.borderWidth ?? 0);
+      expect(pad).toBeGreaterThan(0);
+      expect(card.height - 2 * pad - 2 * border).toBeGreaterThanOrEqual(lineSum * effective);
+    }
+  );
+
+  it.each([
+    ['entering', 1],
+    ['departed_prev', 1],
+    ['entering', 1.3],
+    ['departed_prev', 1.3],
+  ] as const)(
+    'between card (%s) overlaps the arrived card at the same station by <= 21pt (fs %s)',
+    (status, fs) => {
+      const get = renderCard(
+        [overlayTrain(3, { trainNo: 'AR1' }), overlayTrain(3, { trainNo: 'BT2', status })],
+        fs
+      );
+      const ar = get('AR1');
+      const bt = get('BT2');
+      const overlap =
+        Math.min(ar.top + ar.height, bt.top + bt.height) - Math.max(ar.top, bt.top);
+      expect(overlap).toBeLessThanOrEqual(21);
+    }
+  );
+
+  it('caps the scale at MARKER_MAX_TEXT_SCALE', () => {
+    expect(getTrainMarkerHeight(2)).toBe(getTrainMarkerHeight(MARKER_MAX_TEXT_SCALE));
+  });
+
+  it('stacked cards stay non-overlapping and an at-station card fits its row at 1.3', () => {
+    const h = getTrainMarkerHeight(1.3);
+    expect(computeMarkerTop(0, true, 1, h) - computeMarkerTop(0, true, 0, h)).toBeGreaterThan(h);
+    expect(computeMarkerTop(0, false, 0, h)).toBeGreaterThanOrEqual(0);
+  });
+
+  it.each([1, 1.15, 1.3, 2])(
+    'rendered card height equals ceil(rendered lineHeights*clamp(fs) + 2*padding + 2*border) at fontScale %s',
+    (fs) => {
+      const card = renderCard([overlayTrain(0)], fs)('2438');
+      const lineSum = card.texts.reduce(
+        (sum, t) => sum + Number((StyleSheet.flatten(t.props.style) as TextStyle).lineHeight),
+        0
+      );
+      const scale = Math.min(Math.max(fs, 1), MARKER_MAX_TEXT_SCALE);
+      const pad = Number(card.style.paddingVertical ?? 0);
+      const border = Number(card.style.borderWidth ?? 0);
+      expect(card.height).toBe(Math.ceil(lineSum * scale + 2 * pad + 2 * border));
+    }
+  );
+
+  it('rendered card height follows device fontScale', () => {
+    const h1 = renderCard([overlayTrain(0)], 1)('2438').height;
+    const h13 = renderCard([overlayTrain(0)], 1.3)('2438').height;
+    expect(h1).toBe(getTrainMarkerHeight(1));
+    expect(h13).toBe(getTrainMarkerHeight(1.3));
+    expect(h13).toBeGreaterThan(h1);
   });
 });

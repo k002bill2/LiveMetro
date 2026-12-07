@@ -17,6 +17,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type AppStateStatus,
   type LayoutChangeEvent,
 } from 'react-native';
@@ -29,8 +30,31 @@ import { positionStatusToDisplay } from '@/models/trainPosition';
 import { TIMELINE_ROW_HEIGHT, RAIL_ZONE_WIDTH, MARKER_ZONE_WIDTH } from '@/components/station/StationTimelineRow';
 import { addAlpha } from '@/utils/colorUtils';
 
-/** Fixed card height — caption1(16) + caption2(14) + padding/borders. */
-export const TRAIN_MARKER_HEIGHT = 38;
+const MARKER_BORDER_WIDTH = 1.5;
+const MARKER_PADDING_VERTICAL = 2;
+/** Text scale ceiling: Text.maxFontSizeMultiplier and the card height share it so they never diverge. */
+export const MARKER_MAX_TEXT_SCALE = 1.3;
+/** Card-local tight line height: the card's Text styles and its height formula both use it. */
+const MARKER_LINE_HEIGHT_RATIO = 1.2;
+const markerLineHeight = (glyphSize: number): number => Math.round(glyphSize * MARKER_LINE_HEIGHT_RATIO);
+const MARKER_TRAIN_NO_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption1.size);
+const MARKER_DEST_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption2.size);
+const MARKER_TEXT_LINE_HEIGHTS = MARKER_TRAIN_NO_LINE_HEIGHT + MARKER_DEST_LINE_HEIGHT;
+
+/**
+ * Card height for a device font scale: two text lines (lineHeight scales with
+ * fontScale) + vertical padding + borders. Scale is clamped to
+ * MARKER_MAX_TEXT_SCALE, the same cap applied to the Text nodes.
+ */
+export const getTrainMarkerHeight = (fontScale: number = 1): number => {
+  const scale = Math.min(Math.max(fontScale, 1), MARKER_MAX_TEXT_SCALE);
+  return Math.ceil(
+    MARKER_TEXT_LINE_HEIGHTS * scale + 2 * MARKER_PADDING_VERTICAL + 2 * MARKER_BORDER_WIDTH
+  );
+};
+
+/** Card height at fontScale 1.0. */
+export const TRAIN_MARKER_HEIGHT = getTrainMarkerHeight(1);
 
 const STACK_GAP = 2;
 const SLIDE_DURATION_MS = 600;
@@ -96,18 +120,19 @@ export interface TrainMarkerOverlayProps {
 
 /**
  * Content-coordinate top for a marker: between-station trains (진입/전역출발)
- * sit on the upper rail half, at-station trains center on the dot; same-slot
- * trains stack downward so they never overlap.
+ * center on the boundary with the previous station row, at-station trains
+ * center on the dot; same-slot trains stack downward so they never overlap.
  */
 export const computeMarkerTop = (
   stationIndex: number,
   isBetween: boolean,
-  stackIndex: number
+  stackIndex: number,
+  markerHeight: number = TRAIN_MARKER_HEIGHT
 ): number => {
   const base = isBetween
-    ? stationIndex * TIMELINE_ROW_HEIGHT
-    : stationIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - TRAIN_MARKER_HEIGHT) / 2;
-  return base + stackIndex * (TRAIN_MARKER_HEIGHT + STACK_GAP);
+    ? stationIndex * TIMELINE_ROW_HEIGHT - markerHeight / 2
+    : stationIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - markerHeight) / 2;
+  return base + stackIndex * (markerHeight + STACK_GAP);
 };
 
 const isBetweenStatus = (train: TrainPosition): boolean =>
@@ -180,6 +205,7 @@ const trainMarkerLabel = (train: TrainPosition): string => {
 interface TrainMarkerCardProps {
   train: TrainPosition;
   targetTop: number;
+  height: number;
   lineColor: string;
   arrowPhase: Animated.Value;
   testID?: string;
@@ -188,6 +214,7 @@ interface TrainMarkerCardProps {
 const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
   train,
   targetTop,
+  height,
   lineColor,
   arrowPhase,
   testID,
@@ -232,6 +259,7 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
         {
           backgroundColor: semantic.bgBase,
           borderColor: lineColor,
+          height,
           opacity,
           transform: [{ translateY }],
         },
@@ -249,10 +277,18 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
           testID={testID ? `${testID}-moving` : undefined}
         />
       ) : null}
-      <Text style={[styles.markerTrainNo, { color: semantic.labelStrong }]} numberOfLines={1}>
+      <Text
+        style={[styles.markerTrainNo, { color: semantic.labelStrong }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MARKER_MAX_TEXT_SCALE}
+      >
         {trainMarkerLabel(train)}
       </Text>
-      <Text style={[styles.markerDest, { color: semantic.labelAlt }]} numberOfLines={1}>
+      <Text
+        style={[styles.markerDest, { color: semantic.labelAlt }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MARKER_MAX_TEXT_SCALE}
+      >
         {train.terminalName}행 {positionStatusToDisplay(train.status)}
       </Text>
     </Animated.View>
@@ -365,6 +401,8 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
   testID,
 }) => {
   const arrowPhase = useArrowBurst(trains, active);
+  const { fontScale } = useWindowDimensions();
+  const markerHeight = getTrainMarkerHeight(fontScale);
   const placed = useMemo(() => {
     const stackCount = new Map<string, number>();
     return trains.map(({ train, stationIndex }) => {
@@ -372,9 +410,9 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
       const slotKey = `${stationIndex}:${between ? 'b' : 'a'}`;
       const stackIndex = stackCount.get(slotKey) ?? 0;
       stackCount.set(slotKey, stackIndex + 1);
-      return { train, targetTop: computeMarkerTop(stationIndex, between, stackIndex) };
+      return { train, targetTop: computeMarkerTop(stationIndex, between, stackIndex, markerHeight) };
     });
-  }, [trains]);
+  }, [trains, markerHeight]);
 
   return (
     <View
@@ -389,6 +427,7 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
           key={train.trainNo}
           train={train}
           targetTop={targetTop}
+          height={markerHeight}
           lineColor={lineColor}
           arrowPhase={arrowPhase}
           testID={testID ? `${testID}-marker-${train.trainNo}` : undefined}
@@ -408,12 +447,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: RAIL_ZONE_WIDTH + WANTED_TOKENS.spacing.s1,
-    height: TRAIN_MARKER_HEIGHT,
     maxWidth: MARKER_ZONE_WIDTH,
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: MARKER_BORDER_WIDTH,
     borderRadius: WANTED_TOKENS.radius.r4,
     paddingHorizontal: WANTED_TOKENS.spacing.s2,
+    paddingVertical: MARKER_PADDING_VERTICAL,
     overflow: 'visible',
   },
   movingArrow: {
@@ -442,9 +481,11 @@ const styles = StyleSheet.create({
   },
   markerTrainNo: {
     ...typeStyle('caption1', '700'),
+    lineHeight: MARKER_TRAIN_NO_LINE_HEIGHT,
   },
   markerDest: {
     ...typeStyle('caption2', '500'),
+    lineHeight: MARKER_DEST_LINE_HEIGHT,
   },
 });
 

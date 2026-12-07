@@ -13,7 +13,7 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View, ListRenderItemInfo } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View, ListRenderItemInfo, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute, useIsFocused } from '@react-navigation/native';
 import { AlertCircle, Info, Moon } from 'lucide-react-native';
@@ -24,7 +24,7 @@ import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 import { useTrainPositions } from '@/hooks/useTrainPositions';
 import { DirectionSegment, type DirectionValue } from '@/components/station/DirectionSegment';
 import { StationTimelineRow, TIMELINE_ROW_HEIGHT } from '@/components/station/StationTimelineRow';
-import { TrainMarkerOverlay, type OverlayTrain } from '@/components/station/TrainMarkerOverlay';
+import { TrainMarkerOverlay, getTrainMarkerHeight, type OverlayTrain } from '@/components/station/TrainMarkerOverlay';
 import { LineBadge, type LineId } from '@/components/design';
 import { getLineBranches, buildStationNameToIdMap, resolveStationIdForPosition, resolveLineKey, STATIONS, LINE_COLORS, type LineBranch, type PositionStationKeyRules } from '@/utils/subwayMapData';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
@@ -140,13 +140,23 @@ const TrainPositionScreen: React.FC = () => {
     return index >= 0 ? index : undefined;
   }, [branch, focusStationId]);
 
+  // Between-station cards of the first station center on the list's top
+  // edge (top = -h/2); pad the content by half a card so they stay visible.
+  // Same fontScale source as TrainMarkerOverlay so the inset matches its card.
+  const { fontScale } = useWindowDimensions();
+  const listTopInset = Math.ceil(getTrainMarkerHeight(fontScale) / 2);
+  const listContentStyle = useMemo(
+    () => [styles.listContent, { paddingTop: listTopInset }],
+    [listTopInset]
+  );
+
   const getItemLayout = useCallback(
     (_: ArrayLike<string> | null | undefined, index: number) => ({
       length: TIMELINE_ROW_HEIGHT,
-      offset: TIMELINE_ROW_HEIGHT * index,
+      offset: listTopInset + TIMELINE_ROW_HEIGHT * index,
       index,
     }),
-    []
+    [listTopInset]
   );
 
   const renderStation = useCallback(
@@ -291,7 +301,7 @@ const TrainPositionScreen: React.FC = () => {
           renderItem={renderStation}
           getItemLayout={getItemLayout}
           initialScrollIndex={initialScrollIndex}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={listContentStyle}
           // Zero-height header: marker cards live in content coordinates so
           // they scroll with the rows and can animate across station rows.
           // Remounted (key) on branch/direction switch to avoid cross-branch
