@@ -262,3 +262,34 @@ describe('preferredDestinations', () => {
     expect(result).toEqual({ departed: true, trainId: 'h1' });
   });
 });
+
+// 실측(2026-12-07, 감지 발화율 4%) 재현: 실제 데이터 모양.
+// dataManager는 arrivalTime = 스냅샷 기준 시각(lastUpdated/fetchedAt) + arrivalSeconds로 찍고,
+// 도착(arvlCd '1')은 arrivalSeconds 0, 진입('0')은 30이다. 감지는 *다음* 스냅샷이 온
+// 시점(약 30초 뒤)의 Date.now()로 *직전* 스냅샷 열차의 ETA를 계산한다.
+describe('real-data shaped sequences (rider boarded, must be detected)', () => {
+  const POLL_MS = 30_000;
+  const awaited = { lineId: '2', directionName: '성수' };
+  /** 스냅샷 기준 시각 anchorMs에 arrivalSeconds로 찍힌 열차 (dataManager 어댑터와 동일). */
+  const snapTrain = (id: string, anchorMs: number, arrivalSeconds: number): Train =>
+    train({ id, arrivalTime: new Date(anchorMs + arrivalSeconds * 1000), lastUpdated: new Date(anchorMs) });
+
+  it.each([3, 15, 33, 40])(
+    'detects a train that was AT the platform (arvlCd 1, arrivalSeconds 0) when it vanishes; detect at +%is',
+    (extraSec) => {
+      const t0 = NOW;
+      const prev = [snapTrain('A', t0, 0), snapTrain('B', t0, 300)];
+      const next = [snapTrain('B', t0 + POLL_MS, 270)];
+      const result = detectDeparture({ prev, next, awaited, nowMs: t0 + extraSec * 1000 });
+      expect(result).toEqual({ departed: true, trainId: 'A' });
+    }
+  );
+
+  it('detects an entering train (arvlCd 0, 30s) from a server-cached snapshot 40s old', () => {
+    const fetchedAt = NOW - 40_000; // 서버 캐시 스냅샷
+    const prev = [snapTrain('A', fetchedAt, 30), snapTrain('B', fetchedAt, 300)];
+    const next = [snapTrain('B', NOW + POLL_MS - 20_000, 240)];
+    const result = detectDeparture({ prev, next, awaited, nowMs: NOW + POLL_MS });
+    expect(result).toEqual({ departed: true, trainId: 'A' });
+  });
+});
