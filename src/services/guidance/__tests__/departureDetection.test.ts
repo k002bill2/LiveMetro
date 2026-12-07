@@ -12,6 +12,7 @@ import {
   ARRIVED_GRACE_SEC,
 } from '../departureDetection';
 import { TrainStatus, type Train } from '@/models/train';
+import { LINE_STATIONS, STATIONS } from '@/utils/subwayMapData';
 
 const NOW = 1_700_000_000_000;
 
@@ -398,6 +399,105 @@ describe('numbered-line direction fallback (widened window false-positive guard)
     const result = detectDeparture({
       prev: [arriving('x', -10, { finalDestination: '시청', direction: 'down' }), arriving('y', 200, { finalDestination: '을지로입구' })],
       next: [arriving('y', 170, { finalDestination: '을지로입구' })],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+});
+
+
+// FIX2 실사용 재현(2026-12-07): 강남구청 수인분당 환승 대기. 방면명은 subarray 끝역("인천")이지만
+// 실제 열차는 단축 운행 행선지(수원·죽전 등)라 방면명 정확 일치 게이트가 후보를 0으로 만들었다.
+describe('detectDeparture — reachable terminus (FIX2)', () => {
+  const stationIdOn = (lineId: string, name: string): string => {
+    for (const seg of LINE_STATIONS[lineId] ?? []) {
+      const id = seg.find(s => STATIONS[s]?.name === name);
+      if (id) return id;
+    }
+    throw new Error(`no ${name} on ${lineId}`);
+  };
+  const bundangAwaited = () => ({
+    lineId: 'bundang',
+    directionName: '인천',
+    ride: {
+      lineId: 'bundang',
+      boardStationId: stationIdOn('bundang', '강남구청'),
+      alightStationId: stationIdOn('bundang', '선릉'),
+    },
+  });
+  const sb = (id: string, eta: number, dest: string): Train =>
+    arriving(id, eta, { lineId: '수인분당선', finalDestination: dest, direction: 'down' });
+
+  it('detects a short-turn train (수원행) at 강남구청 departing toward 선릉', () => {
+    const result = detectDeparture({
+      prev: [sb('SW', 0, '수원'), sb('FAR', 400, '죽전')],
+      next: [sb('FAR', 370, '죽전')],
+      awaited: bundangAwaited(),
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: true, trainId: 'SW' });
+  });
+
+  it('still detects the exact direction-name train (인천행) — the old rule is a subset', () => {
+    const result = detectDeparture({
+      prev: [sb('IC', 10, '인천'), sb('FAR', 400, '죽전')],
+      next: [sb('FAR', 370, '죽전')],
+      awaited: bundangAwaited(),
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: true, trainId: 'IC' });
+  });
+
+  it('ignores an opposite-direction train (왕십리행) leaving 강남구청', () => {
+    const result = detectDeparture({
+      prev: [
+        arriving('WS', 0, { lineId: '수인분당선', finalDestination: '왕십리', direction: 'up' }),
+        sb('FAR', 400, '죽전'),
+      ],
+      next: [sb('FAR', 370, '죽전')],
+      awaited: bundangAwaited(),
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('ignores a train with an unknown terminus name (fail-closed)', () => {
+    const result = detectDeparture({
+      prev: [sb('UNK', 0, '알수없음'), sb('FAR', 400, '죽전')],
+      next: [sb('FAR', 370, '죽전')],
+      awaited: bundangAwaited(),
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('preferred destinations still win over the reachability rule', () => {
+    const result = detectDeparture({
+      prev: [sb('SW', 0, '수원'), sb('FAR', 400, '죽전')],
+      next: [sb('FAR', 370, '죽전')],
+      awaited: { ...bundangAwaited(), preferredDestinations: ['인천'] },
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('numbered line: a short-turn train ending before the alighting station is not awaited', () => {
+    const awaited = {
+      lineId: '7',
+      directionName: '장암',
+      ride: {
+        lineId: '7',
+        boardStationId: stationIdOn('7', '산곡'),
+        alightStationId: stationIdOn('7', '강남구청'),
+      },
+    };
+    const l7 = (id: string, eta: number, dest: string): Train =>
+      arriving(id, eta, { lineId: '7', finalDestination: dest, direction: 'up' });
+    // 온수행(하차역 전 종착)만 정차 후 출발 — 방면 일치 열차(장암행)는 멀리 있다.
+    const result = detectDeparture({
+      prev: [l7('OS', 0, '온수'), l7('JA', 400, '장암')],
+      next: [l7('JA', 370, '장암')],
       awaited,
       nowMs: NOW,
     });
