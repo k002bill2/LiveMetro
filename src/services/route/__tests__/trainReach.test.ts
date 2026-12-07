@@ -50,6 +50,30 @@ describe('trainReachesAlight', () => {
     expect(trainReachesAlight(l, '문산')).toBe(true);
     expect(trainReachesAlight(l, '지평')).toBe(false);
   });
+  describe('2호선 순환 본선 (QA2-P2-A)', () => {
+    it('강남→교대(내선): 이음매 너머 성수행 내선은 교대를 지난다, 같은 성수행 외선은 반대 방향', () => {
+      const l = leg('2', '강남', '교대');
+      expect(trainReachesAlight(l, '성수', 'up')).toBe(true);
+      expect(trainReachesAlight(l, '성수', 'down')).toBe(false);
+    });
+    it('강남→역삼(외선): 신도림행 외선은 역삼을 지난다, 내선 신도림행은 제외', () => {
+      const l = leg('2', '강남', '역삼');
+      expect(trainReachesAlight(l, '신도림', 'down')).toBe(true);
+      expect(trainReachesAlight(l, '신도림', 'up')).toBe(false);
+    });
+    it('홍대입구→신촌(내선): 시청↔충정로 이음매를 넘는 성수행 유효', () => {
+      expect(trainReachesAlight(leg('2', '홍대입구', '신촌'), '성수', 'up')).toBe(true);
+    });
+    it('하차역 전 종착은 제외, 하차역 종착은 유효', () => {
+      const l = leg('2', '강남', '신도림');
+      expect(trainReachesAlight(l, '교대', 'up')).toBe(false);
+      expect(trainReachesAlight(l, '신도림', 'up')).toBe(true);
+    });
+    it('열차 방향을 모르면 제외(fail-closed)', () => {
+      expect(trainReachesAlight(leg('2', '강남', '교대'), '성수')).toBe(false);
+    });
+  });
+
   it('모르는 행선지·빈 문자열·모르는 노선은 제외(fail-closed)', () => {
     expect(trainReachesAlight(bundang(), '알수없음')).toBe(false);
     expect(trainReachesAlight(bundang(), '')).toBe(false);

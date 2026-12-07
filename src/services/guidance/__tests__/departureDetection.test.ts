@@ -363,12 +363,38 @@ describe('nearestAwaitedEtaSec', () => {
       arriving('c', -(ARRIVED_GRACE_SEC + 5)),
       arriving('x', -60, { lineId: '3' }),
     ];
-    expect(nearestAwaitedEtaSec(trains, '2', NOW)).toBe(-15);
+    expect(nearestAwaitedEtaSec(trains, { lineId: '2', directionName: null }, NOW)).toBe(-15);
   });
 
   it('returns null with no awaited-line train or an unknown line', () => {
-    expect(nearestAwaitedEtaSec([arriving('x', 10, { lineId: '3' })], '2', NOW)).toBeNull();
-    expect(nearestAwaitedEtaSec([arriving('a', 10)], 'K2', NOW)).toBeNull();
+    expect(
+      nearestAwaitedEtaSec([arriving('x', 10, { lineId: '3' })], { lineId: '2', directionName: null }, NOW)
+    ).toBeNull();
+    expect(nearestAwaitedEtaSec([arriving('a', 10)], { lineId: 'K2', directionName: null }, NOW)).toBeNull();
+  });
+
+  it('counts only trains that pass the candidate gate (P3-2): opposite-direction train at the platform is ignored', () => {
+    const stationIdOn = (lineId: string, name: string): string => {
+      for (const seg of LINE_STATIONS[lineId] ?? []) {
+        const id = seg.find(s => STATIONS[s]?.name === name);
+        if (id) return id;
+      }
+      throw new Error(`no ${name} on ${lineId}`);
+    };
+    const awaited = {
+      lineId: 'bundang',
+      directionName: '인천',
+      ride: {
+        lineId: 'bundang',
+        boardStationId: stationIdOn('bundang', '강남구청'),
+        alightStationId: stationIdOn('bundang', '선릉'),
+      },
+    };
+    const trains = [
+      arriving('WS', 0, { lineId: '수인분당선', finalDestination: '왕십리', direction: 'up' }),
+      arriving('IC', 400, { lineId: '수인분당선', finalDestination: '인천', direction: 'down' }),
+    ];
+    expect(nearestAwaitedEtaSec(trains, awaited, NOW)).toBe(400);
   });
 });
 
@@ -499,6 +525,54 @@ describe('detectDeparture — reachable terminus (FIX2)', () => {
       prev: [l7('OS', 0, '온수'), l7('JA', 400, '장암')],
       next: [l7('JA', 370, '장암')],
       awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+});
+
+describe('detectDeparture — extended line without ride keeps the direction gate (P3-1)', () => {
+  it('ignores an opposite-direction train (왕십리행) at 강남구청 when no ride leg is known', () => {
+    const result = detectDeparture({
+      prev: [
+        arriving('WS', 0, { lineId: '수인분당선', finalDestination: '왕십리', direction: 'up' }),
+        arriving('IC', 400, { lineId: '수인분당선', finalDestination: '인천', direction: 'down' }),
+      ],
+      next: [arriving('IC', 370, { lineId: '수인분당선', finalDestination: '인천', direction: 'down' })],
+      awaited: { lineId: 'bundang', directionName: '인천' },
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+});
+
+describe('detectDeparture — line 2 circular trunk (QA2-P2-A)', () => {
+  const stationIdOn = (name: string): string => {
+    const id = (LINE_STATIONS['2']?.[0] ?? []).find(s => STATIONS[s]?.name === name);
+    if (!id) throw new Error(`no ${name} on 2`);
+    return id;
+  };
+  const awaited = () => ({
+    lineId: '2',
+    directionName: '충정로',
+    ride: { lineId: '2', boardStationId: stationIdOn('강남'), alightStationId: stationIdOn('교대') },
+  });
+
+  it('detects a 성수행 내선 train leaving 강남 toward 교대 (terminus past the loop seam)', () => {
+    const result = detectDeparture({
+      prev: [arriving('IN', 0, { finalDestination: '성수', direction: 'up' }), arriving('OUT', 400, { finalDestination: '성수', direction: 'down' })],
+      next: [arriving('OUT', 370, { finalDestination: '성수', direction: 'down' })],
+      awaited: awaited(),
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: true, trainId: 'IN' });
+  });
+
+  it('ignores a 성수행 외선 train (opposite way round the loop) leaving 강남', () => {
+    const result = detectDeparture({
+      prev: [arriving('OUT', 0, { finalDestination: '성수', direction: 'down' }), arriving('IN', 400, { finalDestination: '성수', direction: 'up' })],
+      next: [arriving('IN', 370, { finalDestination: '성수', direction: 'up' })],
+      awaited: awaited(),
       nowMs: NOW,
     });
     expect(result).toEqual({ departed: false, trainId: null });

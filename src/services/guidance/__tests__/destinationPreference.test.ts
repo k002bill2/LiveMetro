@@ -6,6 +6,7 @@ import {
 } from '@/services/guidance/destinationPreference';
 import { TrainStatus, type Train } from '@/models/train';
 import type { CommuteRoute } from '@/models/commute';
+import { LINE_STATIONS, STATIONS } from '@/utils/subwayMapData';
 
 const NOW = 1_753_400_000_000;
 
@@ -316,5 +317,44 @@ describe('pruneBoardingPreferences', () => {
 
     // 키는 정규화하지 않는다 — 조회가 정확 키 매칭이라 원문이 유지돼야 한다.
     expect(pruned).toEqual({ '0222|2': ['마천'] });
+  });
+});
+
+describe('partitionWaitingTrains — 2호선 순환 본선 ride (QA2-P2-A)', () => {
+  const trunkId = (name: string): string => {
+    const id = (LINE_STATIONS['2']?.[0] ?? []).find(s => STATIONS[s]?.name === name);
+    if (!id) throw new Error(`no ${name} on 2`);
+    return id;
+  };
+  const rideOf = (from: string, to: string) => ({
+    lineId: '2',
+    boardStationId: trunkId(from),
+    alightStationId: trunkId(to),
+  });
+  const l2 = (id: string, dest: string, direction: Train['direction'], etaSec: number): Train =>
+    train({ id, lineId: '2', finalDestination: dest, direction, arrivalTime: new Date(NOW + etaSec * 1000) });
+
+  it('강남→교대: 이음매 너머 성수행 내선은 tracked, 외선 성수행은 제외', () => {
+    const { tracked } = partitionWaitingTrains({
+      trains: [l2('in', '성수', 'up', 60), l2('out', '성수', 'down', 90)],
+      lineId: '2',
+      directionName: '충정로',
+      preferredDestinations: [],
+      ride: rideOf('강남', '교대'),
+    });
+    expect(tracked.map(t => t.id)).toEqual(['in']);
+  });
+
+  it('방면명과 다른 행선지만 도착해도 칩·알림 대상이 전멸하지 않는다 (삭제된 노선 폴백 테스트의 성질)', () => {
+    // 강남→역삼(외선) — 방면명과 일치하는 열차는 없고 신도림·성수행만 온다.
+    const { tracked } = partitionWaitingTrains({
+      trains: [l2('sd', '신도림', 'down', 120), l2('ss', '성수', 'up', 60)],
+      lineId: '2',
+      directionName: '시청',
+      preferredDestinations: [],
+      ride: rideOf('강남', '역삼'),
+    });
+    expect(tracked.length).toBeGreaterThan(0);
+    expect(tracked.map(t => t.id)).toEqual(['sd']);
   });
 });
