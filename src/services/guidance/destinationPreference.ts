@@ -10,7 +10,7 @@ import type { CommuteRoute } from '@/models/commute';
 import type { Train } from '@/models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
-import { trainReachesAlight, type RideLeg } from '@/services/route/trainReach';
+import { trainMatchesRide, type RideLeg } from '@/services/route/trainReach';
 
 /** 탑승 구간 식별 키. board = stationId|lineId, transfer = stationId|toLineId. */
 export const buildBoardingKey = (stationId: string, lineId: string): string =>
@@ -56,11 +56,7 @@ export const partitionWaitingTrains = (input: {
   const reaching =
     ride === undefined
       ? null
-      : onLine.filter(
-          t =>
-            t.finalDestination === directionName ||
-            trainReachesAlight(ride, t.finalDestination, t.direction)
-        );
+      : onLine.filter(t => trainMatchesRide(ride, directionName, t));
   const tracked =
     preferredDestinations.length > 0
       ? display.filter(t => preferredDestinations.includes(t.finalDestination))

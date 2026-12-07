@@ -17,7 +17,7 @@
  */
 import type { Train } from '@/models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
-import { trainReachesAlight, type RideLeg } from '@/services/route/trainReach';
+import { trainMatchesRide, type RideLeg } from '@/services/route/trainReach';
 
 /** ETA window (seconds) treated as "arriving / at the platform" (arvlCd '0'/'1'). */
 export const ARRIVING_ETA_THRESHOLD_SEC = 30;
@@ -117,12 +117,7 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
   if (!next.some(onLine)) return NOT_DEPARTED;
 
   const directionMatches = (train: Train): boolean => {
-    if (ride !== undefined) {
-      return (
-        train.finalDestination === awaited.directionName ||
-        trainReachesAlight(ride, train.finalDestination, train.direction)
-      );
-    }
+    if (ride !== undefined) return trainMatchesRide(ride, awaited.directionName, train);
     return awaited.directionName === null ? true : train.finalDestination === awaited.directionName;
   };
 
@@ -196,12 +191,7 @@ const awaitedCandidateGate = (awaited: AwaitedTrain): ((train: Train) => boolean
   return (train: Train): boolean => {
     if (!isOnCanonicalLine(canonicalLine, train.lineId)) return false;
     if (prefs.length > 0) return prefs.includes(train.finalDestination);
-    if (ride !== undefined) {
-      return (
-        train.finalDestination === directionName ||
-        trainReachesAlight(ride, train.finalDestination, train.direction)
-      );
-    }
+    if (ride !== undefined) return trainMatchesRide(ride, directionName, train);
     return numbered || train.finalDestination === directionName;
   };
 };

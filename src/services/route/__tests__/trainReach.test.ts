@@ -1,4 +1,4 @@
-import { trainReachesAlight } from '@/services/route/trainReach';
+import { trainMatchesRide, trainReachesAlight } from '@/services/route/trainReach';
 import { LINE_STATIONS, STATIONS } from '@/utils/subwayMapData';
 
 const idOf = (lineId: string, name: string): string => {
@@ -78,5 +78,21 @@ describe('trainReachesAlight', () => {
     expect(trainReachesAlight(bundang(), '알수없음')).toBe(false);
     expect(trainReachesAlight(bundang(), '')).toBe(false);
     expect(trainReachesAlight({ lineId: 'nope', boardStationId: 'a', alightStationId: 'b' }, '왕십리')).toBe(false);
+  });
+});
+
+describe('trainMatchesRide', () => {
+  it('비순환 노선은 방면명 일치를 그대로 인정한다 (기존 동작)', () => {
+    const l = leg('bundang', '강남구청', '선릉');
+    expect(trainMatchesRide(l, '인천', { finalDestination: '인천', direction: 'up' })).toBe(true);
+    expect(trainMatchesRide(l, '인천', { finalDestination: '수원', direction: 'down' })).toBe(true);
+    expect(trainMatchesRide(l, '인천', { finalDestination: '왕십리', direction: 'up' })).toBe(false);
+  });
+
+  it('2호선 순환 본선은 방면명(배열 끝역) 일치만으로 인정하지 않고 열차 방향을 본다', () => {
+    expect(trainMatchesRide(leg('2', '강남', '교대'), '충정로', { finalDestination: '충정로', direction: 'down' })).toBe(false);
+    expect(trainMatchesRide(leg('2', '강남', '교대'), '충정로', { finalDestination: '충정로', direction: 'up' })).toBe(true);
+    expect(trainMatchesRide(leg('2', '교대', '강남'), '시청', { finalDestination: '시청', direction: 'up' })).toBe(false);
+    expect(trainMatchesRide(leg('2', '교대', '강남'), '시청', { finalDestination: '시청', direction: 'down' })).toBe(true);
   });
 });

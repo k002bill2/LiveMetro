@@ -69,3 +69,28 @@ export const trainReachesAlight = (
     return toIdx > fromIdx ? termIdx >= toIdx : termIdx <= toIdx;
   });
 };
+
+/** Both ride stations lie on the Line 2 circular trunk. */
+const isLoopRide = (leg: RideLeg): boolean => {
+  const trunk = getLoopTrunk(leg.lineId);
+  return (
+    trunk !== undefined &&
+    trunk.includes(leg.boardStationId) &&
+    trunk.includes(leg.alightStationId)
+  );
+};
+
+/**
+ * The single awaited-train predicate for a ride, shared by the waiting chip pool,
+ * departure detection and its diagnostics. Off the loop, a terminus equal to the
+ * leg's direction name is accepted as-is; on the Line 2 loop trunk that name is
+ * just an array end (시청/충정로) that trains reach both ways round, so only
+ * `trainReachesAlight` with the train's direction decides.
+ */
+export const trainMatchesRide = (
+  leg: RideLeg,
+  directionName: string | null,
+  train: Pick<Train, 'finalDestination' | 'direction'>
+): boolean =>
+  (!isLoopRide(leg) && directionName !== null && train.finalDestination === directionName) ||
+  trainReachesAlight(leg, train.finalDestination, train.direction);

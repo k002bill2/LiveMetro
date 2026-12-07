@@ -174,6 +174,14 @@ jest.mock('@/utils/subwayMapData', () => ({
   resolveLineKey: (lineId: string) => lineId,
 }));
 
+// 위 축약 '2' 배열(3역)은 선형 픽스처다 — 순환 본선으로 읽히면 s1→s3가 역방향(외선)이
+// 되어 산곡행 'up' 열차가 전부 탈락한다. 실제 2호선 순환 판정은 trainReach·감지 단위
+// 테스트가 실데이터로 고정한다.
+jest.mock('@/utils/loopDirection', () => ({
+  ...jest.requireActual('@/utils/loopDirection'),
+  getLoopTrunk: () => undefined,
+}));
+
 const mockedUseRealtimeTrains = useRealtimeTrains as jest.Mock;
 
 const hop = (
