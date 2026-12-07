@@ -31,11 +31,14 @@ import { TIMELINE_ROW_HEIGHT, RAIL_ZONE_WIDTH, MARKER_ZONE_WIDTH } from '@/compo
 import { addAlpha } from '@/utils/colorUtils';
 
 const MARKER_BORDER_WIDTH = 1.5;
-const MARKER_PADDING_VERTICAL = 4;
+const MARKER_PADDING_VERTICAL = 2;
 /** Text scale ceiling: Text.maxFontSizeMultiplier and the card height share it so they never diverge. */
 export const MARKER_MAX_FONT_SCALE = 1.3;
-const MARKER_TEXT_LINE_HEIGHTS =
-  WANTED_TOKENS.type.caption1.lh + WANTED_TOKENS.type.caption2.lh;
+/** Card-local tight line height: the card's Text styles and its height formula both use it. */
+const markerLineHeight = (fontSize: number): number => Math.round(fontSize * 1.2);
+const MARKER_TRAIN_NO_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption1.size);
+const MARKER_DEST_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption2.size);
+const MARKER_TEXT_LINE_HEIGHTS = MARKER_TRAIN_NO_LINE_HEIGHT + MARKER_DEST_LINE_HEIGHT;
 
 /**
  * Card height for a device font scale: two text lines (lineHeight scales with
@@ -116,8 +119,8 @@ export interface TrainMarkerOverlayProps {
 
 /**
  * Content-coordinate top for a marker: between-station trains (진입/전역출발)
- * sit on the upper rail half, at-station trains center on the dot; same-slot
- * trains stack downward so they never overlap.
+ * center on the boundary with the previous station row, at-station trains
+ * center on the dot; same-slot trains stack downward so they never overlap.
  */
 export const computeMarkerTop = (
   stationIndex: number,
@@ -126,7 +129,7 @@ export const computeMarkerTop = (
   markerHeight: number = TRAIN_MARKER_HEIGHT
 ): number => {
   const base = isBetween
-    ? stationIndex * TIMELINE_ROW_HEIGHT
+    ? stationIndex * TIMELINE_ROW_HEIGHT - markerHeight / 2
     : stationIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - markerHeight) / 2;
   return base + stackIndex * (markerHeight + STACK_GAP);
 };
@@ -477,9 +480,11 @@ const styles = StyleSheet.create({
   },
   markerTrainNo: {
     ...typeStyle('caption1', '700'),
+    lineHeight: MARKER_TRAIN_NO_LINE_HEIGHT,
   },
   markerDest: {
     ...typeStyle('caption2', '500'),
+    lineHeight: MARKER_DEST_LINE_HEIGHT,
   },
 });
 
