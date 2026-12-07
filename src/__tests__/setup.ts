@@ -6,6 +6,7 @@
 // Extend global type for test utilities
 // Polyfill for Firebase (Firebase expects 'self' to be defined)
 import 'react-native-gesture-handler/jestSetup';
+import { assertNoRenderErrors, wrapConsoleMethod } from '@/__tests__/renderErrorGuard';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -194,9 +195,14 @@ global.console = {
   // Suppress console.log in tests
   log: jest.fn(),
   // Keep error and warn for debugging
-  error: console.error,
-  warn: console.warn,
+  error: wrapConsoleMethod(console.error),
+  warn: wrapConsoleMethod(console.warn),
 };
+
+// An uncaught React render error must fail the test, not just log a warning.
+afterEach(() => {
+  assertNoRenderErrors();
+});
 
 // Realtime source default is 'server' (contract v1.4). Suites that do not
 // mock Firestore run the direct path; server-mode suites set 'server' themselves.

@@ -12,6 +12,12 @@ import { routeChainCompact, routeEndpointMaxWidth } from '@/components/design/ro
 import { RouteTimeline, routeLineLabel } from '../RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
+// Restore spies only after RNTL's auto-cleanup (registered at import) has unmounted the tree;
+// restoring inside describe-level hooks swaps useWindowDimensions' hook shape under live components.
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 const wrap = (node: React.ReactElement) => render(<ThemeProvider>{node}</ThemeProvider>);
 
 const LEGS = [
@@ -38,9 +44,6 @@ describe('RouteSummary', () => {
     jest
       .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
-  });
-  afterEach(() => {
-    jest.restoreAllMocks();
   });
 
   it('renders the summary row and the transfer bar with transfer stations in order', () => {
