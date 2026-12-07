@@ -120,7 +120,7 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
     if (ride !== undefined) {
       return (
         train.finalDestination === awaited.directionName ||
-        trainReachesAlight(ride, train.finalDestination)
+        trainReachesAlight(ride, train.finalDestination, train.direction)
       );
     }
     return awaited.directionName === null ? true : train.finalDestination === awaited.directionName;
@@ -179,22 +179,51 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
 };
 
 /**
- * Smallest ETA (seconds, may be negative = at the platform) among trains on the
- * awaited line in a snapshot, ignoring ghost rows older than the grace window.
+ * Whether `train` passes the awaited-train candidate gate: on the awaited line and
+ * matching the preferred termini, the reachable-terminus rule (ride), or — on an
+ * extended line without a ride — the direction name. Numbered lines without a ride
+ * stay line-only (their direction narrowing is best-effort, see detectDeparture).
+ * null when no train can be a candidate (unknown line, or an extended line with
+ * no direction/ride/preference).
+ */
+const awaitedCandidateGate = (awaited: AwaitedTrain): ((train: Train) => boolean) | null => {
+  const canonicalLine = resolveCanonicalLineId(awaited.lineId);
+  if (canonicalLine === null) return null;
+  const numbered = isNumberedLine(canonicalLine);
+  const prefs = awaited.preferredDestinations ?? [];
+  const { ride, directionName } = awaited;
+  if (!numbered && directionName === null && ride === undefined && prefs.length === 0) return null;
+  return (train: Train): boolean => {
+    if (!isOnCanonicalLine(canonicalLine, train.lineId)) return false;
+    if (prefs.length > 0) return prefs.includes(train.finalDestination);
+    if (ride !== undefined) {
+      return (
+        train.finalDestination === directionName ||
+        trainReachesAlight(ride, train.finalDestination, train.direction)
+      );
+    }
+    return numbered || train.finalDestination === directionName;
+  };
+};
+
+/**
+ * Smallest ETA (seconds, may be negative = at the platform) among awaited-train
+ * candidates in a snapshot (same direction/reachability/preference gate as
+ * detectDeparture), ignoring ghost rows older than the grace window.
  * Diagnostics only — tells whether the awaited train was ever observed near the
- * platform during a hold. null when no such train (or unknown line).
+ * platform during a hold. null when no such train (or no candidate is possible).
  */
 export const nearestAwaitedEtaSec = (
   trains: readonly Train[],
-  lineId: string,
+  awaited: AwaitedTrain,
   nowMs: number,
   graceSec: number = ARRIVED_GRACE_SEC
 ): number | null => {
-  const canonicalLine = resolveCanonicalLineId(lineId);
-  if (canonicalLine === null) return null;
+  const isCandidate = awaitedCandidateGate(awaited);
+  if (isCandidate === null) return null;
   let nearest: number | null = null;
   for (const train of trains) {
-    if (!isOnCanonicalLine(canonicalLine, train.lineId)) continue;
+    if (!isCandidate(train)) continue;
     const eta = etaSeconds(train, nowMs);
     if (eta === null || eta < -graceSec) continue;
     if (nearest === null || eta < nearest) nearest = eta;

@@ -747,19 +747,20 @@ export const RouteGuidanceScreen: React.FC = () => {
     const next = trains ?? [];
     const detectedAtMs = Date.now();
     episodePollCountRef.current += 1;
-    const nearest = nearestAwaitedEtaSec(next, waitingLineId, detectedAtMs);
+    const awaited = {
+      lineId: waitingLineId,
+      directionName: waitingDirection,
+      preferredDestinations: selectedDestinations,
+      ride: waitingRide,
+    };
+    const nearest = nearestAwaitedEtaSec(next, awaited, detectedAtMs);
     if (nearest !== null && (episodeNearestEtaRef.current === null || nearest < episodeNearestEtaRef.current)) {
       episodeNearestEtaRef.current = nearest;
     }
     const result = detectDeparture({
       prev: prevTrainsRef.current,
       next,
-      awaited: {
-        lineId: waitingLineId,
-        directionName: waitingDirection,
-        preferredDestinations: selectedDestinations,
-        ride: waitingRide,
-      },
+      awaited,
       nowMs: detectedAtMs,
       thresholdSec: ARRIVING_ETA_THRESHOLD_SEC,
     });

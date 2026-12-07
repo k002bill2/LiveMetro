@@ -57,7 +57,9 @@ export const partitionWaitingTrains = (input: {
     ride === undefined
       ? null
       : onLine.filter(
-          t => t.finalDestination === directionName || trainReachesAlight(ride, t.finalDestination)
+          t =>
+            t.finalDestination === directionName ||
+            trainReachesAlight(ride, t.finalDestination, t.direction)
         );
   const tracked =
     preferredDestinations.length > 0

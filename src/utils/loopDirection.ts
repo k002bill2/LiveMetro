@@ -19,6 +19,10 @@ import type { Direction } from '@/models/route';
 
 const LOOP_LINE_ID = '2';
 
+/** The circular trunk (`LINE_STATIONS['2'][0]`) for the loop line, else undefined. */
+export const getLoopTrunk = (lineId: string): readonly string[] | undefined =>
+  lineId === LOOP_LINE_ID ? LINE_STATIONS[LOOP_LINE_ID]?.[0] : undefined;
+
 /**
  * @param lineId         Trunk line id (only `'2'` is a loop; anything else → undefined)
  * @param fromStationId  Boarding station slug (must be on the Line 2 trunk)
@@ -33,9 +37,7 @@ export function deriveLoopDirection(
   fromStationId: string,
   toStationId: string,
 ): Direction | undefined {
-  if (lineId !== LOOP_LINE_ID) return undefined;
-
-  const trunk = LINE_STATIONS[LOOP_LINE_ID]?.[0];
+  const trunk = getLoopTrunk(lineId);
   if (!trunk) return undefined;
 
   const fromIdx = trunk.indexOf(fromStationId);
