@@ -124,3 +124,43 @@ ride(다음 ride 스텝)가 없을 때는 기존 방면명 규칙·숫자 노선
 검증: tsc·eslint(변경 7파일)·jest 전체 EXIT=0(최종 커밋 기준), 도보 가드 되돌림 FAIL→복원 PASS. 미검증: 실기기·시뮬레이터, 실 API 행선지 문자열, Codex 리뷰(브리프 미요구).
 위험·영향 범위: 길안내 board/transfer 대기의 출발 감지·다음 열차 칩·탑승 알림. 잘못되면 (a) 행선지 문자열 불일치 노선에서 칩·알림·감지가 비거나(fail-closed) (b) 환승 도보 중 감지 지연. 다음 ride가 있는 모든 대기에서 숫자 노선 방면 폴백이 도달 판정으로 대체된다.
 되돌리는 법: `git revert f69f21b4 6e929a10` (REPORT 커밋은 문서만).
+
+
+## FIX3 — QA2 결함 수정 (2026-12-07)
+
+### 결함별 RED → GREEN
+| 결함 | RED (f42e2a6a, logs/fix3-red.log) | GREEN (ae859335, logs/fix3-green.log) |
+|---|---|---|
+| QA2-P2-A 2호선 순환 | trainReach 3건 ✕(강남→교대 성수행 내선/외선, 강남→역삼 신도림행 외선/내선, 홍대입구→신촌 성수행 내선), partitionWaitingTrains 2건 ✕(tracked 0대), detectDeparture 1건 ✕(강남→교대 성수행 내선 정차 후 소멸 → departed:false) | 전부 ✓. 외선 성수행(반대 방향)·하차역 전 종착(강남→신도림 교대행)·방향 미상은 false |
+| QA2-P2-A 대체 성질 | "방면명과 다른 행선지만 도착해도 칩·알림 대상이 전멸하지 않는다"(2호선 강남→역삼, 방면 '시청' 불일치, 신도림행 외선만 tracked) ✕ | ✓ |
+| P3-1 확장 노선 ride 없음 방면 게이트 | 신규 테스트(수인분당 강남구청, 방면 '인천', ride 없음, 왕십리행 정차→소멸) — 현 동작 지키는 가드라 기준선 ✓ | 변이 M5(qualifies 해당 줄 `return true`) → **1 ✕** (logs/fix3-mut-M5.log) |
+| P3-2 nearestAwaitedEtaSec | 반대 방향 왕십리행 eta 0 + 인천행 400 → 기대 400 ✕ (기존 2건도 시그니처 변경으로 ✕) | ✓ 400 |
+
+순환 분기 제거 변이(trainReach의 loop 분기 삭제) → 6 ✕ (logs/fix3-mut-loop.log). 변이 후 원복, `git status` 확인.
+
+### 구현
+- `src/utils/loopDirection.ts`: `getLoopTrunk(lineId)` 추출(기존 순환 정의 `LINE_STATIONS['2'][0]` 재사용), `deriveLoopDirection`이 이를 사용.
+- `src/services/route/trainReach.ts`: `trainReachesAlight(leg, terminusName, trainDirection?)`. 순환 본선 subarray면 `deriveLoopDirection`으로 진행 방향(up=내선=배열 순)을 정하고, 열차 `direction`이 같아야 하며, 탑승역 기준 진행 방향 오프셋이 하차역 이상(한 바퀴 이내)이면 도달. 방향 미상·등거리면 false(fail-closed). 지선(성수·신정)·타 노선은 기존 선형 판정.
+  - 순환선은 행선지 이름만으로 반대 방향을 구분할 수 없어(어느 행선지든 한쪽으로 돌면 "너머") 열차 up/down을 판정 입력으로 추가했다.
+- `destinationPreference.ts`·`departureDetection.ts`: 호출 시 `t.direction` 전달(표시 풀·감지 동일 판정 유지).
+- `departureDetection.ts`: `nearestAwaitedEtaSec(trains, awaited, nowMs, graceSec)` — 내부 `awaitedCandidateGate`(선호 → 도달역(ride) → 확장 노선 방면명, 번호 노선 ride 없음은 노선만)로 후보만 집계. 호출부 `RouteGuidanceScreen.tsx`는 같은 `awaited` 객체를 detectDeparture와 공유.
+
+### 커밋
+- f42e2a6a test(guidance): reproduce line 2 loop-seam trains dropped from awaited pool
+- ae859335 fix(guidance): treat line 2 main loop as circular when matching reachable terminus
+
+### 게이트 EXIT
+| 명령 | 결과 |
+|---|---|
+| `TMPDIR=<abs>/logs npx tsc --noEmit` | EXIT=0 (logs/fix3-tsc.log) |
+| `npx eslint --no-ignore --max-warnings 0 <변경 8파일>` | EXIT=0 (logs/fix3-eslint.log) |
+| `CI=1 npx jest --watchman=false --silent --maxWorkers=2` (전체) | EXIT=0 — Suites 429 passed / 1 skipped, Tests 7992 passed / 25 skipped (logs/fix3-jest.log) |
+
+검증: 위 tsc·eslint(변경 파일)·jest 전체 EXIT=0, RED→GREEN, 변이 2종(M5·loop 분기) 저장소 테스트 FAIL 확인. 미검증: 실기기 2호선 `bstatnNm`·내외선 실데이터 분포, 화면 렌더 수준 2호선 칩(화면 테스트 mock이 LINE_STATIONS 축약 — 서비스 함수 레벨로 고정).
+위험·영향 범위: 2호선 본선 ride가 있는 대기에서 tracked(칩·알림)·출발 감지 후보가 바뀜 — 열차 `direction`이 잘못 매핑되면(내선=up 가정, seoulSubwayApi `'상행'||'내선'→up`) 2호선 후보가 0대가 될 수 있음. 진단 지표 avgNearestEta 값의 의미가 "노선 전체"→"후보"로 좁아짐(키·형식 불변).
+되돌리는 법: `git revert ae859335 f42e2a6a` (FIX2 상태로 복귀).
+
+사용 스킬: 없음(별도 로드 안 함) — TDD 절차(RED 커밋 → 수정 → 변이 확인)는 브리프 체크포인트대로 수동 적용, 시간 예산(20분) 때문에 스킬 로드 생략.
+테스트: trainReach +5, departureDetection +4(2호선 2·P3-1 1·P3-2 1, 기존 nearest 2건은 시그니처만 갱신·기대값 불변), destinationPreference +2. RED 9✕ → GREEN.
+기존 실패: 없음.
+확인 필요: 2호선 순환 열차 실응답의 updnLine(내선/외선) → Train.direction 매핑이 loopDirection의 up=내선(배열 순) 정의와 실데이터에서 일치하는지 실기기 확인.
