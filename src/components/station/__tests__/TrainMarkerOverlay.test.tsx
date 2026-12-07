@@ -728,6 +728,21 @@ describe('marker card height fits two text lines (overflow regression)', () => {
     expect(computeMarkerTop(0, false, 0, h)).toBeGreaterThanOrEqual(0);
   });
 
+  it.each([1, 1.15, 1.3, 2])(
+    'rendered card height equals ceil(rendered lineHeights*clamp(fs) + 2*padding + 2*border) at fontScale %s',
+    (fs) => {
+      const card = renderCard([overlayTrain(0)], fs)('2438');
+      const lineSum = card.texts.reduce(
+        (sum, t) => sum + Number((StyleSheet.flatten(t.props.style) as TextStyle).lineHeight),
+        0
+      );
+      const scale = Math.min(Math.max(fs, 1), MARKER_MAX_FONT_SCALE);
+      const pad = Number(card.style.paddingVertical ?? 0);
+      const border = Number(card.style.borderWidth ?? 0);
+      expect(card.height).toBe(Math.ceil(lineSum * scale + 2 * pad + 2 * border));
+    }
+  );
+
   it('rendered card height follows device fontScale', () => {
     const h1 = renderCard([overlayTrain(0)], 1)('2438').height;
     const h13 = renderCard([overlayTrain(0)], 1.3)('2438').height;

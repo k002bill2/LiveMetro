@@ -8,7 +8,8 @@ import TrainPositionScreen from '../TrainPositionScreen';
 import { useTrainPositions } from '@/hooks/useTrainPositions';
 import type { TrainPosition } from '@/models/trainPosition';
 import { Dimensions, StyleSheet } from 'react-native';
-import { getLineBranches, buildStationNameToIdMap } from '@/utils/subwayMapData';
+import { getLineBranches, buildStationNameToIdMap, STATIONS } from '@/utils/subwayMapData';
+import { TIMELINE_ROW_HEIGHT } from '@/components/station/StationTimelineRow';
 import { computeMarkerTop, getTrainMarkerHeight } from '@/components/station/TrainMarkerOverlay';
 
 const mockUseRoute = jest.fn(
@@ -165,6 +166,39 @@ describe('TrainPositionScreen', () => {
       expect(translateY).toBe(computeMarkerTop(stationIndex, false, 0, getTrainMarkerHeight(Dimensions.get('window').fontScale)));
     }
   });
+
+it.each([1, 1.15, 1.3, 2])(
+    'keeps the first station between card inside the list top (fontScale %s)',
+    (fs) => {
+      const realGet = Dimensions.get.bind(Dimensions);
+      const spy = jest
+        .spyOn(Dimensions, 'get')
+        .mockImplementation((dim) => (dim === 'window' ? { ...realGet('window'), fontScale: fs } : realGet(dim)));
+      try {
+        mockUseRoute.mockReturnValue({ params: { lineId: '9', focusStationId: undefined } });
+        const branch = getLineBranches('9')[0]!;
+        const firstName = STATIONS[branch.stationIds[0]!]!.name;
+        mockedUseTrainPositions.mockReturnValue(
+          okState([buildPosition({ trainNo: '9001', subwayId: '1009', stationName: firstName, status: 'entering' })])
+        );
+        const { getByTestId } = render(<TrainPositionScreen />);
+        const marker = getByTestId('train-position-overlay-marker-9001', { includeHiddenElements: true });
+        const markerStyle = StyleSheet.flatten(marker.props.style) as { transform?: { translateY?: unknown }[] };
+        const top = markerStyle.transform?.find((t) => t.translateY !== undefined)?.translateY as number;
+        const h = getTrainMarkerHeight(fs);
+        expect(top).toBe(computeMarkerTop(0, true, 0, h));
+
+        const list = getByTestId('train-position-list');
+        const paddingTop = Number(StyleSheet.flatten(list.props.contentContainerStyle).paddingTop ?? 0);
+        expect(paddingTop + top).toBeGreaterThanOrEqual(0);
+        // Row offsets reported to FlatList include the same top inset.
+        const layout = list.props.getItemLayout(null, 3) as { offset: number };
+        expect(layout.offset).toBe(paddingTop + TIMELINE_ROW_HEIGHT * 3);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
 
   it('hides the chip row for single-trunk lines and shows 상행/하행', () => {
     mockUseRoute.mockReturnValue({ params: { lineId: '9', focusStationId: undefined } });
