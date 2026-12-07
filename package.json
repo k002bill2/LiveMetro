@@ -88,7 +88,7 @@
     "expo-task-manager": "~55.0.20",
     "expo-updates": "~55.0.33",
     "firebase": "^13.4.0",
-    "lucide-react-native": "^1.82.0",
+    "lucide-react-native": "^1.87.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-native": "0.83.10",
@@ -104,8 +104,8 @@
     "react-native-worklets": "0.7.4"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.16",
-    "@babel/preset-typescript": "^7.29.16",
+    "@babel/core": "^7.29.17",
+    "@babel/preset-typescript": "^7.29.17",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.5",
     "@types/mocha": "^10.0.10",
@@ -130,7 +130,7 @@
     "dotenv": "^18.0.10",
     "eslint": "^8.50.0",
     "eslint-config-expo": "~55.0.1",
-    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-react": "^7.33.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "expect-webdriverio": "^8.1.0",
@@ -140,7 +140,7 @@
     "jest-expo": "~55.0.22",
     "json-server": "^0.17.4",
     "patch-package": "^8.0.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
     "webdriverio": "^10.1.0"
