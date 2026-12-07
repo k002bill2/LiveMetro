@@ -160,7 +160,7 @@ jest.mock('@/components/design/LineBadge', () => ({
 // '5'는 분기 노선(마천·하남검단산) 픽스처용 — 기존 '2' 항목은 그대로 두어 기존
 // 케이스의 방면 도출(산곡)이 바뀌지 않는다.
 jest.mock('@/utils/subwayMapData', () => ({
-  LINE_STATIONS: { '2': [['s1', 's2', 's3']], '5': [['p1', 'p2', 'p3']] },
+  LINE_STATIONS: { '2': [['s1', 's2', 's3']], '5': [['p1', 'p2', 'p3']], '7': [['s2', 's3']] },
   STATIONS: {
     s1: { name: '을지로3가' },
     s2: { name: '시청' },
@@ -172,6 +172,14 @@ jest.mock('@/utils/subwayMapData', () => ({
   // stationIdResolver (transitive import) calls this at module-load time; the
   // real function passes unknown ids through, which is all this suite needs.
   resolveLineKey: (lineId: string) => lineId,
+}));
+
+// 위 축약 '2' 배열(3역)은 선형 픽스처다 — 순환 본선으로 읽히면 s1→s3가 역방향(외선)이
+// 되어 산곡행 'up' 열차가 전부 탈락한다. 실제 2호선 순환 판정은 trainReach·감지 단위
+// 테스트가 실데이터로 고정한다.
+jest.mock('@/utils/loopDirection', () => ({
+  ...jest.requireActual('@/utils/loopDirection'),
+  getLoopTrunk: () => undefined,
 }));
 
 const mockedUseRealtimeTrains = useRealtimeTrains as jest.Mock;
@@ -236,6 +244,16 @@ const trainOf = (id: string, etaSec: number, finalDestination = '산곡') => ({
   direction: 'up' as const,
   arrivalTime: new Date(T0 + etaSec * 1000),
   finalDestination,
+});
+
+/**
+ * Snapshot after the awaited train left: the line's next train is still listed.
+ * An empty snapshot is a data gap, not a departure (detectDeparture H3 guard).
+ */
+const afterDeparture = () => ({
+  trains: [trainOf('NEXT', 600)],
+  loading: false,
+  error: null,
 });
 
 const seedSession = (): void => {
@@ -388,14 +406,16 @@ describe('RouteGuidanceScreen', () => {
           lineId: '2',
           direction: 'up',
           arrivalTime: new Date(T0 + 90_000),
+          finalDestination: '산곡',
         },
       ],
       loading: false,
       error: null,
     });
-    const { getByText } = render(<RouteGuidanceScreen />);
+    const { getByText, getAllByText } = render(<RouteGuidanceScreen />);
     expect(getByText('탑승 대기')).toBeTruthy();
-    expect(getByText('다음 열차 1분 후 도착')).toBeTruthy();
+    // FIX2: 행선지 없는 열차는 하차역 도달을 판정할 수 없어(fail-closed) 픽스처에 행선지를 둔다.
+    expect(getAllByText(/^산곡행 1분/).length).toBeGreaterThan(0);
     // Waiting subscription targets the boarding station.
     expect(mockedUseRealtimeTrains).toHaveBeenCalledWith(
       '을지로3가',
@@ -481,7 +501,7 @@ describe('RouteGuidanceScreen', () => {
     // first snapshot: train arriving, no prompt yet
     expect(queryByTestId('guidance-soft-confirm')).toBeNull();
     // second snapshot: train gone → departure inferred → prompt appears, still on board
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -495,6 +515,32 @@ describe('RouteGuidanceScreen', () => {
     expect(getByText('탑승 중')).toBeTruthy();
   });
 
+
+  // 실측 회귀(2026-12-07, 감지 발화율 4%): 승강장에 정차한(도착, arrivalSeconds 0) 열차는
+  // arrivalTime = 스냅샷 시각이라 다음 폴링(+30s) 시점에 ETA가 음수 — 예전 하한 0에 걸려 미감지.
+  it('shows the soft-confirm when a train AT the platform departs on the next 30s poll', () => {
+    seedSession();
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('AT', 0), trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
+    expect(queryByTestId('guidance-soft-confirm')).toBeNull();
+    act(() => {
+      jest.setSystemTime(T0 + 33_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(getByTestId('guidance-soft-confirm-yes')).toBeTruthy();
+  });
+
   it('advances immediately when 예 is pressed in the soft-confirm', () => {
     seedSession();
     mockedUseRealtimeTrains.mockReturnValue({
@@ -503,7 +549,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, getByText, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -520,7 +566,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -537,7 +583,7 @@ describe('RouteGuidanceScreen', () => {
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -552,7 +598,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, getByText, queryByText, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -615,20 +661,130 @@ describe('RouteGuidanceScreen', () => {
     );
   });
 
-  it('falls back to line-filtered trains when no train matches the direction name (단축운행 종착 대비)', () => {
+  // FIX2: 방면명 폴백 대신 "하차역까지 가는가" 판정 — 하차역(산곡) 전에 끝나는 시청행은
+  // 칩·알림 대상이 아니다(감지와 같은 헬퍼).
+  it('excludes a short-turn train that ends before the alighting station from the chip and alert', () => {
     seedSession();
     mockedUseRealtimeTrains.mockReturnValue({
-      // 진행 방향이지만 단축 운행이라 종착역명이 방면명('산곡')과 다른 경우 —
-      // 하드 필터였다면 칩/알림이 전멸했을 상황. 폴백으로 유지돼야 한다.
       trains: [trainOf('SHORT', 60, '시청')],
       loading: false,
       error: null,
     });
-    const { getByText } = render(<RouteGuidanceScreen />);
-    expect(getByText('시청행 1분 00초 후 도착')).toBeTruthy();
-    expect(scheduleBoardingAlert).toHaveBeenCalledWith(
+    const { queryByText } = render(<RouteGuidanceScreen />);
+    expect(queryByText('시청행 1분 00초 후 도착')).toBeNull();
+    expect(scheduleBoardingAlert).not.toHaveBeenCalledWith(
       expect.objectContaining({ finalDestination: '시청' })
     );
+  });
+
+  it('FIX2: soft-confirms when a short-turn train that reaches the alighting station departs', () => {
+    // 을지로3가 → 시청 하차: 방면명은 '산곡'(subarray 끝)이지만 시청행도 하차역까지 간다.
+    setGuidanceSession({
+      route: createRoute([hop('s1', '을지로3가', 's2', '시청', 2)]),
+      fromStationName: '을지로3가',
+      toStationName: '시청',
+      startedAt: T0,
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('SHORT', 0, '시청'), trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    const { getByText, getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
+    expect(getByText('시청행 곧 도착')).toBeTruthy();
+    expect(queryByTestId('guidance-soft-confirm')).toBeNull();
+    act(() => {
+      jest.setSystemTime(T0 + 33_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(getByTestId('guidance-soft-confirm-yes')).toBeTruthy();
+  });
+
+  it('FIX2: does not soft-confirm when a train ending before the alighting station departs', () => {
+    seedSession(); // 을지로3가 → 산곡 하차
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('SHORT', 0, '시청'), trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    const { queryByTestId, rerender } = render(<RouteGuidanceScreen />);
+    act(() => {
+      jest.setSystemTime(T0 + 33_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(queryByTestId('guidance-soft-confirm')).toBeNull();
+  });
+
+  // QA P2-1: 환승 도보 카운트다운 중엔 사용자가 승강장에 없다 — 그때 떠난 열차로 자동 진행 금지.
+  it('FIX2: suppresses the soft-confirm while the transfer walk countdown is running', () => {
+    seedTransferSession(); // board → ride(2m) → transfer@시청(도보 4m) → ride(line7 → 산곡)
+    const { getByText, getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
+    fireEvent.press(getByText('탑승했어요'));
+    act(() => {
+      jest.advanceTimersByTime(2 * 60_000 + 1_000);
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(getByText('환승 중')).toBeTruthy();
+    const atSec = (Date.now() - T0) / 1000;
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOnLine('AT7', atSec, '산곡', '7'), trainOnLine('FAR7', atSec + 400, '산곡', '7')],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOnLine('FAR7', atSec + 400, '산곡', '7')],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(queryByTestId('guidance-soft-confirm')).toBeNull();
+    // 도보가 끝난 뒤 정차 열차가 떠나면 정상 감지된다.
+    act(() => {
+      jest.advanceTimersByTime(4 * 60_000);
+    });
+    const at2 = (Date.now() - T0) / 1000;
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOnLine('AT7B', at2, '산곡', '7'), trainOnLine('FAR7', at2 + 400, '산곡', '7')],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOnLine('FAR7', at2 + 400, '산곡', '7')],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(getByTestId('guidance-soft-confirm-yes')).toBeTruthy();
   });
 
   it('opens the train-select sheet from the waiting link and boards via the fallback', () => {
@@ -798,7 +954,7 @@ describe('RouteGuidanceScreen', () => {
     fireEvent.press(getByTestId('guidance-open-train-select'));
     expect(getByTestId('train-select-sheet')).toBeTruthy();
     // Next poll: T1 departs while the sheet is open.
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -823,7 +979,7 @@ describe('RouteGuidanceScreen', () => {
     });
     const { getByTestId, getByText, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
     // second snapshot: train gone → soft-confirm prompt appears (auto timer armed)
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -865,7 +1021,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -886,7 +1042,7 @@ describe('RouteGuidanceScreen', () => {
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -904,7 +1060,7 @@ describe('RouteGuidanceScreen', () => {
     fireEvent.press(getByTestId('guidance-next')); // board → ride
     fireEvent.press(getByTestId('guidance-next')); // ride → transfer (왕십리)
     // Fresh snapshot for the NEW station arrives — different identity, empty.
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -925,7 +1081,7 @@ describe('RouteGuidanceScreen', () => {
     });
     const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
     // second snapshot: train gone → soft-confirm prompt appears
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -1487,7 +1643,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { rerender } = render(<RouteGuidanceScreen />);
       // Train departs → soft-confirm arms.
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1514,7 +1670,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
       // Departure → soft-confirm prompt (softFired=true).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1545,7 +1701,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
       // Departure → soft-confirm prompt (softFired=true).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1885,7 +2041,7 @@ describe('RouteGuidanceScreen', () => {
       fireEvent.press(getByTestId('guidance-open-destination-filter'));
       expect(getByTestId('destination-filter-sheet')).toBeTruthy();
       // 시트가 열린 동안 T1이 출발한 스냅샷이 도착.
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1912,7 +2068,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, getByText, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
       // 두 번째 스냅샷: T1 사라짐 → soft-confirm 표시(4초 타이머 armed).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });

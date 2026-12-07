@@ -10,6 +10,7 @@ import type { CommuteRoute } from '@/models/commute';
 import type { Train } from '@/models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
 import { resolveInternalStationId } from '@/utils/stationIdResolver';
+import { trainMatchesRide, type RideLeg } from '@/services/route/trainReach';
 
 /** 탑승 구간 식별 키. board = stationId|lineId, transfer = stationId|toLineId. */
 export const buildBoardingKey = (stationId: string, lineId: string): string =>
@@ -32,8 +33,10 @@ export const partitionWaitingTrains = (input: {
   readonly lineId: string;
   readonly directionName: string | null;
   readonly preferredDestinations: readonly string[];
+  /** 승차 구간 — 있으면 tracked는 detectDeparture와 같은 "하차역까지 가는 열차" 판정을 쓴다. */
+  readonly ride?: RideLeg;
 }): WaitingTrainPools => {
-  const { trains, lineId, directionName, preferredDestinations } = input;
+  const { trains, lineId, directionName, preferredDestinations, ride } = input;
   // 공유 canonical 술어 — 출발 로그·출발 감지·열차 선택 후보와 같은 규칙을 쓴다
   // (도메인 불일치와 fail-open 이유는 canonicalLine.ts 참조). 미지의 id만 빈 풀이다 —
   // 전량 통과는 타 노선 열차가 칩·알림·감지에 올라타는 길이다. 위치 API 미지원 노선
@@ -50,10 +53,14 @@ export const partitionWaitingTrains = (input: {
   const anchorDirection = matched[0]?.direction;
   const display =
     anchorDirection !== undefined ? onLine.filter(t => t.direction === anchorDirection) : legacy;
+  const reaching =
+    ride === undefined
+      ? null
+      : onLine.filter(t => trainMatchesRide(ride, directionName, t));
   const tracked =
     preferredDestinations.length > 0
       ? display.filter(t => preferredDestinations.includes(t.finalDestination))
-      : legacy;
+      : reaching ?? legacy;
   return { display, tracked };
 };
 

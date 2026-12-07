@@ -34,6 +34,7 @@ import {
 } from '@/services/guidance/guidanceDetectionMetrics';
 import {
   detectDeparture,
+  nearestAwaitedEtaSec,
   ARRIVING_ETA_THRESHOLD_SEC,
 } from '@/services/guidance/departureDetection';
 import {
@@ -73,6 +74,7 @@ import { StationRebaseSheet } from '@/components/guidance/StationRebaseSheet';
 import type { AppStackParamList } from '@/navigation/types';
 import type { GuidanceStep, RideStep } from '@/models/guidance';
 import type { Train } from '@/models/train';
+import type { RideLeg } from '@/services/route/trainReach';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
 
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
@@ -314,6 +316,20 @@ export const RouteGuidanceScreen: React.FC = () => {
   const waitingDirection: string | null =
     currentStep !== undefined && currentStep.kind !== 'alight' ? currentStep.direction : null;
 
+  // 이 대기가 태울 승차 구간 — 감지·칩·알림이 "하차역까지 가는 열차"로 같은 판정을 쓴다.
+  const waitingRide = useMemo((): RideLeg | undefined => {
+    if (!isWaitingStep) return undefined;
+    const ride = steps.slice(currentIndex + 1).find(s => s.kind === 'ride');
+    return ride?.kind === 'ride'
+      ? { lineId: ride.lineId, boardStationId: ride.fromStationId, alightStationId: ride.toStationId }
+      : undefined;
+  }, [isWaitingStep, steps, currentIndex]);
+
+  // 환승 도보 카운트다운 중에는 사용자가 아직 승강장에 없다 — 그 사이 출발한 열차로
+  // soft-confirm(자동 진행)을 띄우지 않는다. 스냅샷 비교(prev 갱신)는 계속한다.
+  const isTransferWalking =
+    currentStep?.kind === 'transfer' && elapsedInStepSec < currentStep.durationMinutes * 60;
+
   // 종점행 선호 — 세션 사본이 SSOT. liveSession(reactive)을 읽어 attach·시트 토글이
   // 즉시 반영된다 (mount-frozen `session`이 아니라).
   const boardingKey =
@@ -340,9 +356,10 @@ export const RouteGuidanceScreen: React.FC = () => {
             lineId: waitingLineId,
             directionName: waitingDirection,
             preferredDestinations: selectedDestinations,
+            ride: waitingRide,
           })
         : { display: [] as readonly Train[], tracked: [] as readonly Train[] },
-    [isWaitingStep, trains, waitingLineId, waitingDirection, selectedDestinations]
+    [isWaitingStep, trains, waitingLineId, waitingDirection, selectedDestinations, waitingRide]
   );
   const filteredTrains = trainPools.tracked;
 
@@ -439,6 +456,8 @@ export const RouteGuidanceScreen: React.FC = () => {
   // 이 refs의 영속화는 의도적으로 미구현.
   const episodeSoftFiredRef = useRef(false);
   const episodeDismissCountRef = useRef(0);
+  const episodeNearestEtaRef = useRef<number | null>(null);
+  const episodePollCountRef = useRef(0);
   const pendingResolutionRef = useRef<DetectionResolution | null>(null);
 
   const clearAutoTimer = useCallback((): void => {
@@ -491,9 +510,13 @@ export const RouteGuidanceScreen: React.FC = () => {
         softFired: episodeSoftFiredRef.current,
         dismissedCount: episodeDismissCountRef.current,
         resolution: pendingResolutionRef.current ?? 'manual',
+        nearestEtaSec: episodeNearestEtaRef.current,
+        pollCount: episodePollCountRef.current,
       });
       episodeSoftFiredRef.current = false;
       episodeDismissCountRef.current = 0;
+      episodeNearestEtaRef.current = null;
+      episodePollCountRef.current = 0;
       pendingResolutionRef.current = null;
     }
     goNextAt(atMs);
@@ -700,6 +723,8 @@ export const RouteGuidanceScreen: React.FC = () => {
     // Reset detection-metrics bookkeeping for the new hold.
     episodeSoftFiredRef.current = false;
     episodeDismissCountRef.current = 0;
+    episodeNearestEtaRef.current = null;
+    episodePollCountRef.current = 0;
     pendingResolutionRef.current = null;
   }, [currentIndex, clearAutoTimer]);
 
@@ -721,14 +746,21 @@ export const RouteGuidanceScreen: React.FC = () => {
     lastSeenTrainsRef.current = trains;
     const next = trains ?? [];
     const detectedAtMs = Date.now();
+    episodePollCountRef.current += 1;
+    const awaited = {
+      lineId: waitingLineId,
+      directionName: waitingDirection,
+      preferredDestinations: selectedDestinations,
+      ride: waitingRide,
+    };
+    const nearest = nearestAwaitedEtaSec(next, awaited, detectedAtMs);
+    if (nearest !== null && (episodeNearestEtaRef.current === null || nearest < episodeNearestEtaRef.current)) {
+      episodeNearestEtaRef.current = nearest;
+    }
     const result = detectDeparture({
       prev: prevTrainsRef.current,
       next,
-      awaited: {
-        lineId: waitingLineId,
-        directionName: waitingDirection,
-        preferredDestinations: selectedDestinations,
-      },
+      awaited,
       nowMs: detectedAtMs,
       thresholdSec: ARRIVING_ETA_THRESHOLD_SEC,
     });
@@ -754,6 +786,7 @@ export const RouteGuidanceScreen: React.FC = () => {
       result.trainId !== null &&
       result.trainId !== cooldownTrainIdRef.current &&
       firedForIndexRef.current !== currentIndex &&
+      !isTransferWalking &&
       trainSelectContext === null &&
       !destinationSheetOpen
     ) {
@@ -781,6 +814,8 @@ export const RouteGuidanceScreen: React.FC = () => {
     trainSelectContext,
     destinationSheetOpen,
     selectedDestinations,
+    waitingRide,
+    isTransferWalking,
   ]);
 
   // Local-notification bridge — schedule/reschedule for the earliest train while
