@@ -23,6 +23,7 @@
 - src/services/guidance/guidanceDetectionMetrics.ts — 선택 필드·avgNearestEtaSec·라벨
 - src/services/i18n/translations.ts — avgNearestEta 라벨
 - src/screens/guidance/RouteGuidanceScreen.tsx — 홀드별 pollCount/nearestEta 수집·기록
+- (e66ff814) departureDetection.ts — 방면 폴백 진행 방향 제한
 - 테스트: departureDetection / guidanceDetectionMetrics / RouteGuidanceScreen / SettingsScreen
 
 테스트 픽스처 변경(의도적, H3 가드 때문): 기존 "빈 next → 출발" 기대 1건은 "빈 next → 미출발"로 반전, 다른 기존 케이스의 `next: []`는 같은 노선 원거리 열차를 남기도록 변경. 화면 테스트의 두 번째 스냅샷 `trains: []` 16곳 → `afterDeparture()`(다음 열차 1대 잔존). "음수 ETA -5 제외" 케이스는 "-121초 유령 제외"로 교체.
@@ -30,24 +31,29 @@
 ## 커밋
 - 579ddc75 test(guidance): reproduce missed departure of trains already at the platform (RED)
 - 75cbfe2c fix(guidance): detect departure of trains already at the platform
-- (이 REPORT 커밋)
+- e66ff814 fix(guidance): limit numbered-line direction fallback to the awaited travel direction
+- 8c397f90 / 이후 docs 커밋: REPORT
 
 ## EXIT 표
 | 명령 | 결과 |
 |---|---|
 | `npx tsc --noEmit` | EXIT=0 |
 | `npx eslint --no-eslintrc -c .eslintrc.js <변경 8파일> --max-warnings 0` | EXIT=0 |
-| `CI=1 npx jest --watchman=false --silent --maxWorkers=3` | EXIT=0 — Suites 428 passed/1 skipped, Tests 7962 passed/25 skipped |
+| `CI=1 npx jest --watchman=false --silent --maxWorkers=3` | EXIT=0 — Suites 428 passed/1 skipped, Tests 7965 passed/25 skipped (최종 커밋 기준 재실행) |
+
+## 오감지 방어 강화 (advisor 지적 반영, e66ff814)
+창이 넓어지며 숫자 노선 방면 폴백(방면 일치 후보가 없으면 전 후보로 확대)이 "반대 방향 정차 열차 출발 → 자동 진행"을 열었다(예: 반대 방향 eta -30 열차 소멸 + 내 열차 eta 90). 수정: 방면명과 종착이 일치하는 열차들의 up/down으로 대기 진행 방향을 도출해 폴백 후보를 같은 방향으로 제한, 도출 불가면 NOT_DEPARTED(fail-closed). 단축운행(같은 방향·다른 종착)은 유지. 테스트 3건 — 구 폴백으로 되돌리면 2건 ✕(logs/red.log), 복원 시 ✓.
+트레이드오프: 방면명이 어떤 열차 종착과도 일치하지 않는 노선/구간은 방면 일치 후보가 없을 때 감지되지 않는다(수동 탭 폴백).
 
 ## 확인 필요 (범위 밖, 미변경)
-1. 숫자 노선 방면 best-effort 폴백: 방면 일치 후보가 하나도 없으면 반대 방향 후보로 넓힌다(기존 동작). 창이 넓어져 반대 방향 정차 열차 출발로 soft-confirm이 뜰 노출이 늘었다. 방면 일치 후보가 있으면 반대 방향은 무시됨(테스트로 고정). 실기기 지표에서 "기각" 증가가 보이면 폴백 제거 검토.
+1. 환승 도보 중 오발화: 감지는 `isWaitingStep`(board/transfer 스텝 전체)에서 동작하며 도보 카운트다운 동안 억제되지 않는다. 창이 [-120s, +30s]로 넓어져, 예컨대 환승 도보 4분 중 대기 방향 열차가 출발하면(배차 4~6분이면 높은 확률로 1대) 사용자가 승강장에 닿기 전에 soft-confirm이 떠 4초 후 자동 진행될 수 있다. board 스텝도 승강장 도착 전에 시작될 수 있음. GPS 금지 하에선 "도보 카운트다운 종료 전 감지 억제" 같은 설계 결정이 필요 — Jarvis 판단.
 2. 첫 스냅샷이 이미 정차 중인 열차(사용자가 도착 직후)면 그 열차 출발로 soft-confirm이 뜰 수 있음 — 4초 soft-confirm·"아직 안 탔어요"로 복구 가능. nearestEtaSec/기각 수로 실측 판단.
 3. 실기기 확인(Jarvis/영환님): 다음 대기에서 감지 발화율·평균 최근접 ETA.
 
-사용 스킬: 없음(로드 생략) — TDD 절차(RED 커밋 → 수정 → red-green 재확인)는 직접 적용. 시간 예산 25분 내 처리 위해 서브에이전트 조사 분할도 생략(조사 대상이 파일 4개로 작아 메인 직접 읽기가 더 빠름).
-테스트: 추가 — RED 5건(실데이터 모양 시퀀스), H3 2건, 오감지 방어 3건(반대 방향·선호 밖·유예 밖 유령), nearestAwaitedEtaSec 2건, 지표 2건(평균·하위 호환 로드), 화면 1건(정차 열차 출발 → soft-confirm). red→green: logs/red.log.
+사용 스킬: superpowers:verification-before-completion → 최종 커밋 기준 게이트 3종 재실행 후에만 완료 보고. test-driven-development: 로드 생략 — 절차(RED 커밋 → 수정 → red-green 되돌림 확인)는 직접 적용. 시간 예산 25분 내 처리 위해 서브에이전트 조사 분할도 생략(조사 대상이 파일 4개로 작아 메인 직접 읽기가 더 빠름).
+테스트: 추가 — RED 5건(실데이터 모양 시퀀스), H3 2건, 오감지 방어 3건(반대 방향·선호 밖·유예 밖 유령) + 방면 폴백 3건, nearestAwaitedEtaSec 2건, 지표 2건(평균·하위 호환 로드), 화면 1건(정차 열차 출발 → soft-confirm). red→green: logs/red.log.
 기존 실패: 없음.
 
-검증: tsc·eslint(변경 파일)·jest 전체 EXIT=0, 화면 신규 테스트 하한 0 되돌림 시 FAIL→복원 PASS 확인. 미검증: 실기기·시뮬레이터(브리프상 금지), Codex 리뷰(미실행).
+검증: tsc·eslint(변경 파일)·jest 전체 EXIT=0, 화면 신규 테스트 하한 0 되돌림 시 FAIL→복원 PASS 확인. 미검증: 실기기·시뮬레이터(브리프상 금지), Codex 리뷰(미실행, 브리프 미요구). advisor 검토 1회 반영.
 위험·영향 범위: 잘못되면 길안내 board/transfer 대기에서 soft-confirm 오발화(타지 않았는데 4초 후 자동 진행) 증가 또는 빈 스냅샷 시 미감지. 설정 진단 Alert 한 줄 추가. 저장 스키마는 선택 필드만 추가(구 데이터 호환).
-되돌리는 법: `git revert 75cbfe2c 579ddc75` (REPORT 커밋은 문서만). 감지 창만 원복하려면 `ARRIVED_GRACE_SEC = 0`.
+되돌리는 법: `git revert e66ff814 75cbfe2c 579ddc75` (REPORT 커밋은 문서만). 감지 창만 원복하려면 `ARRIVED_GRACE_SEC = 0`.
