@@ -12,6 +12,7 @@ import {
   getTrainMarkerHeight,
   MARKER_MAX_TEXT_SCALE,
   type OverlayTrain,
+  type TravelSign,
 } from '../TrainMarkerOverlay';
 import { TIMELINE_ROW_HEIGHT } from '../StationTimelineRow';
 import { WANTED_TOKENS } from '@/styles/modernTheme';
@@ -55,10 +56,15 @@ const buildPosition = (overrides: Partial<TrainPosition> = {}): TrainPosition =>
   ...overrides,
 });
 
+// Default travelSign mirrors the legacy fallback: up = screen up (-1), down = screen down (+1).
 const overlayTrain = (
   stationIndex: number,
-  overrides: Partial<TrainPosition> = {}
-): OverlayTrain => ({ train: buildPosition(overrides), stationIndex });
+  overrides: Partial<TrainPosition> = {},
+  travelSign?: TravelSign
+): OverlayTrain => {
+  const train = buildPosition(overrides);
+  return { train, stationIndex, travelSign: travelSign ?? (train.direction === 'up' ? -1 : 1) };
+};
 
 describe('computeMarkerTop', () => {
   it('centers an at-station marker vertically in its row', () => {
@@ -749,5 +755,77 @@ describe('marker card height fits two text lines (overflow regression)', () => {
     expect(h1).toBe(getTrainMarkerHeight(1));
     expect(h13).toBe(getTrainMarkerHeight(1.3));
     expect(h13).toBeGreaterThan(h1);
+  });
+});
+
+describe('travelSign (진행 방향)', () => {
+  beforeEach(() => {
+    mockFontScale.value = 1;
+    mockReduceMotion.mockReturnValue(false);
+  });
+
+  const renderOne = (entry: OverlayTrain) => {
+    const view = render(<TrainMarkerOverlay trains={[entry]} lineColor="#00A84D" testID="t" />);
+    const no = entry.train.trainNo;
+    const card = flattenViewStyle(view.getByTestId(`t-marker-${no}`, { includeHiddenElements: true }).props.style) as ViewStyle & {
+      transform?: { translateY?: number }[];
+    };
+    const moving = view.queryByTestId(`t-marker-${no}-moving`, { includeHiddenElements: true });
+    return {
+      top: card.transform?.find((t) => t.translateY !== undefined)?.translateY as number,
+      height: Number(card.height),
+      arrow: moving ? flattenViewStyle(moving.props.style as StyleProp<ViewStyle>) : null,
+    };
+  };
+
+  it('travelSign +1 puts the arrow below the card even for direction up (2호선 내선)', () => {
+    const { arrow } = renderOne(overlayTrain(7, { trainNo: '2436', status: 'departed', direction: 'up' }, 1));
+    expect(arrow?.top).toBeUndefined();
+    expect(arrow?.bottom as number).toBeLessThan(0);
+  });
+
+  it('travelSign -1 puts the arrow above the card even for direction down (2호선 외선)', () => {
+    const { arrow } = renderOne(overlayTrain(7, { trainNo: '2437', status: 'departed', direction: 'down' }, -1));
+    expect(arrow?.bottom).toBeUndefined();
+    expect(arrow?.top as number).toBeLessThan(0);
+  });
+
+  it('computeMarkerTop: between card centers on the lower boundary for -1, upper for +1', () => {
+    const h = TRAIN_MARKER_HEIGHT;
+    expect(computeMarkerTop(3, true, 0, h, 1)).toBe(3 * TIMELINE_ROW_HEIGHT - h / 2);
+    expect(computeMarkerTop(3, true, 0, h, -1)).toBe(4 * TIMELINE_ROW_HEIGHT - h / 2);
+    // at-station placement ignores travelSign
+    expect(computeMarkerTop(3, false, 0, h, -1)).toBe(computeMarkerTop(3, false, 0, h, 1));
+  });
+
+  it.each(['entering', 'departed_prev'] as const)('rendered %s card follows travelSign', (status) => {
+    const down = renderOne(overlayTrain(3, { trainNo: 'D1', status }, 1));
+    const up = renderOne(overlayTrain(3, { trainNo: 'U1', status }, -1));
+    expect(down.top + down.height / 2).toBe(3 * TIMELINE_ROW_HEIGHT);
+    expect(up.top + up.height / 2).toBe(4 * TIMELINE_ROW_HEIGHT);
+  });
+
+  it.each([
+    ['entering', 1],
+    ['departed_prev', 1.3],
+  ] as const)('travel -1 %s card overlaps the arrived card at the same station by <= 21pt (fs %s)', (status, fs) => {
+    mockFontScale.value = fs;
+    const view = render(
+      <TrainMarkerOverlay
+        trains={[overlayTrain(3, { trainNo: 'AR1' }, -1), overlayTrain(3, { trainNo: 'BT2', status }, -1)]}
+        lineColor="#00A84D"
+        testID="o"
+      />
+    );
+    const box = (no: string) => {
+      const s = flattenViewStyle(view.getByTestId(`o-marker-${no}`, { includeHiddenElements: true }).props.style) as ViewStyle & {
+        transform?: { translateY?: number }[];
+      };
+      const top = s.transform?.find((t) => t.translateY !== undefined)?.translateY as number;
+      return { top, bottom: top + Number(s.height) };
+    };
+    const ar = box('AR1');
+    const bt = box('BT2');
+    expect(Math.min(ar.bottom, bt.bottom) - Math.max(ar.top, bt.top)).toBeLessThanOrEqual(21);
   });
 });

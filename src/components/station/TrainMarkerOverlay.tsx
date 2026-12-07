@@ -104,10 +104,14 @@ const ARROW_TRAVEL_INPUT = [
 /** Travel along the train direction: +1 = start offset, -1 = end offset. */
 const ARROW_TRAVEL_SHAPE = [...pulseRange(() => [1, -0.5, -1]), -1, 0];
 
+/** Screen travel direction: +1 = toward a higher row index (screen down), -1 = toward a lower one. */
+export type TravelSign = 1 | -1;
+
 /** A position row joined onto its timeline row index. */
 export interface OverlayTrain {
   readonly train: TrainPosition;
   readonly stationIndex: number;
+  readonly travelSign: TravelSign;
 }
 
 export interface TrainMarkerOverlayProps {
@@ -120,17 +124,20 @@ export interface TrainMarkerOverlayProps {
 
 /**
  * Content-coordinate top for a marker: between-station trains (진입/전역출발)
- * center on the boundary with the previous station row, at-station trains
- * center on the dot; same-slot trains stack downward so they never overlap.
+ * center on the boundary with the station they come from — the row above for
+ * travelSign +1, the row below for -1 — at-station trains center on the dot;
+ * same-slot trains stack downward so they never overlap.
  */
 export const computeMarkerTop = (
   stationIndex: number,
   isBetween: boolean,
   stackIndex: number,
-  markerHeight: number = TRAIN_MARKER_HEIGHT
+  markerHeight: number = TRAIN_MARKER_HEIGHT,
+  travelSign: TravelSign = 1
 ): number => {
+  const boundaryIndex = travelSign === 1 ? stationIndex : stationIndex + 1;
   const base = isBetween
-    ? stationIndex * TIMELINE_ROW_HEIGHT - markerHeight / 2
+    ? boundaryIndex * TIMELINE_ROW_HEIGHT - markerHeight / 2
     : stationIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - markerHeight) / 2;
   return base + stackIndex * (markerHeight + STACK_GAP);
 };
@@ -151,15 +158,15 @@ const isMoving = (train: TrainPosition): boolean => train.status !== 'arrived';
  * restore could leave the chevron transparent on device (#492 regression).
  */
 const MovingArrow: React.FC<{
-  direction: TrainPosition['direction'];
+  travelSign: TravelSign;
   lineColor: string;
   backgroundColor: string;
   cardWidth: number | null;
   phase: Animated.Value;
   testID?: string;
-}> = ({ direction, lineColor, backgroundColor, cardWidth, phase, testID }) => {
-  const Chevron = direction === 'up' ? ChevronUp : ChevronDown;
-  const arrowPlacementStyle = direction === 'up' ? styles.movingArrowUp : styles.movingArrowDown;
+}> = ({ travelSign, lineColor, backgroundColor, cardWidth, phase, testID }) => {
+  const Chevron = travelSign === -1 ? ChevronUp : ChevronDown;
+  const arrowPlacementStyle = travelSign === -1 ? styles.movingArrowUp : styles.movingArrowDown;
   const arrowCenterStyle =
     cardWidth === null
       ? styles.movingArrowCenterFallback
@@ -172,13 +179,12 @@ const MovingArrow: React.FC<{
     { backgroundColor, borderColor: arrowTintColor },
   ];
 
-  // Up trains travel toward row 0 (screen-up); arrow drifts the same way.
+  // The arrow drifts along the train's screen travel direction.
   // The settle tail ends at the rest look (translate 0, opacity 0.72); the hook
   // pins the phase to ARROW_REST_PHASE whenever no burst runs.
-  const travelSign = direction === 'up' ? 1 : -1;
   const translateY = phase.interpolate({
     inputRange: ARROW_TRAVEL_INPUT,
-    outputRange: ARROW_TRAVEL_SHAPE.map((shape) => shape * travelSign * ARROW_TRAVEL),
+    outputRange: ARROW_TRAVEL_SHAPE.map((shape) => -shape * travelSign * ARROW_TRAVEL),
   });
   const opacity = phase.interpolate({
     inputRange: ARROW_OPACITY_INPUT,
@@ -204,6 +210,7 @@ const trainMarkerLabel = (train: TrainPosition): string => {
 
 interface TrainMarkerCardProps {
   train: TrainPosition;
+  travelSign: TravelSign;
   targetTop: number;
   height: number;
   lineColor: string;
@@ -213,6 +220,7 @@ interface TrainMarkerCardProps {
 
 const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
   train,
+  travelSign,
   targetTop,
   height,
   lineColor,
@@ -269,7 +277,7 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
     >
       {isMoving(train) ? (
         <MovingArrow
-          direction={train.direction}
+          travelSign={travelSign}
           lineColor={lineColor}
           backgroundColor={semantic.bgBase}
           cardWidth={cardWidth}
@@ -299,7 +307,7 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
 const movingSignature = (trains: readonly OverlayTrain[]): string =>
   trains
     .filter(({ train }) => isMoving(train))
-    .map(({ train, stationIndex }) => `${train.trainNo}:${stationIndex}:${train.status}:${train.direction}`)
+    .map(({ train, stationIndex, travelSign }) => `${train.trainNo}:${stationIndex}:${train.status}:${travelSign}`)
     .sort() // API response order within a station is not a position change
     .join('|');
 
@@ -405,12 +413,19 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
   const markerHeight = getTrainMarkerHeight(fontScale);
   const placed = useMemo(() => {
     const stackCount = new Map<string, number>();
-    return trains.map(({ train, stationIndex }) => {
+    return trains.map(({ train, stationIndex, travelSign }) => {
       const between = isBetweenStatus(train);
-      const slotKey = `${stationIndex}:${between ? 'b' : 'a'}`;
+      // Between slots are keyed by boundary: index i (+1) and i-1 (-1) share one.
+      const slotKey = between
+        ? `b:${travelSign === 1 ? stationIndex : stationIndex + 1}`
+        : `a:${stationIndex}`;
       const stackIndex = stackCount.get(slotKey) ?? 0;
       stackCount.set(slotKey, stackIndex + 1);
-      return { train, targetTop: computeMarkerTop(stationIndex, between, stackIndex, markerHeight) };
+      return {
+        train,
+        travelSign,
+        targetTop: computeMarkerTop(stationIndex, between, stackIndex, markerHeight, travelSign),
+      };
     });
   }, [trains, markerHeight]);
 
@@ -422,10 +437,11 @@ const TrainMarkerOverlayImpl: React.FC<TrainMarkerOverlayProps> = ({
       importantForAccessibility="no-hide-descendants"
       testID={testID}
     >
-      {placed.map(({ train, targetTop }) => (
+      {placed.map(({ train, travelSign, targetTop }) => (
         <TrainMarkerCard
           key={train.trainNo}
           train={train}
+          travelSign={travelSign}
           targetTop={targetTop}
           height={markerHeight}
           lineColor={lineColor}

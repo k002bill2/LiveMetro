@@ -11,6 +11,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { getLineBranches, buildStationNameToIdMap, STATIONS } from '@/utils/subwayMapData';
 import { TIMELINE_ROW_HEIGHT } from '@/components/station/StationTimelineRow';
 import { computeMarkerTop, getTrainMarkerHeight } from '@/components/station/TrainMarkerOverlay';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 const mockUseRoute = jest.fn(
   (): { params: { lineId: string; focusStationId?: string } } => ({
@@ -179,9 +180,11 @@ it.each([1, 1.15, 1.3, 2])(
         const branch = getLineBranches('9')[0]!;
         const firstName = STATIONS[branch.stationIds[0]!]!.name;
         mockedUseTrainPositions.mockReturnValue(
-          okState([buildPosition({ trainNo: '9001', subwayId: '1009', stationName: firstName, status: 'entering' })])
+          okState([buildPosition({ trainNo: '9001', subwayId: '1009', stationName: firstName, status: 'entering', direction: 'down' })])
         );
+        // direction down + unresolved terminal → fallback travel +1 (upper boundary of row 0)
         const { getByTestId } = render(<TrainPositionScreen />);
+        fireEvent.press(getByTestId('train-position-direction-down'));
         const marker = getByTestId('train-position-overlay-marker-9001', { includeHiddenElements: true });
         const markerStyle = StyleSheet.flatten(marker.props.style) as { transform?: { translateY?: unknown }[] };
         const top = markerStyle.transform?.find((t) => t.translateY !== undefined)?.translateY as number;
@@ -291,5 +294,147 @@ it.each([1, 1.15, 1.3, 2])(
     });
     const { getByText } = render(<TrainPositionScreen />);
     expect(getByText(/이전 데이터/)).toBeTruthy();
+  });
+});
+
+describe('TrainPositionScreen travel direction (travelSign)', () => {
+  type Box = { top: number; height: number; arrow: { top?: unknown; bottom?: unknown } | null };
+  const readMarker = (view: ReturnType<typeof render>, trainNo: string): Box => {
+    const marker = view.getByTestId(`train-position-overlay-marker-${trainNo}`, { includeHiddenElements: true });
+    const style = StyleSheet.flatten(marker.props.style) as { height?: number; transform?: { translateY?: unknown }[] };
+    const moving = view.queryByTestId(`train-position-overlay-marker-${trainNo}-moving`, { includeHiddenElements: true });
+    return {
+      top: style.transform?.find((t) => t.translateY !== undefined)?.translateY as number,
+      height: Number(style.height),
+      arrow: moving ? (StyleSheet.flatten(moving.props.style) as { top?: unknown; bottom?: unknown }) : null,
+    };
+  };
+  const glyph = (view: ReturnType<typeof render>, trainNo: string): 'down' | 'up' | 'none' => {
+    const moving = view.getByTestId(`train-position-overlay-marker-${trainNo}-moving`, { includeHiddenElements: true });
+    if (moving.findAllByType(ChevronDown).length > 0) return 'down';
+    if (moving.findAllByType(ChevronUp).length > 0) return 'up';
+    return 'none';
+  };
+  const pointsDown = (b: Box): boolean => b.arrow !== null && b.arrow.top === undefined && typeof b.arrow.bottom === 'number';
+  const pointsUp = (b: Box): boolean => b.arrow !== null && b.arrow.bottom === undefined && typeof b.arrow.top === 'number';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('2호선 내선 성수행 trains at 왕십리·한양대 (departed) point ↓ (진단 재현)', () => {
+    mockUseRoute.mockReturnValue({ params: { lineId: '2', focusStationId: 'city_hall_1' } });
+    mockedUseTrainPositions.mockReturnValue(
+      okState([
+        buildPosition({ trainNo: '2436', stationName: '왕십리', direction: 'up', status: 'departed', terminalName: '성수' }),
+        buildPosition({ trainNo: '3432', stationName: '한양대', direction: 'up', status: 'departed', terminalName: '성수' }),
+      ])
+    );
+    const view = render(<TrainPositionScreen />);
+    expect(pointsDown(readMarker(view, '2436'))).toBe(true);
+    expect(pointsDown(readMarker(view, '3432'))).toBe(true);
+    expect(glyph(view, '2436')).toBe('down');
+    expect(glyph(view, '3432')).toBe('down');
+  });
+
+  it('2호선 내선 entering card sits on the upper boundary (travel +1)', () => {
+    mockUseRoute.mockReturnValue({ params: { lineId: '2', focusStationId: 'city_hall_1' } });
+    mockedUseTrainPositions.mockReturnValue(
+      okState([buildPosition({ trainNo: '2440', stationName: '성수', direction: 'up', status: 'entering', terminalName: '성수' })])
+    );
+    const view = render(<TrainPositionScreen />);
+    const branch = getLineBranches('2')[0]!;
+    const idx = branch.stationIds.indexOf(buildStationNameToIdMap(branch.stationIds).get('성수')!);
+    const m = readMarker(view, '2440');
+    expect(m.top + m.height / 2).toBe(idx * TIMELINE_ROW_HEIGHT);
+  });
+
+  it('2호선 외선(down) train points ↑', () => {
+    mockUseRoute.mockReturnValue({ params: { lineId: '2', focusStationId: 'city_hall_1' } });
+    mockedUseTrainPositions.mockReturnValue(
+      okState([buildPosition({ trainNo: '2501', stationName: '왕십리', direction: 'down', status: 'departed', terminalName: '성수' })])
+    );
+    const view = render(<TrainPositionScreen />);
+    fireEvent.press(view.getByTestId('train-position-direction-down'));
+    expect(pointsUp(readMarker(view, '2501'))).toBe(true);
+    expect(glyph(view, '2501')).toBe('up');
+  });
+
+  describe('non-loop line (3호선) follows the terminal position', () => {
+    const branch = getLineBranches('3')[0]!;
+    const name = (i: number): string => STATIONS[branch.stationIds[i]!]!.name;
+    const mid = Math.floor(branch.stationIds.length / 2);
+
+    it('terminal at the lower index (first station) → ↑', () => {
+      mockUseRoute.mockReturnValue({ params: { lineId: '3', focusStationId: undefined } });
+      mockedUseTrainPositions.mockReturnValue(
+        okState([buildPosition({ trainNo: '3101', subwayId: '1003', stationName: name(mid), direction: 'down', status: 'departed', terminalName: name(0) })])
+      );
+      const view = render(<TrainPositionScreen />);
+      fireEvent.press(view.getByTestId('train-position-direction-down'));
+      expect(pointsUp(readMarker(view, '3101'))).toBe(true);
+    });
+
+    it('terminal at the higher index (last station) → ↓ and entering card on the upper boundary', () => {
+      const last = branch.stationIds.length - 1;
+      mockUseRoute.mockReturnValue({ params: { lineId: '3', focusStationId: undefined } });
+      mockedUseTrainPositions.mockReturnValue(
+        okState([
+          buildPosition({ trainNo: '3102', subwayId: '1003', stationName: name(mid), direction: 'up', status: 'departed', terminalName: name(last) }),
+          buildPosition({ trainNo: '3103', subwayId: '1003', stationName: name(mid - 2), direction: 'up', status: 'entering', terminalName: name(last) }),
+        ])
+      );
+      const view = render(<TrainPositionScreen />);
+      expect(pointsDown(readMarker(view, '3102'))).toBe(true);
+      const e = readMarker(view, '3103');
+      expect(e.top + e.height / 2).toBe((mid - 2) * TIMELINE_ROW_HEIGHT);
+    });
+
+    it('terminal at the lower index → entering card on the lower boundary', () => {
+      mockUseRoute.mockReturnValue({ params: { lineId: '3', focusStationId: undefined } });
+      mockedUseTrainPositions.mockReturnValue(
+        okState([buildPosition({ trainNo: '3104', subwayId: '1003', stationName: name(mid), direction: 'up', status: 'entering', terminalName: name(0) })])
+      );
+      const view = render(<TrainPositionScreen />);
+      const e = readMarker(view, '3104');
+      expect(e.top + e.height / 2).toBe((mid + 1) * TIMELINE_ROW_HEIGHT);
+    });
+  });
+
+  it('fallback (terminal not on the branch) keeps the legacy arrow: up → ↑', () => {
+    mockUseRoute.mockReturnValue({ params: { lineId: '3', focusStationId: undefined } });
+    const branch = getLineBranches('3')[0]!;
+    mockedUseTrainPositions.mockReturnValue(
+      okState([buildPosition({ trainNo: '3201', subwayId: '1003', stationName: STATIONS[branch.stationIds[5]!]!.name, direction: 'up', status: 'departed', terminalName: '없는역' })])
+    );
+    const view = render(<TrainPositionScreen />);
+    expect(pointsUp(readMarker(view, '3201'))).toBe(true);
+  });
+
+  it.each([1, 1.3, 2])('keeps the last station travel -1 between card inside the list content (fontScale %s)', (fs) => {
+    const realGet = Dimensions.get.bind(Dimensions);
+    const spy = jest
+      .spyOn(Dimensions, 'get')
+      .mockImplementation((dim) => (dim === 'window' ? { ...realGet('window'), fontScale: fs } : realGet(dim)));
+    try {
+      mockUseRoute.mockReturnValue({ params: { lineId: '9', focusStationId: undefined } });
+      const branch = getLineBranches('9')[0]!;
+      const lastIndex = branch.stationIds.length - 1;
+      const lastName = STATIONS[branch.stationIds[lastIndex]!]!.name;
+      mockedUseTrainPositions.mockReturnValue(
+        okState([buildPosition({ trainNo: '9002', subwayId: '1009', stationName: lastName, status: 'departed_prev', direction: 'up', terminalName: '없는역' })])
+      );
+      const view = render(<TrainPositionScreen />);
+      const m = readMarker(view, '9002');
+      expect(m.top).toBe(computeMarkerTop(lastIndex, true, 0, getTrainMarkerHeight(fs), -1));
+      const content = StyleSheet.flatten(view.getByTestId('train-position-list').props.contentContainerStyle);
+      const paddingTop = Number(content.paddingTop ?? 0);
+      const paddingBottom = Number(content.paddingBottom ?? 0);
+      const contentHeight = paddingTop + branch.stationIds.length * TIMELINE_ROW_HEIGHT + paddingBottom;
+      expect(paddingTop + m.top).toBeGreaterThanOrEqual(0);
+      expect(paddingTop + m.top + m.height).toBeLessThanOrEqual(contentHeight);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
