@@ -9,6 +9,12 @@ import { chooseRouteLayout, chooseRouteRow } from '@/components/design/routeSumm
 import type { RouteDisplayLeg } from '@/components/design/RouteTimeline';
 import { ThemeProvider } from '@/services/theme';
 
+// Restore spies only after RNTL's auto-cleanup (registered at import) has unmounted the tree;
+// restoring inside describe-level hooks swaps useWindowDimensions' hook shape under live components.
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 const leg = (lineId: string, from: string, to: string): RouteDisplayLeg => ({
   lineId,
   fromStationName: from,
@@ -78,9 +84,6 @@ describe('RouteSummary layout modes', () => {
       .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
   };
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
 
   const renderAt = (legs: readonly RouteDisplayLeg[], width: number | undefined) => {
     const utils = render(
@@ -213,9 +216,6 @@ describe('RouteSummary row times (FIX2)', () => {
       .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
   };
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
   const renderRow = (width: number | undefined) => {
     const utils = render(
       <ThemeProvider>
