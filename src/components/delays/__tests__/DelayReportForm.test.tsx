@@ -26,6 +26,14 @@ jest.mock('lucide-react-native', () => ({
   Info: 'Info',
 }));
 
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children, ...props }: Record<string, unknown>) => {
+    const React = require('react');
+    const { View } = require('react-native');
+    return React.createElement(View, { testID: 'safe-area-root', ...props }, children as React.ReactNode);
+  },
+}));
+
 jest.mock('@/components/design', () => {
   const { Text } = jest.requireActual('react-native');
   return {
@@ -93,6 +101,11 @@ describe('DelayReportForm', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('root uses react-native-safe-area-context SafeAreaView (RN core SafeAreaView is a no-op on Android)', () => {
+    const { getByTestId } = render(<DelayReportForm />);
+    expect(getByTestId('safe-area-root')).toBeTruthy();
   });
 
   it('renders the form title', () => {

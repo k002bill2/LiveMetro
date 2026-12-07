@@ -8,7 +8,8 @@
 
 import React, { useState, useCallback, useEffect, useMemo, useDeferredValue } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { View, Text, TextInput, TouchableOpacity, FlatList, Modal, StyleSheet, SafeAreaView, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, FlatList, Modal, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Star, ChevronRight, Search, X, XCircle, AlertCircle, Check } from 'lucide-react-native';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
