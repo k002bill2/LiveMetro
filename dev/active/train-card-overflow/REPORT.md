@@ -72,3 +72,40 @@ jest(Platform ios)에서 fs1·fs1.3, entering·departed_prev 4케이스 모두 �
 위험·영향 범위: TrainMarkerOverlay 카드만. ① lineHeight 1.2배로 촘촘해져 한글 글리프 상·하단 클리핑 가능성. ② between 카드가 행 경계로 올라가 stationIndex 0의 between 카드는 top이 −h/2(목록 맨 위 바깥)로 나가 잘릴 수 있음. ③ 이동 화살표 배지가 경계 between 카드에 가려짐(위 표 ②③b).
 되돌리는 법: `git revert 52980d6e` (FIX1만), 원 수정까지 `git revert 52980d6e 3c787747`.
 확인 필요: stationIndex 0 between 카드의 음수 top — 사실: `TrainPositionScreen.tsx` listContent 에 paddingTop 없음(paddingHorizontal s4·paddingBottom s8만), 오버레이는 높이 0 ListHeaderComponent 라 i=0 between 카드는 콘텐츠 y<0 로 절반(h/2)이 목록 위쪽 밖으로 잘림. 클램프하면 i=0 겹침이 a만 수준(28.5)으로 돌아가 기준 초과라 코드 수정 안 함 — 처리 방식(예: listContent paddingTop h/2) 결정 필요, 화살표 겹침(②③) 허용 여부, 실기기 lineHeight 클리핑.
+
+## FIX2 (QA2 P2-A·P3-B)
+
+커밋: `b80b1938` (ef2c4b11 위). 변경 파일: `src/screens/station/TrainPositionScreen.tsx`, `src/screens/station/__tests__/TrainPositionScreen.test.tsx`, `src/components/station/__tests__/TrainMarkerOverlay.test.tsx`, 이 REPORT. `TrainMarkerOverlay.tsx`·computeMarkerTop 좌표계는 미변경.
+
+### 원인
+- P2-A: FIX1-b로 between 카드 top = 72i − h/2. i=0이면 top = −h/2인데 listContent에 paddingTop이 없고 오버레이는 높이 0 ListHeaderComponent(콘텐츠 원점 공유)라 카드 절반이 목록 위쪽 밖으로 잘림.
+
+### 변경
+- P2-A: 화면이 `useWindowDimensions().fontScale`(오버레이와 같은 출처)로 `listTopInset = ceil(getTrainMarkerHeight(fontScale)/2)`를 구해 `contentContainerStyle=[listContent, {paddingTop}]`(useMemo). 헤더·행 모두 같은 콘텐츠 원점이라 함께 밀림.
+- 원점 가정 정리: `getItemLayout` offset이 `72·index`(paddingTop 미포함)였음 → `listTopInset + 72·index`로 맞춤(initialScrollIndex·가상화 계산이 실제 셀 위치와 일치). 그 밖에 scrollTo·onLayout 오프셋 사용처 없음(grep `scrollTo|onLayout|offset`).
+- P3-B: TrainMarkerOverlay.test에 '렌더 카드 높이 === ceil(렌더된 Text lineHeight 합×clamp(fs,1,1.3) + 2×style.paddingVertical + 2×style.borderWidth)' (fs 1/1.15/1.3/2) 추가.
+
+### 수치 (index 0 between 카드 화면 top = paddingTop + (−h/2), 단위 pt)
+| 플랫폼 | h fs1.0 / fs1.3 | paddingTop | 화면 top fs1.0 / fs1.3 | 기준 ≥0 |
+|---|---|---|---|---|
+| iOS | 43 / 54 | 22 / 27 | 0.5 / 0 | PASS |
+| Android | 41 / 52 | 21 / 26 | 0.5 / 0 | PASS |
+같은 역 between↔정차 겹침은 오버레이 기하 미변경이라 FIX1 값 그대로(iOS 7/18, Android 5/16 ≤21) — 기존 테스트 4건 통과로 확인. 목록 맨 위에 22~27pt 여백이 생김(시각 변화).
+
+### 테스트
+- 추가: TrainPositionScreen.test 'keeps the first station between card inside the list top' (fs 1/1.15/1.3/2; 9호선 첫 역 entering 열차, 렌더된 marker translateY === computeMarkerTop(0,true,0,h), contentContainerStyle.paddingTop + top ≥ 0, getItemLayout(3).offset === paddingTop + 72·3). jest는 Platform ios라 Android 값은 위 표의 계산(ceil(h/2) ≥ h/2 는 h와 무관하게 성립).
+- RED (`logs/fix2-red.log`, 신규 테스트+기존 소스): Tests 4 failed (Received −21.5 = −43/2), 357 passed. GREEN (`logs/fix2-green.log`): 19 suites passed, 365 passed, 1 skipped.
+- 변이 M6c: TrainMarkerOverlay style `paddingVertical: 1` → 신규 높이 단언 4 failed (46 passed) → 원복, `git diff` 0.
+
+### 게이트 (커밋 후 fresh)
+- `npx jest src/components/station src/screens/station --watchman=false` → 19 suites passed, 365 passed, 1 skipped
+- `npm run type-check` exit 0
+- `npx eslint --no-eslintrc -c .eslintrc.js <변경 3파일>` exit 0
+
+사용 스킬: 없음 — 2파일 소규모 수정, TDD 순서(RED→GREEN)·변이 확인 직접 수행 (react-native-development·test-automation 미호출, 프로세스 이탈로 명시)
+테스트: 위 「테스트」 — RED 4 failed → GREEN 0 failed, 변이 M6c 4 failed
+기존 실패: 없음
+검증: 위 게이트 3종 + 변이 1건. 미검증: 실기기 렌더(금지) — 목록 상단 여백의 시각적 적절성, initialScrollIndex 착지 위치.
+위험·영향 범위: TrainPositionScreen 목록만. 목록 상단 22~27pt 여백 추가, getItemLayout offset이 inset만큼 이동(초기 스크롤 위치가 같은 양만큼 아래로 — 의도: 셀 실제 위치와 일치). fontScale 변경 시 inset·offset 재계산.
+되돌리는 법: `git revert b80b1938` (FIX2만).
+확인 필요: P3-E(between 카드 방향 반영)·P3-D(화살표 배지·인접 행 침범)·P3-C(실기기 글리프)는 범위 밖으로 미착수.
