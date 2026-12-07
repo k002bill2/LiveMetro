@@ -31,6 +31,7 @@ import { resolveInternalStationId } from '@/utils/stationIdResolver';
 import { directionToDisplay } from '@/models/route';
 import type { TrainPosition } from '@/models/trainPosition';
 import { normalizeStationKey, SERVER_KEY_ALIASES } from '@/services/arrival/serverArrivalSource';
+import { resolveTravelSign } from '@/screens/station/trainTravelSign';
 
 type TrainPositionRouteProp = RouteProp<AppStackParamList, 'TrainPosition'>;
 
@@ -113,10 +114,15 @@ const TrainPositionScreen: React.FC = () => {
     branch.stationIds.forEach((stationId, stationIndex) => {
       const list = trainsByStation.get(stationId);
       if (!list) return;
-      for (const train of list) result.push({ train, stationIndex });
+      for (const train of list) {
+        const terminalId = resolveStationIdForPosition(train.terminalName, nameToId, POSITION_KEY_RULES);
+        const terminalIndex = terminalId ? branch.stationIds.indexOf(terminalId) : -1;
+        const travelSign = resolveTravelSign({ branch, direction: train.direction, currentIndex: stationIndex, terminalIndex });
+        result.push({ train, stationIndex, travelSign });
+      }
     });
     return result;
-  }, [branch, trainsByStation]);
+  }, [branch, trainsByStation, nameToId]);
 
   // Direction labels: loop trunk uses 내선순환/외선순환 (directionToDisplay
   // handles Line 2); Line 2 branches run plain 상행/하행 service.
@@ -140,13 +146,17 @@ const TrainPositionScreen: React.FC = () => {
     return index >= 0 ? index : undefined;
   }, [branch, focusStationId]);
 
-  // Between-station cards of the first station center on the list's top
-  // edge (top = -h/2); pad the content by half a card so they stay visible.
+  // Between-station cards of the first station (travel +1) center on the
+  // list's top edge (top = -h/2) and those of the last station (travel -1) on
+  // its bottom edge; pad both ends by half a card so they stay visible.
   // Same fontScale source as TrainMarkerOverlay so the inset matches its card.
   const { fontScale } = useWindowDimensions();
   const listTopInset = Math.ceil(getTrainMarkerHeight(fontScale) / 2);
   const listContentStyle = useMemo(
-    () => [styles.listContent, { paddingTop: listTopInset }],
+    () => [
+      styles.listContent,
+      { paddingTop: listTopInset, paddingBottom: Math.max(WANTED_TOKENS.spacing.s8, listTopInset) },
+    ],
     [listTopInset]
   );
 
