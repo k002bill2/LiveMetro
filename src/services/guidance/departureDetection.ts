@@ -17,6 +17,7 @@
  */
 import type { Train } from '@/models/train';
 import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine';
+import { trainReachesAlight, type RideLeg } from '@/services/route/trainReach';
 
 /** ETA window (seconds) treated as "arriving / at the platform" (arvlCd '0'/'1'). */
 export const ARRIVING_ETA_THRESHOLD_SEC = 30;
@@ -41,6 +42,10 @@ export interface AwaitedTrain {
   /** 사용자가 선택한 선호 종점행. 비어 있지 않으면 directionName 매칭을 대체하며,
    *  선호 밖 열차의 출발은 감지하지 않는다 (폴백 없음 — 자동 진행 방지). */
   readonly preferredDestinations?: readonly string[];
+  /** 이 대기가 태울 승차 구간(탑승역→하차역). 있으면 "행선지가 하차역까지 가는가"로
+   *  판정한다 — 방면명 정확 일치는 그 부분집합. 단축 운행·분기 간선 열차를 인정하고,
+   *  반대 방향·하차역 전 종착·다른 갈래·모르는 행선지는 제외(폴백 없음). */
+  readonly ride?: RideLeg;
 }
 
 export interface DepartureDetectionInput {
@@ -99,7 +104,10 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
   // 확장 노선은 노선 필터를 통과해도 방면/선호 매칭을 추가로 요구한다. 다노선 혼입은
   // 위 필터로 해소됐지만, 수인분당선·경의중앙선의 분기 종점(청량리/인천, 문산/지평)이라는
   // 독립적인 모호성이 남는다 — 그 상태로 자동 진행하느니 수동으로 강등한다.
-  if (!numbered && awaited.directionName === null && prefs.length === 0) return NOT_DEPARTED;
+  const ride = awaited.ride;
+  if (!numbered && awaited.directionName === null && ride === undefined && prefs.length === 0) {
+    return NOT_DEPARTED;
+  }
 
   const onLine = (train: Train): boolean => isOnCanonicalLine(canonicalLine, train.lineId);
 
@@ -108,8 +116,15 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
   // vanished" would auto-advance on a data gap.
   if (!next.some(onLine)) return NOT_DEPARTED;
 
-  const directionMatches = (train: Train): boolean =>
-    awaited.directionName === null ? true : train.finalDestination === awaited.directionName;
+  const directionMatches = (train: Train): boolean => {
+    if (ride !== undefined) {
+      return (
+        train.finalDestination === awaited.directionName ||
+        trainReachesAlight(ride, train.finalDestination)
+      );
+    }
+    return awaited.directionName === null ? true : train.finalDestination === awaited.directionName;
+  };
 
   const preferMatches = (train: Train): boolean => prefs.includes(train.finalDestination);
 
@@ -148,6 +163,7 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
     prefs.length > 0
       ? candidates.filter(preferMatches)
       : (() => {
+          if (ride !== undefined) return candidates.filter(directionMatches);
           if (!numbered || awaited.directionName === null) return candidates;
           const preferred = candidates.filter(directionMatches);
           if (preferred.length > 0) return preferred;
