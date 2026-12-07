@@ -33,9 +33,10 @@ import { addAlpha } from '@/utils/colorUtils';
 const MARKER_BORDER_WIDTH = 1.5;
 const MARKER_PADDING_VERTICAL = 2;
 /** Text scale ceiling: Text.maxFontSizeMultiplier and the card height share it so they never diverge. */
-export const MARKER_MAX_FONT_SCALE = 1.3;
+export const MARKER_MAX_TEXT_SCALE = 1.3;
 /** Card-local tight line height: the card's Text styles and its height formula both use it. */
-const markerLineHeight = (fontSize: number): number => Math.round(fontSize * 1.2);
+const MARKER_LINE_HEIGHT_RATIO = 1.2;
+const markerLineHeight = (glyphSize: number): number => Math.round(glyphSize * MARKER_LINE_HEIGHT_RATIO);
 const MARKER_TRAIN_NO_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption1.size);
 const MARKER_DEST_LINE_HEIGHT = markerLineHeight(WANTED_TOKENS.type.caption2.size);
 const MARKER_TEXT_LINE_HEIGHTS = MARKER_TRAIN_NO_LINE_HEIGHT + MARKER_DEST_LINE_HEIGHT;
@@ -43,10 +44,10 @@ const MARKER_TEXT_LINE_HEIGHTS = MARKER_TRAIN_NO_LINE_HEIGHT + MARKER_DEST_LINE_
 /**
  * Card height for a device font scale: two text lines (lineHeight scales with
  * fontScale) + vertical padding + borders. Scale is clamped to
- * MARKER_MAX_FONT_SCALE, the same cap applied to the Text nodes.
+ * MARKER_MAX_TEXT_SCALE, the same cap applied to the Text nodes.
  */
 export const getTrainMarkerHeight = (fontScale: number = 1): number => {
-  const scale = Math.min(Math.max(fontScale, 1), MARKER_MAX_FONT_SCALE);
+  const scale = Math.min(Math.max(fontScale, 1), MARKER_MAX_TEXT_SCALE);
   return Math.ceil(
     MARKER_TEXT_LINE_HEIGHTS * scale + 2 * MARKER_PADDING_VERTICAL + 2 * MARKER_BORDER_WIDTH
   );
@@ -279,14 +280,14 @@ const TrainMarkerCard: React.FC<TrainMarkerCardProps> = ({
       <Text
         style={[styles.markerTrainNo, { color: semantic.labelStrong }]}
         numberOfLines={1}
-        maxFontSizeMultiplier={MARKER_MAX_FONT_SCALE}
+        maxFontSizeMultiplier={MARKER_MAX_TEXT_SCALE}
       >
         {trainMarkerLabel(train)}
       </Text>
       <Text
         style={[styles.markerDest, { color: semantic.labelAlt }]}
         numberOfLines={1}
-        maxFontSizeMultiplier={MARKER_MAX_FONT_SCALE}
+        maxFontSizeMultiplier={MARKER_MAX_TEXT_SCALE}
       >
         {train.terminalName}행 {positionStatusToDisplay(train.status)}
       </Text>

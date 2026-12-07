@@ -10,7 +10,7 @@ import {
   computeMarkerTop,
   TRAIN_MARKER_HEIGHT,
   getTrainMarkerHeight,
-  MARKER_MAX_FONT_SCALE,
+  MARKER_MAX_TEXT_SCALE,
   type OverlayTrain,
 } from '../TrainMarkerOverlay';
 import { TIMELINE_ROW_HEIGHT } from '../StationTimelineRow';
@@ -718,8 +718,8 @@ describe('marker card height fits two text lines (overflow regression)', () => {
     }
   );
 
-  it('caps the scale at MARKER_MAX_FONT_SCALE', () => {
-    expect(getTrainMarkerHeight(2)).toBe(getTrainMarkerHeight(MARKER_MAX_FONT_SCALE));
+  it('caps the scale at MARKER_MAX_TEXT_SCALE', () => {
+    expect(getTrainMarkerHeight(2)).toBe(getTrainMarkerHeight(MARKER_MAX_TEXT_SCALE));
   });
 
   it('stacked cards stay non-overlapping and an at-station card fits its row at 1.3', () => {
@@ -736,7 +736,7 @@ describe('marker card height fits two text lines (overflow regression)', () => {
         (sum, t) => sum + Number((StyleSheet.flatten(t.props.style) as TextStyle).lineHeight),
         0
       );
-      const scale = Math.min(Math.max(fs, 1), MARKER_MAX_FONT_SCALE);
+      const scale = Math.min(Math.max(fs, 1), MARKER_MAX_TEXT_SCALE);
       const pad = Number(card.style.paddingVertical ?? 0);
       const border = Number(card.style.borderWidth ?? 0);
       expect(card.height).toBe(Math.ceil(lineSum * scale + 2 * pad + 2 * border));

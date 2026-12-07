@@ -109,3 +109,13 @@ jest(Platform ios)에서 fs1·fs1.3, entering·departed_prev 4케이스 모두 �
 위험·영향 범위: TrainPositionScreen 목록만. 목록 상단 22~27pt 여백 추가, getItemLayout offset이 inset만큼 이동(초기 스크롤 위치가 같은 양만큼 아래로 — 의도: 셀 실제 위치와 일치). fontScale 변경 시 inset·offset 재계산.
 되돌리는 법: `git revert b80b1938` (FIX2만).
 확인 필요: P3-E(between 카드 방향 반영)·P3-D(화살표 배지·인접 행 침범)·P3-C(실기기 글리프)는 범위 밖으로 미착수.
+
+## FIX3 (min-font 가드 오탐 수정)
+
+변경: `TrainMarkerOverlay.tsx`·`TrainMarkerOverlay.test.tsx` — `MARKER_MAX_FONT_SCALE`→`MARKER_MAX_TEXT_SCALE`, `markerLineHeight` 파라미터 `fontSize`→`glyphSize`, 1.2→`MARKER_LINE_HEIGHT_RATIO`. 수치·로직 불변, 가드 테스트·allowlist 미수정.
+
+게이트: `npx jest src/styles src/components/station src/screens/station --watchman=false` 21 suites, 379 passed, 1 skipped / `npm run type-check` exit 0 / eslint 변경 2파일 exit 0.
+
+검증: 위 3종. 미검증: 실기기.
+위험·영향 범위: 이름 변경뿐, 동작 영향 없음(MARKER_MAX_FONT_SCALE 외부 참조 없음, grep 확인).
+되돌리는 법: `git revert <FIX3 커밋>`.
