@@ -57,3 +57,70 @@
 검증: tsc·eslint(변경 파일)·jest 전체 EXIT=0, 화면 신규 테스트 하한 0 되돌림 시 FAIL→복원 PASS 확인. 미검증: 실기기·시뮬레이터(브리프상 금지), Codex 리뷰(미실행, 브리프 미요구). advisor 검토 1회 반영.
 위험·영향 범위: 잘못되면 길안내 board/transfer 대기에서 soft-confirm 오발화(타지 않았는데 4초 후 자동 진행) 증가 또는 빈 스냅샷 시 미감지. 설정 진단 Alert 한 줄 추가. 저장 스키마는 선택 필드만 추가(구 데이터 호환).
 되돌리는 법: `git revert e66ff814 75cbfe2c 579ddc75` (REPORT 커밋은 문서만). 감지 창만 원복하려면 `ARRIVED_GRACE_SEC = 0`.
+
+
+## FIX2 — 분기·단축 운행 노선의 방면 판정 (실사용 재현 2026-12-07)
+
+### 결론
+방면명 정확 일치(`finalDestination === directionName`) 게이트가 진범. 판정을 "이 열차의 행선지가 하차역(다음 ride 도착역)까지 가는가"로 바꿨고(`src/services/route/trainReach.ts` `trainReachesAlight`), 감지·대기 칩·알림(tracked 풀)이 같은 헬퍼를 쓴다. QA1 P2-1(환승 도보 중 자동 진행)도 함께 고쳤다: 환승 도보 카운트다운 중엔 soft-confirm을 띄우지 않는다(스냅샷 비교는 계속).
+
+**브리프 사실 정정(노선 데이터 실측):** `bundang` subarray는 청량리 → … → 왕십리 → 강남구청 → 선정릉 → 선릉 → … → 인천 순이라 강남구청→선릉의 방면명은 "청량리"가 아니라 **"인천"**이다. 실제 열차 다수는 단축 운행(수원·죽전·고색 등)이라 "인천"과 불일치 → 후보 0 → 미감지. 원인 구조는 브리프와 같고 방향만 반대. 테스트는 실데이터 방향으로 작성했다(왕십리·청량리행은 이 여정에서 반대 방향이라 제외, 반대 여정 선릉→강남구청에선 왕십리 단축행·청량리행 유효).
+
+### RED / GREEN
+- RED: `logs/fix2-red.log` — `departureDetection.test.ts` "reachable terminus (FIX2)" 중 ✕ 2건(수원행 단축 열차 출발 미감지, 7호선 하차역 전 종착 온수행 오감지) — `Tests: 2 failed, 39 passed`. 커밋 6e929a10.
+- GREEN: `logs/fix2-green.log`(guidance+route 관련), 전체 `logs/fix2-jest.log` EXIT=0.
+- 도보 억제 가드 red→green: `!isTransferWalking` 제거 시 "FIX2: suppresses the soft-confirm while the transfer walk countdown is running" ✕(`logs/fix2-mut-walk.log`), 복원 시 ✓.
+
+### 판정 표 (trainReachesAlight / detectDeparture)
+| 케이스 | 결과 |
+|---|---|
+| 수인분당 강남구청→선릉, 인천행(방면명 정확 일치) | 유효 — 기존 규칙은 부분집합 |
+| 같은 구간, 수원·죽전행(단축 운행, 하차역 너머 종착) | 유효 → 정차 후 소멸 시 departed:true |
+| 같은 구간, 왕십리·청량리행(반대 방향) | 제외 |
+| 하차역(선릉) 자체가 종착 | 유효 |
+| 선릉→강남구청, 왕십리·청량리행 / 인천행 | 유효 / 제외 |
+| 7호선 산곡→강남구청, 장암·도봉산행 / 온수·석남행 | 유효 / 제외(하차역 전 종착·반대) — 숫자 노선도 ride가 있으면 방면 폴백 대신 이 판정 |
+| 경의중앙 공덕→문산, 문산행 / 지평행(다른 갈래 끝) | 유효 / 제외 |
+| 모르는 행선지·빈 문자열·행선지 없음·모르는 노선 | 제외(fail-closed) |
+| 선호 종점 지정(인천) + 수원행 출발 | 미감지 — 선호가 우선(기존 동작) |
+| 화면: 을지로3가→시청 하차, 시청행 정차→소멸 | soft-confirm 표시 |
+| 화면: 을지로3가→산곡 하차, 시청행 정차→소멸 | soft-confirm 없음 |
+| 화면: 환승 도보 4분 중 7호선 정차 열차 소멸 / 도보 종료 후 소멸 | 없음 / 표시 |
+
+ride(다음 ride 스텝)가 없을 때는 기존 방면명 규칙·숫자 노선 폴백이 그대로 동작한다.
+
+### 변경 파일
+- `src/services/route/trainReach.ts`(신규) — `RideLeg`, `trainReachesAlight`
+- `src/services/guidance/departureDetection.ts` — `AwaitedTrain.ride?`, ride 있으면 도달 판정·폴백 없음
+- `src/services/guidance/destinationPreference.ts` — `partitionWaitingTrains`에 `ride?`, tracked가 같은 판정(display는 불변)
+- `src/screens/guidance/RouteGuidanceScreen.tsx` — `waitingRide` 도출·전달, `isTransferWalking` 게이트
+- 테스트: `trainReach.test.ts`(신규 7건), `departureDetection.test.ts`(+6), `RouteGuidanceScreen.test.tsx`(+3, 1건 교체, 픽스처 2곳)
+
+테스트 기대값 변경(의도적): "falls back to line-filtered trains when no train matches the direction name" → "excludes a short-turn train that ends before the alighting station…"로 교체(하차역 전 종착 열차는 칩·알림 제외가 브리프 요구). "starts waiting to board…" 픽스처에 `finalDestination: '산곡'` 추가(행선지 없는 열차는 fail-closed로 제외되어 칩 문구가 "산곡행 1분…"으로 바뀜). 화면 테스트의 지도 mock에 `'7': [['s2','s3']]` 추가.
+
+### 커밋
+- 6e929a10 test(guidance): reproduce missed departure of short-turn trains on the awaited leg (RED)
+- f69f21b4 fix(guidance): match awaited trains by reachable terminus, not endpoint name
+
+### EXIT 표 (f69f21b4 기준)
+| 명령 | 결과 |
+|---|---|
+| `npx tsc --noEmit` | EXIT=0 |
+| `npx eslint --no-eslintrc -c .eslintrc.js <변경 7파일> --max-warnings 0` | EXIT=0 |
+| `TMPDIR=<abs>/logs CI=1 npx jest --watchman=false --silent --maxWorkers=3` | EXIT=0 — Suites 429 passed/1 skipped, Tests 7981 passed/25 skipped |
+
+참고: 첫 전체 실행에서 `__tests__/appConfig.test.ts` 1건 실패는 TMPDIR을 상대경로로 준 실행 환경 탓(절대경로로 재실행 시 7/7 통과, 최종 전체 EXIT=0). 제품 코드와 무관.
+
+### 확인 필요
+1. 행선지 이름 해석은 `STATIONS[id].name` 정확 일치. 서울 API 행선지 표기가 역 이름과 다르면(예: 접미사·괄호 표기) 그 열차는 제외되어 미감지(fail-closed) — 실기기에서 수인분당·경의중앙 행선지 문자열 확인 필요.
+2. 도보 억제는 transfer 스텝만. board 스텝(승강장 도착 전 시작)은 여전히 QA P2-1과 같은 위험이 있다(도보 시간 정보 없음).
+3. QA P3-1(확장 노선 방면 게이트 테스트)·P3-2(진단 지표 방면 미구분)는 이번 범위 밖, 미변경.
+4. 실기기 확인: 강남구청 수인분당 환승 대기에서 감지 발화.
+
+사용 스킬: test-driven-development — 로드 생략(시간 예산 20분), 절차(RED 커밋 → 수정 → 가드 되돌림 red→green)는 직접 적용. verification-before-completion — 로드 생략, 최종 커밋 기준 게이트 3종 fresh 실행 후에만 보고.
+테스트: 추가 16건(헬퍼 7, 감지 6, 화면 3) + 교체 1. red→green: logs/fix2-red.log(2 ✕) → fix2-jest.log EXIT=0; 도보 가드 logs/fix2-mut-walk.log.
+기존 실패: 없음.
+
+검증: tsc·eslint(변경 7파일)·jest 전체 EXIT=0(최종 커밋 기준), 도보 가드 되돌림 FAIL→복원 PASS. 미검증: 실기기·시뮬레이터, 실 API 행선지 문자열, Codex 리뷰(브리프 미요구).
+위험·영향 범위: 길안내 board/transfer 대기의 출발 감지·다음 열차 칩·탑승 알림. 잘못되면 (a) 행선지 문자열 불일치 노선에서 칩·알림·감지가 비거나(fail-closed) (b) 환승 도보 중 감지 지연. 다음 ride가 있는 모든 대기에서 숫자 노선 방면 폴백이 도달 판정으로 대체된다.
+되돌리는 법: `git revert f69f21b4 6e929a10` (REPORT 커밋은 문서만).
