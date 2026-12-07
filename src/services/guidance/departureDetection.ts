@@ -133,15 +133,26 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
   // Numbered-line best-effort narrowing (선호 부재 시): prefer the awaited direction
   // when any candidate matches, but don't drop everything when none do (endpoint name
   // vs short-turn terminus can legitimately differ).
+  //
+  // The fallback is limited to candidates travelling the awaited way (up/down,
+  // derived from trains whose terminus matches the direction name): with the
+  // widened arrived window, an opposite-direction train passing during the wait
+  // would otherwise auto-advance. Not derivable → not departed (fail-closed).
+  const awaitedTravel = (): Train['direction'] | null => {
+    const seen = new Set(
+      [...prev, ...next].filter(t => onLine(t) && directionMatches(t)).map(t => t.direction)
+    );
+    return seen.size === 1 ? [...seen][0] ?? null : null;
+  };
   const pool =
     prefs.length > 0
       ? candidates.filter(preferMatches)
       : (() => {
-          const preferred =
-            numbered && awaited.directionName !== null
-              ? candidates.filter(directionMatches)
-              : candidates;
-          return preferred.length > 0 ? preferred : candidates;
+          if (!numbered || awaited.directionName === null) return candidates;
+          const preferred = candidates.filter(directionMatches);
+          if (preferred.length > 0) return preferred;
+          const travel = awaitedTravel();
+          return travel === null ? [] : candidates.filter(t => t.direction === travel);
         })();
   if (pool.length === 0) return NOT_DEPARTED;
 

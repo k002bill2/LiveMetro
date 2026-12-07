@@ -370,3 +370,37 @@ describe('nearestAwaitedEtaSec', () => {
     expect(nearestAwaitedEtaSec([arriving('a', 10)], 'K2', NOW)).toBeNull();
   });
 });
+
+describe('numbered-line direction fallback (widened window false-positive guard)', () => {
+  const awaited = { lineId: '2', directionName: '성수' };
+
+  it('opposite-direction train at the platform vanishes while the awaited train is still far → not departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('opp', -30, { finalDestination: '시청', direction: 'down' }), arriving('mine', 90)],
+      next: [arriving('mine', 60)],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('same-direction short-turn at the platform vanishes while a name-matching train is far → departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('short', -20, { finalDestination: '을지로입구', direction: 'up' }), arriving('mine', 300)],
+      next: [arriving('mine', 270)],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: true, trainId: 'short' });
+  });
+
+  it('awaited travel direction not derivable (no name-matching train) → not departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('x', -10, { finalDestination: '시청', direction: 'down' }), arriving('y', 200, { finalDestination: '을지로입구' })],
+      next: [arriving('y', 170, { finalDestination: '을지로입구' })],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+});
