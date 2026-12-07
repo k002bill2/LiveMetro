@@ -34,6 +34,10 @@ export interface DetectionEpisode {
   /** How many times the rider tapped "아직 안 탔어요" during this hold. */
   readonly dismissedCount: number;
   readonly resolution: DetectionResolution;
+  /** Smallest awaited-line ETA (sec) seen during the hold; null = none seen. Absent on pre-v1.3.1 episodes. */
+  readonly nearestEtaSec?: number | null;
+  /** Fresh snapshots processed during the hold. Absent on pre-v1.3.1 episodes. */
+  readonly pollCount?: number;
 }
 
 /** Aggregate view of a batch of episodes for the diagnostics screen. */
@@ -47,6 +51,8 @@ export interface DetectionMetricsSummary {
   readonly dismissedTotal: number;
   /** Mean waitedSec across episodes, or null when there are no episodes. */
   readonly avgWaitedSec: number | null;
+  /** Mean nearestEtaSec over episodes that recorded one, or null when none did. */
+  readonly avgNearestEtaSec: number | null;
 }
 
 /** AsyncStorage key for the persisted episode list. */
@@ -124,7 +130,13 @@ export const summarizeDetectionMetrics = (
   let softFiredCount = 0;
   let dismissedTotal = 0;
   let waitedTotal = 0;
+  let nearestTotal = 0;
+  let nearestCount = 0;
   for (const e of episodes) {
+    if (typeof e.nearestEtaSec === 'number') {
+      nearestTotal += e.nearestEtaSec;
+      nearestCount += 1;
+    }
     byResolution[e.resolution] += 1;
     if (e.softFired) softFiredCount += 1;
     dismissedTotal += e.dismissedCount;
@@ -138,6 +150,7 @@ export const summarizeDetectionMetrics = (
     softFiredRate: total === 0 ? null : softFiredCount / total,
     dismissedTotal,
     avgWaitedSec: total === 0 ? null : waitedTotal / total,
+    avgNearestEtaSec: nearestCount === 0 ? null : nearestTotal / nearestCount,
   };
 };
 
@@ -159,6 +172,7 @@ export interface DetectionSummaryLabels {
   readonly trainSelect: string;
   readonly dismissed: string;
   readonly avgWait: string;
+  readonly avgNearestEta: string;
   readonly countUnit: string;
   readonly minute: string;
   readonly second: string;
@@ -181,6 +195,8 @@ export const formatDetectionSummary = (
   if (summary.total === 0) return labels.empty;
   const rateText = summary.softFiredRate === null ? labels.empty : formatPercent(summary.softFiredRate);
   const waitText = summary.avgWaitedSec === null ? labels.empty : formatWaited(summary.avgWaitedSec, labels);
+  const nearestText =
+    summary.avgNearestEtaSec === null ? labels.empty : `${Math.round(summary.avgNearestEtaSec)}${labels.second}`;
   const c = labels.countUnit;
   return [
     `${labels.total}: ${summary.total}${c}`,
@@ -191,6 +207,7 @@ export const formatDetectionSummary = (
     `${labels.trainSelect}: ${summary.byResolution['train-select']}${c}`,
     `${labels.dismissed}: ${summary.dismissedTotal}${c}`,
     `${labels.avgWait}: ${waitText}`,
+    `${labels.avgNearestEta}: ${nearestText}`,
   ].join('\n');
 };
 
@@ -207,6 +224,8 @@ const isEpisode = (value: unknown): value is DetectionEpisode => {
     typeof e.waitedSec === 'number' &&
     typeof e.softFired === 'boolean' &&
     typeof e.dismissedCount === 'number' &&
+    (e.nearestEtaSec === undefined || e.nearestEtaSec === null || typeof e.nearestEtaSec === 'number') &&
+    (e.pollCount === undefined || typeof e.pollCount === 'number') &&
     RESOLUTIONS.includes(e.resolution as DetectionResolution)
   );
 };

@@ -21,6 +21,18 @@ import { isOnCanonicalLine, resolveCanonicalLineId } from '@/utils/canonicalLine
 /** ETA window (seconds) treated as "arriving / at the platform" (arvlCd '0'/'1'). */
 export const ARRIVING_ETA_THRESHOLD_SEC = 30;
 
+/**
+ * How far into the past (seconds) a train's ETA may lie and still count as "at
+ * the platform". A train's arrivalTime is anchored to its snapshot's fetch time
+ * (arrivalSeconds 0 = arvlCd '1' 도착, 30 = '0' 진입), but detection evaluates the
+ * PREVIOUS snapshot at the moment the NEXT one lands — one 30s poll later, plus up
+ * to ~40s of server-cache age. A train standing at the platform therefore reads
+ * as roughly -30…-75s; a 0 lower bound dropped exactly the trains riders board.
+ * 120s covers that with margin while still excluding ghost rows from snapshots
+ * older than ~2 polls.
+ */
+export const ARRIVED_GRACE_SEC = 120;
+
 export interface AwaitedTrain {
   /** Line being waited on (board.lineId | transfer.toLineId). */
   readonly lineId: string;
@@ -40,6 +52,7 @@ export interface DepartureDetectionInput {
   /** Shared 1Hz clock used to derive ETA from arrivalTime. */
   readonly nowMs: number;
   readonly thresholdSec?: number;
+  readonly graceSec?: number;
 }
 
 export interface DepartureDetectionResult {
@@ -62,7 +75,14 @@ const etaSeconds = (train: Train, nowMs: number): number | null =>
  * inputs, or any case that fails the conservative gate.
  */
 export const detectDeparture = (input: DepartureDetectionInput): DepartureDetectionResult => {
-  const { prev, next, awaited, nowMs, thresholdSec = ARRIVING_ETA_THRESHOLD_SEC } = input;
+  const {
+    prev,
+    next,
+    awaited,
+    nowMs,
+    thresholdSec = ARRIVING_ETA_THRESHOLD_SEC,
+    graceSec = ARRIVED_GRACE_SEC,
+  } = input;
 
   if (prev === null || prev.length === 0) return NOT_DEPARTED;
 
@@ -83,16 +103,21 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
 
   const onLine = (train: Train): boolean => isOnCanonicalLine(canonicalLine, train.lineId);
 
+  // An empty snapshot (quota/pause window) or one with no train on the awaited
+  // line says nothing about departures — treating it as "every candidate
+  // vanished" would auto-advance on a data gap.
+  if (!next.some(onLine)) return NOT_DEPARTED;
+
   const directionMatches = (train: Train): boolean =>
     awaited.directionName === null ? true : train.finalDestination === awaited.directionName;
 
   const preferMatches = (train: Train): boolean => prefs.includes(train.finalDestination);
 
-  // A candidate was "arriving" (0 ≤ ETA ≤ threshold) on the awaited line in `prev`.
+  // A candidate was arriving or at the platform (-grace ≤ ETA ≤ threshold) on the awaited line in `prev`.
   const qualifies = (train: Train): boolean => {
     if (!onLine(train)) return false;
     const eta = etaSeconds(train, nowMs);
-    if (eta === null || eta < 0 || eta > thresholdSec) return false;
+    if (eta === null || eta < -graceSec || eta > thresholdSec) return false;
     // Extended lines demand a strong direction match; numbered lines rely on
     // the line filter (direction is applied as best-effort narrowing below).
     if (numbered) return true;
@@ -124,4 +149,28 @@ export const detectDeparture = (input: DepartureDetectionInput): DepartureDetect
   const departed = pool.find(t => !nextIds.has(t.id));
 
   return departed ? { departed: true, trainId: departed.id } : NOT_DEPARTED;
+};
+
+/**
+ * Smallest ETA (seconds, may be negative = at the platform) among trains on the
+ * awaited line in a snapshot, ignoring ghost rows older than the grace window.
+ * Diagnostics only — tells whether the awaited train was ever observed near the
+ * platform during a hold. null when no such train (or unknown line).
+ */
+export const nearestAwaitedEtaSec = (
+  trains: readonly Train[],
+  lineId: string,
+  nowMs: number,
+  graceSec: number = ARRIVED_GRACE_SEC
+): number | null => {
+  const canonicalLine = resolveCanonicalLineId(lineId);
+  if (canonicalLine === null) return null;
+  let nearest: number | null = null;
+  for (const train of trains) {
+    if (!isOnCanonicalLine(canonicalLine, train.lineId)) continue;
+    const eta = etaSeconds(train, nowMs);
+    if (eta === null || eta < -graceSec) continue;
+    if (nearest === null || eta < nearest) nearest = eta;
+  }
+  return nearest;
 };

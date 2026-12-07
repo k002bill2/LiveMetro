@@ -84,6 +84,7 @@ export interface Translations {
       trainSelect: string;
       dismissed: string;
       avgWait: string;
+      avgNearestEta: string;
       countUnit: string;
       minute: string;
       second: string;
@@ -268,6 +269,7 @@ export const translations: Record<Language, Translations> = {
         trainSelect: '열차 시트 선택',
         dismissed: '기각 횟수',
         avgWait: '평균 대기시간',
+        avgNearestEta: '평균 최근접 ETA',
         countUnit: '회',
         minute: '분',
         second: '초',
@@ -439,6 +441,7 @@ export const translations: Record<Language, Translations> = {
         trainSelect: 'Train picked',
         dismissed: 'Dismissals',
         avgWait: 'Avg wait',
+        avgNearestEta: 'Avg nearest ETA',
         countUnit: '',
         minute: 'm',
         second: 's',

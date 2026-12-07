@@ -5,7 +5,12 @@
  * "직전 스냅샷에서 ETA≈0이던 열차 id가 다음 스냅샷에서 사라짐"으로 추론한다.
  * 지배 원칙: false-positive(미출발인데 진행)가 비싼 오류 → 보수적 게이트.
  */
-import { detectDeparture, ARRIVING_ETA_THRESHOLD_SEC } from '../departureDetection';
+import {
+  detectDeparture,
+  nearestAwaitedEtaSec,
+  ARRIVING_ETA_THRESHOLD_SEC,
+  ARRIVED_GRACE_SEC,
+} from '../departureDetection';
 import { TrainStatus, type Train } from '@/models/train';
 
 const NOW = 1_700_000_000_000;
@@ -60,10 +65,31 @@ describe('detectDeparture', () => {
     expect(result).toEqual({ departed: true, trainId: 'A' });
   });
 
-  it('detects departure when the qualifying train vanishes to an empty list', () => {
+  // H3: 빈 스냅샷(일일 한도·일시정지 창)은 출발 근거가 아니다 — 데이터 공백으로 자동 진행 금지.
+  it('does NOT detect departure when the next snapshot is empty (data gap)', () => {
     const result = detectDeparture({
-      prev: [arriving('A', 0)], // eta exactly 0 (도착) qualifies
+      prev: [arriving('A', 0)],
       next: [],
+      awaited: awaitedLine2,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('does NOT detect departure when next has no train on the awaited line', () => {
+    const result = detectDeparture({
+      prev: [arriving('A', 0, { lineId: '2' }), arriving('L3', 60, { lineId: '3' })],
+      next: [arriving('L3', 30, { lineId: '3' })],
+      awaited: awaitedLine2,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('detects a train at the platform (eta exactly 0) vanishing while another line-2 train remains', () => {
+    const result = detectDeparture({
+      prev: [arriving('A', 0), arriving('B', 240)],
+      next: [arriving('B', 210)],
       awaited: awaitedLine2,
       nowMs: NOW,
     });
@@ -73,7 +99,7 @@ describe('detectDeparture', () => {
   it('does NOT detect departure when the vanished train was beyond the threshold', () => {
     const result = detectDeparture({
       prev: [arriving('A', ARRIVING_ETA_THRESHOLD_SEC + 90)], // far away, not "arriving"
-      next: [],
+      next: [arriving('B', 400)],
       awaited: awaitedLine2,
       nowMs: NOW,
     });
@@ -93,17 +119,17 @@ describe('detectDeparture', () => {
   it('ignores trains with null arrivalTime (never qualify)', () => {
     const result = detectDeparture({
       prev: [train({ id: 'A', arrivalTime: null })],
-      next: [],
+      next: [arriving('B', 400)],
       awaited: awaitedLine2,
       nowMs: NOW,
     });
     expect(result).toEqual({ departed: false, trainId: null });
   });
 
-  it('excludes trains with a negative ETA (already past)', () => {
+  it('excludes ghost trains whose ETA is older than the arrived grace window', () => {
     const result = detectDeparture({
-      prev: [arriving('A', -5)],
-      next: [],
+      prev: [arriving('A', -(ARRIVED_GRACE_SEC + 1))],
+      next: [arriving('B', 400)],
       awaited: awaitedLine2,
       nowMs: NOW,
     });
@@ -187,7 +213,7 @@ describe('detectDeparture', () => {
   it('matches the graph slug lineId against the normalized Train.lineId domain', () => {
     const result = detectDeparture({
       prev: [arriving('SB', 5, { lineId: '수인분당선', finalDestination: '청량리' })],
-      next: [],
+      next: [arriving('SB2', 400, { lineId: '수인분당선', finalDestination: '청량리' })],
       awaited: { lineId: 'bundang', directionName: '청량리' },
       nowMs: NOW,
     });
@@ -244,7 +270,7 @@ describe('preferredDestinations', () => {
     const hanam = arriving('h1', 15, { lineId: '5', finalDestination: '하남검단산' });
     const result = detectDeparture({
       prev: [hanam],
-      next: [],
+      next: [arriving('h2', 400, { lineId: '5', finalDestination: '하남검단산' })],
       awaited: { lineId: '5', directionName: '하남검단산', preferredDestinations: ['마천'] },
       nowMs: NOW,
     });
@@ -255,7 +281,7 @@ describe('preferredDestinations', () => {
     const hanam = arriving('h1', 15, { lineId: '5', finalDestination: '하남검단산' });
     const result = detectDeparture({
       prev: [hanam],
-      next: [],
+      next: [arriving('h2', 400, { lineId: '5', finalDestination: '하남검단산' })],
       awaited: { lineId: '5', directionName: '하남검단산', preferredDestinations: [] },
       nowMs: NOW,
     });
@@ -291,5 +317,56 @@ describe('real-data shaped sequences (rider boarded, must be detected)', () => {
     const next = [snapTrain('B', NOW + POLL_MS - 20_000, 240)];
     const result = detectDeparture({ prev, next, awaited, nowMs: NOW + POLL_MS });
     expect(result).toEqual({ departed: true, trainId: 'A' });
+  });
+});
+
+describe('false-positive guards with the widened (arrived) window', () => {
+  const awaited = { lineId: '2', directionName: '성수' };
+
+  it('opposite-direction train at the platform vanishes while the awaited-direction candidate remains → not departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('opp', -20, { finalDestination: '시청' }), arriving('mine', 25)],
+      next: [arriving('mine', 0)],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('non-preferred train at the platform vanishes → not departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('h1', -40, { lineId: '5', finalDestination: '하남검단산' })],
+      next: [arriving('m1', 200, { lineId: '5', finalDestination: '마천' })],
+      awaited: { lineId: '5', directionName: '하남검단산', preferredDestinations: ['마천'] },
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+
+  it('train ETA beyond -grace (stale ghost) vanishes → not departed', () => {
+    const result = detectDeparture({
+      prev: [arriving('ghost', -(ARRIVED_GRACE_SEC + 30))],
+      next: [arriving('B', 300)],
+      awaited,
+      nowMs: NOW,
+    });
+    expect(result).toEqual({ departed: false, trainId: null });
+  });
+});
+
+describe('nearestAwaitedEtaSec', () => {
+  it('returns the smallest awaited-line ETA, ignoring other lines and ghosts', () => {
+    const trains = [
+      arriving('a', 90),
+      arriving('b', -15),
+      arriving('c', -(ARRIVED_GRACE_SEC + 5)),
+      arriving('x', -60, { lineId: '3' }),
+    ];
+    expect(nearestAwaitedEtaSec(trains, '2', NOW)).toBe(-15);
+  });
+
+  it('returns null with no awaited-line train or an unknown line', () => {
+    expect(nearestAwaitedEtaSec([arriving('x', 10, { lineId: '3' })], '2', NOW)).toBeNull();
+    expect(nearestAwaitedEtaSec([arriving('a', 10)], 'K2', NOW)).toBeNull();
   });
 });

@@ -238,6 +238,16 @@ const trainOf = (id: string, etaSec: number, finalDestination = '산곡') => ({
   finalDestination,
 });
 
+/**
+ * Snapshot after the awaited train left: the line's next train is still listed.
+ * An empty snapshot is a data gap, not a departure (detectDeparture H3 guard).
+ */
+const afterDeparture = () => ({
+  trains: [trainOf('NEXT', 600)],
+  loading: false,
+  error: null,
+});
+
 const seedSession = (): void => {
   setGuidanceSession({
     route: createRoute([
@@ -481,7 +491,7 @@ describe('RouteGuidanceScreen', () => {
     // first snapshot: train arriving, no prompt yet
     expect(queryByTestId('guidance-soft-confirm')).toBeNull();
     // second snapshot: train gone → departure inferred → prompt appears, still on board
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -495,6 +505,32 @@ describe('RouteGuidanceScreen', () => {
     expect(getByText('탑승 중')).toBeTruthy();
   });
 
+
+  // 실측 회귀(2026-12-07, 감지 발화율 4%): 승강장에 정차한(도착, arrivalSeconds 0) 열차는
+  // arrivalTime = 스냅샷 시각이라 다음 폴링(+30s) 시점에 ETA가 음수 — 예전 하한 0에 걸려 미감지.
+  it('shows the soft-confirm when a train AT the platform departs on the next 30s poll', () => {
+    seedSession();
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('AT', 0), trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
+    expect(queryByTestId('guidance-soft-confirm')).toBeNull();
+    act(() => {
+      jest.setSystemTime(T0 + 33_000);
+    });
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [trainOf('FAR', 300)],
+      loading: false,
+      error: null,
+    });
+    act(() => {
+      rerender(<RouteGuidanceScreen />);
+    });
+    expect(getByTestId('guidance-soft-confirm-yes')).toBeTruthy();
+  });
+
   it('advances immediately when 예 is pressed in the soft-confirm', () => {
     seedSession();
     mockedUseRealtimeTrains.mockReturnValue({
@@ -503,7 +539,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, getByText, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -520,7 +556,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -537,7 +573,7 @@ describe('RouteGuidanceScreen', () => {
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -552,7 +588,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, getByText, queryByText, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -798,7 +834,7 @@ describe('RouteGuidanceScreen', () => {
     fireEvent.press(getByTestId('guidance-open-train-select'));
     expect(getByTestId('train-select-sheet')).toBeTruthy();
     // Next poll: T1 departs while the sheet is open.
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -823,7 +859,7 @@ describe('RouteGuidanceScreen', () => {
     });
     const { getByTestId, getByText, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
     // second snapshot: train gone → soft-confirm prompt appears (auto timer armed)
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -865,7 +901,7 @@ describe('RouteGuidanceScreen', () => {
       error: null,
     });
     const { getByTestId, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -886,7 +922,7 @@ describe('RouteGuidanceScreen', () => {
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -904,7 +940,7 @@ describe('RouteGuidanceScreen', () => {
     fireEvent.press(getByTestId('guidance-next')); // board → ride
     fireEvent.press(getByTestId('guidance-next')); // ride → transfer (왕십리)
     // Fresh snapshot for the NEW station arrives — different identity, empty.
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -925,7 +961,7 @@ describe('RouteGuidanceScreen', () => {
     });
     const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
     // second snapshot: train gone → soft-confirm prompt appears
-    mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+    mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
     act(() => {
       rerender(<RouteGuidanceScreen />);
     });
@@ -1487,7 +1523,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { rerender } = render(<RouteGuidanceScreen />);
       // Train departs → soft-confirm arms.
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1514,7 +1550,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
       // Departure → soft-confirm prompt (softFired=true).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1545,7 +1581,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, rerender } = render(<RouteGuidanceScreen />);
       // Departure → soft-confirm prompt (softFired=true).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1885,7 +1921,7 @@ describe('RouteGuidanceScreen', () => {
       fireEvent.press(getByTestId('guidance-open-destination-filter'));
       expect(getByTestId('destination-filter-sheet')).toBeTruthy();
       // 시트가 열린 동안 T1이 출발한 스냅샷이 도착.
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });
@@ -1912,7 +1948,7 @@ describe('RouteGuidanceScreen', () => {
       });
       const { getByTestId, getByText, queryByTestId, rerender } = render(<RouteGuidanceScreen />);
       // 두 번째 스냅샷: T1 사라짐 → soft-confirm 표시(4초 타이머 armed).
-      mockedUseRealtimeTrains.mockReturnValue({ trains: [], loading: false, error: null });
+      mockedUseRealtimeTrains.mockReturnValue(afterDeparture());
       act(() => {
         rerender(<RouteGuidanceScreen />);
       });

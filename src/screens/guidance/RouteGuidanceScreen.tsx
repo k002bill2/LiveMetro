@@ -34,6 +34,7 @@ import {
 } from '@/services/guidance/guidanceDetectionMetrics';
 import {
   detectDeparture,
+  nearestAwaitedEtaSec,
   ARRIVING_ETA_THRESHOLD_SEC,
 } from '@/services/guidance/departureDetection';
 import {
@@ -439,6 +440,8 @@ export const RouteGuidanceScreen: React.FC = () => {
   // 이 refs의 영속화는 의도적으로 미구현.
   const episodeSoftFiredRef = useRef(false);
   const episodeDismissCountRef = useRef(0);
+  const episodeNearestEtaRef = useRef<number | null>(null);
+  const episodePollCountRef = useRef(0);
   const pendingResolutionRef = useRef<DetectionResolution | null>(null);
 
   const clearAutoTimer = useCallback((): void => {
@@ -491,9 +494,13 @@ export const RouteGuidanceScreen: React.FC = () => {
         softFired: episodeSoftFiredRef.current,
         dismissedCount: episodeDismissCountRef.current,
         resolution: pendingResolutionRef.current ?? 'manual',
+        nearestEtaSec: episodeNearestEtaRef.current,
+        pollCount: episodePollCountRef.current,
       });
       episodeSoftFiredRef.current = false;
       episodeDismissCountRef.current = 0;
+      episodeNearestEtaRef.current = null;
+      episodePollCountRef.current = 0;
       pendingResolutionRef.current = null;
     }
     goNextAt(atMs);
@@ -700,6 +707,8 @@ export const RouteGuidanceScreen: React.FC = () => {
     // Reset detection-metrics bookkeeping for the new hold.
     episodeSoftFiredRef.current = false;
     episodeDismissCountRef.current = 0;
+    episodeNearestEtaRef.current = null;
+    episodePollCountRef.current = 0;
     pendingResolutionRef.current = null;
   }, [currentIndex, clearAutoTimer]);
 
@@ -721,6 +730,11 @@ export const RouteGuidanceScreen: React.FC = () => {
     lastSeenTrainsRef.current = trains;
     const next = trains ?? [];
     const detectedAtMs = Date.now();
+    episodePollCountRef.current += 1;
+    const nearest = nearestAwaitedEtaSec(next, waitingLineId, detectedAtMs);
+    if (nearest !== null && (episodeNearestEtaRef.current === null || nearest < episodeNearestEtaRef.current)) {
+      episodeNearestEtaRef.current = nearest;
+    }
     const result = detectDeparture({
       prev: prevTrainsRef.current,
       next,

@@ -32,6 +32,7 @@ const koLabels: DetectionSummaryLabels = {
   trainSelect: '열차 시트 선택',
   dismissed: '기각 횟수',
   avgWait: '평균 대기시간',
+  avgNearestEta: '평균 최근접 ETA',
   countUnit: '회',
   minute: '분',
   second: '초',
@@ -47,6 +48,7 @@ const enLabels: DetectionSummaryLabels = {
   trainSelect: 'Train picked',
   dismissed: 'Dismissals',
   avgWait: 'Avg wait',
+  avgNearestEta: 'Avg nearest ETA',
   countUnit: '',
   minute: 'm',
   second: 's',
@@ -222,6 +224,19 @@ describe('guidanceDetectionMetrics', () => {
       expect(summary.avgWaitedSec).toBe(75);
     });
 
+    it('averages nearestEtaSec only over episodes that recorded one (legacy episodes lack it)', () => {
+      const episodes = [
+        episode({ nearestEtaSec: -40 }),
+        episode({ nearestEtaSec: 20 }),
+        episode({ nearestEtaSec: null }),
+        episode({}),
+      ];
+      expect(summarizeDetectionMetrics(episodes).avgNearestEtaSec).toBe(-10);
+      expect(summarizeDetectionMetrics([episode({})]).avgNearestEtaSec).toBeNull();
+      const text = formatDetectionSummary(summarizeDetectionMetrics(episodes), koLabels);
+      expect(text).toContain('평균 최근접 ETA: -10초');
+    });
+
     it('computes softFiredRate as a fraction of total', () => {
       const episodes = [
         episode({ softFired: true }),
@@ -326,6 +341,13 @@ describe('guidanceDetectionMetrics', () => {
       );
       const loaded = await loadDetectionEpisodes();
       expect(loaded).toEqual([]);
+    });
+
+    it('loads legacy episodes without nearestEtaSec/pollCount and new ones with them (schema back-compat)', async () => {
+      const legacy = episode({});
+      const fresh = episode({ stepIndex: 2, nearestEtaSec: -12, pollCount: 4 });
+      await AsyncStorage.setItem(GUIDANCE_DETECTION_METRICS_KEY, JSON.stringify([legacy, fresh]));
+      expect(await loadDetectionEpisodes()).toEqual([legacy, fresh]);
     });
 
     it('returns [] when the slot is empty', async () => {
