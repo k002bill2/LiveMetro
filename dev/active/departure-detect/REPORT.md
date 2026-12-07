@@ -164,3 +164,45 @@ ride(다음 ride 스텝)가 없을 때는 기존 방면명 규칙·숫자 노선
 테스트: trainReach +5, departureDetection +4(2호선 2·P3-1 1·P3-2 1, 기존 nearest 2건은 시그니처만 갱신·기대값 불변), destinationPreference +2. RED 9✕ → GREEN.
 기존 실패: 없음.
 확인 필요: 2호선 순환 열차 실응답의 updnLine(내선/외선) → Train.direction 매핑이 loopDirection의 up=내선(배열 순) 정의와 실데이터에서 일치하는지 실기기 확인.
+
+
+## FIX4 — QA3-P2-A 2호선 순환 방면명 단축 우회 차단 (2026-12-07)
+
+### RED → GREEN
+| 항목 | RED (774b6bb7, logs/fix4-red.log) | GREEN (e46419b5, logs/fix4-green.log) |
+|---|---|---|
+| detectDeparture 강남→교대(dn 충정로) 충정로행 외선 정차→소멸 | ✕ departed:true | ✓ departed:false |
+| detectDeparture 교대→강남(dn 시청) 시청행 내선 정차→소멸 | ✕ departed:true | ✓ departed:false |
+| nearestAwaitedEtaSec 위 두 반대 방향 열차 | ✕ 0 | ✓ null (같은 방향 90 ✓) |
+| partitionWaitingTrains tracked 강남→교대 충정로행 외선 / 교대→강남 시청행 내선 | ✕ 1대 | ✓ 0대, 같은 방향 충정로행 내선·시청행 외선만 tracked |
+| 같은 방향 충정로행 내선·시청행 외선 출발 감지 | ✓(기준선) | ✓ departed:true |
+
+RED 합계 6 ✕ / 82 ✓ → GREEN 90/90 (trainMatchesRide 단위 2건 추가 포함).
+변이: 헬퍼의 `!isLoopRide(leg) &&` 제거(=FIX3 식) → 7 ✕ (logs/fix4-mut-loopguard.log), 원복 후 `git status` 깨끗.
+
+### 구현
+- `src/services/route/trainReach.ts`: 공용 판정 `trainMatchesRide(leg, directionName, train)` 추가. ride가 순환 본선(`getLoopTrunk`, loopDirection.ts 기존 정의 재사용 — 탑승·하차역 모두 본선)이면 방면명 일치 단축을 쓰지 않고 `trainReachesAlight(leg, dest, direction)`만 쓴다. 비순환 노선은 기존 식(`dest === directionName || trainReachesAlight`) 그대로.
+- 세 호출부가 같은 함수를 쓴다: `destinationPreference.ts` tracked, `departureDetection.ts` directionMatches, awaitedCandidateGate(nearestAwaitedEtaSec).
+- `RouteGuidanceScreen.test.tsx`: mock의 축약 '2' 배열(3역)이 순환 본선으로 읽혀 s1→s3가 외선이 되면서 17건 실패 → 이 스위트는 선형 픽스처이므로 `getLoopTrunk`만 undefined로 mock(나머지 requireActual). 기대값 변경 없음. 이전엔 방면명 단축이 이 픽스처 불일치를 가리고 있었다.
+
+### 커밋
+- 774b6bb7 test(guidance): reproduce line 2 endpoint-name trains matched against the loop direction (RED)
+- e46419b5 fix(guidance): require loop direction for line 2 endpoint-name matches
+
+### 게이트 EXIT (e46419b5 기준)
+| 명령 | 결과 |
+|---|---|
+| `TMPDIR=<abs>/logs npx tsc --noEmit` | EXIT=0 (logs/fix4-tsc.log) |
+| `npx eslint --no-ignore --max-warnings 0 <변경 7파일>` | EXIT=0 (logs/fix4-eslint.log) |
+| `TMPDIR=<abs>/logs CI=1 npx jest --watchman=false --silent --maxWorkers=2` (전체) | EXIT=0 — Suites 429 passed / 1 skipped, Tests 8002 passed / 25 skipped (logs/fix4-jest.log) |
+
+첫 전체 실행(화면 mock 수정 전)은 RouteGuidanceScreen 17 ✕로 EXIT=1 — 위 픽스처 원인으로 확인 후 수정, 재실행 EXIT=0.
+
+검증: tsc·eslint(변경 파일)·jest 전체 EXIT=0, RED 6✕→GREEN, 변이 1종 7✕. 미검증: 실기기 2호선 실데이터(내선/외선→up/down 매핑), Codex 리뷰(브리프 미요구).
+위험·영향 범위: 2호선 본선 ride 대기의 칩(tracked)·탑승 알림·출발 감지·진단 지표 후보. 열차 `direction` 매핑이 실데이터에서 틀리면 방면명 행선지 열차까지 후보에서 빠져 2호선 대기 후보가 0대가 될 수 있다(fail-closed, 수동 진행으로 강등). 비순환 노선·2호선 지선은 동작 불변.
+되돌리는 법: `git revert e46419b5 774b6bb7` (FIX3 상태로 복귀).
+
+사용 스킬: 없음(별도 로드 안 함) — 시간 예산 20분, TDD 절차(RED 커밋 → 수정 → 변이 확인)는 브리프 체크포인트대로 수동 적용.
+테스트: departureDetection +6, destinationPreference +2, trainReach +2(trainMatchesRide), 화면 테스트 mock 1개 추가(기대값 불변). RED 6✕ → GREEN.
+기존 실패: 없음.
+확인 필요: (1) 2호선 실응답 updnLine 내선/외선 → Train.direction 매핑이 loopDirection의 up=내선 정의와 맞는지 실기기 확인(FIX3에서 이월). (2) 화면 테스트 mock이 실제와 다른 축약 노선 데이터를 쓰므로 화면 수준 2호선 순환 동작은 단위 테스트로만 고정됨.
