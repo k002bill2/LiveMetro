@@ -101,6 +101,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "appium-xcuitest-driver"
         update-types: ["version-update:semver-major"]
+      # RN Firebase major 만 보류(#529 close) — 네이티브 모듈이라 major 변경을 OTA 로 실을 수 없다
+      # (runtimeVersion = appVersion 정책: 새 JS 가 기존 네이티브 바이너리에 내려감). minor/patch 는 계속 올라온다.
+      # 해제 조건: 다음 네이티브 릴리스(앱 버전 올림 + EAS 빌드) PR 에서 수동으로 major 를 올리고 이 항목을 지울 것.
+      - dependency-name: "@react-native-firebase/*"
+        update-types: ["version-update:semver-major"]
 
   # Firebase Functions(Node 20) — main 머지 시 firebase-deploy.yml 이 자동 배포하므로
   # 머지 전 functions 빌드·테스트 통과를 반드시 확인한다.
