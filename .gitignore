@@ -59,6 +59,7 @@ coverage/
 # Build
 build/
 dist/
+.gradle/
 
 # Firebase
 .firebase/
