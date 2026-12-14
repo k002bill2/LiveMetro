@@ -3,8 +3,12 @@ updates:
   # GitHub Actions 는 40자 SHA 로 pin 되어 있다(공급망 변조 차단).
   # Dependabot 은 `uses:` 뒤 trailing 주석의 semver 를 읽어 갱신 PR 을 만든다 —
   # 주석을 지우면 이 갱신 경로가 끊기므로 pin 교체 시 주석을 반드시 유지할 것.
+  # "/" 만 지정하면 .github/workflows 만 본다(추정 — quality-gate 의 setup-node 가 v7.0.0 에 남았던 원인).
+  # 로컬 composite action(.github/actions/*)의 uses: pin 도 갱신되도록 디렉터리를 함께 지정한다.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
       day: "monday"
