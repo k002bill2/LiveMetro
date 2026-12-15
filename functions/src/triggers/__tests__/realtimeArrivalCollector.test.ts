@@ -89,4 +89,8 @@ describe('collectRealtimeArrivals schedule options', () => {
     expect(COLLECTOR_SCHEDULE_OPTIONS.concurrency).toBe(1);
     expect(COLLECTOR_SCHEDULE_OPTIONS.maxInstances).toBe(1);
   });
+
+  it('uses gen1 CPU sizing for the I/O-bound 256MiB collector', () => {
+    expect(COLLECTOR_SCHEDULE_OPTIONS.cpu).toBe('gcf_gen1');
+  });
 });

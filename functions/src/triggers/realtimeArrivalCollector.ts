@@ -67,6 +67,7 @@ export const COLLECTOR_SCHEDULE_OPTIONS = {
   retryCount: 0,
   maxInstances: 1,
   concurrency: 1,
+  cpu: 'gcf_gen1',
 } as const satisfies ScheduleOptions;
 
 export const collectRealtimeArrivals = onSchedule(

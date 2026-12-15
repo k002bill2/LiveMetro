@@ -81,7 +81,6 @@ export {
   onDelayReportVerified,
   onCertificateCreated,
   onBadgeEarned,
-  sendCommuteReminders,
   cleanupExpiredTokens,
   registerFcmToken,
   unregisterFcmToken,

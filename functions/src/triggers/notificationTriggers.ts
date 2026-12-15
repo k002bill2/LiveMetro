@@ -44,15 +44,6 @@ interface UserTrustProfile {
   }[];
 }
 
-interface CommuteSchedule {
-  userId: string;
-  stationName: string;
-  departureTime: string;
-  daysOfWeek: number[];
-  notifyMinutesBefore: number;
-  enabled: boolean;
-}
-
 // ============================================================================
 // Delay Report Triggers
 // ============================================================================
@@ -192,61 +183,6 @@ export const onBadgeEarned = functions
 // ============================================================================
 // Scheduled Triggers
 // ============================================================================
-
-/**
- * Send commute reminders
- * Runs every minute to check for upcoming commutes
- */
-export const sendCommuteReminders = functions
-  .region('asia-northeast3')
-  .pubsub.schedule('every 1 minutes')
-  .onRun(async () => {
-    const now = new Date();
-    const currentDay = now.getDay(); // 0 = Sunday
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-    // Query schedules that should trigger now
-    // This is a simplified version - production would need more sophisticated scheduling
-    const schedulesSnapshot = await db
-      .collection('commute_schedules')
-      .where('enabled', '==', true)
-      .where('daysOfWeek', 'array-contains', currentDay)
-      .get();
-
-    let sentCount = 0;
-
-    for (const doc of schedulesSnapshot.docs) {
-      const schedule = doc.data() as CommuteSchedule;
-
-      // Parse departure time
-      const [hours, minutes] = schedule.departureTime.split(':').map(Number);
-      if (hours === undefined || minutes === undefined) continue;
-
-      const departureMinutes = hours * 60 + minutes;
-      const notifyMinutes = departureMinutes - schedule.notifyMinutesBefore;
-
-      // Check if it's time to notify (within 1 minute window)
-      if (Math.abs(currentMinutes - notifyMinutes) <= 1) {
-        try {
-          const tokens = await tokenManagementService.getUserTokens(schedule.userId);
-
-          if (tokens.length > 0) {
-            await pushNotificationService.sendCommuteReminder(tokens[0]!, {
-              departureTime: schedule.departureTime,
-              stationName: schedule.stationName,
-              minutesBefore: schedule.notifyMinutesBefore,
-            });
-            sentCount++;
-          }
-        } catch (error) {
-          console.error(`Failed to send commute reminder to ${schedule.userId}:`, error);
-        }
-      }
-    }
-
-    console.log(`Sent ${sentCount} commute reminders`);
-    return null;
-  });
 
 /**
  * Cleanup expired FCM tokens
