@@ -15,7 +15,7 @@
 - `any` 금지, 명시적 반환 타입, path alias `@/`, 불변성. (typescript-strict / path-aliases / coding-style)
 - 서비스 함수 에러 시 빈/`null` 반환·throw 지양. **민감정보(푸시 토큰) 로깅 금지** — 개수/lineId/reportId만.
 - jest.mock factory inline, partial mock `...requireActual` 주의.
-- **전송=Expo Push** (raw FCM·messaging lib 미사용). **출퇴근 리마인더 범위 밖**(B-가 소유, 서버 `sendCommuteReminders` 비활성 유지).
+- **전송=Expo Push** (raw FCM·messaging lib 미사용). **출퇴근 리마인더 범위 밖**(B-가 소유, 서버 `sendCommuteReminders`는 2026-12-15 삭제됨, #539).
 - functions/CLAUDE.md: v2 API(`onDocumentWritten`), side-effect 멱등(`runTransaction`), `firebase-functions/logger` 구조적 로깅, region `asia-northeast3`, 시크릿 `defineSecret`.
 - 검증: 클라 `npx tsc --noEmit`+`jest <file> --watchman=false`; 서버 `cd functions && tsc --noEmit`+jest; rules `firebase emulators:exec --only firestore "npm run test:rules"`.
 - **커밋 직전 `git branch --show-current`로 `feat/guidance-transfer-soft-confirm` 가드**(공유 워킹트리 병렬 hijack). 명시 파일만 stage. tsc 외부 WIP 차단 시 내 파일 tsc0 확인 후 `--no-verify`.
