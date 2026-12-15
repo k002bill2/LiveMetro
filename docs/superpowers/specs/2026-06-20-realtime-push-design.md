@@ -17,7 +17,7 @@
 ## 2. Non-Goals (YAGNI)
 
 - 출퇴근 리마인더 — B-(가) 클라 로컬 알림이 소유. 서버 `sendCommuteReminders`(매분 cron)는
-  **중복이므로 비활성/미사용** (이중 발사 방지).
+  중복이라 **2026-12-15 삭제됨** (#539, 운영 함수도 삭제).
 - 공식 Seoul API 지연 폴링 — 후속 서브프로젝트 B-(나-2).
 - 도착-임박(arrival) while-closed 푸시 — 후속.
 - raw FCM / `@react-native-firebase/messaging` — 사용 안 함(Expo Push 채택).
@@ -139,8 +139,8 @@
 - **v1→v2 마이그레이션** — 기존 v1 `onDelayReportVerified`를 v2로 바꾸면 함수 재배포 시
   delete+create. 배포 검증([[feedback_firebase_deploy_stale_worktree_update_not_delete]]: deleting/updating 구분, lib mtime 확인).
 - **멱등 경합** — 동시 재검증 write 2건 → 트랜잭션으로 1회 보장. pushDedup TTL 정리 후속.
-- **B-(가) 중복** — 서버 `sendCommuteReminders`는 비활성 유지(클라 로컬이 소유). 인덱스/배포 시
-  실수로 재활성 금지.
+- **B-(가) 중복** — 서버 `sendCommuteReminders`는 2026-12-15 삭제(#539, 클라 로컬이 소유).
+  서버 리마인더를 다시 추가하지 말 것.
 - **공유 워킹트리 병렬 세션** — 매 커밋 브랜치 가드, 명시 파일만 stage.
 
 ## 10. Success Criteria
