@@ -117,6 +117,25 @@ describe('useCongestion — realtime API source', () => {
     expect(result.current.trainCongestion?.reportCount).toBe(3);
   });
 
+  it('P3-5: falls back to the Firestore summary when the matched train has no graded car', async () => {
+    mockGetRealtime.mockResolvedValue({
+      ...realtime,
+      cars: [{ carNumber: 1, rate: 180, level: null }],
+    });
+    mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
+      cb([crowdSummary]);
+      return jest.fn();
+    });
+    const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    await waitFor(() => expect(mockGetRealtime).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.trainCongestion?.reportCount).toBe(3);
+    expect(result.current.trainCongestion?.overallLevel).toBe(CongestionLevel.LOW);
+    expect(result.current.trainCongestion?.cars[0]?.reportCount).toBe(3);
+  });
+
   it('does not poll when autoSubscribe is false', async () => {
     renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up', autoSubscribe: false }));
     await act(async () => {

@@ -35,8 +35,16 @@ const train = (overrides: Partial<RealtimeTrainCongestion> = {}): RealtimeTrainC
   ...overrides,
 });
 
+const NOW = new Date('2026-12-19T08:00:30+09:00');
+
 beforeEach(() => {
   mockFetchLine.mockReset();
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('isRealtimeCongestionLine', () => {
@@ -66,6 +74,22 @@ describe('getRealtimeTrainCongestion', () => {
     await expect(getRealtimeTrainCongestion('5', 'S5164')).resolves.toMatchObject({ rawTrainNo: 'S5164' });
   });
 
+  it('P3-2: excludes trains observed more than 5 minutes before the lookup', async () => {
+    const at = (iso: string): Date => new Date(iso);
+    mockFetchLine.mockResolvedValue([train({ observedAt: at('2026-12-19T07:55:30+09:00') })]);
+    await expect(getRealtimeTrainCongestion('2', '2145')).resolves.toMatchObject({ trainNo: '2145' });
+    mockFetchLine.mockResolvedValue([train({ observedAt: at('2026-12-19T07:55:29+09:00') })]);
+    await expect(getRealtimeTrainCongestion('2', '2145')).resolves.toBeNull();
+  });
+
+  it('P3-3: a train without API direction (성수지선 inOutSe null) still matches by train number', async () => {
+    mockFetchLine.mockResolvedValue([train({ trainNo: '2494', rawTrainNo: '2494', direction: null })]);
+    await expect(getRealtimeTrainCongestion('1002', '2494')).resolves.toMatchObject({
+      trainNo: '2494',
+      direction: null,
+    });
+  });
+
   it('returns null when the train is absent, the train number is empty or data is unavailable', async () => {
     mockFetchLine.mockResolvedValue([train()]);
     await expect(getRealtimeTrainCongestion('2', '9999')).resolves.toBeNull();
@@ -78,6 +102,7 @@ describe('getRealtimeTrainCongestion', () => {
 describe('toTrainCongestionSummary', () => {
   it('maps graded cars with rate, skips ungraded cars, derives the overall level', () => {
     const summary = toTrainCongestionSummary(train(), 'up');
+    if (!summary) throw new Error('expected a summary');
     expect(summary.trainId).toBe('2145');
     expect(summary.lineId).toBe('2');
     expect(summary.direction).toBe('down');
@@ -92,8 +117,18 @@ describe('toTrainCongestionSummary', () => {
   });
 
   it('falls back to the requested direction when the API has none', () => {
-    expect(toTrainCongestionSummary(train({ direction: null }), 'up').direction).toBe('up');
-    expect(toTrainCongestionSummary(train({ direction: null })).direction).toBe('up');
-    expect(toTrainCongestionSummary(train({ direction: null }), 'down').direction).toBe('down');
+    expect(toTrainCongestionSummary(train({ direction: null }), 'up')?.direction).toBe('up');
+    expect(toTrainCongestionSummary(train({ direction: null }))?.direction).toBe('up');
+    expect(toTrainCongestionSummary(train({ direction: null }), 'down')?.direction).toBe('down');
+  });
+
+  it('P3-5: returns null when no car has a grade (rates only) instead of a LOW summary', () => {
+    const ungraded = train({
+      cars: [
+        { carNumber: 1, rate: 150, level: null },
+        { carNumber: 2, rate: 180, level: null },
+      ],
+    });
+    expect(toTrainCongestionSummary(ungraded, 'up')).toBeNull();
   });
 });

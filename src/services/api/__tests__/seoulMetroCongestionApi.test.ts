@@ -221,6 +221,79 @@ describe('fetchLineCongestion', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('P3-1: 30s polling with 500ms latency issues a new request every 30s (300s → 10±1 fetches)', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(okResponse(line2Fixture)), 500))
+    );
+    const poll = (): void => {
+      void fetchLineCongestion('2');
+    };
+    poll();
+    const intervalId = setInterval(poll, 30_000);
+    for (let elapsed = 0; elapsed < 300_000; elapsed += 500) {
+      await jest.advanceTimersByTimeAsync(500);
+    }
+    clearInterval(intervalId);
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(9);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(11);
+  });
+
+  it('P3-1: still serves from cache when re-requested less than 30s after the request started', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(okResponse(line2Fixture)), 500))
+    );
+    const first = fetchLineCongestion('2');
+    await jest.advanceTimersByTimeAsync(500);
+    await first;
+    await jest.advanceTimersByTimeAsync(29_000);
+    await fetchLineCongestion('2');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('P3-2: the last-success fallback expires 5 minutes after the snapshot was received', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+    const first = await fetchLineCongestion('2');
+    expect(first).toHaveLength(3);
+
+    fetchMock.mockResolvedValue(errorResponse(500, { response: { header: { resultCode: '99' } } }));
+    jest.setSystemTime(new Date('2026-12-19T08:04:59+09:00'));
+    await expect(fetchLineCongestion('2')).resolves.toEqual(first);
+    jest.setSystemTime(new Date('2026-12-19T08:05:01+09:00'));
+    await expect(fetchLineCongestion('2')).resolves.toBeNull();
+  });
+
+  it('P3-6: logs only the reason code and a fixed category, never the server errMsg', async () => {
+    const echo = (code: string): unknown =>
+      errorResponse(401, {
+        OpenAPI_ServiceResponse: {
+          cmmMsgHeader: { errMsg: `SERVICE ERROR key=${FAKE_KEY} enc=${encodeURIComponent(FAKE_KEY)}`, returnReasonCode: code },
+        },
+      });
+    fetchMock.mockResolvedValueOnce(echo('30'));
+    await expect(fetchLineCongestion('7')).resolves.toBeNull();
+    __resetCongestionApiStateForTests();
+    fetchMock.mockResolvedValueOnce(echo(`30 ${FAKE_KEY}`));
+    await expect(fetchLineCongestion('4')).resolves.toBeNull();
+    __resetCongestionApiStateForTests();
+    fetchMock.mockResolvedValueOnce(
+      okResponse(`<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>${FAKE_KEY}</errMsg><returnReasonCode>${FAKE_KEY}</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>`)
+    );
+    await expect(fetchLineCongestion('2')).resolves.toBeNull();
+
+    const logs = allLogText();
+    expect(logs).toContain('reason=30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR');
+    expect(logs).not.toContain('SERVICE ERROR');
+    expect(logs).not.toContain(FAKE_KEY);
+    expect(logs).not.toContain(encodeURIComponent(FAKE_KEY));
+    expect(logs).not.toContain('FAKE');
+  });
+
   it('returns null on failure with no cache, and never logs the key', async () => {
     fetchMock.mockImplementationOnce(async (url: string) => {
       throw new Error(`network down for ${url}`);
