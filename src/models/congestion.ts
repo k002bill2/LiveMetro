@@ -36,6 +36,8 @@ export interface CarCongestion {
   readonly congestionLevel: CongestionLevel;
   readonly reportCount: number;
   readonly lastUpdated: Date;
+  /** 혼잡률(%) — 서울교통공사 실시간 혼잡도 API 출처일 때만 존재 */
+  readonly rate?: number | null;
 }
 
 /**
@@ -50,6 +52,32 @@ export interface TrainCongestionSummary {
   readonly overallLevel: CongestionLevel;
   readonly reportCount: number;
   readonly lastUpdated: Date;
+}
+
+/**
+ * One car of a realtime (서울교통공사 data.go.kr) congestion snapshot
+ */
+export interface RealtimeCarCongestion {
+  readonly carNumber: number;
+  /** 혼잡률(%), null when the car has no reading */
+  readonly rate: number | null;
+  readonly level: CongestionLevel | null;
+}
+
+/**
+ * Realtime per-car congestion of one train (lines 2·4·5·7, 서울교통공사)
+ */
+export interface RealtimeTrainCongestion {
+  readonly lineId: string;
+  /** Digit part only ("S7392" → "7392") — matches arrival-API btrainNo */
+  readonly trainNo: string;
+  readonly rawTrainNo: string;
+  readonly direction: 'up' | 'down' | null;
+  readonly nowStationName: string;
+  readonly nowStationCode: string;
+  readonly nextStationName: string | null;
+  readonly cars: readonly RealtimeCarCongestion[];
+  readonly observedAt: Date;
 }
 
 /**
