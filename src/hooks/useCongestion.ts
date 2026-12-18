@@ -6,6 +6,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/services/auth/AuthContext';
 import { congestionService } from '@/services/congestion/congestionService';
+import { useRealtimeTrainCongestion } from '@/hooks/useRealtimeTrainCongestion';
 import {
   CongestionReport,
   CongestionReportInput,
@@ -70,6 +71,7 @@ export function useTrainCongestion(
   const [congestion, setCongestion] = useState<TrainCongestionSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const realtimeCongestion = useRealtimeTrainCongestion(lineId, trainId, direction);
 
   const refresh = useCallback(async () => {
     if (!lineId || !trainId) return;
@@ -109,7 +111,7 @@ export function useTrainCongestion(
     };
   }, [lineId, direction, trainId]);
 
-  return { congestion, loading, error, refresh };
+  return { congestion: realtimeCongestion ?? congestion, loading, error, refresh };
 }
 
 // ============================================================================
@@ -252,6 +254,12 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
   const [submitting, setSubmitting] = useState(false);
 
   const unsubscribeRef = useRef<(() => void) | null>(null);
+  const realtimeTrainCongestion = useRealtimeTrainCongestion(
+    lineId,
+    trainId,
+    direction,
+    autoSubscribe
+  );
 
   // Refresh data
   const refresh = useCallback(async () => {
@@ -402,7 +410,7 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
   );
 
   return {
-    trainCongestion,
+    trainCongestion: realtimeTrainCongestion ?? trainCongestion,
     lineCongestion,
     loading,
     error,
