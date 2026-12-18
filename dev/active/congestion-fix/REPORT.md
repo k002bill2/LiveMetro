@@ -6,7 +6,7 @@
 | # | 결정 | RED 근거 | GREEN 변경 |
 |---|---|---|---|
 | P3-1 | ★ 요청 시작 시각 기준 30초 간격 | 500ms 지연 모의·30초 폴링 300초 구동 → `Expected >= 9, Received 6` | `fetchLineCongestion`이 요청 직전 `attemptedAt = Date.now()`를 잡아 캐시에 저장 → GREEN 실측 11회(최초 1 + 30초 간격 10회, t=0~300000 포함; RED 6회). 30초 미만 재요청 캐시 테스트(요청 시작 후 29.5초 → fetch 1회) 유지·통과 |
-| P3-2 | ★ 5분 freshness | 서비스: observedAt 5분 1초 전 열차가 매칭됨 / API: 수신 5분 1초 후 실패 시 lastSuccess 반환 | 상수 `REALTIME_CONGESTION_MAX_AGE_MS = 5 * 60_000`(API 모듈 export). `getRealtimeTrainCongestion`이 `now - observedAt > 5분` 열차 제외(경계 5분 정각은 포함). lastSuccess를 `{data, receivedAt}`로 저장, 5분 초과 시 폴백 null. occrDt 파서는 기존대로 `+09:00` 명시 — TZ 무관 근거: `TZ=UTC`로 3개 스위트 재실행 37/37 통과(`logs/tz-utc.log`, 파서 `toISOString()` 단언 포함) |
+| P3-2 | ★ 5분 freshness | 서비스: observedAt 5분 1초 전 열차가 매칭됨 / API: 수신 5분 1초 후 실패 시 lastSuccess 반환 | 상수 `REALTIME_CONGESTION_MAX_AGE_MS = 5 * 60_000`(API 모듈 export). `getRealtimeTrainCongestion`이 `now - observedAt > 5분` 열차 제외(경계 5분 정각은 포함). lastSuccess를 `{data, receivedAt}`로 저장, 5분 초과 시 폴백 null. occrDt 파서는 기존대로 `+09:00` 명시 — TZ 무관 근거: 파서가 `+09:00`를 명시. (정정: 당초 `TZ=UTC` 재실행 37/37을 근거로 들었으나 `jest.config.js:9`가 TZ를 Asia/Seoul로 덮어써 UTC 검증이 아니었음. 실제 UTC·America/Los_Angeles 검증은 QA가 별도 config로 수행해 대상 3개 스위트 통과를 기록 — `dev/active/congestion-fix-qa/REPORT.md`) |
 | P3-5 | ★ 등급 0칸 → null | 서비스: `cars: [] overall low` 요약 반환 / 훅: Firestore 요약(reportCount 3) 대신 0 | `toTrainCongestionSummary` 반환 타입 `TrainCongestionSummary \| null`, 등급 칸 0개면 null → 훅의 `realtime ?? firestore`로 폴백. 혼잡률로 등급 추정 안 함 |
 | P3-6 | ★ errMsg 미로그 | 로그에 `reason=30 SERVICE ERROR key=FAKE+KEY/...` 원문 | `describeErrorBody`가 `reason=<코드> <고정 분류명>`만 기록(errMsg 미사용). 코드는 1~3자리 숫자만 허용, 아니면 `?`(서버가 returnReasonCode에 키를 되울려도 차단). XML 경로 동일. 테스트: errMsg·returnReasonCode·XML errMsg에 키를 넣은 3경로에서 원문·인코딩 키·`FAKE` 문자열 0건. 로그 감시 대상 console.warn·error·log·info·debug 5종 |
 | P3-3 | ★ 정정 기록 + 매칭 테스트 | 동작 변경 아님 → 새 테스트는 GREEN 즉시 통과(기존 동작 고정용, RED 없음) | 코드 변경 없음. 아래 정정 참고 |
@@ -28,7 +28,7 @@
 - `npx jest src/services/api src/services/congestion src/hooks src/models src/styles/__tests__ --watchman=false --maxWorkers=2` → exit=0, Test Suites: 85 passed, 85 total / Tests:       1437 passed, 1437 total (`final-jest-2.log`, 로그 spy 확장 후 재실행)
 - `npm run type-check` → exit=0 (`final-tsc-2.log`)
 - `npx eslint --no-eslintrc -c .eslintrc.js <변경 ts 5개> --max-warnings 0` → exit=0 (`final-eslint.log`, 수정 테스트 재검사 `final-eslint-2.log` exit=0)
-- `TZ=UTC npx jest <대상 3개 스위트>` → exit=0, 37/37 (`tz-utc.log`)
+- `TZ=UTC npx jest <대상 3개 스위트>` → exit=0, 37/37 (`tz-utc.log`) — **UTC 검증 아님**(jest.config.js:9가 Asia/Seoul로 덮어씀). 실제 UTC·LA는 QA가 별도 config로 통과 확인
 
 검증: 위 3종 exit 0 + 항목별 RED(6 failed)→GREEN(37/37). 전체 jest 스위트(브리프 범위 밖 디렉터리)·실 API·실기기·화면은 미검증(화면 주석 상태, 실 API 금지).
 위험·영향 범위: 화면 미연결이라 현재 사용자 영향 없음. 화면 복원 후 — (1) 갱신이 30초마다 실제 요청으로 바뀌어 노선당 요청 수가 최대 약 2배(여전히 최소 30초 간격, 일 한도는 별도 확인 필요), (2) 5분 넘은 관측·폴백은 표시 안 되고 Firestore 요약으로 내려감(심야엔 API 표시가 자주 사라질 수 있음), (3) `toTrainCongestionSummary` 반환 타입이 nullable로 바뀜 — 호출부는 훅 1곳뿐(grep 확인).

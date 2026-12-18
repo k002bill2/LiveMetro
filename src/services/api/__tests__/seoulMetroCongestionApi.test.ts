@@ -11,6 +11,7 @@ import {
   __resetCongestionApiStateForTests,
 } from '@/services/api/seoulMetroCongestionApi';
 import { CongestionLevel } from '@/models/congestion';
+import { REALTIME_CONGESTION_POLL_MS } from '@/hooks/useRealtimeTrainCongestion';
 import line2Fixture from './__fixtures__/congestion/line2.json';
 import line4Fixture from './__fixtures__/congestion/line4.json';
 import line5Fixture from './__fixtures__/congestion/line5.json';
@@ -243,6 +244,22 @@ describe('fetchLineCongestion', () => {
     clearInterval(intervalId);
     expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(9);
     expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(11);
+  });
+
+  it('P3-1b: poll interval with timer jitter (0–30ms) still issues a new request on all 11 polls', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(okResponse(line2Fixture)), 500))
+    );
+    const jitter = [0, 20, 10, 25, 5, 30, 0, 15, 10, 20, 5];
+    for (let k = 0; k < jitter.length; k += 1) {
+      const target = REALTIME_CONGESTION_POLL_MS * k + (jitter[k] ?? 0);
+      await jest.advanceTimersByTimeAsync(target - (Date.now() - new Date('2026-12-19T08:00:00+09:00').getTime()));
+      void fetchLineCongestion('2');
+    }
+    await jest.advanceTimersByTimeAsync(500);
+    expect(fetchMock).toHaveBeenCalledTimes(11);
   });
 
   it('P3-1: still serves from cache when re-requested less than 30s after the request started', async () => {

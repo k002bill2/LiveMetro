@@ -74,13 +74,13 @@ describe('useCongestion — realtime API source', () => {
     expect(result.current.trainCongestion?.overallLevel).toBe(CongestionLevel.MODERATE);
   });
 
-  it('polls every 30s and stops after unmount', async () => {
+  it('polls every 31s and stops after unmount', async () => {
     mockGetRealtime.mockResolvedValue(realtime);
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { unmount } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(mockGetRealtime).toHaveBeenCalledTimes(1));
     await act(async () => {
-      jest.advanceTimersByTime(29_000);
+      jest.advanceTimersByTime(30_000);
     });
     expect(mockGetRealtime).toHaveBeenCalledTimes(1);
     await act(async () => {
