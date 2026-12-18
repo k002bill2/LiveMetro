@@ -1,0 +1,265 @@
+/**
+ * 서울교통공사 실시간 지하철 혼잡도 (공공데이터포털 B553766/congestion)
+ * Lines 2·4·5·7 only. Per-line snapshot of every running train's per-car
+ * congestion grade (1..4) and rate (%).
+ *
+ * Contract (project rules): never throws — returns null on error; 10s timeout;
+ * a line is fetched at most once per 30s and failures fall back to the last
+ * successful snapshot. The service key must never reach logs.
+ */
+
+import {
+  CongestionLevel,
+  RealtimeCarCongestion,
+  RealtimeTrainCongestion,
+} from '@/models/congestion';
+
+const BASE_URL = 'https://apis.data.go.kr/B553766/congestion';
+const REQUEST_TIMEOUT_MS = 10_000;
+const MIN_FETCH_INTERVAL_MS = 30_000;
+const MAX_CARS = 10;
+
+const CONGESTION_API_LINES = ['2', '4', '5', '7'] as const;
+export type CongestionApiLine = (typeof CONGESTION_API_LINES)[number];
+
+export const isCongestionApiLine = (value: string): value is CongestionApiLine =>
+  (CONGESTION_API_LINES as readonly string[]).includes(value);
+
+/**
+ * Grade code → level. ASSUMPTION (spec text not verified): "1" 여유, "2" 보통,
+ * "3" 주의/혼잡, "4" 매우 혼잡. Observed: rate 200.0 carries grade "4".
+ */
+const GRADE_TO_LEVEL: Readonly<Record<string, CongestionLevel>> = {
+  '1': CongestionLevel.LOW,
+  '2': CongestionLevel.MODERATE,
+  '3': CongestionLevel.HIGH,
+  '4': CongestionLevel.CROWDED,
+};
+
+export function mapCongestionGrade(value: unknown): CongestionLevel | null {
+  if (typeof value !== 'string') return null;
+  return Object.prototype.hasOwnProperty.call(GRADE_TO_LEVEL, value)
+    ? GRADE_TO_LEVEL[value] ?? null
+    : null;
+}
+
+/** Digit part of a train number without leading zeros ("S7392" → "7392"). */
+export function normalizeTrainNo(raw: string): string {
+  return raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+}
+
+type JsonRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const asString = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+
+const asRate = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+};
+
+/**
+ * Direction. Verified against fixture station-number deltas (REPORT.md):
+ * line 2 inOutSe "0" = 내선(up, numbers ascending), "1" = 외선(down);
+ * other lines upbdnbCd "0" = 상행(up), "1" = 하행(down).
+ */
+function mapDirection(line: CongestionApiLine, item: JsonRecord): 'up' | 'down' | null {
+  const code = asString(line === '2' ? item.inOutSe : item.upbdnbCd);
+  if (code === '0') return 'up';
+  if (code === '1') return 'down';
+  return null;
+}
+
+/** "YYYY-MM-DD HH:mm:ss" (KST) → Date, null when malformed. */
+function parseKstDateTime(value: unknown): Date | null {
+  const text = asString(value);
+  const match = text?.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/);
+  if (!match) return null;
+  const date = new Date(`${match[1]}T${match[2]}+09:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function parseCars(item: JsonRecord): RealtimeCarCongestion[] {
+  const cars = Array.from({ length: MAX_CARS }, (_, index): RealtimeCarCongestion => ({
+    carNumber: index + 1,
+    rate: asRate(item[`congRateScar${index + 1}`]),
+    level: mapCongestionGrade(item[`congGradScar${index + 1}`]),
+  }));
+  let length = cars.length;
+  while (length > 0 && cars[length - 1]?.rate === null && cars[length - 1]?.level === null) {
+    length -= 1;
+  }
+  return cars.slice(0, length);
+}
+
+function parseItem(line: CongestionApiLine, item: JsonRecord): RealtimeTrainCongestion | null {
+  const rawTrainNo = asString(item.trainNo);
+  const observedAt = parseKstDateTime(item.occrDt);
+  if (!rawTrainNo || !observedAt) return null;
+  const trainNo = normalizeTrainNo(rawTrainNo);
+  const cars = parseCars(item);
+  if (!trainNo || cars.length === 0) return null;
+  return {
+    lineId: line,
+    trainNo,
+    rawTrainNo,
+    direction: mapDirection(line, item),
+    nowStationName: asString(item.nowStnNm) ?? '',
+    nowStationCode: asString(item.nowStnCd) ?? '',
+    nextStationName: asString(item.nextStnNm),
+    cars,
+    observedAt,
+  };
+}
+
+/**
+ * Parse a getLine{n} JSON payload. Returns null for error envelopes
+ * (non-"00" resultCode, OpenAPI_ServiceResponse) and [] for empty items.
+ * `items.item` may be an array or a single object.
+ */
+export function parseCongestionResponse(
+  payload: unknown,
+  line: CongestionApiLine
+): RealtimeTrainCongestion[] | null {
+  if (!isRecord(payload) || !isRecord(payload.response)) return null;
+  const { header, body } = payload.response;
+  if (!isRecord(header) || asString(header.resultCode) !== '00') return null;
+  if (!isRecord(body) || !isRecord(body.items)) return [];
+  const rawItems = body.items.item;
+  const items = Array.isArray(rawItems) ? rawItems : rawItems === undefined ? [] : [rawItems];
+  return items.flatMap((item) => {
+    const parsed = isRecord(item) ? parseItem(line, item) : null;
+    return parsed ? [parsed] : [];
+  });
+}
+
+/** Error code from an OpenAPI_ServiceResponse JSON envelope, for logging. */
+function describeErrorBody(text: string): string {
+  try {
+    const json: unknown = JSON.parse(text);
+    if (isRecord(json) && isRecord(json.OpenAPI_ServiceResponse)) {
+      const header = json.OpenAPI_ServiceResponse.cmmMsgHeader;
+      if (isRecord(header)) {
+        return `reason=${asString(header.returnReasonCode) ?? '?'} ${asString(header.errMsg) ?? ''}`.trim();
+      }
+    }
+    if (isRecord(json) && isRecord(json.response) && isRecord(json.response.header)) {
+      return `resultCode=${asString(json.response.header.resultCode) ?? '?'}`;
+    }
+  } catch {
+    const reason = text.match(/<returnReasonCode>([^<]*)<\/returnReasonCode>/);
+    if (reason?.[1]) return `reason=${reason[1]}`;
+  }
+  return 'unparseable body';
+}
+
+interface LineCacheEntry {
+  readonly data: RealtimeTrainCongestion[] | null;
+  readonly attemptedAt: number;
+}
+
+const lineCache = new Map<CongestionApiLine, LineCacheEntry>();
+const lastSuccess = new Map<CongestionApiLine, RealtimeTrainCongestion[]>();
+const inFlight = new Map<CongestionApiLine, Promise<RealtimeTrainCongestion[] | null>>();
+let missingKeyWarned = false;
+
+function readServiceKey(): string | null {
+  // Literal access so Expo inlines EXPO_PUBLIC_* at bundle time.
+  const key = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+  return typeof key === 'string' && key.trim() !== '' ? key.trim() : null;
+}
+
+async function requestLine(
+  line: CongestionApiLine,
+  serviceKey: string
+): Promise<RealtimeTrainCongestion[] | null> {
+  const query = [
+    `serviceKey=${encodeURIComponent(serviceKey)}`,
+    'pageNo=1',
+    'numOfRows=1000',
+    'dataType=JSON',
+  ].join('&');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${BASE_URL}/getLine${line}?${query}`, {
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      console.warn(`[congestionApi] line ${line} HTTP ${response.status} (${describeErrorBody(text)})`);
+      return null;
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      console.warn(`[congestionApi] line ${line} non-JSON response (${describeErrorBody(text)})`);
+      return null;
+    }
+    const parsed = parseCongestionResponse(json, line);
+    if (parsed === null) {
+      console.warn(`[congestionApi] line ${line} error response (${describeErrorBody(text)})`);
+    }
+    return parsed;
+  } catch (error) {
+    // Only the error name: fetch errors can embed the request URL (with key).
+    const name = error instanceof Error ? error.name : 'UnknownError';
+    console.warn(`[congestionApi] line ${line} request failed (${name})`);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Realtime congestion snapshot of every train on a line, or null when it is
+ * unavailable (no key, error with no previous success). Never throws.
+ */
+export async function fetchLineCongestion(
+  line: CongestionApiLine
+): Promise<RealtimeTrainCongestion[] | null> {
+  const serviceKey = readServiceKey();
+  if (!serviceKey) {
+    if (!missingKeyWarned) {
+      missingKeyWarned = true;
+      console.warn('[congestionApi] EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY is not set; realtime congestion disabled');
+    }
+    return null;
+  }
+
+  const cached = lineCache.get(line);
+  if (cached && Date.now() - cached.attemptedAt < MIN_FETCH_INTERVAL_MS) {
+    return cached.data ?? lastSuccess.get(line) ?? null;
+  }
+
+  const pending = inFlight.get(line);
+  if (pending) return pending;
+
+  const request = requestLine(line, serviceKey)
+    .then((data) => {
+      lineCache.set(line, { data, attemptedAt: Date.now() });
+      if (data) lastSuccess.set(line, data);
+      return data ?? lastSuccess.get(line) ?? null;
+    })
+    .finally(() => {
+      inFlight.delete(line);
+    });
+  inFlight.set(line, request);
+  return request;
+}
+
+/** Test-only: clear caches, in-flight requests and the missing-key latch. */
+export function __resetCongestionApiStateForTests(): void {
+  lineCache.clear();
+  lastSuccess.clear();
+  inFlight.clear();
+  missingKeyWarned = false;
+}

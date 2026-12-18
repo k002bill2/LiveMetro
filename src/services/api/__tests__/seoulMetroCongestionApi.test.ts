@@ -1,0 +1,250 @@
+/**
+ * seoulMetroCongestionApi — 서울교통공사 실시간 혼잡도 (data.go.kr B553766/congestion)
+ * Network is always mocked: no real API call in tests.
+ */
+import {
+  fetchLineCongestion,
+  parseCongestionResponse,
+  mapCongestionGrade,
+  normalizeTrainNo,
+  isCongestionApiLine,
+  __resetCongestionApiStateForTests,
+} from '@/services/api/seoulMetroCongestionApi';
+import { CongestionLevel } from '@/models/congestion';
+import line2Fixture from './__fixtures__/congestion/line2.json';
+import line4Fixture from './__fixtures__/congestion/line4.json';
+import line5Fixture from './__fixtures__/congestion/line5.json';
+import line7Fixture from './__fixtures__/congestion/line7.json';
+
+const FAKE_KEY = 'FAKE+KEY/with==specials';
+const ENV_NAME = 'EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY';
+
+type FetchMock = jest.Mock<Promise<unknown>, [string, { signal?: AbortSignal }?]>;
+
+const okResponse = (body: unknown): unknown => ({
+  ok: true,
+  status: 200,
+  text: async (): Promise<string> => (typeof body === 'string' ? body : JSON.stringify(body)),
+});
+
+const errorResponse = (status: number, body: unknown): unknown => ({
+  ok: false,
+  status,
+  text: async (): Promise<string> => JSON.stringify(body),
+});
+
+const singleItemPayload = (): unknown => {
+  const copy = JSON.parse(JSON.stringify(line7Fixture));
+  copy.response.body.items.item = copy.response.body.items.item[0];
+  copy.response.body.totalCount = 1;
+  return copy;
+};
+
+let fetchMock: FetchMock;
+let warnSpy: jest.SpyInstance;
+let errorSpy: jest.SpyInstance;
+
+const allLogText = (): string =>
+  [...warnSpy.mock.calls, ...errorSpy.mock.calls]
+    .map((args: unknown[]) => args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '))
+    .join('\n');
+
+beforeEach(() => {
+  __resetCongestionApiStateForTests();
+  process.env[ENV_NAME] = FAKE_KEY;
+  fetchMock = jest.fn();
+  global.fetch = fetchMock as unknown as typeof fetch;
+  warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  delete process.env[ENV_NAME];
+  warnSpy.mockRestore();
+  errorSpy.mockRestore();
+  jest.useRealTimers();
+});
+
+describe('mapCongestionGrade', () => {
+  it('maps "1".."4" to LOW..CROWDED and everything else to null', () => {
+    expect(mapCongestionGrade('1')).toBe(CongestionLevel.LOW);
+    expect(mapCongestionGrade('2')).toBe(CongestionLevel.MODERATE);
+    expect(mapCongestionGrade('3')).toBe(CongestionLevel.HIGH);
+    expect(mapCongestionGrade('4')).toBe(CongestionLevel.CROWDED);
+    expect(mapCongestionGrade('5')).toBeNull();
+    expect(mapCongestionGrade(null)).toBeNull();
+    expect(mapCongestionGrade(undefined)).toBeNull();
+    expect(mapCongestionGrade('')).toBeNull();
+  });
+});
+
+describe('normalizeTrainNo / isCongestionApiLine', () => {
+  it('keeps only the digit part of the train number', () => {
+    expect(normalizeTrainNo('S7392')).toBe('7392');
+    expect(normalizeTrainNo('2456')).toBe('2456');
+    expect(normalizeTrainNo(' 0456 ')).toBe('456');
+    expect(normalizeTrainNo('')).toBe('');
+  });
+
+  it('accepts only lines 2·4·5·7', () => {
+    expect(['2', '4', '5', '7'].every(isCongestionApiLine)).toBe(true);
+    expect(['1', '3', '6', '8', '9', '1002', ''].some(isCongestionApiLine)).toBe(false);
+  });
+});
+
+describe('parseCongestionResponse', () => {
+  it('parses an item array (line 2) with inOutSe direction and 10 cars', () => {
+    const trains = parseCongestionResponse(line2Fixture, '2');
+    expect(trains).toHaveLength(3);
+    const first = trains?.[0];
+    expect(first?.lineId).toBe('2');
+    expect(first?.trainNo).toBe('2456');
+    expect(first?.rawTrainNo).toBe('2456');
+    expect(first?.direction).toBe('down'); // inOutSe "1" = 외선
+    expect(first?.nowStationName).toBe('뚝섬');
+    expect(first?.nowStationCode).toBe('0210');
+    expect(first?.nextStationName).toBe('한양대');
+    expect(first?.cars).toHaveLength(10);
+    expect(first?.cars[2]).toEqual({ carNumber: 3, rate: 5.23, level: CongestionLevel.LOW });
+    expect(first?.observedAt.toISOString()).toBe('2026-12-18T16:07:10.000Z');
+  });
+
+  it('maps upbdnbCd for non-line-2 lines ("0" up, "1" down)', () => {
+    const trains = parseCongestionResponse(line4Fixture, '4');
+    expect(trains?.map((t) => t.direction)).toEqual(['up', 'down', 'down']);
+    expect(trains?.[1]?.trainNo).toBe('3219');
+  });
+
+  it('parses a single object item and trims 8-car trains to 8 cars', () => {
+    const trains = parseCongestionResponse(singleItemPayload(), '7');
+    expect(trains).toHaveLength(1);
+    expect(trains?.[0]?.trainNo).toBe('7392');
+    expect(trains?.[0]?.rawTrainNo).toBe('S7392');
+    expect(trains?.[0]?.cars).toHaveLength(8);
+  });
+
+  it('parses line 5 (S-prefixed, 8 cars, up)', () => {
+    const trains = parseCongestionResponse(line5Fixture, '5');
+    expect(trains?.map((t) => t.trainNo)).toEqual(['5688', '5723']);
+    expect(trains?.every((t) => t.cars.length === 8)).toBe(true);
+    expect(trains?.[0]?.direction).toBe('up');
+  });
+
+  it('returns [] for empty items', () => {
+    const empty = { response: { header: { resultCode: '00' }, body: { items: '', totalCount: 0 } } };
+    expect(parseCongestionResponse(empty, '2')).toEqual([]);
+    const emptyObj = { response: { header: { resultCode: '00' }, body: { items: { item: [] }, totalCount: 0 } } };
+    expect(parseCongestionResponse(emptyObj, '2')).toEqual([]);
+  });
+
+  it('returns null for a non-"00" resultCode or an OpenAPI error envelope', () => {
+    expect(parseCongestionResponse({ response: { header: { resultCode: '30' } } }, '2')).toBeNull();
+    expect(
+      parseCongestionResponse(
+        { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnReasonCode: '30' } } },
+        '2'
+      )
+    ).toBeNull();
+    expect(parseCongestionResponse('not-an-object', '2')).toBeNull();
+  });
+
+  it('drops trains whose cars are all null', () => {
+    const copy = JSON.parse(JSON.stringify(line2Fixture));
+    const item = copy.response.body.items.item[0];
+    for (let i = 1; i <= 10; i += 1) {
+      item[`congRateScar${i}`] = null;
+      item[`congGradScar${i}`] = null;
+    }
+    const trains = parseCongestionResponse(copy, '2');
+    expect(trains?.map((t) => t.trainNo)).toEqual(['2499', '2509']);
+  });
+});
+
+describe('fetchLineCongestion', () => {
+  it('does not call the network and returns null when the key is missing (warns once)', async () => {
+    delete process.env[ENV_NAME];
+    await expect(fetchLineCongestion('2')).resolves.toBeNull();
+    await expect(fetchLineCongestion('4')).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls getLine{n} with an URL-encoded serviceKey, JSON and numOfRows=1000', async () => {
+    fetchMock.mockResolvedValue(okResponse(line2Fixture));
+    const trains = await fetchLineCongestion('2');
+    expect(trains).toHaveLength(3);
+    const url = fetchMock.mock.calls[0]?.[0] ?? '';
+    expect(url.startsWith('https://apis.data.go.kr/B553766/congestion/getLine2?')).toBe(true);
+    expect(url).toContain(`serviceKey=${encodeURIComponent(FAKE_KEY)}`);
+    expect(url).toContain('dataType=JSON');
+    expect(url).toContain('numOfRows=1000');
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeDefined();
+  });
+
+  it('serves repeat requests within 30s from cache (1 network call), refetches after', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockResolvedValue(okResponse(line2Fixture));
+    await fetchLineCongestion('2');
+    jest.setSystemTime(new Date('2026-12-19T08:00:29+09:00'));
+    await fetchLineCongestion('2');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(new Date('2026-12-19T08:00:31+09:00'));
+    await fetchLineCongestion('2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares one in-flight request between concurrent callers of the same line', async () => {
+    fetchMock.mockResolvedValue(okResponse(line4Fixture));
+    const [a, b] = await Promise.all([fetchLineCongestion('4'), fetchLineCongestion('4')]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(a).toBe(b);
+  });
+
+  it('aborts after 10s and falls back to the last successful data', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+    const first = await fetchLineCongestion('2');
+    expect(first).toHaveLength(3);
+
+    jest.setSystemTime(new Date('2026-12-19T08:01:00+09:00'));
+    fetchMock.mockImplementationOnce(
+      (_url: string, init?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        })
+    );
+    const pending = fetchLineCongestion('2');
+    jest.advanceTimersByTime(10_000);
+    await expect(pending).resolves.toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns null on failure with no cache, and never logs the key', async () => {
+    fetchMock.mockImplementationOnce(async (url: string) => {
+      throw new Error(`network down for ${url}`);
+    });
+    await expect(fetchLineCongestion('5')).resolves.toBeNull();
+
+    __resetCongestionApiStateForTests();
+    fetchMock.mockResolvedValueOnce(
+      errorResponse(401, {
+        OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE ERROR', returnReasonCode: '30' } },
+      })
+    );
+    await expect(fetchLineCongestion('7')).resolves.toBeNull();
+
+    __resetCongestionApiStateForTests();
+    fetchMock.mockResolvedValueOnce(
+      okResponse('<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>')
+    );
+    await expect(fetchLineCongestion('2')).resolves.toBeNull();
+
+    const logs = allLogText();
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs).not.toContain(FAKE_KEY);
+    expect(logs).not.toContain(encodeURIComponent(FAKE_KEY));
+    expect(logs).not.toContain('serviceKey');
+  });
+});
