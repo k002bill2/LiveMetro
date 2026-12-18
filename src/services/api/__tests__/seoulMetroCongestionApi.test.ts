@@ -43,9 +43,10 @@ const singleItemPayload = (): unknown => {
 let fetchMock: FetchMock;
 let warnSpy: jest.SpyInstance;
 let errorSpy: jest.SpyInstance;
+let otherLogSpies: jest.SpyInstance[] = [];
 
 const allLogText = (): string =>
-  [...warnSpy.mock.calls, ...errorSpy.mock.calls]
+  [...warnSpy.mock.calls, ...errorSpy.mock.calls, ...otherLogSpies.flatMap((spy) => spy.mock.calls)]
     .map((args: unknown[]) => args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '))
     .join('\n');
 
@@ -56,12 +57,16 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
   warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  otherLogSpies = (['log', 'info', 'debug'] as const).map((method) =>
+    jest.spyOn(console, method).mockImplementation(() => undefined)
+  );
 });
 
 afterEach(() => {
   delete process.env[ENV_NAME];
   warnSpy.mockRestore();
   errorSpy.mockRestore();
+  otherLogSpies.forEach((spy) => spy.mockRestore());
   jest.useRealTimers();
 });
 
