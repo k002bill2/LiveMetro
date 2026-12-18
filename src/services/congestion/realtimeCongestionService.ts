@@ -14,6 +14,7 @@ import {
   fetchLineCongestion,
   isCongestionApiLine,
   normalizeTrainNo,
+  REALTIME_CONGESTION_MAX_AGE_MS,
 } from '@/services/api/seoulMetroCongestionApi';
 import { normalizeSeoulLineId } from '@/utils/formatUtils';
 
@@ -23,7 +24,9 @@ export function isRealtimeCongestionLine(lineId: string): boolean {
 }
 
 /**
- * Realtime congestion of one train, matched by the digit part of its number.
+ * Realtime congestion of one train, matched by the digit part of its number
+ * (direction is not used, so trains without an API direction still match).
+ * Observations older than REALTIME_CONGESTION_MAX_AGE_MS are excluded.
  * Unsupported lines resolve to null without any network call. Never throws.
  */
 export async function getRealtimeTrainCongestion(
@@ -35,17 +38,26 @@ export async function getRealtimeTrainCongestion(
   const wanted = normalizeTrainNo(trainNo);
   if (!wanted) return null;
   const trains = await fetchLineCongestion(line);
-  return trains?.find((train) => train.trainNo === wanted) ?? null;
+  const now = Date.now();
+  return (
+    trains?.find(
+      (train) =>
+        train.trainNo === wanted && now - train.observedAt.getTime() <= REALTIME_CONGESTION_MAX_AGE_MS
+    ) ?? null
+  );
 }
 
 /**
  * Realtime snapshot → TrainCongestionSummary. Ungraded cars are omitted;
  * reportCount is 0 because the data is measured, not crowd-reported.
+ * Returns null when no car is graded, so callers fall back to crowd reports.
+ * A train without an API direction (e.g. 성수지선) takes fallbackDirection,
+ * because TrainCongestionSummary.direction only allows 'up' | 'down'.
  */
 export function toTrainCongestionSummary(
   train: RealtimeTrainCongestion,
   fallbackDirection: 'up' | 'down' = 'up'
-): TrainCongestionSummary {
+): TrainCongestionSummary | null {
   const direction = train.direction ?? fallbackDirection;
   const cars: CarCongestion[] = train.cars.flatMap((car) =>
     car.level === null
@@ -60,6 +72,7 @@ export function toTrainCongestionSummary(
           },
         ]
   );
+  if (cars.length === 0) return null;
   // Equal weight per measured car (calculateOverallCongestion weighs by reportCount).
   const overallLevel = calculateOverallCongestion(cars.map((car) => ({ ...car, reportCount: 1 })));
   return {

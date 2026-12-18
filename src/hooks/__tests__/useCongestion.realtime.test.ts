@@ -74,13 +74,13 @@ describe('useCongestion — realtime API source', () => {
     expect(result.current.trainCongestion?.overallLevel).toBe(CongestionLevel.MODERATE);
   });
 
-  it('polls every 30s and stops after unmount', async () => {
+  it('polls every 31s and stops after unmount', async () => {
     mockGetRealtime.mockResolvedValue(realtime);
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { unmount } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(mockGetRealtime).toHaveBeenCalledTimes(1));
     await act(async () => {
-      jest.advanceTimersByTime(29_000);
+      jest.advanceTimersByTime(30_000);
     });
     expect(mockGetRealtime).toHaveBeenCalledTimes(1);
     await act(async () => {
@@ -115,6 +115,25 @@ describe('useCongestion — realtime API source', () => {
     const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(mockGetRealtime).toHaveBeenCalled());
     expect(result.current.trainCongestion?.reportCount).toBe(3);
+  });
+
+  it('P3-5: falls back to the Firestore summary when the matched train has no graded car', async () => {
+    mockGetRealtime.mockResolvedValue({
+      ...realtime,
+      cars: [{ carNumber: 1, rate: 180, level: null }],
+    });
+    mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
+      cb([crowdSummary]);
+      return jest.fn();
+    });
+    const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    await waitFor(() => expect(mockGetRealtime).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.trainCongestion?.reportCount).toBe(3);
+    expect(result.current.trainCongestion?.overallLevel).toBe(CongestionLevel.LOW);
+    expect(result.current.trainCongestion?.cars[0]?.reportCount).toBe(3);
   });
 
   it('does not poll when autoSubscribe is false', async () => {

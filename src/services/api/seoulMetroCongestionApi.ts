@@ -18,6 +18,21 @@ const BASE_URL = 'https://apis.data.go.kr/B553766/congestion';
 const REQUEST_TIMEOUT_MS = 10_000;
 const MIN_FETCH_INTERVAL_MS = 30_000;
 const MAX_CARS = 10;
+/** Realtime congestion older than this is not served (occrDt age, fallback age). */
+export const REALTIME_CONGESTION_MAX_AGE_MS = 5 * 60_000;
+
+/** data.go.kr returnReasonCode → fixed category (logged instead of the server errMsg). */
+const REASON_CATEGORIES: Readonly<Record<string, string>> = {
+  '1': 'APPLICATION_ERROR',
+  '10': 'INVALID_REQUEST_PARAMETER_ERROR',
+  '12': 'NO_OPENAPI_SERVICE_ERROR',
+  '20': 'SERVICE_ACCESS_DENIED_ERROR',
+  '22': 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR',
+  '30': 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR',
+  '31': 'DEADLINE_HAS_EXPIRED_ERROR',
+  '32': 'UNREGISTERED_IP_ERROR',
+  '99': 'UNKNOWN_ERROR',
+};
 
 const CONGESTION_API_LINES = ['2', '4', '5', '7'] as const;
 export type CongestionApiLine = (typeof CONGESTION_API_LINES)[number];
@@ -140,33 +155,58 @@ export function parseCongestionResponse(
   });
 }
 
-/** Error code from an OpenAPI_ServiceResponse JSON envelope, for logging. */
+/** Server codes are logged only when they are short digit strings (no echoed input). */
+const asCode = (value: unknown): string => {
+  const code = asString(value);
+  return code !== null && /^\d{1,3}$/.test(code) ? code : '?';
+};
+
+const describeReason = (value: unknown): string => {
+  const code = asCode(value);
+  return `reason=${code} ${REASON_CATEGORIES[code] ?? 'UNCLASSIFIED'}`;
+};
+
+/**
+ * Error code + fixed category for logging. The server errMsg is never logged:
+ * it is free text that could echo request input such as the service key.
+ */
 function describeErrorBody(text: string): string {
   try {
     const json: unknown = JSON.parse(text);
     if (isRecord(json) && isRecord(json.OpenAPI_ServiceResponse)) {
       const header = json.OpenAPI_ServiceResponse.cmmMsgHeader;
-      if (isRecord(header)) {
-        return `reason=${asString(header.returnReasonCode) ?? '?'} ${asString(header.errMsg) ?? ''}`.trim();
-      }
+      if (isRecord(header)) return describeReason(header.returnReasonCode);
     }
     if (isRecord(json) && isRecord(json.response) && isRecord(json.response.header)) {
-      return `resultCode=${asString(json.response.header.resultCode) ?? '?'}`;
+      return `resultCode=${asCode(json.response.header.resultCode)}`;
     }
   } catch {
     const reason = text.match(/<returnReasonCode>([^<]*)<\/returnReasonCode>/);
-    if (reason?.[1]) return `reason=${reason[1]}`;
+    if (reason) return describeReason(reason[1]);
   }
   return 'unparseable body';
 }
 
 interface LineCacheEntry {
   readonly data: RealtimeTrainCongestion[] | null;
+  /** Request start time — the 30s interval is measured from here, not from the response. */
   readonly attemptedAt: number;
 }
 
+interface SuccessEntry {
+  readonly data: RealtimeTrainCongestion[];
+  readonly receivedAt: number;
+}
+
 const lineCache = new Map<CongestionApiLine, LineCacheEntry>();
-const lastSuccess = new Map<CongestionApiLine, RealtimeTrainCongestion[]>();
+const lastSuccess = new Map<CongestionApiLine, SuccessEntry>();
+
+/** Last successful snapshot, or null once it is older than the max age. */
+function freshLastSuccess(line: CongestionApiLine): RealtimeTrainCongestion[] | null {
+  const entry = lastSuccess.get(line);
+  if (!entry || Date.now() - entry.receivedAt > REALTIME_CONGESTION_MAX_AGE_MS) return null;
+  return entry.data;
+}
 const inFlight = new Map<CongestionApiLine, Promise<RealtimeTrainCongestion[] | null>>();
 let missingKeyWarned = false;
 
@@ -237,17 +277,18 @@ export async function fetchLineCongestion(
 
   const cached = lineCache.get(line);
   if (cached && Date.now() - cached.attemptedAt < MIN_FETCH_INTERVAL_MS) {
-    return cached.data ?? lastSuccess.get(line) ?? null;
+    return cached.data ?? freshLastSuccess(line);
   }
 
   const pending = inFlight.get(line);
   if (pending) return pending;
 
+  const attemptedAt = Date.now();
   const request = requestLine(line, serviceKey)
     .then((data) => {
-      lineCache.set(line, { data, attemptedAt: Date.now() });
-      if (data) lastSuccess.set(line, data);
-      return data ?? lastSuccess.get(line) ?? null;
+      lineCache.set(line, { data, attemptedAt });
+      if (data) lastSuccess.set(line, { data, receivedAt: Date.now() });
+      return data ?? freshLastSuccess(line);
     })
     .finally(() => {
       inFlight.delete(line);
