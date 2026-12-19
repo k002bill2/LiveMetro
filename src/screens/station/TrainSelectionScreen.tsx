@@ -137,7 +137,7 @@ const TrainSelectionScreen: React.FC = () => {
 
   // 선택 카드 1건만 구독 — 지원 노선(2·4·5·7)+키 설정 시에만 켠다(SPEC §2 ★A·§5).
   const congestionEnabled = isRealtimeCongestionAvailable(lineId);
-  const { trainCongestion: subscribedCongestion, realtimeLoading } = useCongestion({
+  const { trainCongestion: subscribedCongestion, realtimeStatus } = useCongestion({
     lineId,
     trainId: selectedTrain?.id,
     direction,
@@ -327,7 +327,7 @@ const TrainSelectionScreen: React.FC = () => {
           onSelect={() => handleSelectTrain(t.id)}
           carBars={isSel ? carBars : undefined}
           congestionCaption={isSel ? congestionCaption : null}
-          showEmptyCongestion={congestionEnabled && !realtimeLoading}
+          showEmptyCongestion={congestionEnabled && realtimeStatus === 'notMeasured'}
           recommendedCar={isSel ? recommendedCar : null}
           selectedCar={isSel ? selectedCar : null}
           onSelectCar={handleSelectCar}

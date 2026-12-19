@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/services/auth/AuthContext';
 import { congestionService } from '@/services/congestion/congestionService';
 import { useRealtimeTrainCongestion } from '@/hooks/useRealtimeTrainCongestion';
+import type { TrainCongestionMatch } from '@/services/congestion/realtimeCongestionService';
 import {
   CongestionReport,
   CongestionReportInput,
@@ -26,6 +27,11 @@ interface UseCongestionOptions {
   direction?: 'up' | 'down';
   /** Auto-subscribe to real-time updates */
   autoSubscribe?: boolean;
+  /**
+   * Poll the realtime API for trainId (default true). false when the caller
+   * already matches the line snapshot itself (useRealtimeLineCongestion).
+   */
+  includeRealtime?: boolean;
 }
 
 interface UseCongestionReturn {
@@ -37,6 +43,8 @@ interface UseCongestionReturn {
   loading: boolean;
   /** Realtime API first response pending (independent of the Firestore subscription). */
   realtimeLoading: boolean;
+  /** Realtime match of trainId: notMeasured only when the API answered and the train is absent. */
+  realtimeStatus: TrainCongestionMatch['status'];
   /** Error state */
   error: string | null;
   /** Submit a congestion report */
@@ -246,7 +254,7 @@ export function useCongestionReport(): {
  * Combined hook for congestion data and reporting
  */
 export function useCongestion(options: UseCongestionOptions = {}): UseCongestionReturn {
-  const { lineId, trainId, direction, autoSubscribe = true } = options;
+  const { lineId, trainId, direction, autoSubscribe = true, includeRealtime = true } = options;
   const { user } = useAuth();
 
   const [trainCongestion, setTrainCongestion] = useState<TrainCongestionSummary | null>(null);
@@ -256,8 +264,11 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
   const [submitting, setSubmitting] = useState(false);
 
   const unsubscribeRef = useRef<(() => void) | null>(null);
-  const { summary: realtimeTrainCongestion, loading: realtimeLoading } =
-    useRealtimeTrainCongestion(lineId, trainId, direction, autoSubscribe);
+  const {
+    summary: realtimeTrainCongestion,
+    loading: realtimeLoading,
+    status: realtimeStatus,
+  } = useRealtimeTrainCongestion(lineId, trainId, direction, autoSubscribe && includeRealtime);
 
   // Refresh data
   const refresh = useCallback(async () => {
@@ -412,6 +423,7 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
     lineCongestion,
     loading,
     realtimeLoading,
+    realtimeStatus,
     error,
     submitReport,
     canSubmitReport,

@@ -187,6 +187,14 @@ function describeErrorBody(text: string): string {
   return 'unparseable body';
 }
 
+/** live = this poll's own data; fallback = last success served after a failed/skipped poll. */
+export type LineCongestionSource = 'live' | 'fallback';
+
+export interface LineCongestionResult {
+  readonly trains: RealtimeTrainCongestion[];
+  readonly source: LineCongestionSource;
+}
+
 interface LineCacheEntry {
   readonly data: RealtimeTrainCongestion[] | null;
   /** Request start time — the 30s interval is measured from here, not from the response. */
@@ -201,13 +209,13 @@ interface SuccessEntry {
 const lineCache = new Map<CongestionApiLine, LineCacheEntry>();
 const lastSuccess = new Map<CongestionApiLine, SuccessEntry>();
 
-/** Last successful snapshot, or null once it is older than the max age. */
-function freshLastSuccess(line: CongestionApiLine): RealtimeTrainCongestion[] | null {
+/** Last successful snapshot as a fallback result, or null once it is older than the max age. */
+function freshLastSuccess(line: CongestionApiLine): LineCongestionResult | null {
   const entry = lastSuccess.get(line);
   if (!entry || Date.now() - entry.receivedAt > REALTIME_CONGESTION_MAX_AGE_MS) return null;
-  return entry.data;
+  return { trains: entry.data, source: 'fallback' };
 }
-const inFlight = new Map<CongestionApiLine, Promise<RealtimeTrainCongestion[] | null>>();
+const inFlight = new Map<CongestionApiLine, Promise<LineCongestionResult | null>>();
 let missingKeyWarned = false;
 
 function readServiceKey(): string | null {
@@ -261,11 +269,13 @@ async function requestLine(
 
 /**
  * Realtime congestion snapshot of every train on a line, or null when it is
- * unavailable (no key, error with no previous success). Never throws.
+ * unavailable (no key, error with no previous success). A snapshot served
+ * after a failed poll is marked source 'fallback': trains missing from it are
+ * unknown, not unmeasured. Never throws.
  */
 export async function fetchLineCongestion(
   line: CongestionApiLine
-): Promise<RealtimeTrainCongestion[] | null> {
+): Promise<LineCongestionResult | null> {
   const serviceKey = readServiceKey();
   if (!serviceKey) {
     if (!missingKeyWarned) {
@@ -277,7 +287,7 @@ export async function fetchLineCongestion(
 
   const cached = lineCache.get(line);
   if (cached && Date.now() - cached.attemptedAt < MIN_FETCH_INTERVAL_MS) {
-    return cached.data ?? freshLastSuccess(line);
+    return cached.data ? { trains: cached.data, source: 'live' as const } : freshLastSuccess(line);
   }
 
   const pending = inFlight.get(line);
@@ -288,7 +298,7 @@ export async function fetchLineCongestion(
     .then((data) => {
       lineCache.set(line, { data, attemptedAt });
       if (data) lastSuccess.set(line, { data, receivedAt: Date.now() });
-      return data ?? freshLastSuccess(line);
+      return data ? { trains: data, source: 'live' as const } : freshLastSuccess(line);
     })
     .finally(() => {
       inFlight.delete(line);

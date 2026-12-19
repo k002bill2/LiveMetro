@@ -19,7 +19,7 @@
 import React, { memo, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { Info, Star } from 'lucide-react-native';
+import { Star } from 'lucide-react-native';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
@@ -28,6 +28,7 @@ import {
   carBarA11yLabel,
   carBarValueText,
   CAR_VALUE_TEXT_SCALE_CAP,
+  CONGESTION_NOT_MEASURED_TEXT,
   recommendedCarA11yLabel,
   type CarBar,
   type CongestionSourceCaption,
@@ -62,8 +63,8 @@ export interface SelectableTrainCardProps {
   /** Source/observation caption rendered under the bars. */
   congestionCaption?: CongestionSourceCaption | null;
   /**
-   * Show the "실시간 혼잡도 없음" row when selected without data. false on
-   * unsupported lines / while loading (SPEC §5 a·c). Defaults to true.
+   * Show the one-line "측정 열차 아님" caption when selected without data.
+   * false on unsupported lines, while loading and on API errors. Defaults to true.
    */
   showEmptyCongestion?: boolean;
   /** 1-based least-congested car to highlight with a ★, or null when unknown. */
@@ -375,25 +376,15 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             ) : null}
           </View>
         ) : showEmptyCongestion ? (
-          <View
+          <Text
             testID={testID ? `${testID}-congestion-empty` : undefined}
-            style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
+            style={[styles.sourceCaption, { color: semantic.labelAlt }]}
             accessible
             accessibilityRole="text"
-            accessibilityLabel="실시간 혼잡도 없음. 이 열차의 칸별 정보가 아직 없어요."
+            accessibilityLabel={CONGESTION_NOT_MEASURED_TEXT}
           >
-            <View style={styles.emptyRow}>
-              <Info size={16} color={semantic.labelAlt} strokeWidth={2} />
-              <View style={styles.emptyTextWrap}>
-                <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
-                  실시간 혼잡도 없음
-                </Text>
-                <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
-                  이 열차의 칸별 정보가 아직 없어요
-                </Text>
-              </View>
-            </View>
-          </View>
+            {CONGESTION_NOT_MEASURED_TEXT}
+          </Text>
         ) : null
       ) : null}
     </TouchableOpacity>
@@ -519,21 +510,6 @@ const styles = StyleSheet.create({
     ...typeStyle('caption1', '600'),
   },
   recoHintText: {
-    ...typeStyle('caption2', '500'),
-  },
-  emptyRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: WANTED_TOKENS.spacing.s2,
-  },
-  emptyTextWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  emptyText: {
-    ...typeStyle('caption1', '600'),
-  },
-  emptyHint: {
     ...typeStyle('caption2', '500'),
   },
 });

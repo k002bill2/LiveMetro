@@ -13,6 +13,7 @@ import {
 import {
   fetchLineCongestion,
   isCongestionApiLine,
+  LineCongestionResult,
   normalizeTrainNo,
   REALTIME_CONGESTION_MAX_AGE_MS,
 } from '@/services/api/seoulMetroCongestionApi';
@@ -33,27 +34,56 @@ export function isRealtimeCongestionAvailable(lineId: string): boolean {
 }
 
 /**
- * Realtime congestion of one train, matched by the digit part of its number
- * (direction is not used, so trains without an API direction still match).
- * Observations older than REALTIME_CONGESTION_MAX_AGE_MS are excluded.
- * Unsupported lines resolve to null without any network call. Never throws.
+ * One train's realtime congestion, classified so the UI can tell "this train
+ * carries no sensor" (notMeasured) apart from "we don't know" (unavailable:
+ * no key, API error, stale observation, no graded car, missing train number).
  */
-export async function getRealtimeTrainCongestion(
-  lineId: string,
-  trainNo: string
-): Promise<RealtimeTrainCongestion | null> {
+export type TrainCongestionMatch =
+  | { readonly status: 'measured'; readonly summary: TrainCongestionSummary }
+  | { readonly status: 'notMeasured' }
+  | { readonly status: 'unavailable' };
+
+const NOT_MEASURED: TrainCongestionMatch = Object.freeze({ status: 'notMeasured' });
+const UNAVAILABLE: TrainCongestionMatch = Object.freeze({ status: 'unavailable' });
+
+/**
+ * Realtime snapshot of every measured train on the line (one API call, shared
+ * 30s cache), or null when unavailable. Unsupported lines resolve to null
+ * without any network call. Never throws.
+ */
+export async function getRealtimeLineSnapshot(
+  lineId: string
+): Promise<LineCongestionResult | null> {
   const line = normalizeSeoulLineId(lineId);
   if (!isCongestionApiLine(line)) return null;
-  const wanted = normalizeTrainNo(trainNo);
-  if (!wanted) return null;
-  const trains = await fetchLineCongestion(line);
-  const now = Date.now();
-  return (
-    trains?.find(
-      (train) =>
-        train.trainNo === wanted && now - train.observedAt.getTime() <= REALTIME_CONGESTION_MAX_AGE_MS
-    ) ?? null
-  );
+  return fetchLineCongestion(line);
+}
+
+/** App Train.id is "train_{btrainNo}_{statnId}" (arrivalService); other ids pass through. */
+function toArrivalTrainNo(trainId: string): string {
+  return trainId.match(/^train_([^_]+)_/)?.[1] ?? trainId;
+}
+
+/**
+ * Matches one arrival train number (digit part, direction not used) against a
+ * line snapshot. A null snapshot (error / no key) is unavailable, never
+ * notMeasured; so is a train absent from a fallback snapshot (the live poll
+ * failed, so absence proves nothing). Observations older than REALTIME_CONGESTION_MAX_AGE_MS are
+ * unavailable.
+ */
+export function matchTrainCongestion(
+  snapshot: LineCongestionResult | null,
+  trainNo: string,
+  fallbackDirection: 'up' | 'down' | undefined,
+  now: number = Date.now()
+): TrainCongestionMatch {
+  const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+  if (snapshot === null || !wanted) return UNAVAILABLE;
+  const train = snapshot.trains.find((candidate) => candidate.trainNo === wanted);
+  if (!train) return snapshot.source === 'fallback' ? UNAVAILABLE : NOT_MEASURED;
+  if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+  const summary = toTrainCongestionSummary(train, fallbackDirection);
+  return summary ? { status: 'measured', summary } : UNAVAILABLE;
 }
 
 /**

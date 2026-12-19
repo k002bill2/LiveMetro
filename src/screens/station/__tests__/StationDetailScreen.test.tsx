@@ -4,6 +4,7 @@
  * Covers the orchestrator's responsibilities only. Sub-component visuals are
  * exercised in their own __tests__ folders.
  */
+import { appTrainId } from '@/__tests__/congestionTestUtils';
 import React from 'react';
 import { Alert, AppState, Share, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
@@ -285,7 +286,7 @@ describe('StationDetailScreen', () => {
   it('renders one ArrivalCard per up-direction train when 상행 is selected', () => {
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [
-        buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
+        buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
         buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
       ],
       loading: false,
@@ -323,7 +324,7 @@ describe('StationDetailScreen', () => {
     it('shows raw API labels 내선순환/외선순환 when trains carry directionLabel', () => {
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up', directionLabel: '내선순환' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up', directionLabel: '내선순환' }),
           buildTrain({ id: 'd1', finalDestination: '성수', direction: 'down', directionLabel: '외선순환' }),
         ],
         loading: false,
@@ -338,7 +339,7 @@ describe('StationDetailScreen', () => {
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
           buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
         ],
         loading: false,
@@ -353,7 +354,7 @@ describe('StationDetailScreen', () => {
     it('shows 상행/하행 labels for Line 2 branch trains carrying 상행/하행 directionLabel', () => {
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up', directionLabel: '상행' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up', directionLabel: '상행' }),
           buildTrain({ id: 'd1', finalDestination: '까치산', direction: 'down', directionLabel: '하행' }),
         ],
         loading: false,
@@ -369,7 +370,7 @@ describe('StationDetailScreen', () => {
   it('switches the visible arrivals when the direction segment changes', () => {
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [
-        buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
+        buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
         buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
       ],
       loading: false,
@@ -773,7 +774,7 @@ describe('StationDetailScreen', () => {
   describe('탑승 열차 선택 entry', () => {
     it('navigates to TrainSelection with the station params when pressed', () => {
       mockedUseRealtimeTrains.mockReturnValue({
-        trains: [buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })],
+        trains: [buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })],
         loading: false,
         error: null,
         refetch: jest.fn(),
@@ -798,7 +799,7 @@ describe('StationDetailScreen', () => {
   describe('실시간 열차 위치 entry', () => {
     it('navigates to TrainPosition with lineId + focusStationId when pressed', () => {
       mockedUseRealtimeTrains.mockReturnValue({
-        trains: [buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })],
+        trains: [buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })],
         loading: false,
         error: null,
         refetch: jest.fn(),
@@ -818,7 +819,7 @@ describe('StationDetailScreen', () => {
 
     it('lays both CTA buttons out side by side in one row (50:50, position = white bg + primary outline, no icon)', () => {
       mockedUseRealtimeTrains.mockReturnValue({
-        trains: [buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })],
+        trains: [buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })],
         loading: false,
         error: null,
         refetch: jest.fn(),
@@ -868,7 +869,7 @@ describe('StationDetailScreen', () => {
       });
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up' }),
           buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
           buildTrain({ id: 'd2', finalDestination: '잠실', direction: 'down' }),
         ],
@@ -896,7 +897,7 @@ describe('StationDetailScreen', () => {
       });
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up' }),
           buildTrain({ id: 'd1', finalDestination: '잠실', direction: 'down' }),
         ],
         loading: false,
@@ -922,8 +923,8 @@ describe('StationDetailScreen', () => {
       });
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
-          buildTrain({ id: 'u2', finalDestination: '성수', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
+          buildTrain({ id: appTrainId('7078'), finalDestination: '성수', direction: 'up' }),
         ],
         loading: false,
         error: null,
@@ -950,7 +951,7 @@ describe('StationDetailScreen', () => {
       });
       mockedUseRealtimeTrains.mockReturnValue({
         trains: [
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up' }),
           buildTrain({ id: 'd1', finalDestination: '잠실', direction: 'down' }),
         ],
         loading: false,

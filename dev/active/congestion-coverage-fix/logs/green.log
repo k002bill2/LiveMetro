@@ -1,0 +1,8 @@
+PASS src/services/api/__tests__/seoulMetroCongestionApi.test.ts
+PASS src/services/congestion/__tests__/realtimeCongestionService.test.ts
+
+Test Suites: 2 passed, 2 total
+Tests:       38 passed, 38 total
+Snapshots:   0 total
+Time:        0.28 s, estimated 1 s
+Ran all test suites matching /src\/services\/congestion\/__tests__\/realtimeCongestionService.test.ts|src\/services\/api\/__tests__\/seoulMetroCongestionApi.test.ts/i.

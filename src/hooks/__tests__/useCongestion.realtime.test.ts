@@ -3,9 +3,11 @@
  * 30s polling, unmount cleanup, Firestore path untouched.
  */
 import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { liveSnapshot } from '@/__tests__/congestionTestUtils';
 import { useCongestion, useTrainCongestion } from '@/hooks/useCongestion';
 import { congestionService } from '@/services/congestion/congestionService';
-import { getRealtimeTrainCongestion } from '@/services/congestion/realtimeCongestionService';
+import { getRealtimeLineSnapshot } from '@/services/congestion/realtimeCongestionService';
+import type { LineCongestionResult } from '@/services/api/seoulMetroCongestionApi';
 import { CongestionLevel, RealtimeTrainCongestion, TrainCongestionSummary } from '@/models/congestion';
 
 jest.mock('@/services/congestion/congestionService', () => ({
@@ -21,14 +23,14 @@ jest.mock('@/services/congestion/congestionService', () => ({
 
 jest.mock('@/services/congestion/realtimeCongestionService', () => ({
   ...jest.requireActual('@/services/congestion/realtimeCongestionService'),
-  getRealtimeTrainCongestion: jest.fn(),
+  getRealtimeLineSnapshot: jest.fn(),
 }));
 
 jest.mock('@/services/auth/AuthContext', () => ({
   useAuth: jest.fn(() => ({ user: null })),
 }));
 
-const mockGetRealtime = getRealtimeTrainCongestion as jest.MockedFunction<typeof getRealtimeTrainCongestion>;
+const mockGetRealtime = getRealtimeLineSnapshot as jest.MockedFunction<typeof getRealtimeLineSnapshot>;
 const mockService = congestionService as jest.Mocked<typeof congestionService>;
 
 const realtime: RealtimeTrainCongestion = {
@@ -56,6 +58,8 @@ const crowdSummary: TrainCongestionSummary = {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // Matching enforces the 5-minute freshness window against the observation time.
+  jest.setSystemTime(new Date('2026-12-19T08:00:30+09:00'));
   mockGetRealtime.mockReset();
   mockService.subscribeToLineCongestion.mockImplementation(() => jest.fn());
   mockService.subscribeToTrainCongestion.mockImplementation(() => jest.fn());
@@ -67,15 +71,15 @@ afterEach(() => {
 
 describe('useCongestion — realtime API source', () => {
   it('provides the API summary (with rate) as trainCongestion for supported lines', async () => {
-    mockGetRealtime.mockResolvedValue(realtime);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const { result } = renderHook(() => useCongestion({ lineId: '1002', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(result.current.trainCongestion?.cars[0]?.rate).toBe(45.5));
-    expect(mockGetRealtime).toHaveBeenCalledWith('1002', '2145');
+    expect(mockGetRealtime).toHaveBeenCalledWith('1002');
     expect(result.current.trainCongestion?.overallLevel).toBe(CongestionLevel.MODERATE);
   });
 
   it('polls every 31s and stops after unmount', async () => {
-    mockGetRealtime.mockResolvedValue(realtime);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { unmount } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(mockGetRealtime).toHaveBeenCalledTimes(1));
@@ -107,7 +111,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('falls back to the Firestore summary when the API has no match', async () => {
-    mockGetRealtime.mockResolvedValue(null);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([]));
     mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
       cb([crowdSummary]);
       return jest.fn();
@@ -118,10 +122,14 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('P3-5: falls back to the Firestore summary when the matched train has no graded car', async () => {
-    mockGetRealtime.mockResolvedValue({
-      ...realtime,
-      cars: [{ carNumber: 1, rate: 180, level: null }],
-    });
+    mockGetRealtime.mockResolvedValue(
+      liveSnapshot([
+        {
+          ...realtime,
+          cars: [{ carNumber: 1, rate: 180, level: null }],
+        },
+      ])
+    );
     mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
       cb([crowdSummary]);
       return jest.fn();
@@ -137,7 +145,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: realtimeLoading stays true until the first API response, even if Firestore answers first', async () => {
-    let resolveApi: (v: RealtimeTrainCongestion | null) => void = () => undefined;
+    let resolveApi: (v: LineCongestionResult | null) => void = () => undefined;
     mockGetRealtime.mockImplementation(
       () => new Promise((resolve) => { resolveApi = resolve; })
     );
@@ -156,7 +164,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: realtimeLoading resolves from the API alone when Firestore never calls back (offline)', async () => {
-    mockGetRealtime.mockResolvedValue(realtime);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(result.current.realtimeLoading).toBe(false));
     expect(result.current.loading).toBe(true);
@@ -173,7 +181,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: switching trains never exposes the previous train summary or a settled state', async () => {
-    mockGetRealtime.mockResolvedValueOnce(realtime).mockImplementation(() => new Promise(() => undefined));
+    mockGetRealtime.mockResolvedValueOnce(liveSnapshot([realtime])).mockImplementation(() => new Promise(() => undefined));
     const seen: { trainId: string; loading: boolean; rate: number | null | undefined }[] = [];
     const { result, rerender } = renderHook(
       ({ trainId }: { trainId: string }) => {
@@ -187,7 +195,30 @@ describe('useCongestion — realtime API source', () => {
     rerender({ trainId: '2999' });
     const after = seen.filter((s) => s.trainId === '2999');
     expect(after.length).toBeGreaterThan(0);
-    expect(after.every((s) => s.loading && s.rate === undefined)).toBe(true);
+    // Same line snapshot is re-matched for the new train: never the previous train's bars.
+    expect(after.every((s) => s.rate === undefined)).toBe(true);
+    expect(result.current.realtimeStatus).toBe('notMeasured');
+    expect(mockGetRealtime).toHaveBeenCalledTimes(1);
+  });
+
+  it('realtimeStatus separates notMeasured (answered, absent) from unavailable (error)', async () => {
+    mockGetRealtime.mockResolvedValue(liveSnapshot([]));
+    const absent = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    await waitFor(() => expect(absent.result.current.realtimeStatus).toBe('notMeasured'));
+    absent.unmount();
+    mockGetRealtime.mockResolvedValue(null);
+    const failed = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    await waitFor(() => expect(failed.result.current.realtimeLoading).toBe(false));
+    expect(failed.result.current.realtimeStatus).toBe('unavailable');
+  });
+
+  it('includeRealtime: false keeps the Firestore subscription but never polls the API', async () => {
+    renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up', includeRealtime: false }));
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(mockGetRealtime).not.toHaveBeenCalled();
+    expect(mockService.subscribeToLineCongestion).toHaveBeenCalled();
   });
 
   it('does not poll when autoSubscribe is false', async () => {
@@ -201,7 +232,7 @@ describe('useCongestion — realtime API source', () => {
 
 describe('useTrainCongestion — realtime API source', () => {
   it('prefers the API summary and cleans up its timer on unmount', async () => {
-    mockGetRealtime.mockResolvedValue(realtime);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { result, unmount } = renderHook(() => useTrainCongestion('2', 'up', '2145'));
     await waitFor(() => expect(result.current.congestion?.cars[0]?.rate).toBe(45.5));
