@@ -9,6 +9,7 @@ import {
   parseCongestionResponse,
   mapCongestionGrade,
   normalizeTrainNo,
+  normalizeServiceKey,
   isCongestionApiLine,
   __resetCongestionApiStateForTests,
 } from '@/services/api/seoulMetroCongestionApi';
@@ -360,5 +361,41 @@ describe('fetchLineCongestion', () => {
     expect(logs).not.toContain(FAKE_KEY);
     expect(logs).not.toContain(encodeURIComponent(FAKE_KEY));
     expect(logs).not.toContain('serviceKey');
+  });
+});
+
+describe('serviceKey 정규화 (Encoding/Decoding 키 모두 1회 인코딩)', () => {
+  const DECODED = 'ab+cd/ef==';
+  const ENCODED_ONCE = 'ab%2Bcd%2Fef%3D%3D';
+  const requestedKeyParam = async (injected: string): Promise<string> => {
+    process.env[ENV_NAME] = injected;
+    fetchMock.mockResolvedValueOnce(okResponse(singleItemPayload()));
+    await fetchLineCongestion('7');
+    const url = String(fetchMock.mock.calls[0]?.[0]);
+    return (url.split('serviceKey=')[1] ?? '').split('&')[0] ?? '';
+  };
+
+  it('Encoding 형태 키(%2B %2F %3D) → %25 없이 정확히 1회 인코딩', async () => {
+    const param = await requestedKeyParam(ENCODED_ONCE);
+    expect(param).not.toContain('%25');
+    expect(param).toBe(ENCODED_ONCE);
+  });
+
+  it('Decoding 형태 키(+ / =) → 같은 1회 인코딩 값', async () => {
+    expect(await requestedKeyParam(DECODED)).toBe(ENCODED_ONCE);
+  });
+
+  it('decode 실패 시퀀스(%E0%A4%A) → throw 없이 원문 기반 요청', async () => {
+    const bad = 'bad%E0%A4%A';
+    expect(normalizeServiceKey(bad)).toBe(bad);
+    const param = await requestedKeyParam(bad);
+    expect(param).toBe(encodeURIComponent(bad));
+  });
+
+  it('요청 중 어떤 console 레벨에도 키가 찍히지 않는다', async () => {
+    await requestedKeyParam(ENCODED_ONCE);
+    const logs = allLogText();
+    expect(logs).not.toContain(ENCODED_ONCE);
+    expect(logs).not.toContain(DECODED);
   });
 });

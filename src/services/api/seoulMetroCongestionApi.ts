@@ -218,10 +218,19 @@ function freshLastSuccess(line: CongestionApiLine): LineCongestionResult | null 
 const inFlight = new Map<CongestionApiLine, Promise<LineCongestionResult | null>>();
 let missingKeyWarned = false;
 
+// data.go.kr Encoding/Decoding 키 모두 허용: Decoding 형태로 정규화 후 URL 조립 시 1회만 인코딩.
+export function normalizeServiceKey(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function readServiceKey(): string | null {
   // Literal access so Expo inlines EXPO_PUBLIC_* at bundle time.
   const key = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
-  return typeof key === 'string' && key.trim() !== '' ? key.trim() : null;
+  return typeof key === 'string' && key.trim() !== '' ? normalizeServiceKey(key.trim()) : null;
 }
 
 async function requestLine(
