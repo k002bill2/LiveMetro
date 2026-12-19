@@ -172,6 +172,24 @@ describe('useCongestion — realtime API source', () => {
     expect(line3.result.current.realtimeLoading).toBe(false);
   });
 
+  it('D2: switching trains never exposes the previous train summary or a settled state', async () => {
+    mockGetRealtime.mockResolvedValueOnce(realtime).mockImplementation(() => new Promise(() => undefined));
+    const seen: { trainId: string; loading: boolean; rate: number | null | undefined }[] = [];
+    const { result, rerender } = renderHook(
+      ({ trainId }: { trainId: string }) => {
+        const r = useCongestion({ lineId: '2', trainId, direction: 'up' });
+        seen.push({ trainId, loading: r.realtimeLoading, rate: r.trainCongestion?.cars[0]?.rate });
+        return r;
+      },
+      { initialProps: { trainId: '2145' } }
+    );
+    await waitFor(() => expect(result.current.realtimeLoading).toBe(false));
+    rerender({ trainId: '2999' });
+    const after = seen.filter((s) => s.trainId === '2999');
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((s) => s.loading && s.rate === undefined)).toBe(true);
+  });
+
   it('does not poll when autoSubscribe is false', async () => {
     renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up', autoSubscribe: false }));
     await act(async () => {

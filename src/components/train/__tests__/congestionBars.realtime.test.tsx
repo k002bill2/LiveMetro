@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import { ArrivalCard } from '@/components/station/ArrivalCard';
 import { SelectableTrainCard } from '@/components/train/SelectableTrainCard';
 import { toCarBars, formatCongestionSource } from '@/utils/congestionDisplay';
@@ -113,6 +113,21 @@ describe('ArrivalCard — realtime bars', () => {
     expect(getByTestId('a-congestion-source')).toHaveTextContent(
       '00:18 기준 · 서울교통공사 실시간 · 단위 %'
     );
+  });
+});
+
+describe('ArrivalCard — crowd fallback tooltip (D3)', () => {
+  it('long-press tooltip shows the grade name without a fake %', () => {
+    const crowdBars = toCarBars([
+      { carNumber: 1, congestionLevel: CongestionLevel.LOW, reportCount: 3, lastUpdated: new Date() },
+    ]);
+    const { getByTestId } = render(
+      <ArrivalCard line="3" destination="오금" minutes={2} seconds={0} isFirst carBars={crowdBars} testID="f" />
+    );
+    fireEvent(getByTestId('f-car-bar-1'), 'longPress');
+    const tip = getByTestId('f-car-tooltip');
+    expect(tip).toHaveTextContent('1호차 · 여유 · 이용자 제보');
+    expect(tip).not.toHaveTextContent(/%/);
   });
 });
 

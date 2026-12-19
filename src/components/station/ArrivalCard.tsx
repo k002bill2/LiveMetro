@@ -127,6 +127,7 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
     const bar = bars[tooltipIdx];
     if (!bar) return null;
     if (bar.percent === null || bar.tone === null) return `${bar.carNumber}호차 · 정보 없음`;
+    if (bar.reportedLevelName) return `${bar.carNumber}호차 · ${bar.reportedLevelName} · 이용자 제보`;
     return `${bar.carNumber}호차 · ${CONG_TONE[bar.tone].label} · ${Math.round(bar.percent)}%`;
   }, [tooltipIdx, bars]);
 
