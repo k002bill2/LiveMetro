@@ -64,6 +64,8 @@ export interface RealtimeCarCongestion {
   /** 혼잡률(%), null when the car has no reading */
   readonly rate: number | null;
   readonly level: CongestionLevel | null;
+  /** 원본 congGradScar 코드 (보존 전용 — 표시·판단 금지) */
+  readonly rawGrade?: string | null;
 }
 
 /**
