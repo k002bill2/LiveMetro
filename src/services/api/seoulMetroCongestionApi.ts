@@ -41,21 +41,15 @@ export const isCongestionApiLine = (value: string): value is CongestionApiLine =
   (CONGESTION_API_LINES as readonly string[]).includes(value);
 
 /**
- * Grade code → level. ASSUMPTION (spec text not verified): "1" 여유, "2" 보통,
- * "3" 주의/혼잡, "4" 매우 혼잡. Observed: rate 200.0 carries grade "4".
+ * 혼잡률(%) → 4단계. 서울교통공사 칸별 혼잡도 기준: 여유 ≤80 / 보통 80~130 / 주의 130~150 / 혼잡 ≥150.
+ * 출처: https://news.seoul.go.kr/traffic/archives/508221 (서울시 교통 누리집).
+ * congGradScar 코드는 실측상 국토부 기준(≤150/170/190)이라 사용자 대면 분류에 쓰지 않는다.
  */
-const GRADE_TO_LEVEL: Readonly<Record<string, CongestionLevel>> = {
-  '1': CongestionLevel.LOW,
-  '2': CongestionLevel.MODERATE,
-  '3': CongestionLevel.HIGH,
-  '4': CongestionLevel.CROWDED,
-};
-
-export function mapCongestionGrade(value: unknown): CongestionLevel | null {
-  if (typeof value !== 'string') return null;
-  return Object.prototype.hasOwnProperty.call(GRADE_TO_LEVEL, value)
-    ? GRADE_TO_LEVEL[value] ?? null
-    : null;
+export function levelFromRate(rate: number): CongestionLevel {
+  if (rate <= 80) return CongestionLevel.LOW;
+  if (rate <= 130) return CongestionLevel.MODERATE;
+  if (rate < 150) return CongestionLevel.HIGH;
+  return CongestionLevel.CROWDED;
 }
 
 /** Digit part of a train number without leading zeros ("S7392" → "7392"). */
@@ -102,11 +96,15 @@ function parseKstDateTime(value: unknown): Date | null {
 }
 
 function parseCars(item: JsonRecord): RealtimeCarCongestion[] {
-  const cars = Array.from({ length: MAX_CARS }, (_, index): RealtimeCarCongestion => ({
-    carNumber: index + 1,
-    rate: asRate(item[`congRateScar${index + 1}`]),
-    level: mapCongestionGrade(item[`congGradScar${index + 1}`]),
-  }));
+  const cars = Array.from({ length: MAX_CARS }, (_, index): RealtimeCarCongestion => {
+    const rate = asRate(item[`congRateScar${index + 1}`]);
+    return {
+      carNumber: index + 1,
+      rate,
+      level: rate !== null ? levelFromRate(rate) : null,
+      rawGrade: asString(item[`congGradScar${index + 1}`]),
+    };
+  });
   let length = cars.length;
   while (length > 0 && cars[length - 1]?.rate === null && cars[length - 1]?.level === null) {
     length -= 1;

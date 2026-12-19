@@ -7,7 +7,7 @@ import { matchTrainCongestion } from '@/services/congestion/realtimeCongestionSe
 import {
   fetchLineCongestion,
   parseCongestionResponse,
-  mapCongestionGrade,
+  levelFromRate,
   normalizeTrainNo,
   normalizeServiceKey,
   isCongestionApiLine,
@@ -74,16 +74,48 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('mapCongestionGrade', () => {
-  it('maps "1".."4" to LOW..CROWDED and everything else to null', () => {
-    expect(mapCongestionGrade('1')).toBe(CongestionLevel.LOW);
-    expect(mapCongestionGrade('2')).toBe(CongestionLevel.MODERATE);
-    expect(mapCongestionGrade('3')).toBe(CongestionLevel.HIGH);
-    expect(mapCongestionGrade('4')).toBe(CongestionLevel.CROWDED);
-    expect(mapCongestionGrade('5')).toBeNull();
-    expect(mapCongestionGrade(null)).toBeNull();
-    expect(mapCongestionGrade(undefined)).toBeNull();
-    expect(mapCongestionGrade('')).toBeNull();
+describe('levelFromRate', () => {
+  it.each([
+    [0, CongestionLevel.LOW],
+    [80, CongestionLevel.LOW],
+    [80.01, CongestionLevel.MODERATE],
+    [130, CongestionLevel.MODERATE],
+    [130.01, CongestionLevel.HIGH],
+    [149.99, CongestionLevel.HIGH],
+    [150, CongestionLevel.CROWDED],
+    [200, CongestionLevel.CROWDED],
+  ])('rate %p → %p', (rate, level) => {
+    expect(levelFromRate(rate)).toBe(level);
+  });
+});
+
+describe('parseCongestionResponse level from rate', () => {
+  const payload = (cars: Record<string, unknown>): unknown => {
+    const copy = JSON.parse(JSON.stringify(line7Fixture));
+    const item = copy.response.body.items.item[0];
+    for (let n = 1; n <= 10; n += 1) {
+      delete item['congRateScar' + n];
+      delete item['congGradScar' + n];
+    }
+    Object.assign(item, cars);
+    copy.response.body.items.item = item;
+    return copy;
+  };
+
+  it('classifies by rate even when grade "1" carries 141%', () => {
+    const cars = parseCongestionResponse(payload({ congRateScar1: 141, congGradScar1: '1' }), '7')?.[0]?.cars;
+    expect(cars?.[0]).toEqual({ carNumber: 1, rate: 141, level: CongestionLevel.HIGH, rawGrade: '1' });
+  });
+
+  it('classifies when grade is missing', () => {
+    const cars = parseCongestionResponse(payload({ congRateScar1: 160 }), '7')?.[0]?.cars;
+    expect(cars?.[0]?.level).toBe(CongestionLevel.CROWDED);
+    expect(cars?.[0]?.rawGrade).toBeNull();
+  });
+
+  it('keeps level null when rate is null', () => {
+    const cars = parseCongestionResponse(payload({ congRateScar1: 50, congRateScar2: null, congGradScar2: '2', congRateScar3: 60 }), '7')?.[0]?.cars;
+    expect(cars?.[1]?.level).toBeNull();
   });
 });
 
@@ -114,7 +146,7 @@ describe('parseCongestionResponse', () => {
     expect(first?.nowStationCode).toBe('0210');
     expect(first?.nextStationName).toBe('한양대');
     expect(first?.cars).toHaveLength(10);
-    expect(first?.cars[2]).toEqual({ carNumber: 3, rate: 5.23, level: CongestionLevel.LOW });
+    expect(first?.cars[2]).toEqual({ carNumber: 3, rate: 5.23, level: CongestionLevel.LOW, rawGrade: expect.anything() });
     expect(first?.observedAt.toISOString()).toBe('2026-12-18T16:07:10.000Z');
   });
 
