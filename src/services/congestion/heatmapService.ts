@@ -3,7 +3,7 @@
  * Generates heatmap data for congestion visualization
  */
 
-import { CongestionLevel } from '@/models/congestion';
+import { CongestionLevel, getCongestionLevelName } from '@/models/congestion';
 import { congestionPredictionService } from './congestionPredictionService';
 
 // ============================================================================
@@ -232,16 +232,7 @@ class HeatmapService {
    * Get level text in Korean
    */
   getLevelText(level: CongestionLevel): string {
-    switch (level) {
-      case CongestionLevel.LOW:
-        return '여유';
-      case CongestionLevel.MODERATE:
-        return '보통';
-      case CongestionLevel.HIGH:
-        return '혼잡';
-      case CongestionLevel.CROWDED:
-        return '매우 혼잡';
-    }
+    return getCongestionLevelName(level);
   }
 
   /**

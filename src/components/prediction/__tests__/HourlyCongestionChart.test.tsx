@@ -62,8 +62,8 @@ describe('HourlyCongestionChart', () => {
     );
     expect(getByText('여유')).toBeTruthy();
     expect(getByText('보통')).toBeTruthy();
+    expect(getByText('주의')).toBeTruthy();
     expect(getByText('혼잡')).toBeTruthy();
-    expect(getByText('매우혼잡')).toBeTruthy();
   });
 
   it('renders empty state when slots is empty', () => {

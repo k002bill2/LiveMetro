@@ -70,8 +70,8 @@ jest.mock('@/components/design', () => {
     CONG_TONE: {
       low: { color: '#22C55E', label: '여유' },
       mid: { color: '#F59E0B', label: '보통' },
-      high: { color: '#F97316', label: '혼잡' },
-      vhigh: { color: '#EF4444', label: '매우 혼잡' },
+      high: { color: '#F97316', label: '주의' },
+      vhigh: { color: '#EF4444', label: '혼잡' },
     },
   };
 });

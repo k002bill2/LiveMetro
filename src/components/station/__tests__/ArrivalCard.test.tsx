@@ -157,7 +157,7 @@ describe('ArrivalCard', () => {
     });
 
     it('shows tooltip with car number, level, and percentage on long-press', () => {
-      // Bar 9 has pct=80 → "혼잡" band per congFromPct (<88 high)
+      // Bar 9 has pct=80 → "주의" band per congFromPct (<88 high)
       const { getByTestId, queryByTestId, getByText } = render(
         <ArrivalCard
           {...base}
@@ -169,7 +169,7 @@ describe('ArrivalCard', () => {
       expect(queryByTestId('arr-car-tooltip')).toBeNull();
       fireEvent(getByTestId('arr-car-bar-9'), 'longPress');
       expect(getByTestId('arr-car-tooltip')).toBeTruthy();
-      expect(getByText('9호차 · 혼잡 · 80%')).toBeTruthy();
+      expect(getByText('9호차 · 주의 · 80%')).toBeTruthy();
     });
 
     it('auto-dismisses tooltip after 2.5s', () => {
@@ -200,8 +200,8 @@ describe('ArrivalCard', () => {
       fireEvent(getByTestId('arr-car-bar-1'), 'longPress');
       expect(getByText('1호차 · 여유 · 10%')).toBeTruthy();
       fireEvent(getByTestId('arr-car-bar-10'), 'longPress');
-      // pct=95 → vhigh "매우혼잡"
-      expect(getByText('10호차 · 매우혼잡 · 95%')).toBeTruthy();
+      // pct=95 → vhigh "혼잡"
+      expect(getByText('10호차 · 혼잡 · 95%')).toBeTruthy();
     });
   });
 });

@@ -10,6 +10,8 @@ import {
 import { CongestionLevel } from '@/models/congestion';
 
 jest.mock('@/models/congestion', () => ({
+  getCongestionLevelName: (level: string) =>
+    ({ low: '여유', moderate: '보통', high: '주의', crowded: '혼잡' } as Record<string, string>)[level],
   CongestionLevel: {
     LOW: 'low',
     MODERATE: 'moderate',

@@ -143,12 +143,12 @@ describe('NearbyStationCard', () => {
     rerender(
       <NearbyStationCard {...baseProps} {...arrivalProps} congestion="high" testID="card" />,
     );
-    expect(getByText('혼잡')).toBeTruthy();
+    expect(getByText('주의')).toBeTruthy();
 
     rerender(
       <NearbyStationCard {...baseProps} {...arrivalProps} congestion="vhigh" testID="card" />,
     );
-    expect(getByText('매우 혼잡')).toBeTruthy();
+    expect(getByText('혼잡')).toBeTruthy();
   });
 
   it('hides congestion label when no arrival data', () => {

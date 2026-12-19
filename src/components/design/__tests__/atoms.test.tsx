@@ -39,7 +39,7 @@ describe('design atoms — Phase 1 foundation', () => {
       expect(CONG_TONE.mid.color).toBe('#FFB400');
       expect(CONG_TONE.high.color).toBe('#FF7A1A');
       expect(CONG_TONE.vhigh.color).toBe('#FF4242');
-      expect(CONG_TONE.vhigh.label).toBe('매우혼잡');
+      expect(CONG_TONE.vhigh.label).toBe('혼잡');
     });
   });
 

@@ -421,8 +421,8 @@ jest.mock('@/styles/modernTheme', () => ({
     congestion: {
       low:   { color: '#00BF40', label: '여유',     pct: 0.30 },
       mid:   { color: '#FFB400', label: '보통',     pct: 0.55 },
-      high:  { color: '#FF7A1A', label: '혼잡',     pct: 0.80 },
-      vhigh: { color: '#FF4242', label: '매우혼잡', pct: 0.95 },
+      high:  { color: '#FF7A1A', label: '주의',     pct: 0.80 },
+      vhigh: { color: '#FF4242', label: '혼잡',     pct: 0.95 },
     },
   },
 }));
