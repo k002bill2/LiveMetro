@@ -125,8 +125,8 @@ describe('ArrivalCard', () => {
         <ArrivalCard {...base} showEmptyCongestion testID="arr" />
       );
       expect(getByTestId('arr-congestion-empty')).toBeTruthy();
-      expect(getByText('혼잡도 정보 준비 중')).toBeTruthy();
-      expect(getByText('사용자 제보가 쌓이면 표시돼요')).toBeTruthy();
+      expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
+      expect(getByText('이 열차의 칸별 정보가 아직 없어요')).toBeTruthy();
       // Bars section should NOT render in empty state
       expect(queryByTestId('arr-congestion')).toBeNull();
     });

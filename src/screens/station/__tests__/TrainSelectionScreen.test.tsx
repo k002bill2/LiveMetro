@@ -346,32 +346,40 @@ describe('TrainSelectionScreen', () => {
     expect(mockRequestPermissions).toHaveBeenCalledTimes(1);
   });
 
-  // TODO(혼잡도): 실시간 혼잡도 표시 비활성 동안 추천 칸 계산도 비활성 (화면이
-  //   useCongestion 결과를 무시하고 null 사용). 서울시 AI 실시간 혼잡도 소스 복원 시
-  //   .skip 제거.
-  it.skip('computes the recommended car from the selected train congestion', () => {
-    mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
-    );
-    mockedUseCongestion.mockReturnValue({
-      trainCongestion: {
-        id: 's1',
-        trainId: 'u1',
-        lineId: '2',
-        direction: 'up',
-        overallLevel: CongestionLevel.HIGH,
-        reportCount: 20,
-        lastUpdated: new Date(),
-        cars: [
-          { carNumber: 1, congestionLevel: CongestionLevel.CROWDED, reportCount: 5, lastUpdated: new Date() },
-          { carNumber: 2, congestionLevel: CongestionLevel.HIGH, reportCount: 5, lastUpdated: new Date() },
-          { carNumber: 3, congestionLevel: CongestionLevel.LOW, reportCount: 5, lastUpdated: new Date() },
-        ],
-      },
-    });
-    const { getByText } = render(<TrainSelectionScreen />);
-    // recommendCar → car 3 (only reliable LOW). Stub surfaces it as "rec 3".
-    expect(getByText('rec 3')).toBeTruthy();
+  // 실시간(서울교통공사) 출처 summary — reportCount 0이어도 추천(SPEC §4-2), 0% 칸 제외(§4-3).
+  it('computes the recommended car from the selected train realtime congestion', () => {
+    const original = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+    process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = 'test-key';
+    try {
+      mockedUseRealtimeTrains.mockReturnValue(
+        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      );
+      const at = new Date();
+      mockedUseCongestion.mockReturnValue({
+        loading: false,
+        trainCongestion: {
+          id: 'realtime_2_up_u1',
+          trainId: 'u1',
+          lineId: '2',
+          direction: 'up',
+          overallLevel: CongestionLevel.MODERATE,
+          reportCount: 0,
+          lastUpdated: at,
+          source: 'realtime',
+          cars: [
+            { carNumber: 1, congestionLevel: CongestionLevel.LOW, reportCount: 0, lastUpdated: at, rate: 0 },
+            { carNumber: 2, congestionLevel: CongestionLevel.HIGH, reportCount: 0, lastUpdated: at, rate: 82 },
+            { carNumber: 3, congestionLevel: CongestionLevel.LOW, reportCount: 0, lastUpdated: at, rate: 21.5 },
+          ],
+        },
+      });
+      const { getByText } = render(<TrainSelectionScreen />);
+      // car 1 is 0% (unmeasured) → excluded; car 3 is the least crowded measured car.
+      expect(getByText('rec 3')).toBeTruthy();
+    } finally {
+      if (original === undefined) delete process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+      else process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = original;
+    }
   });
 
   it('does not tick the countdown when the screen is unfocused (cleanup gate)', () => {

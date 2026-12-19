@@ -24,6 +24,12 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/s
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
 import type { TrainType } from '@/models/train';
+import {
+  carBarA11yLabel,
+  carBarValueText,
+  type CarBar,
+  type CongestionSourceCaption,
+} from '@/utils/congestionDisplay';
 
 export interface SelectableTrainCardProps {
   line: LineId;
@@ -49,6 +55,15 @@ export interface SelectableTrainCardProps {
   delayMinutes?: number;
   /** Per-car congestion percentages (0–100). Strip renders only when `selected`. */
   carCongestion?: readonly number[];
+  /** Per-car bars (measured rate + grade tone, null = 정보 없음). Wins over carCongestion. */
+  carBars?: readonly CarBar[];
+  /** Source/observation caption rendered under the bars. */
+  congestionCaption?: CongestionSourceCaption | null;
+  /**
+   * Show the "실시간 혼잡도 없음" row when selected without data. false on
+   * unsupported lines / while loading (SPEC §5 a·c). Defaults to true.
+   */
+  showEmptyCongestion?: boolean;
   /** 1-based least-congested car to highlight with a ★, or null when unknown. */
   recommendedCar?: number | null;
   /** 1-based car the user tapped (distinct highlight from the recommendation). */
@@ -77,6 +92,9 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
   trainType = 'normal',
   delayMinutes = 0,
   carCongestion,
+  carBars,
+  congestionCaption = null,
+  showEmptyCongestion = true,
   recommendedCar = null,
   selectedCar = null,
   onSelectCar,
@@ -94,8 +112,18 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
   // seconds digit would go stale — show "N분" only (timer-adaptive).
   const showSeconds = totalSeconds <= 60;
 
-  const hasCongestion = !!carCongestion && carCongestion.length > 0;
-  const carCount = carCongestion?.length ?? 0;
+  const bars = useMemo<readonly CarBar[]>(
+    () =>
+      carBars ??
+      (carCongestion ?? []).map((pct, idx) => ({
+        carNumber: idx + 1,
+        percent: pct,
+        tone: congFromPct(pct),
+      })),
+    [carBars, carCongestion]
+  );
+  const hasCongestion = bars.length > 0;
+  const carCount = bars.length;
 
   const handleSelectCar = useCallback(
     (carNumber: number) => () => onSelectCar?.(carNumber),
@@ -248,11 +276,11 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
             </View>
 
             <View style={styles.barRow}>
-              {carCongestion!.map((pct, idx) => {
-                const carNumber = idx + 1;
-                const tone = congFromPct(pct);
-                const color = CONG_TONE[tone].color;
-                const clamped = Math.max(0, Math.min(100, pct));
+              {bars.map((bar) => {
+                const carNumber = bar.carNumber;
+                const color = bar.tone ? CONG_TONE[bar.tone].color : semantic.lineNormal;
+                const clamped =
+                  bar.percent === null ? 100 : Math.max(0, Math.min(100, bar.percent));
                 const isRecommended = recommendedCar === carNumber;
                 const isPicked = selectedCar === carNumber;
                 return (
@@ -265,9 +293,13 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                     accessible
                     accessibilityRole="button"
                     accessibilityState={{ selected: isPicked }}
-                    accessibilityLabel={`${carNumber}번 칸, ${CONG_TONE[tone].label}${
-                      isRecommended ? ', 추천' : ''
-                    }`}
+                    accessibilityLabel={
+                      isRecommended && bar.tone && bar.percent !== null
+                        ? `${carNumber}호차, 추천 칸, ${CONG_TONE[bar.tone].label} ${Math.round(
+                            bar.percent
+                          )}%, 선택하려면 두 번 탭`
+                        : carBarA11yLabel(bar)
+                    }
                   >
                     <View style={styles.starSlot}>
                       {isRecommended ? (
@@ -289,7 +321,11 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                       ]}
                     >
                       <View
-                        style={[styles.barFill, { backgroundColor: color, height: `${clamped}%` }]}
+                        style={[
+                          styles.barFill,
+                          { backgroundColor: color, height: `${clamped}%` },
+                          bar.percent !== null && bar.percent > 0 && styles.barFillMin,
+                        ]}
                       />
                     </View>
                     <Text
@@ -300,6 +336,12 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                       ]}
                     >
                       {carNumber}
+                    </Text>
+                    <Text
+                      style={[styles.barValue, { color: semantic.labelNeutral }]}
+                      numberOfLines={1}
+                    >
+                      {carBarValueText(bar)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -320,28 +362,38 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                 </Text>
               </View>
             ) : null}
+            {congestionCaption ? (
+              <Text
+                testID={testID ? `${testID}-congestion-source` : undefined}
+                style={[styles.sourceCaption, { color: semantic.labelAlt }]}
+                numberOfLines={1}
+                accessibilityLabel={congestionCaption.accessibilityLabel}
+              >
+                {congestionCaption.text}
+              </Text>
+            ) : null}
           </View>
-        ) : (
+        ) : showEmptyCongestion ? (
           <View
             testID={testID ? `${testID}-congestion-empty` : undefined}
             style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
             accessible
             accessibilityRole="text"
-            accessibilityLabel="혼잡도 정보 준비 중. 사용자 제보가 쌓이면 표시됩니다."
+            accessibilityLabel="실시간 혼잡도 없음. 이 열차의 칸별 정보가 아직 없어요."
           >
             <View style={styles.emptyRow}>
               <Info size={16} color={semantic.labelAlt} strokeWidth={2} />
               <View style={styles.emptyTextWrap}>
                 <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
-                  혼잡도 정보 준비 중
+                  실시간 혼잡도 없음
                 </Text>
                 <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
-                  사용자 제보가 쌓이면 칸별로 안내해 드려요
+                  이 열차의 칸별 정보가 아직 없어요
                 </Text>
               </View>
             </View>
           </View>
-        )
+        ) : null
       ) : null}
     </TouchableOpacity>
   );
@@ -429,6 +481,17 @@ const styles = StyleSheet.create({
   },
   barFill: {
     width: '100%',
+  },
+  barFillMin: {
+    minHeight: 4,
+  },
+  barValue: {
+    ...typeStyle('caption2', '500'),
+    fontVariant: ['tabular-nums'],
+  },
+  sourceCaption: {
+    ...typeStyle('caption1', '500'),
+    marginTop: WANTED_TOKENS.spacing.s3,
   },
   barNum: {
     ...typeStyle('caption2', '600'),

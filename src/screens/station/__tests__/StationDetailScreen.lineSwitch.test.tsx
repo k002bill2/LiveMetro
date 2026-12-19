@@ -45,6 +45,9 @@ jest.mock('@/services/theme/themeContext', () => ({
   useTheme: jest.fn(() => ({ isDark: false })),
 }));
 jest.mock('@/hooks/useRealtimeTrains', () => ({ useRealtimeTrains: jest.fn() }));
+jest.mock('@/hooks/useCongestion', () => ({
+  useCongestion: jest.fn(() => ({ trainCongestion: null, loading: false })),
+}));
 jest.mock('@/hooks/usePublicData', () => ({
   usePublicDataForStation: jest.fn(() => ({ accessibility: null, exitInfo: [], alerts: [], loading: false })),
 }));

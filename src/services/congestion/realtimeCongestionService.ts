@@ -24,6 +24,15 @@ export function isRealtimeCongestionLine(lineId: string): boolean {
 }
 
 /**
+ * True when realtime congestion can be shown for the line: supported line AND
+ * the data.go.kr service key is configured (no key → feature off, SPEC §5 a).
+ */
+export function isRealtimeCongestionAvailable(lineId: string): boolean {
+  const key = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+  return !!key && key.trim() !== '' && isRealtimeCongestionLine(lineId);
+}
+
+/**
  * Realtime congestion of one train, matched by the digit part of its number
  * (direction is not used, so trains without an API direction still match).
  * Observations older than REALTIME_CONGESTION_MAX_AGE_MS are excluded.

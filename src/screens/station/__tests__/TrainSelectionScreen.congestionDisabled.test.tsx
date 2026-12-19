@@ -1,23 +1,25 @@
 /**
- * TrainSelectionScreen — congestion-disabled guard (integration).
+ * TrainSelectionScreen — realtime congestion gating (integration, SPEC §5).
  *
- * Locks the CURRENT production reality: real-time congestion is disabled
- * (useCongestion gated off → trainCongestion null). This suite renders the REAL
- * SelectableTrainCard (NOT the thin stub the sibling suite uses) so the honest
- * "혼잡도 정보 준비 중" placeholder is asserted end-to-end through the screen,
- * and proves NO fake recommendation leaks while disabled.
- *
- * When the Seoul AI congestion source is restored (useCongestion returns real
- * cars), this null-mock test still passes (placeholder for empty data) while the
- * un-skipped recommendation test in TrainSelectionScreen.test.tsx begins
- * asserting real data — the pair brackets both states. See memory
- * project_realtime_congestion_disabled.
+ * Renders the REAL SelectableTrainCard. Guards:
+ *   (a) service key missing or unsupported line (2·4·5·7 외) → no congestion
+ *       section, no empty row, no recommendation, hero does not promise 칸별 혼잡도.
+ *   (b) supported line without data (stale >5min → service returns null) →
+ *       "실시간 혼잡도 없음" row, never the crowd-only "사용자 제보가 쌓이면…" copy.
+ *   (c) loading → no empty row (layout jump guard).
  */
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import TrainSelectionScreen from '../TrainSelectionScreen';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useCongestion } from '@/hooks/useCongestion';
+
+let mockRouteParams: { stationId: string; stationName: string; lineId: string } = {
+  stationId: 'gangnam',
+  stationName: '강남',
+  lineId: '2',
+};
+const originalKey = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
 
 // The screen reads useSafeAreaInsets (edge-to-edge bottom inset); without a
 // provider the real hook throws, so stub zero insets.
@@ -32,9 +34,7 @@ jest.mock('@react-navigation/native', () => ({
     goBack: jest.fn(),
     canGoBack: jest.fn(() => true),
   })),
-  useRoute: jest.fn(() => ({
-    params: { stationId: 'gangnam', stationName: '강남', lineId: '2' },
-  })),
+  useRoute: jest.fn(() => ({ params: mockRouteParams })),
 }));
 
 jest.mock('@/services/theme/themeContext', () => ({
@@ -43,7 +43,6 @@ jest.mock('@/services/theme/themeContext', () => ({
 
 jest.mock('@/hooks/useRealtimeTrains', () => ({ useRealtimeTrains: jest.fn() }));
 
-// Production reality while disabled: no congestion summary.
 jest.mock('@/hooks/useCongestion', () => ({
   useCongestion: jest.fn(() => ({ trainCongestion: null })),
 }));
@@ -93,10 +92,12 @@ const upTrain = () => ({
   trainType: 'normal' as const,
 });
 
-describe('TrainSelectionScreen — congestion disabled', () => {
+describe('TrainSelectionScreen — realtime congestion gating', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null });
+    process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = 'test-key';
+    mockRouteParams = { stationId: 'gangnam', stationName: '강남', lineId: '2' };
+    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false });
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [upTrain()],
       loading: false,
@@ -105,28 +106,53 @@ describe('TrainSelectionScreen — congestion disabled', () => {
     });
   });
 
-  it('renders the honest "혼잡도 정보 준비 중" placeholder on the selected card', () => {
-    const { getByTestId, getByText } = render(<TrainSelectionScreen />);
-    // 첫 열차가 자동 선택 → 실제 카드가 빈 혼잡도 placeholder를 노출.
-    expect(getByTestId('train-selection-card-0-congestion-empty')).toBeTruthy();
-    expect(getByText('혼잡도 정보 준비 중')).toBeTruthy();
+  afterAll(() => {
+    if (originalKey === undefined) delete process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+    else process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = originalKey;
   });
 
-  it('does NOT leak a fake recommended car while congestion is disabled', () => {
+  it('(b) supported line, no fresh data → "실시간 혼잡도 없음" row (no crowd copy)', () => {
+    const { getByTestId, getByText, queryByText } = render(<TrainSelectionScreen />);
+    expect(getByTestId('train-selection-card-0-congestion-empty')).toBeTruthy();
+    expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
+    expect(queryByText(/사용자 제보가 쌓이면/)).toBeNull();
+    expect(getByText('탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요')).toBeTruthy();
+  });
+
+  it('(c) loading → no empty row', () => {
+    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: true });
     const { queryByTestId } = render(<TrainSelectionScreen />);
+    expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
+  });
+
+  it('(a) service key missing → no congestion section, row or recommendation; no subscription', () => {
+    delete process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+    const { queryByTestId, getByText, queryByText } = render(<TrainSelectionScreen />);
+    expect(queryByTestId('train-selection-card-0-congestion')).toBeNull();
+    expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
     expect(queryByTestId('train-selection-card-0-recommendation')).toBeNull();
+    expect(getByText('탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요')).toBeTruthy();
+    expect(queryByText('탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요')).toBeNull();
+    expect(mockedUseCongestion).toHaveBeenCalledWith(expect.objectContaining({ autoSubscribe: false }));
+  });
+
+  it('(a) unsupported line (수인분당 선릉) → no congestion DOM even if a crowd summary exists', () => {
+    mockRouteParams = { stationId: 'seolleung', stationName: '선릉', lineId: '수인분당선' };
+    mockedUseRealtimeTrains.mockReturnValue({
+      trains: [{ ...upTrain(), lineId: '수인분당선' }],
+      loading: false,
+      error: null,
+      refetch: jest.fn(),
+    });
+    const { queryByTestId } = render(<TrainSelectionScreen />);
+    expect(queryByTestId('train-selection-card-0-congestion')).toBeNull();
+    expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
+    expect(queryByTestId('train-selection-card-0-congestion-source')).toBeNull();
   });
 
   it('still shows the selected train arrival time in the CTA (feature works without congestion)', () => {
+    delete process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
     const { getByTestId } = render(<TrainSelectionScreen />);
     expect(getByTestId('train-selection-cta-eta')).toBeTruthy();
-  });
-
-  // 코드리뷰 #5 회귀 가드: hero subtitle이 비활성 placeholder와 모순되게 "칸별
-  // 혼잡도"를 약속하지 않는다. 실제 제공 항목(도착 시간 + 알림)만 안내.
-  it('hero subtitle does not promise per-car congestion while it is disabled', () => {
-    const { getByText, queryByText } = render(<TrainSelectionScreen />);
-    expect(getByText('탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요')).toBeTruthy();
-    expect(queryByText('탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요')).toBeNull();
   });
 });

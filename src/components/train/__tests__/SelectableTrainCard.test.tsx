@@ -163,8 +163,8 @@ describe('SelectableTrainCard', () => {
       );
       expect(getByTestId('card-congestion-empty')).toBeTruthy();
       // 정직한 copy를 lock — 혼잡도 비활성 동안 사용자에게 노출되는 문구.
-      expect(getByText('혼잡도 정보 준비 중')).toBeTruthy();
-      expect(getByText('사용자 제보가 쌓이면 칸별로 안내해 드려요')).toBeTruthy();
+      expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
+      expect(getByText('이 열차의 칸별 정보가 아직 없어요')).toBeTruthy();
       expect(queryByTestId('card-recommendation')).toBeNull();
     });
   });

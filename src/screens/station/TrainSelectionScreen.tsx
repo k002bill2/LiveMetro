@@ -27,14 +27,14 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/s
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
-// TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
-// import { useCongestion } from '@/hooks/useCongestion';
+import { useCongestion } from '@/hooks/useCongestion';
 import { DirectionSegment } from '@/components/station/DirectionSegment';
 import { SelectableTrainCard } from '@/components/train/SelectableTrainCard';
 import { LineBadge, type LineId } from '@/components/design';
 import { recommendCar } from '@/utils/carRecommendation';
-import { carsToPercentages } from '@/utils/congestionDisplay';
-import { getCongestionLevelName, type TrainCongestionSummary } from '@/models/congestion';
+import { formatCongestionSource, toCarBars } from '@/utils/congestionDisplay';
+import { getCongestionLevelName } from '@/models/congestion';
+import { isRealtimeCongestionAvailable } from '@/services/congestion/realtimeCongestionService';
 import { setBoardingSelection } from '@/services/train/boardingSelectionStore';
 import { scheduleBoardingAlert } from '@/services/notification/boardingAlertService';
 import { notificationService } from '@/services/notification/notificationService';
@@ -135,22 +135,29 @@ const TrainSelectionScreen: React.FC = () => {
     return directionTrains.find((t) => t.id === selectedTrainId) ?? directionTrains[0];
   }, [directionTrains, selectedTrainId]);
 
-  // TODO(혼잡도): 실시간 혼잡도 비활성 — 복원 시 아래 useCongestion 주석 해제하고
-  //   `const trainCongestion = null` 라인 삭제. (서울시 AI 실시간 혼잡도 소스 대기)
-  // const { trainCongestion } = useCongestion({
-  //   lineId,
-  //   trainId: selectedTrain?.id,
-  //   direction,
-  //   autoSubscribe: !!selectedTrain,
-  // });
-  // null 단언 캐스트: 죽은 분기의 narrowing 유지 (const-narrowing이 never로 좁히는 것 방지)
-  const trainCongestion = null as TrainCongestionSummary | null;
+  // 선택 카드 1건만 구독 — 지원 노선(2·4·5·7)+키 설정 시에만 켠다(SPEC §2 ★A·§5).
+  const congestionEnabled = isRealtimeCongestionAvailable(lineId);
+  const { trainCongestion: subscribedCongestion, loading: congestionLoading } = useCongestion({
+    lineId,
+    trainId: selectedTrain?.id,
+    direction,
+    autoSubscribe: congestionEnabled && !!selectedTrain,
+  });
+  const trainCongestion = congestionEnabled ? subscribedCongestion : null;
 
   // `?? []` produces a fresh array each render when congestion is absent;
-  // memoize so the percent/recommendation memos below don't re-run every tick.
+  // memoize so the bar/recommendation memos below don't re-run every tick.
   const cars = useMemo(() => trainCongestion?.cars ?? [], [trainCongestion]);
-  const carPercentages = useMemo(() => carsToPercentages(cars), [cars]);
-  const recommendedCar = useMemo(() => recommendCar(cars)?.carNumber ?? null, [cars]);
+  const carBars = useMemo(() => toCarBars(cars), [cars]);
+  const isRealtimeSource = trainCongestion?.source === 'realtime';
+  const recommendedCar = useMemo(
+    () => recommendCar(cars, { realtime: isRealtimeSource })?.carNumber ?? null,
+    [cars, isRealtimeSource]
+  );
+  const congestionCaption = useMemo(
+    () => (trainCongestion ? formatCongestionSource(trainCongestion) : null),
+    [trainCongestion]
+  );
   const congestionLabel = trainCongestion
     ? getCongestionLevelName(trainCongestion.overallLevel)
     : null;
@@ -318,7 +325,9 @@ const TrainSelectionScreen: React.FC = () => {
           delayMinutes={t.delayMinutes}
           selected={isSel}
           onSelect={() => handleSelectTrain(t.id)}
-          carCongestion={isSel ? carPercentages : undefined}
+          carBars={isSel ? carBars : undefined}
+          congestionCaption={isSel ? congestionCaption : null}
+          showEmptyCongestion={congestionEnabled && !congestionLoading}
           recommendedCar={isSel ? recommendedCar : null}
           selectedCar={isSel ? selectedCar : null}
           onSelectCar={handleSelectCar}
@@ -361,14 +370,15 @@ const TrainSelectionScreen: React.FC = () => {
               <Text style={[styles.liveText, { color: semantic.positiveText }]}>실시간</Text>
             </View>
           </View>
-          {/* TODO(혼잡도): 실시간 칸별 혼잡도 복원 시 "탑승할 열차를 선택하면 칸별
-              혼잡도를 안내해 드려요"로 되돌릴 것. 현재는 혼잡도가 비활성이라 실제
-              제공 항목(도착 시간 + 30초 전 알림)만 약속한다 (코드리뷰 #5, honesty). */}
+          {/* 칸별 혼잡도는 지원 노선에서만 약속한다 — 비지원 노선은 실제 제공 항목만
+              (코드리뷰 #5, honesty). */}
           <Text
             style={[styles.heroSubtitle, { color: semantic.labelAlt }]}
             lineBreakStrategyIOS="hangul-word"
           >
-            탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요
+            {congestionEnabled
+              ? '탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요'
+              : '탑승할 열차를 선택하면 도착 시간과 30초 전 알림을 안내해 드려요'}
           </Text>
         </View>
 
