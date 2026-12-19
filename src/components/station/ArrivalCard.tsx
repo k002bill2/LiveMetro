@@ -21,6 +21,7 @@ import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/componen
 import {
   carBarA11yLabel,
   carBarValueText,
+  CAR_VALUE_TEXT_SCALE_CAP,
   type CarBar,
   type CongestionSourceCaption,
 } from '@/utils/congestionDisplay';
@@ -316,6 +317,7 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
                   <Text
                     style={[styles.barValue, { color: semantic.labelNeutral }]}
                     numberOfLines={bar.reportedLevelName ? 2 : 1}
+                    maxFontSizeMultiplier={CAR_VALUE_TEXT_SCALE_CAP}
                   >
                     {carBarValueText(bar)}
                   </Text>
@@ -422,6 +424,8 @@ const styles = StyleSheet.create({
     fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    letterSpacing: -0.3,
   },
   sourceCaption: {
     ...typeStyle('caption1', '500'),

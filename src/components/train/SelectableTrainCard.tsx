@@ -27,6 +27,7 @@ import type { TrainType } from '@/models/train';
 import {
   carBarA11yLabel,
   carBarValueText,
+  CAR_VALUE_TEXT_SCALE_CAP,
   recommendedCarA11yLabel,
   type CarBar,
   type CongestionSourceCaption,
@@ -339,6 +340,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                     <Text
                       style={[styles.barValue, { color: semantic.labelNeutral }]}
                       numberOfLines={bar.reportedLevelName ? 2 : 1}
+                      maxFontSizeMultiplier={CAR_VALUE_TEXT_SCALE_CAP}
                     >
                       {carBarValueText(bar)}
                     </Text>
@@ -487,6 +489,8 @@ const styles = StyleSheet.create({
   barValue: {
     ...typeStyle('caption2', '500'),
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    letterSpacing: -0.3,
   },
   sourceCaption: {
     ...typeStyle('caption1', '500'),

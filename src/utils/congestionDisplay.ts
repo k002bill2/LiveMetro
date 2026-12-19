@@ -89,6 +89,9 @@ export const recommendedCarA11yLabel = (bar: CarBar): string =>
  * Text under a bar: bare measured number ("12", "145") or "–" for unknown.
  * The "%" unit is shown once in the source caption so 10량 columns (~29pt) fit.
  */
+/** 칸 막대 값 Text 글자 확대 상한. 10량 3자리 값이 말줄임되지 않는 최소 여유(iOS 30.4/29.66≈1.025, ArrivalCard 1.08, Android MIN 14≈1.10) 중 가장 좁은 iOS 기준 내림 → 1.02. */
+export const CAR_VALUE_TEXT_SCALE_CAP = 1.02;
+
 export const carBarValueText = (bar: CarBar): string => {
   if (bar.percent === null) return '–';
   return bar.reportedLevelName ?? String(Math.round(bar.percent));

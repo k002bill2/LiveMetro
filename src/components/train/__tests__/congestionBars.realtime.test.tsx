@@ -3,11 +3,11 @@
  * Bars come from the S7388 fixture (7호선, 8량, 6·8호차 rate 0).
  */
 import React from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { ArrivalCard } from '@/components/station/ArrivalCard';
 import { SelectableTrainCard } from '@/components/train/SelectableTrainCard';
-import { toCarBars, formatCongestionSource } from '@/utils/congestionDisplay';
+import { toCarBars, formatCongestionSource, carBarValueText, CAR_VALUE_TEXT_SCALE_CAP } from '@/utils/congestionDisplay';
 import { recommendCar } from '@/utils/carRecommendation';
 import { parseCongestionResponse } from '@/services/api/seoulMetroCongestionApi';
 import { toTrainCongestionSummary } from '@/services/congestion/realtimeCongestionService';
@@ -113,6 +113,38 @@ describe('ArrivalCard — realtime bars', () => {
     expect(getByTestId('a-congestion-source')).toHaveTextContent(
       '00:18 기준 · 서울교통공사 실시간 · 단위 %'
     );
+  });
+});
+
+describe('칸 값 Text 글자 확대 상한 (P2-a)', () => {
+  const valueNodes = (root: ReturnType<typeof render>, text: string) =>
+    root.UNSAFE_getAllByType(Text).filter((n) => n.props.children === text);
+
+  it('ArrivalCard 값 Text: maxFontSizeMultiplier = 공유 상수', () => {
+    const r = render(
+      <ArrivalCard line="7" destination="장암" minutes={2} seconds={0} isFirst carBars={bars} testID="a" />
+    );
+    const nodes = valueNodes(r, carBarValueText(bars[0] as never));
+    expect(nodes.length).toBeGreaterThan(0);
+    nodes.forEach((n) => expect(n.props.maxFontSizeMultiplier).toBe(CAR_VALUE_TEXT_SCALE_CAP));
+  });
+
+  it('SelectableTrainCard 값 Text: maxFontSizeMultiplier = 공유 상수', () => {
+    const r = render(
+      <SelectableTrainCard
+        line="7"
+        destination="장암"
+        minutes={2}
+        seconds={0}
+        selected
+        onSelect={jest.fn()}
+        carBars={tenCarBars}
+        testID="s"
+      />
+    );
+    const nodes = valueNodes(r, carBarValueText(tenCarBars[3] as never));
+    expect(nodes.length).toBeGreaterThan(0);
+    nodes.forEach((n) => expect(n.props.maxFontSizeMultiplier).toBe(CAR_VALUE_TEXT_SCALE_CAP));
   });
 });
 

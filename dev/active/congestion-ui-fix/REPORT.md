@@ -22,7 +22,7 @@
 
 RED/GREEN 로그: `dev/active/congestion-ui-fix/logs/cp1-red.log`(6 failed) → `cp1-green.log`(24 passed), `cp2-red.log`(13 failed) → `cp2-green.log`, `cp3-red.log`(2 failed: 툴팁 %, 열차 전환) → `cp3-green.log`(61 passed), 최종 `final-jest.log`.
 
-## 캡처 (390×844 @2x, ego-browser CDP, Expo web 하니스)
+## 캡처 (390×844 @2x, ego-browser CDP, Expo web 하니스) — 파일은 gitignored, 로컬 worktree에만 존재(커밋 안 됨)
 - `dev/active/congestion-ui-fix/captures/after-02-station-detail.png` — 7호선 8량 첫 카드(S7388 값), 두 번째 카드 막대 없음
 - `dev/active/congestion-ui-fix/captures/after-04-train-selection.png` — 선택 카드 ★3번, 6·8호차 빈 트랙
 - `dev/active/congestion-ui-fix/captures/after-05-states.png` — 05-a 비지원 / b 없음 / c 로딩 / d 8량·10량(145 포함, 두 카드) / e 폴백 (뷰포트 2700 높이로 촬영)
