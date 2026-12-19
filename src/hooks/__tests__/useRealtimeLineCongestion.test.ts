@@ -104,6 +104,17 @@ describe('useRealtimeLineCongestion', () => {
     expect(mockFetchLine).toHaveBeenCalledTimes(1);
   });
 
+  it('5-minute freshness re-checks every poll even when the snapshot array is reused (fallback path)', async () => {
+    const reused = [measured7077];
+    mockFetchLine.mockResolvedValue(reused);
+    const { result } = renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up'));
+    await waitFor(() => expect(result.current.matches.get('7077')?.status).toBe('measured'));
+    await act(async () => {
+      jest.advanceTimersByTime(31_000 * 10);
+    });
+    expect(result.current.matches.get('7077')).toEqual({ status: 'unavailable' });
+  });
+
   it('unsupported line or disabled → no network call, not loading', async () => {
     const line3 = renderHook(() => useRealtimeLineCongestion('3', TRAINS, 'up'));
     const off = renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up', false));

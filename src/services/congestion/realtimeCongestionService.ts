@@ -58,6 +58,11 @@ export async function getRealtimeLineSnapshot(
   return fetchLineCongestion(line);
 }
 
+/** App Train.id is "train_{btrainNo}_{statnId}" (arrivalService); other ids pass through. */
+function toArrivalTrainNo(trainId: string): string {
+  return trainId.match(/^train_([^_]+)_/)?.[1] ?? trainId;
+}
+
 /**
  * Matches one arrival train number (digit part, direction not used) against a
  * line snapshot. A null snapshot (error / no key) is unavailable, never
@@ -70,7 +75,7 @@ export function matchTrainCongestion(
   fallbackDirection: 'up' | 'down' | undefined,
   now: number = Date.now()
 ): TrainCongestionMatch {
-  const wanted = normalizeTrainNo(trainNo);
+  const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
   if (snapshot === null || !wanted) return UNAVAILABLE;
   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
   if (!train) return NOT_MEASURED;

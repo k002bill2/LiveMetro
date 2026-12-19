@@ -103,6 +103,11 @@ describe('matchTrainCongestion', () => {
     expect(matchTrainCongestion([edge], '2145', 'up').status).toBe('measured');
   });
 
+  it('matches the app Train.id form "train_{btrainNo}_{statnId}" by its btrainNo only', () => {
+    expect(matchTrainCongestion([train()], 'train_2145_1002000222', 'down').status).toBe('measured');
+    expect(matchTrainCongestion([train()], 'train_9999_1002000222', 'down')).toEqual({ status: 'notMeasured' });
+  });
+
   it('P3-3: a train without API direction (성수지선) matches and takes the fallback direction', () => {
     const match = matchTrainCongestion([train({ trainNo: '2494', rawTrainNo: '2494', direction: null })], '2494', 'down');
     expect(match.status === 'measured' ? match.summary.direction : null).toBe('down');

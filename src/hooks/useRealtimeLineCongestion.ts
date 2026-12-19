@@ -86,7 +86,9 @@ export function useRealtimeLineCongestion(
         .filter((trainNo) => trainNo !== '')
         .map((trainNo) => [trainNo, matchTrainCongestion(fetched.snapshot, trainNo, direction, now)])
     );
-  }, [settled, fetched.snapshot, trainKey, direction]);
+    // fetched (new object per settled poll), not fetched.snapshot: a failed poll
+    // returns the same lastSuccess array, and the 5-minute check must still re-run.
+  }, [settled, fetched, trainKey, direction]);
 
   return { matches, loading: key !== null && !settled };
 }
