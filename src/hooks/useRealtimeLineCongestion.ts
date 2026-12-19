@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { RealtimeTrainCongestion } from '@/models/congestion';
+import { LineCongestionResult } from '@/services/api/seoulMetroCongestionApi';
 import {
   getRealtimeLineSnapshot,
   isRealtimeCongestionLine,
@@ -26,7 +26,7 @@ export interface RealtimeLineCongestionState {
 interface SnapshotState {
   /** Which line this snapshot belongs to. */
   readonly key: string | null;
-  readonly snapshot: readonly RealtimeTrainCongestion[] | null;
+  readonly snapshot: LineCongestionResult | null;
   readonly settled: boolean;
 }
 
@@ -48,7 +48,7 @@ export function useRealtimeLineCongestion(
 
     let cancelled = false;
     const load = async (): Promise<void> => {
-      let next: RealtimeTrainCongestion[] | null = null;
+      let next: LineCongestionResult | null = null;
       try {
         next = await getRealtimeLineSnapshot(key);
       } finally {
@@ -87,7 +87,7 @@ export function useRealtimeLineCongestion(
         .map((trainNo) => [trainNo, matchTrainCongestion(fetched.snapshot, trainNo, direction, now)])
     );
     // fetched (new object per settled poll), not fetched.snapshot: a failed poll
-    // returns the same lastSuccess array, and the 5-minute check must still re-run.
+    // returns a fallback result, and the 5-minute check must still re-run.
   }, [settled, fetched, trainKey, direction]);
 
   return { matches, loading: key !== null && !settled };

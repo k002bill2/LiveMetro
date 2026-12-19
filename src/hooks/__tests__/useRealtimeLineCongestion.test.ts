@@ -3,6 +3,7 @@
  * requested train (산곡 재현: 7114 없음 / 7077 있음 / 7081 없음).
  */
 import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { fallbackSnapshot, liveSnapshot } from '@/__tests__/congestionTestUtils';
 import { useRealtimeLineCongestion } from '@/hooks/useRealtimeLineCongestion';
 import { fetchLineCongestion } from '@/services/api/seoulMetroCongestionApi';
 import { CongestionLevel, RealtimeTrainCongestion } from '@/models/congestion';
@@ -44,7 +45,7 @@ afterEach(() => {
 
 describe('useRealtimeLineCongestion', () => {
   it('산곡: one line call matches every card — 7077 measured, 7114·7081 notMeasured', async () => {
-    mockFetchLine.mockResolvedValue([measured7077]);
+    mockFetchLine.mockResolvedValue(liveSnapshot([measured7077]));
     const { result } = renderHook(() => useRealtimeLineCongestion('1007', TRAINS, 'up'));
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -74,7 +75,7 @@ describe('useRealtimeLineCongestion', () => {
   });
 
   it('polls the line every 31s (not per train) and stops after unmount', async () => {
-    mockFetchLine.mockResolvedValue([measured7077]);
+    mockFetchLine.mockResolvedValue(liveSnapshot([measured7077]));
     const { unmount } = renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up'));
     await waitFor(() => expect(mockFetchLine).toHaveBeenCalledTimes(1));
     await act(async () => {
@@ -93,7 +94,7 @@ describe('useRealtimeLineCongestion', () => {
   });
 
   it('a new train list on the same line re-matches without another call', async () => {
-    mockFetchLine.mockResolvedValue([measured7077]);
+    mockFetchLine.mockResolvedValue(liveSnapshot([measured7077]));
     const { result, rerender } = renderHook(
       ({ trains }: { trains: readonly string[] }) => useRealtimeLineCongestion('7', trains, 'up'),
       { initialProps: { trains: ['7114'] as readonly string[] } }
@@ -104,9 +105,8 @@ describe('useRealtimeLineCongestion', () => {
     expect(mockFetchLine).toHaveBeenCalledTimes(1);
   });
 
-  it('5-minute freshness re-checks every poll even when the snapshot array is reused (fallback path)', async () => {
-    const reused = [measured7077];
-    mockFetchLine.mockResolvedValue(reused);
+  it('5-minute freshness re-checks every poll even when a fallback snapshot is reused', async () => {
+    mockFetchLine.mockResolvedValue(fallbackSnapshot([measured7077]));
     const { result } = renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up'));
     await waitFor(() => expect(result.current.matches.get('7077')?.status).toBe('measured'));
     await act(async () => {

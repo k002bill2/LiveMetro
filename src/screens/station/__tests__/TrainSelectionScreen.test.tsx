@@ -4,6 +4,7 @@
  * here it is stubbed to a thin press target exposing the props the screen
  * passes (destination / selected / ETA / recommendedCar).
  */
+import { appTrainId } from '@/__tests__/congestionTestUtils';
 import React from 'react';
 import { AppState, StyleSheet, type ViewStyle } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
@@ -189,7 +190,7 @@ describe('TrainSelectionScreen', () => {
     it('shows raw API labels 내선순환/외선순환 when trains carry directionLabel', () => {
       mockedUseRealtimeTrains.mockReturnValue(
         okState([
-          buildTrain({ id: 'u1', finalDestination: '성수', direction: 'up', directionLabel: '내선순환' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '성수', direction: 'up', directionLabel: '내선순환' }),
           buildTrain({ id: 'd1', finalDestination: '성수', direction: 'down', directionLabel: '외선순환' }),
         ])
       );
@@ -201,7 +202,7 @@ describe('TrainSelectionScreen', () => {
     it('falls back to line-level 내선순환/외선순환 labels when directionLabel is absent', () => {
       mockedUseRealtimeTrains.mockReturnValue(
         okState([
-          buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
+          buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
           buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
         ])
       );
@@ -214,7 +215,7 @@ describe('TrainSelectionScreen', () => {
   it('lists only up-direction trains by default and switches with the segment', () => {
     mockedUseRealtimeTrains.mockReturnValue(
       okState([
-        buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }),
+        buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }),
         buildTrain({ id: 'd1', finalDestination: '서울대입구', direction: 'down' }),
       ])
     );
@@ -232,8 +233,8 @@ describe('TrainSelectionScreen', () => {
     jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
     mockedUseRealtimeTrains.mockReturnValue(
       okState([
-        buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 120 }),
-        buildTrain({ id: 'u2', finalDestination: '성수', direction: 'up', secondsAway: 300 }),
+        buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 120 }),
+        buildTrain({ id: appTrainId('7078'), finalDestination: '성수', direction: 'up', secondsAway: 300 }),
       ])
     );
     const { getByTestId, getByText } = render(<TrainSelectionScreen />);
@@ -247,7 +248,7 @@ describe('TrainSelectionScreen', () => {
 
   it('pads the bottom CTA bar by the bottom safe-area inset (edge-to-edge)', () => {
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 120 })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 120 })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
 
@@ -258,7 +259,7 @@ describe('TrainSelectionScreen', () => {
 
   it('writes the boarding selection and navigates back when 탑승 시작 is pressed', () => {
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     fireEvent.press(getByTestId('train-selection-cta-button'));
@@ -276,7 +277,7 @@ describe('TrainSelectionScreen', () => {
 
   it('schedules a 30s arrival alert for the selected train when the toggle is on (default)', () => {
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     fireEvent.press(getByTestId('train-selection-cta-button'));
@@ -291,7 +292,7 @@ describe('TrainSelectionScreen', () => {
   // 코드리뷰 #4 회귀 가드: 빠른 더블탭이 예약/복귀를 두 번 트리거하지 않는다.
   it('guards against double-tap — schedules and navigates back only once', () => {
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     const cta = getByTestId('train-selection-cta-button');
@@ -307,7 +308,7 @@ describe('TrainSelectionScreen', () => {
   it('shows "운행 중" in the CTA when the selected train has no ETA (arrivalTime null)', () => {
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [
-        { ...buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' }), arrivalTime: null },
+        { ...buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' }), arrivalTime: null },
       ],
       loading: false,
       error: null,
@@ -319,7 +320,7 @@ describe('TrainSelectionScreen', () => {
 
   it('does NOT schedule an arrival alert when the toggle is off', () => {
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     // 토글을 off로 전환 후 탑승
@@ -336,7 +337,7 @@ describe('TrainSelectionScreen', () => {
     const mockRequestPermissions = notificationService.requestPermissions as jest.Mock;
     mockRequestPermissions.mockResolvedValue({ granted: true });
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     // 시작은 ON이므로 OFF→ON으로 토글해 "켤 때 권한 요청" 경로를 탄다.
@@ -352,14 +353,14 @@ describe('TrainSelectionScreen', () => {
     process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = 'test-key';
     try {
       mockedUseRealtimeTrains.mockReturnValue(
-        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up' })])
+        okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up' })])
       );
       const at = new Date();
       mockedUseCongestion.mockReturnValue({
         loading: false,
         trainCongestion: {
           id: 'realtime_2_up_u1',
-          trainId: 'u1',
+          trainId: appTrainId('7077'),
           lineId: '2',
           direction: 'up',
           overallLevel: CongestionLevel.MODERATE,
@@ -387,7 +388,7 @@ describe('TrainSelectionScreen', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
     mockedUseRealtimeTrains.mockReturnValue(
-      okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+      okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
     );
     const { getByTestId } = render(<TrainSelectionScreen />);
     expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
@@ -405,7 +406,7 @@ describe('TrainSelectionScreen', () => {
     const iSpy = jest.spyOn(global, 'setInterval');
     try {
       mockedUseRealtimeTrains.mockReturnValue(
-        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+        okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
       );
       const { getByTestId } = render(<TrainSelectionScreen />);
       act(() => {
@@ -430,7 +431,7 @@ describe('TrainSelectionScreen', () => {
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2026-05-19T11:00:00.000Z'));
       mockedUseRealtimeTrains.mockReturnValue(
-        okState([buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
+        okState([buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 45 })])
       );
       const { getByTestId } = render(<TrainSelectionScreen />);
       expect(getByTestId('train-selection-cta-eta')).toHaveTextContent('0분 45초 후');
@@ -448,8 +449,8 @@ describe('TrainSelectionScreen', () => {
       try {
         mockedUseRealtimeTrains.mockReturnValue(
           okState([
-            buildTrain({ id: 'u1', finalDestination: '잠실', direction: 'up', secondsAway: 150 }),
-            buildTrain({ id: 'u2', finalDestination: '성수', direction: 'up', secondsAway: 400 }),
+            buildTrain({ id: appTrainId('7077'), finalDestination: '잠실', direction: 'up', secondsAway: 150 }),
+            buildTrain({ id: appTrainId('7078'), finalDestination: '성수', direction: 'up', secondsAway: 400 }),
           ])
         );
         const { getByTestId } = render(<TrainSelectionScreen />);

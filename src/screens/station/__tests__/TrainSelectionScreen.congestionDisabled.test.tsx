@@ -8,6 +8,7 @@
  *       "실시간 혼잡도 없음" row, never the crowd-only "사용자 제보가 쌓이면…" copy.
  *   (c) loading → no empty row (layout jump guard).
  */
+import { appTrainId } from '@/__tests__/congestionTestUtils';
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import TrainSelectionScreen from '../TrainSelectionScreen';
@@ -79,7 +80,7 @@ const mockedUseRealtimeTrains = useRealtimeTrains as jest.Mock;
 const mockedUseCongestion = useCongestion as jest.Mock;
 
 const upTrain = () => ({
-  id: 'u1',
+  id: appTrainId('7077'),
   lineId: '2',
   direction: 'up' as const,
   currentStationId: 'X',

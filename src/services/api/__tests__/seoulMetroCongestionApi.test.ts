@@ -2,6 +2,8 @@
  * seoulMetroCongestionApi — 서울교통공사 실시간 혼잡도 (data.go.kr B553766/congestion)
  * Network is always mocked: no real API call in tests.
  */
+import { appTrainId } from '@/__tests__/congestionTestUtils';
+import { matchTrainCongestion } from '@/services/congestion/realtimeCongestionService';
 import {
   fetchLineCongestion,
   parseCongestionResponse,
@@ -177,8 +179,9 @@ describe('fetchLineCongestion', () => {
 
   it('calls getLine{n} with an URL-encoded serviceKey, JSON and numOfRows=1000', async () => {
     fetchMock.mockResolvedValue(okResponse(line2Fixture));
-    const trains = await fetchLineCongestion('2');
-    expect(trains).toHaveLength(3);
+    const result = await fetchLineCongestion('2');
+    expect(result?.source).toBe('live');
+    expect(result?.trains).toHaveLength(3);
     const url = fetchMock.mock.calls[0]?.[0] ?? '';
     expect(url.startsWith('https://apis.data.go.kr/B553766/congestion/getLine2?')).toBe(true);
     expect(url).toContain(`serviceKey=${encodeURIComponent(FAKE_KEY)}`);
@@ -212,7 +215,7 @@ describe('fetchLineCongestion', () => {
     jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
     fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
     const first = await fetchLineCongestion('2');
-    expect(first).toHaveLength(3);
+    expect(first?.trains).toHaveLength(3);
 
     jest.setSystemTime(new Date('2026-12-19T08:01:00+09:00'));
     fetchMock.mockImplementationOnce(
@@ -223,7 +226,7 @@ describe('fetchLineCongestion', () => {
     );
     const pending = fetchLineCongestion('2');
     jest.advanceTimersByTime(10_000);
-    await expect(pending).resolves.toEqual(first);
+    await expect(pending).resolves.toEqual({ trains: first?.trains, source: 'fallback' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -281,13 +284,29 @@ describe('fetchLineCongestion', () => {
     jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
     fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
     const first = await fetchLineCongestion('2');
-    expect(first).toHaveLength(3);
+    expect(first?.trains).toHaveLength(3);
 
     fetchMock.mockResolvedValue(errorResponse(500, { response: { header: { resultCode: '99' } } }));
     jest.setSystemTime(new Date('2026-12-19T08:04:59+09:00'));
-    await expect(fetchLineCongestion('2')).resolves.toEqual(first);
+    await expect(fetchLineCongestion('2')).resolves.toEqual({ trains: first?.trains, source: 'fallback' });
     jest.setSystemTime(new Date('2026-12-19T08:05:01+09:00'));
     await expect(fetchLineCongestion('2')).resolves.toBeNull();
+  });
+
+  it('QA P2: an error poll within 5 min of a success is a fallback, so an absent train is unavailable', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-19T08:00:00+09:00'));
+    fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+    const first = await fetchLineCongestion('2');
+    expect(first?.source).toBe('live');
+    fetchMock.mockResolvedValueOnce(errorResponse(500, {}));
+    jest.setSystemTime(new Date('2026-12-19T08:00:31+09:00'));
+    const second = await fetchLineCongestion('2');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(second?.source).toBe('fallback');
+    expect(matchTrainCongestion(second, appTrainId('9999', '1002000222'), 'up', Date.now())).toEqual({
+      status: 'unavailable',
+    });
   });
 
   it('P3-6: logs only the reason code and a fixed category, never the server errMsg', async () => {

@@ -3,9 +3,11 @@
  * 30s polling, unmount cleanup, Firestore path untouched.
  */
 import { renderHook, act, waitFor } from '@testing-library/react-native';
+import { liveSnapshot } from '@/__tests__/congestionTestUtils';
 import { useCongestion, useTrainCongestion } from '@/hooks/useCongestion';
 import { congestionService } from '@/services/congestion/congestionService';
 import { getRealtimeLineSnapshot } from '@/services/congestion/realtimeCongestionService';
+import type { LineCongestionResult } from '@/services/api/seoulMetroCongestionApi';
 import { CongestionLevel, RealtimeTrainCongestion, TrainCongestionSummary } from '@/models/congestion';
 
 jest.mock('@/services/congestion/congestionService', () => ({
@@ -69,7 +71,7 @@ afterEach(() => {
 
 describe('useCongestion — realtime API source', () => {
   it('provides the API summary (with rate) as trainCongestion for supported lines', async () => {
-    mockGetRealtime.mockResolvedValue([realtime]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const { result } = renderHook(() => useCongestion({ lineId: '1002', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(result.current.trainCongestion?.cars[0]?.rate).toBe(45.5));
     expect(mockGetRealtime).toHaveBeenCalledWith('1002');
@@ -77,7 +79,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('polls every 31s and stops after unmount', async () => {
-    mockGetRealtime.mockResolvedValue([realtime]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { unmount } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(mockGetRealtime).toHaveBeenCalledTimes(1));
@@ -109,7 +111,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('falls back to the Firestore summary when the API has no match', async () => {
-    mockGetRealtime.mockResolvedValue([]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([]));
     mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
       cb([crowdSummary]);
       return jest.fn();
@@ -120,12 +122,14 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('P3-5: falls back to the Firestore summary when the matched train has no graded car', async () => {
-    mockGetRealtime.mockResolvedValue([
-      {
-        ...realtime,
-        cars: [{ carNumber: 1, rate: 180, level: null }],
-      },
-    ]);
+    mockGetRealtime.mockResolvedValue(
+      liveSnapshot([
+        {
+          ...realtime,
+          cars: [{ carNumber: 1, rate: 180, level: null }],
+        },
+      ])
+    );
     mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
       cb([crowdSummary]);
       return jest.fn();
@@ -141,7 +145,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: realtimeLoading stays true until the first API response, even if Firestore answers first', async () => {
-    let resolveApi: (v: RealtimeTrainCongestion[] | null) => void = () => undefined;
+    let resolveApi: (v: LineCongestionResult | null) => void = () => undefined;
     mockGetRealtime.mockImplementation(
       () => new Promise((resolve) => { resolveApi = resolve; })
     );
@@ -160,7 +164,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: realtimeLoading resolves from the API alone when Firestore never calls back (offline)', async () => {
-    mockGetRealtime.mockResolvedValue([realtime]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(result.current.realtimeLoading).toBe(false));
     expect(result.current.loading).toBe(true);
@@ -177,7 +181,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('D2: switching trains never exposes the previous train summary or a settled state', async () => {
-    mockGetRealtime.mockResolvedValueOnce([realtime]).mockImplementation(() => new Promise(() => undefined));
+    mockGetRealtime.mockResolvedValueOnce(liveSnapshot([realtime])).mockImplementation(() => new Promise(() => undefined));
     const seen: { trainId: string; loading: boolean; rate: number | null | undefined }[] = [];
     const { result, rerender } = renderHook(
       ({ trainId }: { trainId: string }) => {
@@ -198,7 +202,7 @@ describe('useCongestion — realtime API source', () => {
   });
 
   it('realtimeStatus separates notMeasured (answered, absent) from unavailable (error)', async () => {
-    mockGetRealtime.mockResolvedValue([]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([]));
     const absent = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
     await waitFor(() => expect(absent.result.current.realtimeStatus).toBe('notMeasured'));
     absent.unmount();
@@ -228,7 +232,7 @@ describe('useCongestion — realtime API source', () => {
 
 describe('useTrainCongestion — realtime API source', () => {
   it('prefers the API summary and cleans up its timer on unmount', async () => {
-    mockGetRealtime.mockResolvedValue([realtime]);
+    mockGetRealtime.mockResolvedValue(liveSnapshot([realtime]));
     const clearSpy = jest.spyOn(global, 'clearInterval');
     const { result, unmount } = renderHook(() => useTrainCongestion('2', 'up', '2145'));
     await waitFor(() => expect(result.current.congestion?.cars[0]?.rate).toBe(45.5));

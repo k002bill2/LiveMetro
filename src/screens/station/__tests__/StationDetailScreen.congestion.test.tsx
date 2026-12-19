@@ -6,6 +6,7 @@
  * bars only on the measured train.
  */
 import React from 'react';
+import { liveSnapshot } from '@/__tests__/congestionTestUtils';
 import { act, render, waitFor } from '@testing-library/react-native';
 import StationDetailScreen from '../StationDetailScreen';
 import { useRoute } from '@react-navigation/native';
@@ -149,7 +150,7 @@ describe('StationDetailScreen — realtime congestion gating', () => {
     mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false, realtimeLoading: false });
     __resetCongestionApiStateForTests();
     mockedFetchLine.mockReset();
-    mockedFetchLine.mockResolvedValue([]);
+    mockedFetchLine.mockResolvedValue(liveSnapshot([]));
   });
 
   afterAll(() => {
@@ -210,7 +211,7 @@ describe('StationDetailScreen — realtime congestion gating', () => {
       ],
       observedAt: new Date(Date.now() - 30_000),
     };
-    mockedFetchLine.mockResolvedValue([measured7077]);
+    mockedFetchLine.mockResolvedValue(liveSnapshot([measured7077]));
     const { findByTestId, queryByTestId, getAllByText } = renderLine('7', ['7114', '7077', '7081']);
     expect(await findByTestId('station-detail-arrival-1-congestion')).toBeTruthy();
     expect(queryByTestId('station-detail-arrival-0-congestion')).toBeNull();
