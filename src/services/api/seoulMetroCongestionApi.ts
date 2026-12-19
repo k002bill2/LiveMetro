@@ -57,6 +57,20 @@ export function normalizeTrainNo(raw: string): string {
   return raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
 }
 
+/**
+ * Train-number key shared by the congestion trainNo and the arrival btrainNo.
+ * Line 2: last 3 digits — congestion numbers always start with 2 while
+ * arrival/position numbers start with 2·3·8 (main) or 1·5 (branches) for the
+ * same train. Line 4: a leading 6 maps to 4 (congestion 6xxx = arrival 4xxx).
+ * Lines 5·7: digit part. Evidence: dev/active/congestion-trainno-prefix/REPORT.md.
+ */
+export function congestionMatchKey(line: string, trainNo: string): string {
+  const digits = normalizeTrainNo(trainNo);
+  if (line === '2') return digits.slice(-3);
+  if (line === '4' && /^6\d{3}$/.test(digits)) return `4${digits.slice(1)}`;
+  return digits;
+}
+
 type JsonRecord = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is JsonRecord =>

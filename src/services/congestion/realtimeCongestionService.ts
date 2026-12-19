@@ -11,6 +11,7 @@ import {
   TrainCongestionSummary,
 } from '@/models/congestion';
 import {
+  congestionMatchKey,
   fetchLineCongestion,
   isCongestionApiLine,
   LineCongestionResult,
@@ -65,8 +66,22 @@ function toArrivalTrainNo(trainId: string): string {
 }
 
 /**
- * Matches one arrival train number (digit part, direction not used) against a
- * line snapshot. A null snapshot (error / no key) is unavailable, never
+ * Snapshot trains sharing the arrival train's congestionMatchKey. Several
+ * candidates are narrowed by direction; null when still ambiguous.
+ */
+function pickCandidate(
+  candidates: readonly RealtimeTrainCongestion[],
+  direction: 'up' | 'down' | undefined
+): RealtimeTrainCongestion | null {
+  if (candidates.length <= 1) return candidates[0] ?? null;
+  const sameDirection = candidates.filter((candidate) => candidate.direction === direction);
+  return direction !== undefined && sameDirection.length === 1 ? sameDirection[0] ?? null : null;
+}
+
+/**
+ * Matches one arrival train number (congestionMatchKey per line; direction
+ * only breaks ties between several key matches, which stay unavailable when
+ * it cannot pick one) against a line snapshot. A null snapshot (error / no key) is unavailable, never
  * notMeasured; so is a train absent from a fallback snapshot (the live poll
  * failed, so absence proves nothing). Observations older than REALTIME_CONGESTION_MAX_AGE_MS are
  * unavailable.
@@ -77,10 +92,16 @@ export function matchTrainCongestion(
   fallbackDirection: 'up' | 'down' | undefined,
   now: number = Date.now()
 ): TrainCongestionMatch {
-  const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
-  if (snapshot === null || !wanted) return UNAVAILABLE;
-  const train = snapshot.trains.find((candidate) => candidate.trainNo === wanted);
-  if (!train) return snapshot.source === 'fallback' ? UNAVAILABLE : NOT_MEASURED;
+  const wanted = toArrivalTrainNo(trainNo);
+  if (snapshot === null || !normalizeTrainNo(wanted)) return UNAVAILABLE;
+  const candidates = snapshot.trains.filter(
+    (candidate) =>
+      congestionMatchKey(candidate.lineId, candidate.trainNo) ===
+      congestionMatchKey(candidate.lineId, wanted)
+  );
+  if (candidates.length === 0) return snapshot.source === 'fallback' ? UNAVAILABLE : NOT_MEASURED;
+  const train = pickCandidate(candidates, fallbackDirection);
+  if (!train) return UNAVAILABLE;
   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
   const summary = toTrainCongestionSummary(train, fallbackDirection);
   return summary ? { status: 'measured', summary } : UNAVAILABLE;
