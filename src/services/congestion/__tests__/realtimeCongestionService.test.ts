@@ -3,8 +3,9 @@
  * 서울교통공사 realtime congestion snapshot.
  */
 import {
-  getRealtimeTrainCongestion,
+  getRealtimeLineSnapshot,
   isRealtimeCongestionLine,
+  matchTrainCongestion,
   toTrainCongestionSummary,
 } from '@/services/congestion/realtimeCongestionService';
 import { fetchLineCongestion } from '@/services/api/seoulMetroCongestionApi';
@@ -54,48 +55,57 @@ describe('isRealtimeCongestionLine', () => {
   });
 });
 
-describe('getRealtimeTrainCongestion', () => {
+describe('getRealtimeLineSnapshot', () => {
   it('returns null for unsupported lines without any network call', async () => {
-    await expect(getRealtimeTrainCongestion('1003', '3123')).resolves.toBeNull();
-    await expect(getRealtimeTrainCongestion('인천2', '2145')).resolves.toBeNull();
+    await expect(getRealtimeLineSnapshot('1003')).resolves.toBeNull();
+    await expect(getRealtimeLineSnapshot('인천2')).resolves.toBeNull();
     expect(mockFetchLine).not.toHaveBeenCalled();
   });
 
-  it('matches the arrival btrainNo (subwayId lineId) by digit part', async () => {
-    mockFetchLine.mockResolvedValue([train({ trainNo: '2146' }), train()]);
-    const result = await getRealtimeTrainCongestion('1002', '2145');
+  it('fetches the normalized line once and passes the snapshot through', async () => {
+    const snapshot = [train()];
+    mockFetchLine.mockResolvedValue(snapshot);
+    await expect(getRealtimeLineSnapshot('1002')).resolves.toBe(snapshot);
+    expect(mockFetchLine).toHaveBeenCalledTimes(1);
     expect(mockFetchLine).toHaveBeenCalledWith('2');
-    expect(result?.trainNo).toBe('2145');
+  });
+});
+
+describe('matchTrainCongestion', () => {
+  it('matches the arrival btrainNo by digit part → measured summary', () => {
+    const match = matchTrainCongestion([train({ trainNo: '2146' }), train()], '2145', 'down');
+    expect(match.status).toBe('measured');
+    expect(match.status === 'measured' ? match.summary.trainId : null).toBe('2145');
   });
 
-  it('matches S-prefixed line 5/7 trains against a plain arrival number', async () => {
-    mockFetchLine.mockResolvedValue([train({ lineId: '5', trainNo: '5164', rawTrainNo: 'S5164' })]);
-    await expect(getRealtimeTrainCongestion('1005', '5164')).resolves.toMatchObject({ rawTrainNo: 'S5164' });
-    await expect(getRealtimeTrainCongestion('5', 'S5164')).resolves.toMatchObject({ rawTrainNo: 'S5164' });
+  it('matches S-prefixed line 5/7 trains against a plain arrival number', () => {
+    const snapshot = [train({ lineId: '5', trainNo: '5164', rawTrainNo: 'S5164' })];
+    expect(matchTrainCongestion(snapshot, '5164', 'up').status).toBe('measured');
+    expect(matchTrainCongestion(snapshot, 'S5164', 'up').status).toBe('measured');
   });
 
-  it('P3-2: excludes trains observed more than 5 minutes before the lookup', async () => {
-    const at = (iso: string): Date => new Date(iso);
-    mockFetchLine.mockResolvedValue([train({ observedAt: at('2026-12-19T07:55:30+09:00') })]);
-    await expect(getRealtimeTrainCongestion('2', '2145')).resolves.toMatchObject({ trainNo: '2145' });
-    mockFetchLine.mockResolvedValue([train({ observedAt: at('2026-12-19T07:55:29+09:00') })]);
-    await expect(getRealtimeTrainCongestion('2', '2145')).resolves.toBeNull();
+  it('notMeasured when the response is fine but the train is not in it (산곡 7114)', () => {
+    expect(matchTrainCongestion([train()], '9999', 'up')).toEqual({ status: 'notMeasured' });
+    expect(matchTrainCongestion([], '2145', 'up')).toEqual({ status: 'notMeasured' });
   });
 
-  it('P3-3: a train without API direction (성수지선 inOutSe null) still matches by train number', async () => {
-    mockFetchLine.mockResolvedValue([train({ trainNo: '2494', rawTrainNo: '2494', direction: null })]);
-    await expect(getRealtimeTrainCongestion('1002', '2494')).resolves.toMatchObject({
-      trainNo: '2494',
-      direction: null,
-    });
+  it('unavailable (never notMeasured) on error/no key, empty train number, stale or ungraded data', () => {
+    expect(matchTrainCongestion(null, '2145', 'up')).toEqual({ status: 'unavailable' });
+    expect(matchTrainCongestion([train()], '', 'up')).toEqual({ status: 'unavailable' });
+    const stale = train({ observedAt: new Date('2026-12-19T07:55:29+09:00') });
+    expect(matchTrainCongestion([stale], '2145', 'up')).toEqual({ status: 'unavailable' });
+    const ungraded = train({ cars: [{ carNumber: 1, rate: 180, level: null }] });
+    expect(matchTrainCongestion([ungraded], '2145', 'up')).toEqual({ status: 'unavailable' });
   });
 
-  it('returns null when the train is absent, the train number is empty or data is unavailable', async () => {
-    mockFetchLine.mockResolvedValue([train()]);
-    await expect(getRealtimeTrainCongestion('2', '9999')).resolves.toBeNull();
-    await expect(getRealtimeTrainCongestion('2', '')).resolves.toBeNull();
-    mockFetchLine.mockResolvedValue(null);
-    await expect(getRealtimeTrainCongestion('2', '2145')).resolves.toBeNull();
+  it('P3-2: a train observed exactly 5 minutes before is still measured', () => {
+    const edge = train({ observedAt: new Date('2026-12-19T07:55:30+09:00') });
+    expect(matchTrainCongestion([edge], '2145', 'up').status).toBe('measured');
+  });
+
+  it('P3-3: a train without API direction (성수지선) matches and takes the fallback direction', () => {
+    const match = matchTrainCongestion([train({ trainNo: '2494', rawTrainNo: '2494', direction: null })], '2494', 'down');
+    expect(match.status === 'measured' ? match.summary.direction : null).toBe('down');
   });
 });
 
