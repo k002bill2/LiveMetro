@@ -69,9 +69,12 @@ export const carBarA11yLabel = (bar: CarBar): string =>
     ? `${bar.carNumber}호차 혼잡도 정보 없음`
     : `${bar.carNumber}호차 ${WANTED_TOKENS.congestion[bar.tone].label} ${Math.round(bar.percent)}%`;
 
-/** Text under a bar: measured % or "–" for unknown. */
+/**
+ * Text under a bar: bare measured number ("12", "145") or "–" for unknown.
+ * The "%" unit is shown once in the source caption so 10량 columns (~29pt) fit.
+ */
 export const carBarValueText = (bar: CarBar): string =>
-  bar.percent === null ? '–' : `${Math.round(bar.percent)}%`;
+  bar.percent === null ? '–' : String(Math.round(bar.percent));
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -92,7 +95,7 @@ export const formatCongestionSource = (
   const hh = pad2(kst.getUTCHours());
   const mm = pad2(kst.getUTCMinutes());
   return {
-    text: `${hh}:${mm} 기준 · 서울교통공사 실시간`,
+    text: `${hh}:${mm} 기준 · 서울교통공사 실시간 · 단위 %`,
     accessibilityLabel: `${hh}시 ${mm}분 기준 서울교통공사 실시간 혼잡도`,
   };
 };

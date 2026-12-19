@@ -3,6 +3,7 @@ import {
   carsToPercentages,
   toCarBars,
   carBarA11yLabel,
+  carBarValueText,
   formatCongestionSource,
 } from '../congestionDisplay';
 import { CongestionLevel } from '@/models/congestion';
@@ -100,11 +101,21 @@ describe('congestionDisplay', () => {
     });
   });
 
+  describe('carBarValueText (D1: 단위 없는 숫자)', () => {
+    it('shows the measured value as a bare integer, unit once in the caption', () => {
+      expect(carBarValueText({ carNumber: 1, percent: 12.4, tone: 'low' })).toBe('12');
+      expect(carBarValueText({ carNumber: 2, percent: 145, tone: 'vhigh' })).toBe('145');
+    });
+    it('shows "–" for unknown cars', () => {
+      expect(carBarValueText({ carNumber: 6, percent: null, tone: null })).toBe('–');
+    });
+  });
+
   describe('formatCongestionSource', () => {
     it('realtime → KST HH:MM 기준 · 서울교통공사 실시간', () => {
       const s = { ...summaryS7388(), lastUpdated: new Date('2026-12-18T15:18:40.000Z') };
       expect(formatCongestionSource(s)).toEqual({
-        text: '00:18 기준 · 서울교통공사 실시간',
+        text: '00:18 기준 · 서울교통공사 실시간 · 단위 %',
         accessibilityLabel: '00시 18분 기준 서울교통공사 실시간 혼잡도',
       });
     });

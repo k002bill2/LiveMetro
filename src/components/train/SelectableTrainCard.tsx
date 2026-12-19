@@ -280,7 +280,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                 const carNumber = bar.carNumber;
                 const color = bar.tone ? CONG_TONE[bar.tone].color : semantic.lineNormal;
                 const clamped =
-                  bar.percent === null ? 100 : Math.max(0, Math.min(100, bar.percent));
+                  bar.percent === null ? 0 : Math.max(0, Math.min(100, bar.percent));
                 const isRecommended = recommendedCar === carNumber;
                 const isPicked = selectedCar === carNumber;
                 return (
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
   },
   barRow: {
     flexDirection: 'row',
-    gap: WANTED_TOKENS.spacing.s1,
+    gap: 2,
     alignItems: 'flex-end',
   },
   barColumn: {

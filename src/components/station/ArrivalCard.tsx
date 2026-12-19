@@ -283,7 +283,7 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
             {bars.map((bar, idx) => {
               const color = bar.tone ? CONG_TONE[bar.tone].color : semantic.lineNormal;
               const clamped =
-                bar.percent === null ? 100 : Math.max(0, Math.min(100, bar.percent));
+                bar.percent === null ? 0 : Math.max(0, Math.min(100, bar.percent));
               return (
                 <TouchableOpacity
                   // Stable identity by car position — pct changes every
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   },
   barRow: {
     flexDirection: 'row',
-    gap: 3,
+    gap: 2,
     alignItems: 'flex-end',
   },
   /* Phase 53b: tooltip text rendered IN the header row when active —

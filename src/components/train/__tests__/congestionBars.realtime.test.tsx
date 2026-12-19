@@ -12,6 +12,7 @@ import { recommendCar } from '@/utils/carRecommendation';
 import { parseCongestionResponse } from '@/services/api/seoulMetroCongestionApi';
 import { toTrainCongestionSummary } from '@/services/congestion/realtimeCongestionService';
 import line7 from '@/services/api/__tests__/__fixtures__/congestion/line7.json';
+import { CongestionLevel } from '@/models/congestion';
 
 jest.mock('@/services/theme/themeContext', () => ({
   useTheme: jest.fn(() => ({ isDark: false })),
@@ -41,6 +42,22 @@ const summary = (() => {
 })();
 const bars = toCarBars(summary.cars);
 const caption = formatCongestionSource(summary);
+
+type StyledNode = { props: { style?: StyleProp<ViewStyle> } };
+type Searchable = { findAll: (p: (n: StyledNode) => boolean) => StyledNode[] };
+/** Fill views stretched to the whole track (the old 정보 없음 look). */
+const fullFills = (column: Searchable): StyledNode[] =>
+  column.findAll((n: StyledNode) => StyleSheet.flatten(n.props.style)?.height === '100%');
+
+const tenCarBars = toCarBars(
+  Array.from({ length: 10 }, (_, i) => ({
+    carNumber: i + 1,
+    congestionLevel: i === 3 ? CongestionLevel.CROWDED : CongestionLevel.LOW,
+    reportCount: 0,
+    lastUpdated: new Date('2026-12-18T15:18:40.000Z'),
+    rate: i === 3 ? 145 : 12,
+  }))
+);
 
 describe('ArrivalCard — realtime bars', () => {
   const renderCard = () =>
@@ -79,15 +96,23 @@ describe('ArrivalCard — realtime bars', () => {
     expect(fill.length).toBeGreaterThan(0);
   });
 
-  it('shows measured % text and "–" under bars (SPEC §11 ①)', () => {
-    const { getByText, getAllByText } = renderCard();
-    expect(getByText('48%')).toBeTruthy();
+  it('shows measured values as bare numbers and "–" under bars (SPEC §11 ①, D1)', () => {
+    const { getByText, getAllByText, queryByText } = renderCard();
+    expect(getByText('48')).toBeTruthy();
+    expect(queryByText('48%')).toBeNull();
     expect(getAllByText('–')).toHaveLength(2);
+  });
+
+  it('renders 정보 없음 cars as an empty track, not a full grey fill (D6)', () => {
+    const { getByTestId } = renderCard();
+    expect(fullFills(getByTestId('a-car-bar-6'))).toHaveLength(0);
   });
 
   it('renders the source caption in KST', () => {
     const { getByTestId } = renderCard();
-    expect(getByTestId('a-congestion-source')).toHaveTextContent('00:18 기준 · 서울교통공사 실시간');
+    expect(getByTestId('a-congestion-source')).toHaveTextContent(
+      '00:18 기준 · 서울교통공사 실시간 · 단위 %'
+    );
   });
 });
 
@@ -112,6 +137,24 @@ describe('SelectableTrainCard — realtime bars', () => {
     expect(getByText('3번 칸이 가장 여유로워요')).toBeTruthy();
     expect(getByLabelText('3호차, 추천 칸, 여유 11%, 선택하려면 두 번 탭')).toBeTruthy();
     expect(getByLabelText('6호차 혼잡도 정보 없음')).toBeTruthy();
+  });
+
+  it('10량: every car value is a bare number incl. 145, 정보 없음 = empty track (D1·D6)', () => {
+    const { getByText, getAllByText, getByTestId } = render(
+      <SelectableTrainCard
+        line="2"
+        destination="성수"
+        minutes={2}
+        seconds={0}
+        selected
+        onSelect={jest.fn()}
+        carBars={[...tenCarBars.slice(0, 9), { carNumber: 10, percent: null, tone: null }]}
+        testID="s"
+      />
+    );
+    expect(getByText('145')).toBeTruthy();
+    expect(getAllByText('12')).toHaveLength(8);
+    expect(fullFills(getByTestId('s-car-10'))).toHaveLength(0);
   });
 
   it('hides the empty row when showEmptyCongestion is false (unsupported line / loading)', () => {
