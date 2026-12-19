@@ -79,6 +79,10 @@ See [postmortem: 신설동 빈 화면](../postmortems/2026-05-shinseoldong-empty
 
 **Observability on parse failure**: When `SearchSTNTimeTableByIDService` returns XML/HTML (typical for invalid key or quota exhaustion), the response is cloned, content-type and first 300 bytes are logged with the **API key masked**, and the error is rethrown with diagnostic context.
 
+### Realtime Congestion API (서울교통공사, lines 2·4·5·7)
+
+`EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY` — 공공데이터포털(data.go.kr) **일반 인증키(Decoding)**. 서울교통공사 실시간 혼잡도(`B553766/congestion`) 전용이며 시간표용 `EXPO_PUBLIC_DATA_PORTAL_API_KEY`(data.seoul.go.kr)와 별개 키다. 키가 없으면 기능이 꺼진다: `isRealtimeCongestionAvailable()`가 false → StationDetail 첫 도착 카드·TrainSelection 선택 카드의 칸별 막대·빈 행·출처 캡션이 모두 숨겨지고 구독도 하지 않는다. 지원 노선은 2·4·5·7호선뿐이며, 그 밖의 노선도 같은 방식으로 숨긴다. 폴링은 31초(`REALTIME_CONGESTION_POLL_MS`), 관측 시각이 5분(`REALTIME_CONGESTION_MAX_AGE_MS`)을 넘은 데이터는 버린다. 혼잡률 0% 칸은 미측정으로 보고 "정보 없음"으로 표시하며 추천 후보에서 뺀다.
+
 ### Service Disruption Detection
 
 The `dataManager.detectServiceDisruptions()` method scans arrival messages for keywords:
