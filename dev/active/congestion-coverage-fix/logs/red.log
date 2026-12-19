@@ -1,0 +1,205 @@
+FAIL src/services/api/__tests__/seoulMetroCongestionApi.test.ts
+  ● fetchLineCongestion › calls getLine{n} with an URL-encoded serviceKey, JSON and numOfRows=1000
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "live"
+    Received: undefined
+
+      181 |     fetchMock.mockResolvedValue(okResponse(line2Fixture));
+      182 |     const result = await fetchLineCongestion('2');
+    > 183 |     expect(result?.source).toBe('live');
+          |                            ^
+      184 |     expect(result?.trains).toHaveLength(3);
+      185 |     const url = fetchMock.mock.calls[0]?.[0] ?? '';
+      186 |     expect(url.startsWith('https://apis.data.go.kr/B553766/congestion/getLine2?')).toBe(true);
+
+      at Object.toBe (src/services/api/__tests__/seoulMetroCongestionApi.test.ts:183:28)
+      at asyncGeneratorStep (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● fetchLineCongestion › aborts after 10s and falls back to the last successful data
+
+    expect(received).toHaveLength(expected)
+
+    Matcher error: received value must have a length property whose value must be a number
+
+    Received has value: undefined
+
+      216 |     fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+      217 |     const first = await fetchLineCongestion('2');
+    > 218 |     expect(first?.trains).toHaveLength(3);
+          |                           ^
+      219 |
+      220 |     jest.setSystemTime(new Date('2026-12-19T08:01:00+09:00'));
+      221 |     fetchMock.mockImplementationOnce(
+
+      at Object.toHaveLength (src/services/api/__tests__/seoulMetroCongestionApi.test.ts:218:27)
+      at asyncGeneratorStep (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● fetchLineCongestion › P3-2: the last-success fallback expires 5 minutes after the snapshot was received
+
+    expect(received).toHaveLength(expected)
+
+    Matcher error: received value must have a length property whose value must be a number
+
+    Received has value: undefined
+
+      285 |     fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+      286 |     const first = await fetchLineCongestion('2');
+    > 287 |     expect(first?.trains).toHaveLength(3);
+          |                           ^
+      288 |
+      289 |     fetchMock.mockResolvedValue(errorResponse(500, { response: { header: { resultCode: '99' } } }));
+      290 |     jest.setSystemTime(new Date('2026-12-19T08:04:59+09:00'));
+
+      at Object.toHaveLength (src/services/api/__tests__/seoulMetroCongestionApi.test.ts:287:27)
+      at asyncGeneratorStep (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+  ● fetchLineCongestion › QA P2: an error poll within 5 min of a success is a fallback, so an absent train is unavailable
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "live"
+    Received: undefined
+
+      299 |     fetchMock.mockResolvedValueOnce(okResponse(line2Fixture));
+      300 |     const first = await fetchLineCongestion('2');
+    > 301 |     expect(first?.source).toBe('live');
+          |                           ^
+      302 |     fetchMock.mockResolvedValueOnce(errorResponse(500, {}));
+      303 |     jest.setSystemTime(new Date('2026-12-19T08:00:31+09:00'));
+      304 |     const second = await fetchLineCongestion('2');
+
+      at Object.toBe (src/services/api/__tests__/seoulMetroCongestionApi.test.ts:301:27)
+      at asyncGeneratorStep (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (../../../node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+FAIL src/services/congestion/__tests__/realtimeCongestionService.test.ts
+  ● matchTrainCongestion › matches the arrival btrainNo by digit part → measured summary
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:77:39)
+
+  ● matchTrainCongestion › matches S-prefixed line 5/7 trains against a plain arrival number
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:84:32)
+
+  ● matchTrainCongestion › notMeasured when the response is fine but the train is not in it (산곡 7114)
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:89:32)
+
+  ● matchTrainCongestion › unavailable (never notMeasured) on error/no key, empty train number, stale or ungraded data
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:97:32)
+
+  ● matchTrainCongestion › fallback snapshot: absent train is unavailable (not notMeasured), present train stays measured
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:104:32)
+
+  ● matchTrainCongestion › P3-2: a train observed exactly 5 minutes before is still measured
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:112:32)
+
+  ● matchTrainCongestion › matches the app Train.id form "train_{btrainNo}_{statnId}" by its btrainNo only
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:116:32)
+
+  ● matchTrainCongestion › P3-3: a train without API direction (성수지선) matches and takes the fallback direction
+
+    TypeError: snapshot.find is not a function
+
+      78 |   const wanted = normalizeTrainNo(toArrivalTrainNo(trainNo));
+      79 |   if (snapshot === null || !wanted) return UNAVAILABLE;
+    > 80 |   const train = snapshot.find((candidate) => candidate.trainNo === wanted);
+         |                          ^
+      81 |   if (!train) return NOT_MEASURED;
+      82 |   if (now - train.observedAt.getTime() > REALTIME_CONGESTION_MAX_AGE_MS) return UNAVAILABLE;
+      83 |   const summary = toTrainCongestionSummary(train, fallbackDirection);
+
+      at find (src/services/congestion/realtimeCongestionService.ts:80:26)
+      at Object.<anonymous> (src/services/congestion/__tests__/realtimeCongestionService.test.ts:121:39)
+
+Test Suites: 2 failed, 2 total
+Tests:       12 failed, 26 passed, 38 total
+Snapshots:   0 total
+Time:        0.361 s, estimated 1 s
+Ran all test suites matching /src\/services\/congestion\/__tests__\/realtimeCongestionService.test.ts|src\/services\/api\/__tests__\/seoulMetroCongestionApi.test.ts/i.
