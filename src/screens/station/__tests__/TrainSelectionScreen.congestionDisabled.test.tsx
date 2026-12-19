@@ -119,10 +119,17 @@ describe('TrainSelectionScreen — realtime congestion gating', () => {
     expect(getByText('탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요')).toBeTruthy();
   });
 
-  it('(c) loading → no empty row', () => {
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: true });
+  it('(c) realtime first response pending → no empty row even after Firestore answered (D2)', () => {
+    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false, realtimeLoading: true });
     const { queryByTestId } = render(<TrainSelectionScreen />);
     expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
+    expect(queryByTestId('train-selection-card-0-congestion')).toBeNull();
+  });
+
+  it('(b) realtime answered null while Firestore never called back (offline) → empty row (D2)', () => {
+    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: true, realtimeLoading: false });
+    const { getByTestId } = render(<TrainSelectionScreen />);
+    expect(getByTestId('train-selection-card-0-congestion-empty')).toBeTruthy();
   });
 
   it('(a) service key missing → no congestion section, row or recommendation; no subscription', () => {

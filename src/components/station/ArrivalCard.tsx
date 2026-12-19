@@ -314,7 +314,7 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
                   </Text>
                   <Text
                     style={[styles.barValue, { color: semantic.labelNeutral }]}
-                    numberOfLines={1}
+                    numberOfLines={bar.reportedLevelName ? 2 : 1}
                   >
                     {carBarValueText(bar)}
                   </Text>

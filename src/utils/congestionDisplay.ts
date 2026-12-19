@@ -6,6 +6,7 @@
  */
 import {
   CongestionLevel,
+  getCongestionLevelName,
   type CarCongestion,
   type TrainCongestionSummary,
 } from '@/models/congestion';
@@ -33,6 +34,8 @@ export interface CarBar {
   /** Measured rate (may exceed 100) or level fallback; null when unknown. */
   readonly percent: number | null;
   readonly tone: CongTone | null;
+  /** Crowd-report bars only (no measured rate): grade name shown instead of a %. */
+  readonly reportedLevelName?: string;
 }
 
 /** Convert per-car congestion summaries to bar-fill percentages (order preserved). */
@@ -45,9 +48,13 @@ export const isUnmeasuredCar = (car: CarCongestion): boolean => car.rate === 0;
 const toBar = (car: CarCongestion): CarBar => {
   if (isUnmeasuredCar(car)) return { carNumber: car.carNumber, percent: null, tone: null };
   const tone = CONGESTION_LEVEL_TO_TONE[car.congestionLevel];
-  const percent =
-    typeof car.rate === 'number' ? car.rate : CONGESTION_LEVEL_TO_PERCENT[car.congestionLevel];
-  return { carNumber: car.carNumber, percent, tone };
+  if (typeof car.rate === 'number') return { carNumber: car.carNumber, percent: car.rate, tone };
+  return {
+    carNumber: car.carNumber,
+    percent: CONGESTION_LEVEL_TO_PERCENT[car.congestionLevel],
+    tone,
+    reportedLevelName: getCongestionLevelName(car.congestionLevel),
+  };
 };
 
 /**
@@ -63,18 +70,29 @@ export const toCarBars = (cars: readonly CarCongestion[]): CarBar[] => {
   });
 };
 
-/** "3호차 혼잡 85%" / "6호차 혼잡도 정보 없음" (SPEC §6). */
+/** "혼잡 85%" / "여유(이용자 제보)" / "혼잡도 정보 없음" — the status part of a bar label. */
+export const carBarStatusText = (bar: CarBar): string => {
+  if (bar.percent === null || bar.tone === null) return '혼잡도 정보 없음';
+  if (bar.reportedLevelName) return `${bar.reportedLevelName}(이용자 제보)`;
+  return `${WANTED_TOKENS.congestion[bar.tone].label} ${Math.round(bar.percent)}%`;
+};
+
+/** "3호차 혼잡 85%" / "4호차 여유(이용자 제보)" / "6호차 혼잡도 정보 없음" (SPEC §6). */
 export const carBarA11yLabel = (bar: CarBar): string =>
-  bar.percent === null || bar.tone === null
-    ? `${bar.carNumber}호차 혼잡도 정보 없음`
-    : `${bar.carNumber}호차 ${WANTED_TOKENS.congestion[bar.tone].label} ${Math.round(bar.percent)}%`;
+  `${bar.carNumber}호차 ${carBarStatusText(bar)}`;
+
+/** Recommended-car label: "3호차, 추천 칸, 여유 11%, 선택하려면 두 번 탭". */
+export const recommendedCarA11yLabel = (bar: CarBar): string =>
+  `${bar.carNumber}호차, 추천 칸, ${carBarStatusText(bar)}, 선택하려면 두 번 탭`;
 
 /**
  * Text under a bar: bare measured number ("12", "145") or "–" for unknown.
  * The "%" unit is shown once in the source caption so 10량 columns (~29pt) fit.
  */
-export const carBarValueText = (bar: CarBar): string =>
-  bar.percent === null ? '–' : String(Math.round(bar.percent));
+export const carBarValueText = (bar: CarBar): string => {
+  if (bar.percent === null) return '–';
+  return bar.reportedLevelName ?? String(Math.round(bar.percent));
+};
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const pad2 = (n: number): string => String(n).padStart(2, '0');

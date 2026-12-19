@@ -27,6 +27,7 @@ import type { TrainType } from '@/models/train';
 import {
   carBarA11yLabel,
   carBarValueText,
+  recommendedCarA11yLabel,
   type CarBar,
   type CongestionSourceCaption,
 } from '@/utils/congestionDisplay';
@@ -295,9 +296,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                     accessibilityState={{ selected: isPicked }}
                     accessibilityLabel={
                       isRecommended && bar.tone && bar.percent !== null
-                        ? `${carNumber}호차, 추천 칸, ${CONG_TONE[bar.tone].label} ${Math.round(
-                            bar.percent
-                          )}%, 선택하려면 두 번 탭`
+                        ? recommendedCarA11yLabel(bar)
                         : carBarA11yLabel(bar)
                     }
                   >
@@ -339,7 +338,7 @@ const SelectableTrainCardImpl: React.FC<SelectableTrainCardProps> = ({
                     </Text>
                     <Text
                       style={[styles.barValue, { color: semantic.labelNeutral }]}
-                      numberOfLines={1}
+                      numberOfLines={bar.reportedLevelName ? 2 : 1}
                     >
                       {carBarValueText(bar)}
                     </Text>

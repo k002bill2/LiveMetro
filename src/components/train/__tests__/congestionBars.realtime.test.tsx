@@ -157,6 +157,30 @@ describe('SelectableTrainCard — realtime bars', () => {
     expect(fullFills(getByTestId('s-car-10'))).toHaveLength(0);
   });
 
+  it('D3: crowd fallback shows grade names, recommended label without %', () => {
+    const crowdBars = toCarBars([
+      { carNumber: 1, congestionLevel: CongestionLevel.CROWDED, reportCount: 3, lastUpdated: new Date() },
+      { carNumber: 2, congestionLevel: CongestionLevel.LOW, reportCount: 3, lastUpdated: new Date() },
+    ]);
+    const { getByText, getByLabelText, queryByText } = render(
+      <SelectableTrainCard
+        line="3"
+        destination="오금"
+        minutes={2}
+        seconds={0}
+        selected
+        onSelect={jest.fn()}
+        carBars={crowdBars}
+        recommendedCar={2}
+        testID="s"
+      />
+    );
+    expect(getByText('매우 혼잡')).toBeTruthy();
+    expect(queryByText('95')).toBeNull();
+    expect(getByLabelText('1호차 매우 혼잡(이용자 제보)')).toBeTruthy();
+    expect(getByLabelText('2호차, 추천 칸, 여유(이용자 제보), 선택하려면 두 번 탭')).toBeTruthy();
+  });
+
   it('hides the empty row when showEmptyCongestion is false (unsupported line / loading)', () => {
     const { queryByTestId } = render(
       <SelectableTrainCard

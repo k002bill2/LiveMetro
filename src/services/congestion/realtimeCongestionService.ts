@@ -81,9 +81,14 @@ export function toTrainCongestionSummary(
           },
         ]
   );
-  if (cars.length === 0) return null;
+  // rate 0 repeats on the same cars across trains = unmeasured (SPEC §4-3): kept for the
+  // per-car strip but excluded from the train grade. No measured car → null.
+  const measured = cars.filter((car) => car.rate !== 0);
+  if (measured.length === 0) return null;
   // Equal weight per measured car (calculateOverallCongestion weighs by reportCount).
-  const overallLevel = calculateOverallCongestion(cars.map((car) => ({ ...car, reportCount: 1 })));
+  const overallLevel = calculateOverallCongestion(
+    measured.map((car) => ({ ...car, reportCount: 1 }))
+  );
   return {
     id: `realtime_${train.lineId}_${direction}_${train.trainNo}`,
     trainId: train.trainNo,

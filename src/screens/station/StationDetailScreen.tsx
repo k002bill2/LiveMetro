@@ -305,7 +305,7 @@ const StationDetailScreen: React.FC = () => {
   // 칸별 혼잡도는 첫 카드(구독 1건)만 — 지원 노선(2·4·5·7)+키 설정 시에만 켠다(SPEC §2 ★A·§5).
   const focusedTrain: Train | undefined = orderedTrains[0];
   const congestionEnabled = isRealtimeCongestionAvailable(selectedLineId);
-  const { trainCongestion, loading: congestionLoading } = useCongestion({
+  const { trainCongestion, realtimeLoading } = useCongestion({
     lineId: selectedLineId,
     trainId: focusedTrain?.id,
     direction,
@@ -321,8 +321,8 @@ const StationDetailScreen: React.FC = () => {
     () => (shownCongestion ? formatCongestionSource(shownCongestion) : null),
     [shownCongestion]
   );
-  // 로딩(첫 응답 전)에는 빈 행도 숨겨 레이아웃 점프를 막는다(SPEC §5 c).
-  const showEmptyCongestion = congestionEnabled && !congestionLoading;
+  // 실시간 첫 응답 전에는 빈 행도 숨겨 레이아웃 점프를 막는다(SPEC §5 c). Firestore 구독과 무관.
+  const showEmptyCongestion = congestionEnabled && !realtimeLoading;
 
   // nowMs(적응형 표시 시계)를 deps에 포함 → 임박 구간에서는 매초 재계산된다.
   // orderedTrains를 소스로 사용 → boarding 선택 열차가 최상단(isFirst)에 온다.

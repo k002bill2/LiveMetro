@@ -66,9 +66,9 @@ describe('congestionDisplay', () => {
       expect(bars[1]).toEqual({ carNumber: 2, percent: null, tone: null });
     });
 
-    it('falls back to the level mapping when there is no rate (crowd source)', () => {
+    it('falls back to the level mapping when there is no rate (crowd source) and keeps the level name (D3)', () => {
       expect(toCarBars([car(1, CongestionLevel.HIGH)])).toEqual([
-        { carNumber: 1, percent: 80, tone: 'high' },
+        { carNumber: 1, percent: 80, tone: 'high', reportedLevelName: '혼잡' },
       ]);
     });
 
@@ -94,6 +94,10 @@ describe('congestionDisplay', () => {
     it('formats "{n}호차 {등급} {rate}%"', () => {
       expect(carBarA11yLabel({ carNumber: 3, percent: 85.2, tone: 'high' })).toBe('3호차 혼잡 85%');
     });
+    it('D3: crowd bars read "{n}호차 {등급}(이용자 제보)" without a %', () => {
+      const bar = toCarBars([car(4, CongestionLevel.LOW)])[3];
+      expect(bar && carBarA11yLabel(bar)).toBe('4호차 여유(이용자 제보)');
+    });
     it('formats unknown cars as 정보 없음', () => {
       expect(carBarA11yLabel({ carNumber: 6, percent: null, tone: null })).toBe(
         '6호차 혼잡도 정보 없음'
@@ -105,6 +109,10 @@ describe('congestionDisplay', () => {
     it('shows the measured value as a bare integer, unit once in the caption', () => {
       expect(carBarValueText({ carNumber: 1, percent: 12.4, tone: 'low' })).toBe('12');
       expect(carBarValueText({ carNumber: 2, percent: 145, tone: 'vhigh' })).toBe('145');
+    });
+    it('D3: crowd (이용자 제보) bars show the grade name instead of a fake %', () => {
+      const bar = toCarBars([car(4, CongestionLevel.CROWDED)])[3];
+      expect(bar && carBarValueText(bar)).toBe('매우 혼잡');
     });
     it('shows "–" for unknown cars', () => {
       expect(carBarValueText({ carNumber: 6, percent: null, tone: null })).toBe('–');

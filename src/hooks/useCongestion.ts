@@ -35,6 +35,8 @@ interface UseCongestionReturn {
   lineCongestion: TrainCongestionSummary[];
   /** Loading state */
   loading: boolean;
+  /** Realtime API first response pending (independent of the Firestore subscription). */
+  realtimeLoading: boolean;
   /** Error state */
   error: string | null;
   /** Submit a congestion report */
@@ -71,7 +73,7 @@ export function useTrainCongestion(
   const [congestion, setCongestion] = useState<TrainCongestionSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const realtimeCongestion = useRealtimeTrainCongestion(lineId, trainId, direction);
+  const { summary: realtimeCongestion } = useRealtimeTrainCongestion(lineId, trainId, direction);
 
   const refresh = useCallback(async () => {
     if (!lineId || !trainId) return;
@@ -254,12 +256,8 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
   const [submitting, setSubmitting] = useState(false);
 
   const unsubscribeRef = useRef<(() => void) | null>(null);
-  const realtimeTrainCongestion = useRealtimeTrainCongestion(
-    lineId,
-    trainId,
-    direction,
-    autoSubscribe
-  );
+  const { summary: realtimeTrainCongestion, loading: realtimeLoading } =
+    useRealtimeTrainCongestion(lineId, trainId, direction, autoSubscribe);
 
   // Refresh data
   const refresh = useCallback(async () => {
@@ -413,6 +411,7 @@ export function useCongestion(options: UseCongestionOptions = {}): UseCongestion
     trainCongestion: realtimeTrainCongestion ?? trainCongestion,
     lineCongestion,
     loading,
+    realtimeLoading,
     error,
     submitReport,
     canSubmitReport,
