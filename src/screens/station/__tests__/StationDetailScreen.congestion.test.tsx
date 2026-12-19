@@ -1,15 +1,22 @@
 /**
- * StationDetailScreen — realtime congestion gating at screen level (QA D2·D5).
- * (a) unsupported line → no subscription, no congestion row; (c) realtime
- * pending → no empty row (layout jump guard); (b) realtime answered null → row.
+ * StationDetailScreen — realtime congestion per arrival card (coverage ★B).
+ * (a) unsupported line → no API call, no congestion row; (c) realtime
+ * pending → no caption (layout jump guard); (b) answered without the train →
+ * "측정 열차 아님" caption; API error → no caption; 산곡 재현: one line call,
+ * bars only on the measured train.
  */
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 import StationDetailScreen from '../StationDetailScreen';
 import { useRoute } from '@react-navigation/native';
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useCongestion } from '@/hooks/useCongestion';
 import { mapCacheService } from '@/services/map/mapCacheService';
+import {
+  __resetCongestionApiStateForTests,
+  fetchLineCongestion,
+} from '@/services/api/seoulMetroCongestionApi';
+import { CongestionLevel, RealtimeTrainCongestion } from '@/models/congestion';
 import { clearBoardingSelection } from '@/services/train/boardingSelectionStore';
 
 const mockNavigate = jest.fn();
@@ -43,6 +50,11 @@ jest.mock('@/hooks/useRealtimeTrains', () => ({
     error: null,
     refetch: jest.fn(),
   })),
+}));
+
+jest.mock('@/services/api/seoulMetroCongestionApi', () => ({
+  ...jest.requireActual('@/services/api/seoulMetroCongestionApi'),
+  fetchLineCongestion: jest.fn(),
 }));
 
 jest.mock('@/hooks/useCongestion', () => ({
@@ -98,27 +110,29 @@ jest.mock('@/components/common/AlertBanner', () => {
 const mockedUseRealtimeTrains = useRealtimeTrains as jest.Mock;
 const mockedUseCongestion = useCongestion as jest.Mock;
 const mockedSearchStations = mapCacheService.searchStations as jest.Mock;
+const mockedFetchLine = fetchLineCongestion as jest.MockedFunction<typeof fetchLineCongestion>;
+const NOT_MEASURED = '이 열차는 혼잡도 측정 열차가 아니에요';
 const originalKey = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
 
-const train = (lineId: string) => ({
-  id: 't1',
+const train = (lineId: string, id = '2145', minutesAway = 2) => ({
+  id,
   lineId,
   direction: 'up' as const,
   currentStationId: 'X',
   nextStationId: 'Y',
   finalDestination: '종점',
   status: 'normal',
-  arrivalTime: new Date(Date.now() + 2 * 60_000),
+  arrivalTime: new Date(Date.now() + minutesAway * 60_000),
   delayMinutes: 0,
   lastUpdated: new Date(),
 });
 
-const renderLine = (lineId: string) => {
+const renderLine = (lineId: string, ids: readonly string[] = ['2145']) => {
   (useRoute as jest.Mock).mockReturnValue({
     params: { stationId: 'st', stationName: '테스트역', lineId },
   });
   mockedUseRealtimeTrains.mockReturnValue({
-    trains: [train(lineId)],
+    trains: ids.map((id, idx) => train(lineId, id, 2 + idx * 4)),
     loading: false,
     error: null,
     refetch: jest.fn(),
@@ -133,6 +147,9 @@ describe('StationDetailScreen — realtime congestion gating', () => {
     clearBoardingSelection();
     mockedSearchStations.mockImplementation(() => new Promise(() => {}));
     mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false, realtimeLoading: false });
+    __resetCongestionApiStateForTests();
+    mockedFetchLine.mockReset();
+    mockedFetchLine.mockResolvedValue([]);
   });
 
   afterAll(() => {
@@ -140,26 +157,69 @@ describe('StationDetailScreen — realtime congestion gating', () => {
     else process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = originalKey;
   });
 
-  it('(a) unsupported line (8호선) → no subscription and no congestion row (D5)', () => {
+  it('(a) unsupported line (8호선) → no API call and no congestion row (D5)', async () => {
     const { getByTestId, queryByTestId, queryByText } = renderLine('8');
     expect(getByTestId('station-detail-arrival-0')).toBeTruthy();
     expect(mockedUseCongestion).toHaveBeenCalledWith(
-      expect.objectContaining({ autoSubscribe: false })
+      expect.objectContaining({ autoSubscribe: false, includeRealtime: false })
     );
+    await waitFor(() => expect(mockedFetchLine).not.toHaveBeenCalled());
     expect(queryByTestId('station-detail-arrival-0-congestion')).toBeNull();
     expect(queryByTestId('station-detail-arrival-0-congestion-empty')).toBeNull();
+    expect(queryByText(NOT_MEASURED)).toBeNull();
+  });
+
+  it('(c) supported line, realtime pending → no caption on any card (D2)', () => {
+    mockedFetchLine.mockImplementation(() => new Promise(() => undefined));
+    const { queryByTestId, queryAllByText } = renderLine('2', ['2145', '2146']);
+    expect(queryByTestId('station-detail-arrival-0-congestion-empty')).toBeNull();
+    expect(queryAllByText(NOT_MEASURED)).toHaveLength(0);
+  });
+
+  it('(b) supported line, answered without the train → one-line "측정 열차 아님" caption', async () => {
+    const { findByTestId, getByLabelText, queryByText } = renderLine('2');
+    const caption = await findByTestId('station-detail-arrival-0-congestion-empty');
+    expect(caption).toHaveTextContent(NOT_MEASURED);
+    expect(getByLabelText(NOT_MEASURED)).toBeTruthy();
     expect(queryByText('실시간 혼잡도 없음')).toBeNull();
   });
 
-  it('(c) supported line, realtime pending (Firestore already answered) → no empty row (D2)', () => {
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false, realtimeLoading: true });
-    const { queryByTestId } = renderLine('2');
-    expect(queryByTestId('station-detail-arrival-0-congestion-empty')).toBeNull();
+  it('API error → no caption (an error is never shown as "측정 열차 아님")', async () => {
+    mockedFetchLine.mockResolvedValue(null);
+    const { queryAllByText, queryByTestId } = renderLine('2', ['2145', '2146']);
+    await waitFor(() => expect(mockedFetchLine).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(queryAllByText(NOT_MEASURED)).toHaveLength(0);
+    expect(queryByTestId('station-detail-arrival-0-congestion')).toBeNull();
   });
 
-  it('(b) supported line, realtime answered null while Firestore is silent → empty row (D2)', () => {
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: true, realtimeLoading: false });
-    const { getByTestId } = renderLine('2');
-    expect(getByTestId('station-detail-arrival-0-congestion-empty')).toBeTruthy();
+  it('산곡 재현: 7114 없음 / 7077 있음 / 7081 없음 → bars 1·captions 2, one line call', async () => {
+    const measured7077: RealtimeTrainCongestion = {
+      lineId: '7',
+      trainNo: '7077',
+      rawTrainNo: '7077',
+      direction: 'up',
+      nowStationName: '부평구청',
+      nowStationCode: '2761',
+      nextStationName: '산곡',
+      cars: [
+        { carNumber: 1, rate: 34, level: CongestionLevel.LOW },
+        { carNumber: 2, rate: 58, level: CongestionLevel.MODERATE },
+      ],
+      observedAt: new Date(Date.now() - 30_000),
+    };
+    mockedFetchLine.mockResolvedValue([measured7077]);
+    const { findByTestId, queryByTestId, getAllByText } = renderLine('7', ['7114', '7077', '7081']);
+    expect(await findByTestId('station-detail-arrival-1-congestion')).toBeTruthy();
+    expect(queryByTestId('station-detail-arrival-0-congestion')).toBeNull();
+    expect(queryByTestId('station-detail-arrival-2-congestion')).toBeNull();
+    expect(queryByTestId('station-detail-arrival-0-congestion-empty')).toBeTruthy();
+    expect(queryByTestId('station-detail-arrival-1-congestion-empty')).toBeNull();
+    expect(queryByTestId('station-detail-arrival-2-congestion-empty')).toBeTruthy();
+    expect(getAllByText(NOT_MEASURED)).toHaveLength(2);
+    expect(mockedFetchLine).toHaveBeenCalledTimes(1);
+    expect(mockedFetchLine).toHaveBeenCalledWith('7');
   });
 });

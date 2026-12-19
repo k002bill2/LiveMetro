@@ -120,3 +120,6 @@ export const formatCongestionSource = (
     accessibilityLabel: `${hh}시 ${mm}분 기준 서울교통공사 실시간 혼잡도`,
   };
 };
+
+/** One-line caption for a train the realtime API answered for but does not measure (SPEC §3). */
+export const CONGESTION_NOT_MEASURED_TEXT = '이 열차는 혼잡도 측정 열차가 아니에요';

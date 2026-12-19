@@ -153,7 +153,7 @@ describe('SelectableTrainCard', () => {
     });
 
     it('shows a friendly placeholder when selected but no congestion data exists', () => {
-      const { getByTestId, getByText, queryByTestId } = render(
+      const { getByTestId, getByText, queryByText, queryByTestId } = render(
         <SelectableTrainCard
           {...baseProps}
           selected
@@ -161,10 +161,11 @@ describe('SelectableTrainCard', () => {
           recommendedCar={null}
         />
       );
-      expect(getByTestId('card-congestion-empty')).toBeTruthy();
-      // 정직한 copy를 lock — 혼잡도 비활성 동안 사용자에게 노출되는 문구.
-      expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
-      expect(getByText('이 열차의 칸별 정보가 아직 없어요')).toBeTruthy();
+      // 정직한 copy를 lock — 측정 장비 없는 열차에 노출되는 한 줄 캡션("아직" 없음).
+      expect(getByTestId('card-congestion-empty')).toHaveTextContent('이 열차는 혼잡도 측정 열차가 아니에요');
+      expect(getByText('이 열차는 혼잡도 측정 열차가 아니에요').props.accessibilityLabel).toBe('이 열차는 혼잡도 측정 열차가 아니에요');
+      expect(queryByText('실시간 혼잡도 없음')).toBeNull();
+      expect(queryByText(/아직/)).toBeNull();
       expect(queryByTestId('card-recommendation')).toBeNull();
     });
   });

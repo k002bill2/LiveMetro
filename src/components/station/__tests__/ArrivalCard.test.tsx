@@ -120,13 +120,16 @@ describe('ArrivalCard', () => {
       expect(queryByTestId('arr-congestion-empty')).toBeNull();
     });
 
-    it('shows empty placeholder when showEmptyCongestion is true and no data', () => {
-      const { getByTestId, getByText, queryByTestId } = render(
+    it('shows the one-line "측정 열차 아님" caption when showEmptyCongestion is true and no data', () => {
+      const { getByTestId, getByLabelText, queryByText, queryByTestId } = render(
         <ArrivalCard {...base} showEmptyCongestion testID="arr" />
       );
-      expect(getByTestId('arr-congestion-empty')).toBeTruthy();
-      expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
-      expect(getByText('이 열차의 칸별 정보가 아직 없어요')).toBeTruthy();
+      const caption = getByTestId('arr-congestion-empty');
+      expect(caption).toHaveTextContent('이 열차는 혼잡도 측정 열차가 아니에요');
+      expect(caption.props.accessibilityRole).toBe('text');
+      expect(getByLabelText('이 열차는 혼잡도 측정 열차가 아니에요')).toBeTruthy();
+      expect(queryByText('실시간 혼잡도 없음')).toBeNull();
+      expect(queryByText(/아직/)).toBeNull();
       // Bars section should NOT render in empty state
       expect(queryByTestId('arr-congestion')).toBeNull();
     });

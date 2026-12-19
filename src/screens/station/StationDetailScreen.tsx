@@ -29,6 +29,7 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernThe
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
 import { useCongestion } from '@/hooks/useCongestion';
+import { useRealtimeLineCongestion } from '@/hooks/useRealtimeLineCongestion';
 import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useAutoCommuteLog } from '@/hooks/useAutoCommuteLog';
@@ -39,7 +40,12 @@ import { DirectionSegment } from '@/components/station/DirectionSegment';
 import { ArrivalCard } from '@/components/station/ArrivalCard';
 import { ExitInfoGrid } from '@/components/station/ExitInfoGrid';
 import { StationTimetableSection } from '@/components/station/StationTimetableSection';
-import { formatCongestionSource, toCarBars } from '@/utils/congestionDisplay';
+import {
+  formatCongestionSource,
+  toCarBars,
+  type CarBar,
+  type CongestionSourceCaption,
+} from '@/utils/congestionDisplay';
 import { isRealtimeCongestionAvailable } from '@/services/congestion/realtimeCongestionService';
 import { getBoardingSelection, clearBoardingSelection, boardingSelectionMatches } from '@/services/train/boardingSelectionStore';
 import type { Station, Train } from '@/models/train';
@@ -56,6 +62,19 @@ import { normalizeSeoulLineId } from '@/utils/formatUtils';
 import { isServiceEndWindow } from '@/utils/serviceEndWindow';
 import { autoShrinkProps } from '@/utils/fontFloor';
 import { getArrivalSource } from '@/services/arrival/arrivalSource';
+
+/** 도착 카드 1장의 칸별 혼잡도 표시 입력. */
+interface CardCongestion {
+  readonly carBars: readonly CarBar[] | undefined;
+  readonly caption: CongestionSourceCaption | null;
+  readonly notMeasured: boolean;
+}
+
+const NO_CARD_CONGESTION: CardCongestion = Object.freeze({
+  carBars: undefined,
+  caption: null,
+  notMeasured: false,
+});
 
 /** trainSelectText·trainPositionText 의 typeStyle('body2') 글자 크기 — 자동 축소 하한 계산 기준. */
 const TRAIN_ACTION_FONT_SIZE = WANTED_TOKENS.type.body2.size;
@@ -302,27 +321,41 @@ const StationDetailScreen: React.FC = () => {
     return [matched, ...list.slice(0, idx), ...list.slice(idx + 1)];
   }, [direction, trainsByDirection, boardingTarget]);
 
-  // 칸별 혼잡도는 첫 카드(구독 1건)만 — 지원 노선(2·4·5·7)+키 설정 시에만 켠다(SPEC §2 ★A·§5).
+  // 칸별 혼잡도는 모든 카드 — 노선 응답 1회를 카드별 열차 번호로 매칭한다(coverage SPEC ★B).
+  // 지원 노선(2·4·5·7)+키 설정 시에만 켠다. 이용자 제보(Firestore)는 첫 카드에서 실시간이 없을 때만.
   const focusedTrain: Train | undefined = orderedTrains[0];
   const congestionEnabled = isRealtimeCongestionAvailable(selectedLineId);
-  const { trainCongestion, realtimeLoading } = useCongestion({
+  const trainNos = useMemo(() => orderedTrains.map((t) => t.id), [orderedTrains]);
+  const { matches: realtimeMatches } = useRealtimeLineCongestion(
+    selectedLineId,
+    trainNos,
+    direction,
+    congestionEnabled && trainNos.length > 0
+  );
+  const { trainCongestion: crowdCongestion } = useCongestion({
     lineId: selectedLineId,
     trainId: focusedTrain?.id,
     direction,
     autoSubscribe: congestionEnabled && !!focusedTrain,
+    includeRealtime: false,
   });
-  const shownCongestion = congestionEnabled ? trainCongestion : null;
 
-  const carBars = useMemo(
-    () => (shownCongestion?.cars?.length ? toCarBars(shownCongestion.cars) : undefined),
-    [shownCongestion]
+  const cardCongestion = useMemo<CardCongestion[]>(
+    () =>
+      orderedTrains.map((t, idx) => {
+        if (!congestionEnabled) return NO_CARD_CONGESTION;
+        const match = realtimeMatches.get(t.id);
+        const summary =
+          match?.status === 'measured' ? match.summary : idx === 0 ? crowdCongestion : null;
+        return {
+          carBars: summary?.cars?.length ? toCarBars(summary.cars) : undefined,
+          caption: summary ? formatCongestionSource(summary) : null,
+          // 응답 정상·매칭 없음만 캡션. 로딩·오류·stale(unavailable)은 숨김(SPEC §4).
+          notMeasured: match?.status === 'notMeasured',
+        };
+      }),
+    [orderedTrains, congestionEnabled, realtimeMatches, crowdCongestion]
   );
-  const congestionCaption = useMemo(
-    () => (shownCongestion ? formatCongestionSource(shownCongestion) : null),
-    [shownCongestion]
-  );
-  // 실시간 첫 응답 전에는 빈 행도 숨겨 레이아웃 점프를 막는다(SPEC §5 c). Firestore 구독과 무관.
-  const showEmptyCongestion = congestionEnabled && !realtimeLoading;
 
   // nowMs(적응형 표시 시계)를 deps에 포함 → 임박 구간에서는 매초 재계산된다.
   // orderedTrains를 소스로 사용 → boarding 선택 열차가 최상단(isFirst)에 온다.
@@ -611,9 +644,9 @@ const StationDetailScreen: React.FC = () => {
                 hasEta={arrival.hasEta}
                 delayMinutes={arrival.delayMinutes}
                 isFirst={idx === 0}
-                carBars={idx === 0 ? carBars : undefined}
-                congestionCaption={idx === 0 ? congestionCaption : null}
-                showEmptyCongestion={idx === 0 && showEmptyCongestion}
+                carBars={cardCongestion[idx]?.carBars}
+                congestionCaption={cardCongestion[idx]?.caption ?? null}
+                showEmptyCongestion={cardCongestion[idx]?.notMeasured ?? false}
                 testID={`station-detail-arrival-${idx}`}
               />
             ))}

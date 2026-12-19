@@ -22,6 +22,7 @@ import {
   carBarA11yLabel,
   carBarValueText,
   CAR_VALUE_TEXT_SCALE_CAP,
+  CONGESTION_NOT_MEASURED_TEXT,
   type CarBar,
   type CongestionSourceCaption,
 } from '@/utils/congestionDisplay';
@@ -57,10 +58,9 @@ export interface ArrivalCardProps {
   /** Source/observation caption rendered under the bars. */
   congestionCaption?: CongestionSourceCaption | null;
   /**
-   * Phase 55: when true, render a friendly empty-state row instead of
-   * wholesale-hiding the congestion section when `carCongestion` is
-   * absent. Defaults to false to preserve existing call-sites that
-   * intentionally suppress the strip (e.g., non-first arrivals).
+   * When true and no bars are given, render the one-line "측정 열차 아님"
+   * caption. Only for trains the realtime API answered for without a match —
+   * never while loading or on errors. Defaults to false.
    */
   showEmptyCongestion?: boolean;
   testID?: string;
@@ -227,30 +227,18 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
         </View>
       </View>
 
-      {/* Phase 55: empty state when caller explicitly opts in
-          (`showEmptyCongestion`) and no per-car data is available.
-          Renders a small placeholder row so users see clear messaging
-          instead of a mysteriously empty card. */}
+      {/* Realtime API answered but this train carries no sensor: one-line
+          caption, no divider (SPEC §3·§4). Loading/error/unsupported never opt in. */}
       {!hasBars && showEmptyCongestion ? (
-        <View
+        <Text
           testID={testID ? `${testID}-congestion-empty` : undefined}
-          style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
+          style={[styles.sourceCaption, { color: semantic.labelAlt }]}
           accessible
           accessibilityRole="text"
-          accessibilityLabel="실시간 혼잡도 없음. 이 열차의 칸별 정보가 아직 없어요."
+          accessibilityLabel={CONGESTION_NOT_MEASURED_TEXT}
         >
-          <View style={styles.emptyRow}>
-            {/* Primary message uses labelNeutral, hint uses muted labelAlt
-                — clear visual hierarchy between the headline and the
-                secondary explanation. */}
-            <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
-              실시간 혼잡도 없음
-            </Text>
-            <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
-              이 열차의 칸별 정보가 아직 없어요
-            </Text>
-          </View>
-        </View>
+          {CONGESTION_NOT_MEASURED_TEXT}
+        </Text>
       ) : null}
 
       {hasBars ? (
@@ -430,22 +418,6 @@ const styles = StyleSheet.create({
   sourceCaption: {
     ...typeStyle('caption1', '500'),
     marginTop: WANTED_TOKENS.spacing.s3,
-  },
-  /* Phase 55: empty state row */
-  emptyRow: {
-    paddingVertical: 4,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: MIN_FONT_SIZE,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
-  },
-  emptyHint: {
-    fontSize: MIN_FONT_SIZE,
-    fontWeight: '500',
-    fontFamily: weightToFontFamily('500'),
-    marginTop: 2,
   },
 });
 

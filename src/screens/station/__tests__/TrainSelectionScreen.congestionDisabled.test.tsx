@@ -97,7 +97,12 @@ describe('TrainSelectionScreen — realtime congestion gating', () => {
     jest.clearAllMocks();
     process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = 'test-key';
     mockRouteParams = { stationId: 'gangnam', stationName: '강남', lineId: '2' };
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false });
+    mockedUseCongestion.mockReturnValue({
+      trainCongestion: null,
+      loading: false,
+      realtimeLoading: false,
+      realtimeStatus: 'notMeasured',
+    });
     mockedUseRealtimeTrains.mockReturnValue({
       trains: [upTrain()],
       loading: false,
@@ -111,25 +116,47 @@ describe('TrainSelectionScreen — realtime congestion gating', () => {
     else process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY = originalKey;
   });
 
-  it('(b) supported line, no fresh data → "실시간 혼잡도 없음" row (no crowd copy)', () => {
+  it('(b) supported line, answered without the train → "측정 열차 아님" caption (no crowd copy)', () => {
     const { getByTestId, getByText, queryByText } = render(<TrainSelectionScreen />);
-    expect(getByTestId('train-selection-card-0-congestion-empty')).toBeTruthy();
-    expect(getByText('실시간 혼잡도 없음')).toBeTruthy();
+    expect(getByTestId('train-selection-card-0-congestion-empty')).toHaveTextContent('이 열차는 혼잡도 측정 열차가 아니에요');
+    expect(queryByText('실시간 혼잡도 없음')).toBeNull();
     expect(queryByText(/사용자 제보가 쌓이면/)).toBeNull();
     expect(getByText('탑승할 열차를 선택하면 칸별 혼잡도를 안내해 드려요')).toBeTruthy();
   });
 
   it('(c) realtime first response pending → no empty row even after Firestore answered (D2)', () => {
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: false, realtimeLoading: true });
+    mockedUseCongestion.mockReturnValue({
+      trainCongestion: null,
+      loading: false,
+      realtimeLoading: true,
+      realtimeStatus: 'unavailable',
+    });
     const { queryByTestId } = render(<TrainSelectionScreen />);
     expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
     expect(queryByTestId('train-selection-card-0-congestion')).toBeNull();
   });
 
-  it('(b) realtime answered null while Firestore never called back (offline) → empty row (D2)', () => {
-    mockedUseCongestion.mockReturnValue({ trainCongestion: null, loading: true, realtimeLoading: false });
+  it('(b) realtime answered without the train while Firestore never called back (offline) → caption (D2)', () => {
+    mockedUseCongestion.mockReturnValue({
+      trainCongestion: null,
+      loading: true,
+      realtimeLoading: false,
+      realtimeStatus: 'notMeasured',
+    });
     const { getByTestId } = render(<TrainSelectionScreen />);
     expect(getByTestId('train-selection-card-0-congestion-empty')).toBeTruthy();
+  });
+
+  it('API error (realtime unavailable) → no caption, never "측정 열차 아님"', () => {
+    mockedUseCongestion.mockReturnValue({
+      trainCongestion: null,
+      loading: false,
+      realtimeLoading: false,
+      realtimeStatus: 'unavailable',
+    });
+    const { queryByTestId, queryByText } = render(<TrainSelectionScreen />);
+    expect(queryByTestId('train-selection-card-0-congestion-empty')).toBeNull();
+    expect(queryByText('이 열차는 혼잡도 측정 열차가 아니에요')).toBeNull();
   });
 
   it('(a) service key missing → no congestion section, row or recommendation; no subscription', () => {
