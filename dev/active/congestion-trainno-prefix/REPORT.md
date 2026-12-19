@@ -37,7 +37,7 @@
 ## 검증
 검증: `npx jest src/services/api src/services/congestion src/hooks src/screens/station src/utils --watchman=false` → exit 0, 121 suites / 2174 tests passed · `npm run type-check` → exit 0 · `npx eslint --no-ignore --max-warnings 0 <변경 ts 3개>` → exit 0. 실기기·실 API 미검증(브리프상 금지).
 위험·영향 범위: 2·4호선 실시간 혼잡도 매칭(역 상세·열차 선택 카드). 규칙이 틀리면 다른 열차의 혼잡도가 표시될 수 있음 — 2호선은 같은 분 끝 3자리 유일성, 4호선은 6xxx 표본 2건에 의존. 키 충돌은 unavailable로 막음. 5·7호선 영향 없음.
-되돌리는 법: `git revert <이 커밋 SHA>` (4호선만 끄려면 `congestionMatchKey`의 `line === '4'` 줄 삭제).
+되돌리는 법: `git revert 595b0b33` (4호선만 끄려면 `congestionMatchKey`의 `line === '4'` 줄 삭제).
 
 사용 스킬: test-automation → fixture 기반 Happy/Edge(충돌·방향 없음)/회귀(5·7) 테스트 구성. test-driven-development: 미호출 — 프로젝트 test-automation 스킬로 RED→GREEN 수행.
 테스트: 신규 `realtimeCongestionService.trainNoPrefix.test.ts` 14건. RED(구현 전) 11 failed / 3 passed → GREEN 14/14. (RED 이후 테스트 자체 수정 2건: fixture 실제 혼잡률 값 사용, 4호선 4069 occrDt 13:10:03에 맞춘 NOW4.)
