@@ -24,6 +24,15 @@ export function isRealtimeCongestionLine(lineId: string): boolean {
 }
 
 /**
+ * True when realtime congestion can be shown for the line: supported line AND
+ * the data.go.kr service key is configured (no key → feature off, SPEC §5 a).
+ */
+export function isRealtimeCongestionAvailable(lineId: string): boolean {
+  const key = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY;
+  return !!key && key.trim() !== '' && isRealtimeCongestionLine(lineId);
+}
+
+/**
  * Realtime congestion of one train, matched by the digit part of its number
  * (direction is not used, so trains without an API direction still match).
  * Observations older than REALTIME_CONGESTION_MAX_AGE_MS are excluded.
@@ -72,9 +81,14 @@ export function toTrainCongestionSummary(
           },
         ]
   );
-  if (cars.length === 0) return null;
+  // rate 0 repeats on the same cars across trains = unmeasured (SPEC §4-3): kept for the
+  // per-car strip but excluded from the train grade. No measured car → null.
+  const measured = cars.filter((car) => car.rate !== 0);
+  if (measured.length === 0) return null;
   // Equal weight per measured car (calculateOverallCongestion weighs by reportCount).
-  const overallLevel = calculateOverallCongestion(cars.map((car) => ({ ...car, reportCount: 1 })));
+  const overallLevel = calculateOverallCongestion(
+    measured.map((car) => ({ ...car, reportCount: 1 }))
+  );
   return {
     id: `realtime_${train.lineId}_${direction}_${train.trainNo}`,
     trainId: train.trainNo,
@@ -84,5 +98,6 @@ export function toTrainCongestionSummary(
     overallLevel,
     reportCount: 0,
     lastUpdated: train.observedAt,
+    source: 'realtime',
   };
 }

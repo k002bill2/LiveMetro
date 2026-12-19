@@ -28,8 +28,7 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily } from '@/styles/modernThe
 
 import { useRealtimeTrains } from '@/hooks/useRealtimeTrains';
 import { useAdaptiveNow } from '@/hooks/useAdaptiveNow';
-// TODO(혼잡도): 실시간 혼잡도 표시 비활성 — 서울시 AI 실시간 혼잡도 소스 공개 시 복원
-// import { useCongestion } from '@/hooks/useCongestion';
+import { useCongestion } from '@/hooks/useCongestion';
 import { usePublicDataForStation } from '@/hooks/usePublicData';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useAutoCommuteLog } from '@/hooks/useAutoCommuteLog';
@@ -40,8 +39,8 @@ import { DirectionSegment } from '@/components/station/DirectionSegment';
 import { ArrivalCard } from '@/components/station/ArrivalCard';
 import { ExitInfoGrid } from '@/components/station/ExitInfoGrid';
 import { StationTimetableSection } from '@/components/station/StationTimetableSection';
-import type { TrainCongestionSummary } from '@/models/congestion';
-import { carsToPercentages } from '@/utils/congestionDisplay';
+import { formatCongestionSource, toCarBars } from '@/utils/congestionDisplay';
+import { isRealtimeCongestionAvailable } from '@/services/congestion/realtimeCongestionService';
 import { getBoardingSelection, clearBoardingSelection, boardingSelectionMatches } from '@/services/train/boardingSelectionStore';
 import type { Station, Train } from '@/models/train';
 import { directionToDisplay } from '@/models/route';
@@ -303,23 +302,27 @@ const StationDetailScreen: React.FC = () => {
     return [matched, ...list.slice(0, idx), ...list.slice(idx + 1)];
   }, [direction, trainsByDirection, boardingTarget]);
 
-  // TODO(혼잡도): 실시간 혼잡도 비활성 — 복원 시 focusedTrain 및 아래 useCongestion
-  //   주석 해제하고 `const trainCongestion = null` 라인 삭제. (서울시 AI 소스 대기)
-  // const focusedTrain: Train | undefined = orderedTrains[0];
-  // const { trainCongestion } = useCongestion({
-  //   lineId,
-  //   trainId: focusedTrain?.id,
-  //   direction,
-  //   autoSubscribe: !!focusedTrain,
-  // });
-  // null 단언 캐스트: 죽은 분기의 narrowing 유지 (const-narrowing이 never로 좁히는 것 방지)
-  const trainCongestion = null as TrainCongestionSummary | null;
+  // 칸별 혼잡도는 첫 카드(구독 1건)만 — 지원 노선(2·4·5·7)+키 설정 시에만 켠다(SPEC §2 ★A·§5).
+  const focusedTrain: Train | undefined = orderedTrains[0];
+  const congestionEnabled = isRealtimeCongestionAvailable(selectedLineId);
+  const { trainCongestion, realtimeLoading } = useCongestion({
+    lineId: selectedLineId,
+    trainId: focusedTrain?.id,
+    direction,
+    autoSubscribe: congestionEnabled && !!focusedTrain,
+  });
+  const shownCongestion = congestionEnabled ? trainCongestion : null;
 
-  const carCongestionPct = useMemo(() => {
-    if (!trainCongestion?.cars?.length) return undefined;
-    // 공유 SoT 유틸 사용 — StationDetail 전용 LEVEL_TO_PCT 중복 제거 (코드리뷰 #7).
-    return carsToPercentages(trainCongestion.cars);
-  }, [trainCongestion]);
+  const carBars = useMemo(
+    () => (shownCongestion?.cars?.length ? toCarBars(shownCongestion.cars) : undefined),
+    [shownCongestion]
+  );
+  const congestionCaption = useMemo(
+    () => (shownCongestion ? formatCongestionSource(shownCongestion) : null),
+    [shownCongestion]
+  );
+  // 실시간 첫 응답 전에는 빈 행도 숨겨 레이아웃 점프를 막는다(SPEC §5 c). Firestore 구독과 무관.
+  const showEmptyCongestion = congestionEnabled && !realtimeLoading;
 
   // nowMs(적응형 표시 시계)를 deps에 포함 → 임박 구간에서는 매초 재계산된다.
   // orderedTrains를 소스로 사용 → boarding 선택 열차가 최상단(isFirst)에 온다.
@@ -608,13 +611,9 @@ const StationDetailScreen: React.FC = () => {
                 hasEta={arrival.hasEta}
                 delayMinutes={arrival.delayMinutes}
                 isFirst={idx === 0}
-                carCongestion={idx === 0 ? carCongestionPct : undefined}
-                // Phase 55: surface a friendly placeholder on the focused
-                // (first) arrival when congestion data hasn't loaded yet —
-                // avoids the prior "blank space" UX when subscribe fails.
-                // TODO(혼잡도): 실시간 혼잡도 비활성 동안 빈 placeholder도 숨김.
-                //   복원 시 `idx === 0` 으로 되돌릴 것.
-                showEmptyCongestion={false}
+                carBars={idx === 0 ? carBars : undefined}
+                congestionCaption={idx === 0 ? congestionCaption : null}
+                showEmptyCongestion={idx === 0 && showEmptyCongestion}
                 testID={`station-detail-arrival-${idx}`}
               />
             ))}

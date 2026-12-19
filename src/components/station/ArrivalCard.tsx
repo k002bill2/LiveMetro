@@ -18,6 +18,13 @@ import { Text, TouchableOpacity, View, StyleSheet, ViewStyle, TextStyle } from '
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { LineBadge, Pill, congFromPct, CONG_TONE, type LineId } from '@/components/design';
+import {
+  carBarA11yLabel,
+  carBarValueText,
+  CAR_VALUE_TEXT_SCALE_CAP,
+  type CarBar,
+  type CongestionSourceCaption,
+} from '@/utils/congestionDisplay';
 
 /** Tooltip auto-dismiss delay (ms). Long enough to read, short enough not
  *  to block subsequent interactions. */
@@ -45,6 +52,10 @@ export interface ArrivalCardProps {
   delayMinutes?: number;
   /** Per-car congestion percentages (0–100). Length = car count. */
   carCongestion?: readonly number[];
+  /** Per-car bars (measured rate + grade tone, null = 정보 없음). Wins over carCongestion. */
+  carBars?: readonly CarBar[];
+  /** Source/observation caption rendered under the bars. */
+  congestionCaption?: CongestionSourceCaption | null;
   /**
    * Phase 55: when true, render a friendly empty-state row instead of
    * wholesale-hiding the congestion section when `carCongestion` is
@@ -64,10 +75,24 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
   hasEta = true,
   delayMinutes = 0,
   carCongestion,
+  carBars,
+  congestionCaption = null,
   showEmptyCongestion = false,
   testID,
 }) => {
   const semantic = useSemanticTokens();
+
+  const bars = useMemo<readonly CarBar[]>(
+    () =>
+      carBars ??
+      (carCongestion ?? []).map((pct, idx) => ({
+        carNumber: idx + 1,
+        percent: pct,
+        tone: congFromPct(pct),
+      })),
+    [carBars, carCongestion]
+  );
+  const hasBars = bars.length > 0;
 
   const totalSeconds = Math.max(0, Math.floor(minutes) * 60 + Math.max(0, Math.floor(seconds)));
   const showImminentOnly = hasEta && totalSeconds === 0;
@@ -99,12 +124,13 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
   }, []);
 
   const tooltipContent = useMemo(() => {
-    if (tooltipIdx === null || !carCongestion) return null;
-    const pct = carCongestion[tooltipIdx];
-    if (pct === undefined) return null;
-    const tone = congFromPct(pct);
-    return `${tooltipIdx + 1}호차 · ${CONG_TONE[tone].label} · ${Math.round(pct)}%`;
-  }, [tooltipIdx, carCongestion]);
+    if (tooltipIdx === null) return null;
+    const bar = bars[tooltipIdx];
+    if (!bar) return null;
+    if (bar.percent === null || bar.tone === null) return `${bar.carNumber}호차 · 정보 없음`;
+    if (bar.reportedLevelName) return `${bar.carNumber}호차 · ${bar.reportedLevelName} · 이용자 제보`;
+    return `${bar.carNumber}호차 · ${CONG_TONE[bar.tone].label} · ${Math.round(bar.percent)}%`;
+  }, [tooltipIdx, bars]);
 
   const cardStyle = useMemo<ViewStyle>(() => {
     const base: ViewStyle = {
@@ -205,29 +231,29 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
           (`showEmptyCongestion`) and no per-car data is available.
           Renders a small placeholder row so users see clear messaging
           instead of a mysteriously empty card. */}
-      {!(carCongestion && carCongestion.length > 0) && showEmptyCongestion ? (
+      {!hasBars && showEmptyCongestion ? (
         <View
           testID={testID ? `${testID}-congestion-empty` : undefined}
           style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
           accessible
           accessibilityRole="text"
-          accessibilityLabel="혼잡도 정보 준비 중. 사용자 제보가 쌓이면 표시됩니다."
+          accessibilityLabel="실시간 혼잡도 없음. 이 열차의 칸별 정보가 아직 없어요."
         >
           <View style={styles.emptyRow}>
             {/* Primary message uses labelNeutral, hint uses muted labelAlt
                 — clear visual hierarchy between the headline and the
                 secondary explanation. */}
             <Text style={[styles.emptyText, { color: semantic.labelNeutral }]}>
-              혼잡도 정보 준비 중
+              실시간 혼잡도 없음
             </Text>
             <Text style={[styles.emptyHint, { color: semantic.labelAlt }]}>
-              사용자 제보가 쌓이면 표시돼요
+              이 열차의 칸별 정보가 아직 없어요
             </Text>
           </View>
         </View>
       ) : null}
 
-      {carCongestion && carCongestion.length > 0 ? (
+      {hasBars ? (
         <View
           testID={testID ? `${testID}-congestion` : undefined}
           style={[styles.congestionWrap, { borderTopColor: semantic.lineSubtle }]}
@@ -256,24 +282,24 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
             )}
           </View>
           <View style={styles.barRow}>
-            {carCongestion.map((pct, idx) => {
-              const tone = congFromPct(pct);
-              const color = CONG_TONE[tone].color;
-              const clamped = Math.max(0, Math.min(100, pct));
+            {bars.map((bar, idx) => {
+              const color = bar.tone ? CONG_TONE[bar.tone].color : semantic.lineNormal;
+              const clamped =
+                bar.percent === null ? 0 : Math.max(0, Math.min(100, bar.percent));
               return (
                 <TouchableOpacity
                   // Stable identity by car position — pct changes every
                   // 30s polling cycle and a pct-keyed remount would
                   // interrupt an in-flight longPress (Gemini review).
                   key={idx}
-                  testID={testID ? `${testID}-car-bar-${idx + 1}` : undefined}
+                  testID={testID ? `${testID}-car-bar-${bar.carNumber}` : undefined}
                   style={styles.barColumn}
                   onLongPress={() => showTooltip(idx)}
                   delayLongPress={350}
                   activeOpacity={0.7}
                   accessible
                   accessibilityRole="button"
-                  accessibilityLabel={`${idx + 1}호차, ${CONG_TONE[tone].label}, ${Math.round(pct)}퍼센트`}
+                  accessibilityLabel={carBarA11yLabel(bar)}
                   accessibilityHint="길게 눌러 상세 정보 보기"
                 >
                   <View style={[styles.barTrack, { backgroundColor: semantic.bgSubtle }]}>
@@ -281,16 +307,34 @@ const ArrivalCardImpl: React.FC<ArrivalCardProps> = ({
                       style={[
                         styles.barFill,
                         { backgroundColor: color, height: `${clamped}%` },
+                        bar.percent !== null && bar.percent > 0 && styles.barFillMin,
                       ]}
                     />
                   </View>
                   <Text style={[styles.barNum, { color: semantic.labelAlt }]}>
-                    {idx + 1}
+                    {bar.carNumber}
+                  </Text>
+                  <Text
+                    style={[styles.barValue, { color: semantic.labelNeutral }]}
+                    numberOfLines={bar.reportedLevelName ? 2 : 1}
+                    maxFontSizeMultiplier={CAR_VALUE_TEXT_SCALE_CAP}
+                  >
+                    {carBarValueText(bar)}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
+          {congestionCaption ? (
+            <Text
+              testID={testID ? `${testID}-congestion-source` : undefined}
+              style={[styles.sourceCaption, { color: semantic.labelAlt }]}
+              numberOfLines={1}
+              accessibilityLabel={congestionCaption.accessibilityLabel}
+            >
+              {congestionCaption.text}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -343,7 +387,7 @@ const styles = StyleSheet.create({
   },
   barRow: {
     flexDirection: 'row',
-    gap: 3,
+    gap: 2,
     alignItems: 'flex-end',
   },
   /* Phase 53b: tooltip text rendered IN the header row when active —
@@ -369,9 +413,23 @@ const styles = StyleSheet.create({
   barFill: {
     width: '100%',
   },
+  barFillMin: {
+    minHeight: 4,
+  },
   barNum: {
     fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('700'),
+  },
+  barValue: {
+    fontSize: MIN_FONT_SIZE,
+    fontFamily: weightToFontFamily('500'),
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  sourceCaption: {
+    ...typeStyle('caption1', '500'),
+    marginTop: WANTED_TOKENS.spacing.s3,
   },
   /* Phase 55: empty state row */
   emptyRow: {

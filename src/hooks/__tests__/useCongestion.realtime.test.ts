@@ -136,6 +136,60 @@ describe('useCongestion — realtime API source', () => {
     expect(result.current.trainCongestion?.cars[0]?.reportCount).toBe(3);
   });
 
+  it('D2: realtimeLoading stays true until the first API response, even if Firestore answers first', async () => {
+    let resolveApi: (v: RealtimeTrainCongestion | null) => void = () => undefined;
+    mockGetRealtime.mockImplementation(
+      () => new Promise((resolve) => { resolveApi = resolve; })
+    );
+    mockService.subscribeToLineCongestion.mockImplementation((_lineId, cb) => {
+      cb([]);
+      return jest.fn();
+    });
+    const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.realtimeLoading).toBe(true);
+    await act(async () => {
+      resolveApi(null);
+    });
+    expect(result.current.realtimeLoading).toBe(false);
+    expect(result.current.trainCongestion).toBeNull();
+  });
+
+  it('D2: realtimeLoading resolves from the API alone when Firestore never calls back (offline)', async () => {
+    mockGetRealtime.mockResolvedValue(realtime);
+    const { result } = renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up' }));
+    await waitFor(() => expect(result.current.realtimeLoading).toBe(false));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.trainCongestion?.cars[0]?.rate).toBe(45.5);
+  });
+
+  it('D2: realtimeLoading is false when there is nothing to poll (autoSubscribe off / unsupported line)', () => {
+    const off = renderHook(() =>
+      useCongestion({ lineId: '2', trainId: '2145', direction: 'up', autoSubscribe: false })
+    );
+    expect(off.result.current.realtimeLoading).toBe(false);
+    const line3 = renderHook(() => useCongestion({ lineId: '3', trainId: '2145', direction: 'up' }));
+    expect(line3.result.current.realtimeLoading).toBe(false);
+  });
+
+  it('D2: switching trains never exposes the previous train summary or a settled state', async () => {
+    mockGetRealtime.mockResolvedValueOnce(realtime).mockImplementation(() => new Promise(() => undefined));
+    const seen: { trainId: string; loading: boolean; rate: number | null | undefined }[] = [];
+    const { result, rerender } = renderHook(
+      ({ trainId }: { trainId: string }) => {
+        const r = useCongestion({ lineId: '2', trainId, direction: 'up' });
+        seen.push({ trainId, loading: r.realtimeLoading, rate: r.trainCongestion?.cars[0]?.rate });
+        return r;
+      },
+      { initialProps: { trainId: '2145' } }
+    );
+    await waitFor(() => expect(result.current.realtimeLoading).toBe(false));
+    rerender({ trainId: '2999' });
+    const after = seen.filter((s) => s.trainId === '2999');
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((s) => s.loading && s.rate === undefined)).toBe(true);
+  });
+
   it('does not poll when autoSubscribe is false', async () => {
     renderHook(() => useCongestion({ lineId: '2', trainId: '2145', direction: 'up', autoSubscribe: false }));
     await act(async () => {

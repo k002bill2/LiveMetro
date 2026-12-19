@@ -132,3 +132,34 @@ describe('toTrainCongestionSummary', () => {
     expect(toTrainCongestionSummary(ungraded, 'up')).toBeNull();
   });
 });
+
+describe('toTrainCongestionSummary — D4 rate 0 (미측정) excluded from the overall level', () => {
+  it('ignores rate-0 cars when grading the whole train', () => {
+    const summary = toTrainCongestionSummary(
+      train({
+        cars: [
+          { carNumber: 1, rate: 150, level: CongestionLevel.CROWDED },
+          { carNumber: 2, rate: 0, level: CongestionLevel.LOW },
+          { carNumber: 3, rate: 0, level: CongestionLevel.LOW },
+          { carNumber: 4, rate: 0, level: CongestionLevel.LOW },
+        ],
+      }),
+      'up'
+    );
+    expect(summary?.overallLevel).toBe(CongestionLevel.CROWDED);
+    expect(summary?.cars).toHaveLength(4);
+  });
+
+  it('returns null when every car is unmeasured (rate 0)', () => {
+    const summary = toTrainCongestionSummary(
+      train({
+        cars: [
+          { carNumber: 1, rate: 0, level: CongestionLevel.LOW },
+          { carNumber: 2, rate: 0, level: CongestionLevel.LOW },
+        ],
+      }),
+      'up'
+    );
+    expect(summary).toBeNull();
+  });
+});

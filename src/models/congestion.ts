@@ -52,6 +52,8 @@ export interface TrainCongestionSummary {
   readonly overallLevel: CongestionLevel;
   readonly reportCount: number;
   readonly lastUpdated: Date;
+  /** 'realtime' = 서울교통공사 실측(lastUpdated = 관측시각), 없거나 'crowd' = 이용자 제보 */
+  readonly source?: 'realtime' | 'crowd';
 }
 
 /**
