@@ -84,5 +84,6 @@ export function toTrainCongestionSummary(
     overallLevel,
     reportCount: 0,
     lastUpdated: train.observedAt,
+    source: 'realtime',
   };
 }
