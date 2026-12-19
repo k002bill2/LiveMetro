@@ -97,7 +97,7 @@ describe('FavoriteRow', () => {
       />,
     );
     expect(getByText('모란 방면')).toBeTruthy();
-    expect(getByText('혼잡')).toBeTruthy();
+    expect(getByText('주의')).toBeTruthy();
   });
 
   it('omits drag handle by default', () => {

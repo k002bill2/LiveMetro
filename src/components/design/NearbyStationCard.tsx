@@ -29,13 +29,6 @@ import { CONG_TONE, type CongestionLevel } from './congestion';
 const MAX_LINE_BADGES = 3;
 const WALK_METERS_PER_MINUTE = 80;
 
-const CONG_LABEL: Record<CongestionLevel, string> = {
-  low: '여유',
-  mid: '보통',
-  high: '혼잡',
-  vhigh: '매우 혼잡',
-};
-
 export interface NearbyStationNextArrival {
   lineId: LineId;
   destination: string; // e.g. "잠실 방면" — caller appends "방면" suffix
@@ -100,7 +93,7 @@ const NearbyStationCardImpl: React.FC<NearbyStationCardProps> = ({
 
   const computedWalkMin = walkMin ?? Math.max(1, Math.ceil(distanceM / WALK_METERS_PER_MINUTE));
   const congTone = congestion ? CONG_TONE[congestion] : null;
-  const congLabel = congestion ? CONG_LABEL[congestion] : null;
+  const congLabel = congestion ? CONG_TONE[congestion].label : null;
 
   // Card width = 220 (matches design handoff `flex: '0 0 220px'`) clamped to
   // [200, 240] so very small/large devices still feel right. Earlier 72%

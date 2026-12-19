@@ -4,6 +4,7 @@
  */
 
 import { Platform } from 'react-native';
+import { CongestionLevel as ModelCongestionLevel, getCongestionLevelName } from '@/models/congestion';
 
 export const COLORS = {
   // Grayscale Palette
@@ -384,10 +385,10 @@ export const WANTED_TOKENS = {
 
   /* Congestion semantic — 4 levels matching design's CONG_TONE */
   congestion: {
-    low:   { color: '#00BF40', label: '여유',     pct: 0.30 },
-    mid:   { color: '#FFB400', label: '보통',     pct: 0.55 },
-    high:  { color: '#FF7A1A', label: '혼잡',     pct: 0.80 },
-    vhigh: { color: '#FF4242', label: '매우혼잡', pct: 0.95 },
+    low:   { color: '#00BF40', label: getCongestionLevelName(ModelCongestionLevel.LOW),      pct: 0.30 },
+    mid:   { color: '#FFB400', label: getCongestionLevelName(ModelCongestionLevel.MODERATE), pct: 0.55 },
+    high:  { color: '#FF7A1A', label: getCongestionLevelName(ModelCongestionLevel.HIGH),     pct: 0.80 },
+    vhigh: { color: '#FF4242', label: getCongestionLevelName(ModelCongestionLevel.CROWDED),  pct: 0.95 },
   },
 
   /* Direction tints */

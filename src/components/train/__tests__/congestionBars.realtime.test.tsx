@@ -28,8 +28,8 @@ jest.mock('@/components/design', () => {
     CONG_TONE: {
       low: { color: '#00BF40', label: '여유' },
       mid: { color: '#FFB400', label: '보통' },
-      high: { color: '#FF7A1A', label: '혼잡' },
-      vhigh: { color: '#FF4242', label: '매우혼잡' },
+      high: { color: '#FF7A1A', label: '주의' },
+      vhigh: { color: '#FF4242', label: '혼잡' },
     },
   };
 });
@@ -222,9 +222,9 @@ describe('SelectableTrainCard — realtime bars', () => {
         testID="s"
       />
     );
-    expect(getByText('매우 혼잡')).toBeTruthy();
+    expect(getByText('혼잡')).toBeTruthy();
     expect(queryByText('95')).toBeNull();
-    expect(getByLabelText('1호차 매우 혼잡(이용자 제보)')).toBeTruthy();
+    expect(getByLabelText('1호차 혼잡(이용자 제보)')).toBeTruthy();
     expect(getByLabelText('2호차, 추천 칸, 여유(이용자 제보), 선택하려면 두 번 탭')).toBeTruthy();
   });
 

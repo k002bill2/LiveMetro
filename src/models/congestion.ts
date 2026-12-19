@@ -171,9 +171,9 @@ export function getCongestionLevelName(level: CongestionLevel): string {
     case CongestionLevel.MODERATE:
       return '보통';
     case CongestionLevel.HIGH:
-      return '혼잡';
+      return '주의';
     case CongestionLevel.CROWDED:
-      return '매우 혼잡';
+      return '혼잡';
   }
 }
 

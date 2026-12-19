@@ -27,6 +27,7 @@ import {
 } from '@/styles/modernTheme';
 import type { HourlySlot } from '@/services/congestion/congestionService';
 import { CongestionLevel } from '@/models/train';
+import { getCongestionLevelName } from '@/models/congestion';
 
 // ============================================================================
 // Types
@@ -55,11 +56,11 @@ const PERCENT_DENOMINATOR = 100;
 const MIN_BAR_RATIO = 0.01; // ensure 0% slots still render a 1-pixel sliver
 
 const LEVELS_LEGEND: readonly LegendEntry[] = [
-  { key: CongestionLevel.LOW, label: '여유' },
-  { key: CongestionLevel.MODERATE, label: '보통' },
-  { key: CongestionLevel.HIGH, label: '혼잡' },
-  { key: CongestionLevel.CROWDED, label: '매우혼잡' },
-];
+  CongestionLevel.LOW,
+  CongestionLevel.MODERATE,
+  CongestionLevel.HIGH,
+  CongestionLevel.CROWDED,
+].map((key) => ({ key, label: getCongestionLevelName(key) }));
 
 // ============================================================================
 // Helpers
