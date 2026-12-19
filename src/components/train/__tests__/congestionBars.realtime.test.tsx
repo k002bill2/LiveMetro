@@ -3,7 +3,7 @@
  * Bars come from the S7388 fixture (7호선, 8량, 6·8호차 rate 0).
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { ArrivalCard } from '@/components/station/ArrivalCard';
 import { SelectableTrainCard } from '@/components/train/SelectableTrainCard';
@@ -73,7 +73,8 @@ describe('ArrivalCard — realtime bars', () => {
   it('colors by API grade: 47.78% · 등급1 → 여유 tone (SPEC §8-3)', () => {
     const { getByTestId } = renderCard();
     const fill = getByTestId('a-car-bar-4').findAll(
-      (n) => StyleSheet.flatten(n.props.style)?.backgroundColor === '#00BF40'
+      (n: { props: { style?: StyleProp<ViewStyle> } }) =>
+        StyleSheet.flatten(n.props.style)?.backgroundColor === '#00BF40'
     );
     expect(fill.length).toBeGreaterThan(0);
   });
