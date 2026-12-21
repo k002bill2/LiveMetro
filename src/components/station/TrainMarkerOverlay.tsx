@@ -126,8 +126,7 @@ export interface TrainMarkerOverlayProps {
  * Content-coordinate top for a marker: between-station trains (진입/전역출발)
  * center on the boundary with the station they come from — the row above for
  * travelSign +1, the row below for -1 — at-station trains center on the dot;
- * same-slot trains stack so they never overlap — between cards grow along
- * travelSign (toward the list interior at both ends), at-station cards downward.
+ * same-slot trains stack downward so they never overlap.
  */
 export const computeMarkerTop = (
   stationIndex: number,
@@ -140,8 +139,7 @@ export const computeMarkerTop = (
   const base = isBetween
     ? boundaryIndex * TIMELINE_ROW_HEIGHT - markerHeight / 2
     : stationIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - markerHeight) / 2;
-  const stackDirection = isBetween ? travelSign : 1;
-  return base + stackDirection * stackIndex * (markerHeight + STACK_GAP);
+  return base + stackIndex * (markerHeight + STACK_GAP);
 };
 
 const isBetweenStatus = (train: TrainPosition): boolean =>
