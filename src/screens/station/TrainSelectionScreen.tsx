@@ -142,6 +142,7 @@ const TrainSelectionScreen: React.FC = () => {
     trainId: selectedTrain?.id,
     direction,
     autoSubscribe: congestionEnabled && !!selectedTrain,
+    includeRealtime: isFocused,
   });
   const trainCongestion = congestionEnabled ? subscribedCongestion : null;
 

@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useIsAppActive } from '@/hooks/useAdaptiveNow';
 import { LineCongestionResult } from '@/services/api/seoulMetroCongestionApi';
 import {
   getRealtimeLineSnapshot,
@@ -39,7 +40,8 @@ export function useRealtimeLineCongestion(
   direction: 'up' | 'down' | undefined,
   enabled = true
 ): RealtimeLineCongestionState {
-  const pollable = enabled && !!lineId && isRealtimeCongestionLine(lineId);
+  const appActive = useIsAppActive();
+  const pollable = enabled && appActive && !!lineId && isRealtimeCongestionLine(lineId);
   const key = pollable && lineId ? lineId : null;
   const [fetched, setFetched] = useState<SnapshotState>(EMPTY_STATE);
 

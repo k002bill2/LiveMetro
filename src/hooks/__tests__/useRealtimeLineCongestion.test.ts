@@ -2,6 +2,7 @@
  * useRealtimeLineCongestion — one line snapshot per poll, matched to every
  * requested train (산곡 재현: 7114 없음 / 7077 있음 / 7081 없음).
  */
+import { AppState, type AppStateStatus } from 'react-native';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { fallbackSnapshot, liveSnapshot } from '@/__tests__/congestionTestUtils';
 import { useRealtimeLineCongestion } from '@/hooks/useRealtimeLineCongestion';
@@ -125,5 +126,73 @@ describe('useRealtimeLineCongestion', () => {
     expect(line3.result.current.loading).toBe(false);
     expect(off.result.current.loading).toBe(false);
     expect(off.result.current.matches.size).toBe(0);
+  });
+});
+
+describe('useRealtimeLineCongestion — AppState gate (quota guard)', () => {
+  let handlers: ((s: AppStateStatus) => void)[];
+  const setAppState = (next: AppStateStatus): void => {
+    Object.defineProperty(AppState, 'currentState', { value: next, configurable: true });
+    act(() => {
+      handlers.forEach((h) => h(next));
+    });
+  };
+
+  beforeEach(() => {
+    handlers = [];
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      handler: (s: AppStateStatus) => void
+    ) => {
+      handlers.push(handler);
+      return { remove: () => undefined };
+    }) as unknown as typeof AppState.addEventListener);
+    mockFetchLine.mockResolvedValue(liveSnapshot([measured7077]));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  });
+
+  it('background → no polling; back to active → one immediate fetch then periodic polling', async () => {
+    renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up'));
+    await waitFor(() => expect(mockFetchLine).toHaveBeenCalledTimes(1));
+
+    setAppState('background');
+    await act(async () => {
+      jest.advanceTimersByTime(31_000 * 5);
+    });
+    expect(mockFetchLine).toHaveBeenCalledTimes(1);
+
+    setAppState('active');
+    await waitFor(() => expect(mockFetchLine).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      jest.advanceTimersByTime(31_000);
+    });
+    expect(mockFetchLine).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts in background → zero fetches', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    renderHook(() => useRealtimeLineCongestion('7', TRAINS, 'up'));
+    await act(async () => {
+      jest.advanceTimersByTime(31_000 * 3);
+    });
+    expect(mockFetchLine).not.toHaveBeenCalled();
+  });
+
+  it('enabled=false (unfocused) → zero fetches; enabled again → immediate fetch', async () => {
+    const { rerender } = renderHook(
+      ({ on }: { on: boolean }) => useRealtimeLineCongestion('7', TRAINS, 'up', on),
+      { initialProps: { on: false } }
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(31_000 * 3);
+    });
+    expect(mockFetchLine).not.toHaveBeenCalled();
+    rerender({ on: true });
+    await waitFor(() => expect(mockFetchLine).toHaveBeenCalledTimes(1));
   });
 });

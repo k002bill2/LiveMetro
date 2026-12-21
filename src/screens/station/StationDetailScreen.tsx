@@ -330,7 +330,7 @@ const StationDetailScreen: React.FC = () => {
     selectedLineId,
     trainNos,
     direction,
-    congestionEnabled && trainNos.length > 0
+    isFocused && congestionEnabled && trainNos.length > 0
   );
   const { trainCongestion: crowdCongestion } = useCongestion({
     lineId: selectedLineId,

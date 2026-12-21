@@ -24,6 +24,7 @@ export interface DailyCallStats {
 interface DailyCallCounterOptions {
   now?: () => number;
   persistDebounceMs?: number;
+  storageKey?: string;
 }
 
 /** KST calendar date (YYYY-MM-DD) of the day that ends at nextKstMidnight(nowMs). */
@@ -44,6 +45,7 @@ const isDailyCallStats = (value: unknown): value is DailyCallStats => {
 export class DailyCallCounter {
   private readonly now: () => number;
   private readonly persistDebounceMs: number;
+  private readonly storageKey: string;
   private stats: DailyCallStats;
   private warned = new Set<number>();
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -51,13 +53,14 @@ export class DailyCallCounter {
   constructor(options: DailyCallCounterOptions = {}) {
     this.now = options.now ?? Date.now;
     this.persistDebounceMs = options.persistDebounceMs ?? DEFAULT_PERSIST_DEBOUNCE_MS;
+    this.storageKey = options.storageKey ?? DAILY_CALL_STORAGE_KEY;
     this.stats = { date: kstDateKey(this.now()), total: 0, byEndpoint: {} };
   }
 
   /** Merge same-day counts persisted by a previous app session. */
   async hydrate(): Promise<void> {
     try {
-      const raw = await AsyncStorage.getItem(DAILY_CALL_STORAGE_KEY);
+      const raw = await AsyncStorage.getItem(this.storageKey);
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
       this.rollIfNewDay();
@@ -108,7 +111,7 @@ export class DailyCallCounter {
       if (this.stats.total >= threshold && !this.warned.has(threshold)) {
         this.warned.add(threshold);
         console.warn(
-          `[DailyCallCounter] Seoul realtime calls today reached ${threshold} (${this.stats.date})`,
+          `[DailyCallCounter] ${this.storageKey} calls today reached ${threshold} (${this.stats.date})`,
           this.stats.byEndpoint
         );
       }
@@ -119,7 +122,7 @@ export class DailyCallCounter {
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
-      AsyncStorage.setItem(DAILY_CALL_STORAGE_KEY, JSON.stringify(this.stats)).catch(() => {
+      AsyncStorage.setItem(this.storageKey, JSON.stringify(this.stats)).catch(() => {
         // best-effort persistence
       });
     }, this.persistDebounceMs);

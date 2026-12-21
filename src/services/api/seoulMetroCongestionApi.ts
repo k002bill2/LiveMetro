@@ -8,11 +8,24 @@
  * successful snapshot. The service key must never reach logs.
  */
 
+import { DailyCallCounter, type DailyCallStats } from '@/services/api/dailyCallCounter';
 import {
   CongestionLevel,
   RealtimeCarCongestion,
   RealtimeTrainCongestion,
 } from '@/models/congestion';
+
+export const CONGESTION_DAILY_CALL_STORAGE_KEY = '@livemetro/congestionApiDailyCalls';
+/** Network-request counter kept apart from the Seoul realtime one. Observability only. */
+const dailyCallCounter = new DailyCallCounter({ storageKey: CONGESTION_DAILY_CALL_STORAGE_KEY });
+void dailyCallCounter.hydrate();
+
+export function getCongestionDailyCallStats(): DailyCallStats {
+  return dailyCallCounter.getStats();
+}
+
+/** Error names that are safe to log; anything else (a name can embed the request URL) → UnknownError. */
+const SAFE_ERROR_NAMES: readonly string[] = ['AbortError', 'TypeError', 'Error', 'SyntaxError'];
 
 const BASE_URL = 'https://apis.data.go.kr/B553766/congestion';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -257,6 +270,7 @@ async function requestLine(
   ].join('&');
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  dailyCallCounter.record(`getLine${line}`);
   try {
     const response = await fetch(`${BASE_URL}/getLine${line}?${query}`, {
       signal: controller.signal,
@@ -279,8 +293,8 @@ async function requestLine(
     }
     return parsed;
   } catch (error) {
-    // Only the error name: fetch errors can embed the request URL (with key).
-    const name = error instanceof Error ? error.name : 'UnknownError';
+    // Only an allow-listed error name: fetch errors can embed the request URL (with key).
+    const name = error instanceof Error && SAFE_ERROR_NAMES.includes(error.name) ? error.name : 'UnknownError';
     console.warn(`[congestionApi] line ${line} request failed (${name})`);
     return null;
   } finally {
