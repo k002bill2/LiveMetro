@@ -4,8 +4,8 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useSemanticTokens } from '@/services/theme';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Modal } from 'react-native';
+import { useSemanticTokens, useTheme } from '@/services/theme';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Modal, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageSquare, Megaphone } from 'lucide-react-native';
@@ -29,6 +29,7 @@ export const DelayFeedScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const semantic = useSemanticTokens();
+  const { isDark } = useTheme();
   // Memoize styles — feed re-renders on report stream updates (cross-review).
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
@@ -222,8 +223,8 @@ export const DelayFeedScreen: React.FC = () => {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowReportModal(false)}
       >
-        {/* pageSheet 뒤 배경은 항상 검정 → 라이트 모드에서도 시계는 밝은 글자 */}
-        <StatusBar style="light" />
+        {/* iOS pageSheet 뒤 배경은 항상 검정 → 밝은 글자. Android는 전체 화면 모달이라 테마를 따른다 */}
+        <StatusBar style={Platform.OS === 'ios' || isDark ? 'light' : 'dark'} />
         <DelayReportForm
           onSubmitSuccess={() => setShowReportModal(false)}
           onCancel={() => setShowReportModal(false)}

@@ -7,7 +7,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { View, Text, TouchableOpacity, Modal, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, StyleSheet, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, X, Check } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
@@ -77,7 +78,7 @@ export const SettingPicker: React.FC<SettingPickerProps> = ({
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <SafeAreaView>
+            <SafeAreaView edges={['bottom']} testID="picker-sheet-safe-area">
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{label}</Text>
                 <TouchableOpacity

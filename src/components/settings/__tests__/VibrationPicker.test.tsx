@@ -29,6 +29,16 @@ const testOptions: VibrationOption[] = [
   { id: 'none' as VibrationPatternId, label: '없음', description: '진동 없음', pattern: [] },
 ];
 
+// Records edges so tests can assert the bottom inset (Android nav bar) is applied.
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    SafeAreaView: ({ children, edges, testID }: { children: React.ReactNode; edges?: string[]; testID?: string }) => (
+      <View testID={testID} accessibilityHint={JSON.stringify(edges)}>{children}</View>
+    ),
+  };
+});
+
 describe('VibrationPicker', () => {
   const defaultProps = {
     label: '진동 패턴',
@@ -126,5 +136,11 @@ describe('VibrationPicker', () => {
     const { getByText } = render(<VibrationPicker {...defaultProps} value="short" />);
     // '짧게' should be visible as the right-side selected value.
     expect(getByText('짧게')).toBeTruthy();
+  });
+
+  it('시트 본문이 safe-area-context SafeAreaView(bottom edge)로 감싸져 내비게이션 바를 피한다', () => {
+    const { getByText, getByTestId } = render(<VibrationPicker {...defaultProps} />);
+    fireEvent.press(getByText('기본'));
+    expect(JSON.parse(getByTestId('picker-sheet-safe-area').props.accessibilityHint)).toEqual(['bottom']);
   });
 });

@@ -26,6 +26,16 @@ const options: PickerOption[] = [
   { label: '日本語', value: 'ja' },
 ];
 
+// Records edges so tests can assert the bottom inset (Android nav bar) is applied.
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    SafeAreaView: ({ children, edges, testID }: { children: React.ReactNode; edges?: string[]; testID?: string }) => (
+      <View testID={testID} accessibilityHint={JSON.stringify(edges)}>{children}</View>
+    ),
+  };
+});
+
 describe('SettingPicker', () => {
   const defaultProps = {
     label: '언어 설정',
@@ -77,5 +87,11 @@ describe('SettingPicker', () => {
     const { getByText } = render(<SettingPicker {...defaultProps} />);
     fireEvent.press(getByText('한국어'));
     expect(getByText('Korean')).toBeTruthy();
+  });
+
+  it('시트 본문이 safe-area-context SafeAreaView(bottom edge)로 감싸져 내비게이션 바를 피한다', () => {
+    const { getByText, getByTestId } = render(<SettingPicker {...defaultProps} />);
+    fireEvent.press(getByText('한국어'));
+    expect(JSON.parse(getByTestId('picker-sheet-safe-area').props.accessibilityHint)).toEqual(['bottom']);
   });
 });
