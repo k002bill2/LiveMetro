@@ -1,637 +1,270 @@
-# LiveMetro 구현 현황 문서
+# LiveMetro 구현 현황 (홍보 사이트 입력 자료 겸용)
 
-> 최종 업데이트: 2026-05-03
+> 최종 업데이트: 2026-12-21 · 기준 커밋 `1bddc098` (main)
+> 이전 판(2026-05-03)은 「구현 완료 100%」 표기가 코드 존재 기준이어서 화면에 없는 기능까지 포함했습니다. 이번 판은 **사용자가 앱에서 실제로 닿을 수 있는지**(내비게이션 등록 + 진입 경로) 기준으로 다시 분류했습니다.
+>
+> 근거 표기: **확인됨** = 코드·git 이력으로 확인 / **추정** = 코드에서 유추 / **확인 필요** = 외부 사실 또는 실기기 확인이 아직 없음.
 
-## 프로젝트 개요
+## 상태 범례
 
-| 항목 | 내용 |
-|------|------|
-| 프로젝트명 | LiveMetro |
-| 설명 | 서울 지하철 실시간 도착 정보 앱 |
-| 버전 | 1.0.0 |
-| 플랫폼 | iOS, Android, Web |
-
-### 기술 스택
-
-| 기술 | 버전 | 용도 |
-|------|------|------|
-| React Native | 0.83.10 | 모바일 프레임워크 (New Architecture) |
-| Expo SDK | ^55.0.0 | 개발 플랫폼 (Android target API 36) |
-| React | 19.2.0 | UI 라이브러리 |
-| TypeScript | 5.1+ | 타입 시스템 (strict mode) |
-| Firebase | 10.7.1 | Auth, Firestore, FCM |
-| React Navigation | 6.x | 네비게이션 |
-| TensorFlow.js | 4.x | ML 예측 |
+| 표기 | 의미 | 홍보 사이트 사용 |
+|---|---|---|
+| ✅ 사용 가능 | 화면이 내비게이션에 등록돼 있고 진입 경로가 있음 | 사용 가능 |
+| ⚠️ 제한적 | 동작하지만 범위·데이터·조건이 제한됨 | 제한 조건을 함께 표기 |
+| 🧩 코드만 있음 | 서비스·화면 코드는 있으나 사용자 진입 경로 없음 | **사용 금지** |
+| ⛔ 제거·휴면 | 제거됐거나 의도적으로 꺼 둠 | 사용 금지 |
 
 ---
 
-## 1. 구현 완료 (100%)
+## 0. 한 줄 요약과 배포 상태
 
-### 1.1 인증 시스템
-- ✅ Firebase 이메일/비밀번호 인증
-- ✅ 익명 로그인
-- ✅ 생체인식 로그인 (지문/Face ID)
-- ✅ AuthContext 상태 관리
-- ✅ AuthGuard 컴포넌트
+**LiveMetro는 서울·수도권 지하철 출퇴근자를 위한 실시간 도착·길안내 앱입니다.** 출퇴근 경로를 한 번 등록하면 홈에서 다음 열차, 환승, 지연, 혼잡도를 보고, 탑승 후에는 실시간 길안내와 하차 알림을 받습니다.
 
-**관련 파일:**
-- `src/services/auth/AuthContext.tsx`
-- `src/services/auth/biometricService.ts`
-- `src/screens/auth/AuthScreen.tsx`
-- `src/screens/auth/WelcomeScreen.tsx`
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 플랫폼 | iOS · Android (React Native 0.83 · Expo SDK 55) | `package.json` (확인됨) |
+| 앱 버전 | 1.0.0 | `package.json` (확인됨) |
+| 스토어 출시 | **미출시.** 릴리스 태그 없음(`git tag`에 `wip/*`만 존재) | 확인됨 |
+| 배포 경로 | EAS `preview` 프로필 내부 배포 + main push 시 preview OTA | `eas.json`, AGENTS 운영 규칙 (확인됨) |
+| 스토어 프로필 | `production-ios`·`production-android`(distribution: store) 정의만 있음 | `eas.json` (확인됨) |
+| 웹 | 웹 빌드는 시간표 등 일부 기능 미지원(`TimetableUnsupportedOnWebError`). 홍보 대상 플랫폼 아님 | 확인됨 |
 
-### 1.2 실시간 기차 정보
-- ✅ 서울 공공데이터 API 연동
-- ✅ 30초 폴링 실시간 업데이트
-- ✅ 도착 시간 표시 (분/초)
-- ✅ 노선별 색상 구분
-- ✅ 상행/하행 방향 표시
-
-**관련 파일:**
-- `src/services/api/seoulSubwayApi.ts`
-- `src/services/train/trainService.ts`
-- `src/hooks/useRealtimeTrains.ts`
-- `src/components/train/TrainArrivalCard.tsx`
-- `src/components/train/TrainArrivalList.tsx`
-
-### 1.3 즐겨찾기 기능
-- ✅ 역 즐겨찾기 추가/삭제
-- ✅ 드래그 앤 드롭 순서 변경
-- ✅ 역 검색 기능
-- ✅ 필터링 기능
-- ✅ Firebase 동기화
-
-**관련 파일:**
-- `src/services/favorites/favoritesService.ts`
-- `src/hooks/useFavorites.ts`
-- `src/screens/favorites/FavoritesScreen.tsx`
-- `src/components/favorites/DraggableFavoriteItem.tsx`
-
-### 1.4 알림 시스템
-- ✅ 로컬 알림 저장
-- ✅ 알림 목록 표시
-- ✅ 읽음/삭제/모두읽음 기능
-- ✅ expo-notifications 연동
-
-**관련 파일:**
-- `src/services/notification/notificationService.ts`
-- `src/services/notification/notificationStorageService.ts`
-- `src/hooks/useAlerts.ts`
-- `src/screens/alerts/AlertsScreen.tsx`
-
-### 1.5 출퇴근 설정
-- ✅ 온보딩 플로우 (4단계)
-- ✅ 출퇴근 시간 설정
-- ✅ 출퇴근 경로 선택
-- ✅ 환승역 설정
-- ✅ 알림 커스터마이징
-
-**관련 파일:**
-- `src/screens/onboarding/CommuteTimeScreen.tsx`
-- `src/screens/onboarding/CommuteRouteScreen.tsx`
-- `src/screens/onboarding/CommuteNotificationScreen.tsx`
-- `src/services/commute/commuteService.ts`
-- `src/contexts/OnboardingContext.tsx`
-
-### 1.6 다국어 지원
-- ✅ 한국어/영어 지원
-- ✅ i18n 컨텍스트
-- ✅ 언어 설정 화면
-
-**관련 파일:**
-- `src/services/i18n/i18nContext.tsx`
-- `src/services/i18n/translations.ts`
-- `src/screens/settings/LanguageSettingsScreen.tsx`
-
-### 1.7 테마 시스템
-- ✅ 밝음/어두움 모드
-- ✅ 시스템 설정 자동 감지
-- ✅ 테마 설정 화면
-- ✅ modernTheme 디자인 시스템
-- ✅ 고대비 테마 (NEW)
-
-**관련 파일:**
-- `src/services/theme/index.ts`
-- `src/services/theme/highContrastTheme.ts` (NEW)
-- `src/styles/modernTheme.ts`
-- `src/screens/settings/ThemeSettingsScreen.tsx`
-
-### 1.8 데이터 캐싱
-- ✅ 다층 캐싱 (API → Firebase → AsyncStorage)
-- ✅ 오프라인 지원
-- ✅ 동기화 큐
-
-**관련 파일:**
-- `src/services/data/dataManager.ts`
-- `src/services/data/stationCacheService.ts`
-- `src/utils/storageUtils.ts`
-
-### 1.9 위치 서비스
-- ✅ GPS 위치 추적
-- ✅ 근처 역 탐색
-- ✅ 백그라운드 위치 권한
-
-**관련 파일:**
-- `src/services/location/locationService.ts`
-- `src/hooks/useLocation.ts`
-- `src/hooks/useNearbyStations.ts`
-
-### 1.10 설정 화면들
-- ✅ 프로필 수정
-- ✅ 출퇴근 설정 관리
-- ✅ 지연 알림 임계값
-- ✅ 알림 시간대 (조용한 시간)
-- ✅ 알림음/진동 설정
-- ✅ 위치 권한 관리
-- ✅ 도움말
-- ✅ 개인정보처리방침
+> 홍보 사이트에는 「App Store / Google Play에서 다운로드」 버튼을 출시 전까지 넣지 않습니다. 사전 알림 신청·베타 안내 형태가 맞습니다(§1.4).
 
 ---
 
-## 2. 신규 구현 완료 (Phase 1 - 부분 구현 100% 완성)
+## 1. 홍보 사이트용 요약
 
-### 2.1 ML 기반 예측 (100%) ✅
+### 1.1 대상 사용자
 
-**구현됨:**
-- ✅ TensorFlow.js 초기화 및 동적 로딩
-- ✅ LSTM 모델 아키텍처 정의
-- ✅ 특성 추출 (featureExtractor)
-- ✅ 모델 로딩 서비스
-- ✅ 실제 훈련 서비스 (TensorFlow.js 기반)
-- ✅ 모델 검증 서비스 (교차 검증, 정확도 측정)
-- ✅ useMLPrediction 훅
-- ✅ CommutePredictionCard UI
-- ✅ 폴백 모드 (TensorFlow 미사용 시 통계 기반)
+- 매일 같은 경로로 출퇴근하는 서울·수도권 지하철 이용자(환승 1~2회 포함)
+- 대표 검증 경로: 산곡(7호선) → 강남구청(수인분당선 환승) → 선릉. 실사용 QA는 이 경로로 진행했습니다.
 
-**관련 파일:**
-- `src/services/ml/tensorflowSetup.ts` (수정)
-- `src/services/ml/modelArchitecture.ts` (NEW)
-- `src/services/ml/trainingService.ts` (수정)
-- `src/services/ml/validationService.ts` (NEW)
-- `src/services/ml/index.ts`
+### 1.2 핵심 가치 후보 (코드로 뒷받침되는 것만)
 
-### 2.2 혼잡도 시스템 (100%) ✅
+1. **출퇴근 경로 하나로 끝** — 경로를 등록하면 홈 카드가 시간대에 따라 출근/퇴근 경로로 자동 전환되고, 다음 열차·환승·소요 시간을 한 화면에 보여 줍니다.
+2. **타는 순간부터 내릴 때까지 길안내** — 탑승 열차 선택, 이동 중 위치 보정, 환승역·목적지 도착 N분 전 하차 알림. 화면을 잠가도 안내가 이어집니다.
+3. **지금 몇 칸이 붐비는지** — 2·4·5·7호선은 서울교통공사 실시간 칸별 혼잡도를 역 상세와 열차 선택 화면에 표시합니다.
+4. **지연을 먼저, 정확하게** — 사용자 실시간 제보 피드, 공식 지연 정보 연동, 지연 증명서 PDF 발급.
 
-**구현됨:**
-- ✅ 혼잡도 서비스 기본 로직
-- ✅ 시간대별 혼잡도 예측 서비스
-- ✅ 과거 데이터 분석 서비스
-- ✅ 데이터 품질 관리 (이상치 탐지)
-- ✅ 히트맵 생성 서비스
-- ✅ CongestionBadge 컴포넌트
-- ✅ CongestionReportModal UI
-- ✅ TrainCongestionView 표시
-- ✅ useCongestion 훅
+### 1.3 기능 카드 후보 (사이트 섹션 단위)
 
-**관련 파일:**
-- `src/services/congestion/congestionService.ts`
-- `src/services/congestion/congestionPredictionService.ts` (NEW)
-- `src/services/congestion/historicalAnalysis.ts` (NEW)
-- `src/services/congestion/dataQualityService.ts` (NEW)
-- `src/services/congestion/heatmapService.ts` (NEW)
-- `src/services/congestion/index.ts` (NEW)
+| 카드 | 한 줄 설명 | 상태 | 제한 조건(함께 표기) |
+|---|---|---|---|
+| 실시간 도착 | 역마다 다음 열차까지 남은 시간, 급행·특급 배지, 행선지 | ✅ | 서울 열린데이터 실시간 API 범위 |
+| 열차 위치 | 노선 위 운행 중 열차 위치와 이동 방향 애니메이션 | ✅ | — |
+| 출퇴근 홈 카드 | 출근/퇴근 자동 전환, 경로 요약(환승 구간 노선색), 원탭 길안내 | ✅ | 출퇴근 설정 필요 |
+| 실시간 길안내 | 탑승 열차 선택·변경, 위치 재보정, 잠금·백그라운드 유지 | ✅ | 위치 권한 필요 |
+| 하차 알림 | 환승역·목적지 도착 N분 전 알림, 분 수 설정 | ✅ | 알림 권한 필요 |
+| 칸별 혼잡도 | 측정된 열차만 칸별 막대, 4단계(여유/보통/주의/혼잡) | ⚠️ | **2·4·5·7호선만**, 측정 열차만 |
+| 경로 탐색 | 최적/최소시간/최소환승/최소요금 4정렬, 엘리베이터 우선 경로, 요금 계산 | ✅ | — |
+| 시간표 | 평일/토/일·공휴일 전환, 시간대별 그리드, 첫차·막차, 공휴일 자동 인식 | ✅ | 광역·경전철은 KRIC 제공 노선(§2.4) |
+| 노선도·내 위치 | 서울 지하철 노선도, 핀치 줌·드래그, 가장 가까운 역 표시 | ✅ | 지리 지도가 아닌 노선도 |
+| 지연 제보 | 실시간 제보 피드, 제보 작성·상세·피드백 | ✅ | — |
+| 지연 증명서 | 지연 기록 기반 PDF 증명서 생성 | ✅ | 공식 증명서 대체 여부 **확인 필요** |
+| 즐겨찾기 | 노선 칩, 스와이프, 드래그 정렬, 알림 끄기, 다중 선택 삭제 | ✅ | — |
+| 출퇴근 예측 | 주간 예측 화면, 출발 권장 알림 | ⚠️ | 기록 기반 통계 예측. 신뢰도 낮으면 표시 안 함 |
+| 접근성 | 고대비 모드(앱 전체), 동작 줄이기, 최소 글자 13px | ✅ | — |
+| 다국어 | 한국어·영어 | ✅ | — |
+| 로그인 | 이메일, Google·Kakao·Apple, 휴대폰 인증(Android SMS 자동 입력), 생체 인증 | ✅ | — |
 
-### 2.3 대체 경로 제안 (100%) ✅
+### 1.4 써도 되는 주장 / 쓰면 안 되는 주장
 
-**구현됨:**
-- ✅ A* 알고리즘 기반 경로 탐색
-- ✅ 우선순위 큐 (Min-Heap) 자료구조
-- ✅ Yen's K-최단 경로 알고리즘
-- ✅ 요금 계산 서비스 (일반/청소년/어린이/경로)
-- ✅ 실시간 지연 반영 경로 재계산
-- ✅ AlternativeRouteCard UI
-- ✅ RouteComparisonView UI
-- ✅ AlternativeRoutesScreen
-- ✅ useAlternativeRoutes 훅
+| 써도 됨 (근거 있음) | 쓰면 안 됨 (근거 없음·사실과 다름) |
+|---|---|
+| 「출퇴근 경로를 한 번 등록하면」 | 「AI·딥러닝이 예측」 — TensorFlow 패키지가 설치돼 있지 않아 통계 폴백으로 동작(§4) |
+| 「2·4·5·7호선 칸별 실시간 혼잡도」 | 「전 노선 실시간 혼잡도」 |
+| 「화면을 잠가도 이어지는 길안내」 | 「음성 안내」 — TTS 화면은 미노출, `expo-speech` 미설치(§4) |
+| 「도착 N분 전 하차 알림」 | 「친구와 출퇴근 공유」·「통계 대시보드」 — 화면 미노출(§4) |
+| 「지연 제보와 공식 지연 정보를 함께」 | 「앱스토어 출시」·「n만 명이 사용」 — 미출시, 규모 대응 미구현(§6) |
+| 「공공데이터(서울 열린데이터·공공데이터포털·KRIC) 기반」 | 「100% 정확한 도착 시간」 |
 
-**관련 파일:**
-- `src/services/route/routeService.ts` (수정 - A* 알고리즘 추가)
-- `src/utils/priorityQueue.ts` (NEW)
-- `src/services/route/fareService.ts` (NEW)
-- `src/services/route/kShortestPath.ts` (NEW)
-- `src/services/route/index.ts` (수정)
+### 1.5 사이트 제작 전 확인 필요
 
-### 2.4 지연 증명서 (100%) ✅
-
-**구현됨:**
-- ✅ PDF 생성 서비스 (expo-print)
-- ✅ QR코드 생성 및 검증
-- ✅ 증명서 HTML 템플릿
-- ✅ Firestore 동기화
-- ✅ DelayCertificateScreen UI
-- ✅ 증명서 데이터 모델
-- ✅ 지연 기록 조회
-
-**관련 파일:**
-- `src/services/certificate/pdfService.ts` (NEW)
-- `src/services/certificate/qrService.ts` (NEW)
-- `src/services/certificate/index.ts` (NEW)
-- `src/services/delay/delayHistoryService.ts` (수정)
-- `src/screens/delays/DelayCertificateScreen.tsx`
-
-### 2.5 스마트 알림 (100%) ✅
-
-**구현됨:**
-- ✅ 출퇴근 패턴 분석 서비스
-- ✅ 심화 패턴 분석 (지연 빈도, 요일별 패턴 등)
-- ✅ 날씨 연동 (Open-Meteo API)
-- ✅ 알림 타이밍 최적화 서비스
-- ✅ 피드백 기반 학습 서비스
-- ✅ 패턴 기반 알림 로직
-- ✅ SmartAlertToggle UI
-- ✅ CommuteInsightCard UI
-- ✅ integratedAlertService
-
-**관련 파일:**
-- `src/services/weather/weatherService.ts` (NEW)
-- `src/services/pattern/advancedPatternService.ts` (NEW)
-- `src/services/notification/notificationOptimizer.ts` (NEW)
-- `src/services/pattern/feedbackLearningService.ts` (NEW)
-
-### 2.6 지연 제보 커뮤니티 (100%) ✅
-
-**구현됨:**
-- ✅ 허위 제보 탐지 서비스
-- ✅ 공식 지연 정보 API 연동
-- ✅ 사용자 신뢰도 점수 시스템
-- ✅ 관리자 검증 시스템 (Cloud Functions)
-- ✅ 자동 검증 시스템
-- ✅ 커뮤니티 교차 검증
-- ✅ DelayFeedScreen UI
-- ✅ DelayReportForm 컴포넌트
-- ✅ Firebase 저장
-
-**관련 파일:**
-- `src/services/delay/fraudDetectionService.ts` (NEW)
-- `src/services/delay/officialDelayService.ts` (NEW)
-- `src/services/user/userTrustService.ts` (NEW)
-- `src/services/delay/index.ts` (NEW)
-- `functions/src/admin/reportVerification.ts` (NEW)
+1. 공공데이터 출처 표기 의무 문구(서울 열린데이터광장·공공데이터포털·KRIC) — **확인 필요**(Newton 조사 대상).
+2. 「LiveMetro」 명칭 사용 가능 여부(상표) — **확인 필요**.
+3. 개인정보처리방침·이용약관 공개 URL — 앱 내 화면(`PrivacyPolicyScreen`, `TermsOfServiceScreen`)과 루트 `PRIVACY_POLICY.md`는 있음. 웹 공개본 없음(확인됨).
+4. 스크린샷 원천 — 디자인 시안 `docs/design/livemetro/project/LiveMetro.html`(2026-05, 이후 11-29·11-30 리프레시와 차이 있음). **실기기 최신 캡처를 새로 찍는 것을 권장**합니다.
+5. 출시 일정과 CTA(사전 알림·베타) — 영환님 결정 필요.
 
 ---
 
-## 3. 신규 구현 완료 (Phase 2 - 신규 기능)
+## 2. 기능 상세 (사용자 여정 순)
 
-### 3.1 푸시 알림 (FCM) (100%) ✅
+### 2.1 시작·계정
 
-**구현됨:**
-- ✅ FCM 푸시 알림 서비스
-- ✅ 토큰 관리 서비스
-- ✅ 토픽 구독 서비스
-- ✅ 알림 트리거 (지연, 인증서, 뱃지 등)
-- ✅ 출퇴근 리마인더 스케줄러
-- ✅ 토큰 만료 정리 작업
+| 기능 | 상태 | 주요 파일 |
+|---|---|---|
+| 온보딩 5단계(환영 → 출퇴근 경로 → 시간 → 알림 권한 → 자주 가는 역) | ✅ | `src/navigation/OnboardingNavigator.tsx`, `src/screens/onboarding/*` |
+| 이메일 로그인·가입 마법사, 휴대폰 OTP(Firebase Phone Auth) | ✅ | `src/screens/auth/*` |
+| Google·Kakao·Apple 소셜 로그인 (Kakao는 Cloud Function 커스텀 토큰) | ✅ | `functions/src/services/kakaoAuthService.ts` (#301) |
+| Android SMS 사용자 동의 OTP 자동 입력 | ✅ | `modules/sms-user-consent` (#378) |
+| 생체 인증 로그인 (OS 보안 저장소 사용 가능할 때만) | ✅ | `src/services/auth/biometricService.ts` (#356, #359) |
+| 계정 삭제 + 개인정보 전수 파기 | ✅ | `functions/src/services/accountDeletion*.ts` (#317, #373, #374) |
+| 익명 로그인 | 확인 필요 | 이전 판에 기재. 현재 진입 경로 미확인 |
 
-**관련 파일:**
-- `functions/src/services/pushNotificationService.ts` (NEW)
-- `functions/src/services/tokenManagementService.ts` (NEW)
-- `src/services/notification/topicSubscriptionService.ts` (NEW)
-- `functions/src/triggers/notificationTriggers.ts` (NEW)
-- `functions/src/index.ts` (수정)
+### 2.2 홈·출퇴근
 
-### 3.2 통계 대시보드 (100%) ✅
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 출퇴근 경로 SSOT — 홈·예측·편집이 같은 경로 사용 | ✅ | #244 |
+| 퇴근 경로를 출근 역방향으로 자동 생성, 시간대별 홈 카드 자동 전환 | ✅ | #297, #271 |
+| 경로 요약: 환승 구간 노선색 라인, 좁은 폭 compact 배치 | ✅ | #490, #512, #514, #517 |
+| 출퇴근 설정 미등록 시 설정 유도 CTA | ✅ | #108 |
+| 직행 선호(routePreference 'direct') 저장·반영 | ✅ | 11-01 |
+| 출퇴근 시간대 앱 사용 자동 기록(commuteLogs) | ✅ | #285, #275 |
+| 날씨 악화 시 홈 배너 경고(Open-Meteo) | ✅ | #59 |
 
-**구현됨:**
-- ✅ 통계 계산 서비스
-- ✅ 일간/주간/월간 통계
-- ✅ 노선별 이용 현황
-- ✅ 지연 분포 분석
-- ✅ 요일별 지연 차트
-- ✅ 주간 정시율 추이 차트
-- ✅ 통계 대시보드 스크린
+### 2.3 역 상세·실시간 도착·열차
 
-**관련 파일:**
-- `src/services/statistics/statisticsService.ts` (NEW)
-- `src/services/statistics/index.ts` (NEW)
-- `src/screens/statistics/StatisticsDashboardScreen.tsx` (NEW)
-- `src/components/statistics/StatsSummaryCard.tsx` (NEW)
-- `src/components/statistics/WeeklyStatsChart.tsx` (NEW)
-- `src/components/statistics/DelayStatsChart.tsx` (NEW)
-- `src/components/statistics/LineUsagePieChart.tsx` (NEW)
-- `src/components/statistics/index.ts` (NEW)
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 실시간 도착 카드(분/초, 급행·특급 배지, 행선지, 2호선 내·외선순환) | ✅ | #125, #200 |
+| 환승역 상세에서 노선 전환(예: 선릉 2호선 ↔ 수인분당선) | ✅ | #478 |
+| 탑승 열차 선택 → 선택 열차 기준 도착 시간 | ✅ | `TrainSelectionScreen` (#171) |
+| 실시간 열차 위치 화면 + 이동 방향 화살표 애니메이션 | ✅ | `TrainPositionScreen` (#200, #210, #213) |
+| 칸별 실시간 혼잡도(측정 열차만 막대, 미측정은 1줄 캡션) | ⚠️ | 2·4·5·7호선, `src/services/api/seoulMetroCongestionApi.ts` (#541~#550) |
+| 시간대별 혼잡도 예측 | ⛔ | 「준비 중」 안내로 전환(#362) |
+| 오류 카테고리별 안내(ErrorFallback), 실시간 API 실패 시 「연결 안 됨」 | ✅ | #127, #372 |
 
-### 3.3 음성 기능 (TTS) (100%) ✅
+### 2.4 시간표
 
-**구현됨:**
-- ✅ TTS 서비스 (expo-speech)
-- ✅ 도착 안내 음성 출력
-- ✅ 지연 알림 음성 출력
-- ✅ 출발 리마인더 음성 출력
-- ✅ 음성 설정 화면
-- ✅ 접근성 서비스 연동
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 평일/토/일·공휴일 탭, 시간대(HH)별 분 그리드, 다음 출발 강조, 방면 칩 필터 | ✅ | #128~#135 |
+| 한국 공휴일 자동 인식(2025~2027) | ⚠️ | `src/utils/koreanHolidays.ts`. **2027년 이후 데이터 갱신 필요** |
+| 자정 이후 열차 운행일 기준 처리, 24시 이상 표기 00시대 통일 | ✅ | #489 |
+| KRIC 시간표: 수인분당선 + 광역·경전철 12노선 + 경의중앙선·경춘선 | ✅ | #482, #484, #486 |
 
-**관련 파일:**
-- `src/services/speech/ttsService.ts` (NEW)
-- `src/services/speech/index.ts` (NEW)
-- `src/screens/settings/VoiceSettingsScreen.tsx` (NEW)
-- `src/services/accessibility/accessibilityService.ts` (NEW)
-- `src/services/accessibility/index.ts` (NEW)
+### 2.5 경로 탐색
 
-### 3.4 오프라인 지도 (100%) ✅
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 경로 탭 4정렬(최적/최소시간/최소환승/최소요금) + 환승 페널티 | ✅ | #175 |
+| 환승역 기준 다양화(3~5개 후보) | ✅ | #58 |
+| 엘리베이터 우선 경로 | ✅ | #152 |
+| 요금 계산(일반/청소년/어린이/경로), GPS 거리 기반 | ✅ | `src/services/route/fareService.ts` (#70) |
+| 노선별 속도 가중, 역별 환승 시간, 출발역 실시간 대기 반영 | ✅ | #120, #72, #71, #254 |
 
-**구현됨:**
-- ✅ SVG 기반 노선도 뷰어
-- ✅ 확대/축소/이동 기능
-- ✅ 역 선택 인터랙션
-- ✅ 환승역 표시
-- ✅ 지도 데이터 캐싱 서비스
+### 2.6 실시간 길안내·알림
 
-**관련 파일:**
-- `src/components/map/SubwayMapView.tsx` (NEW)
-- `src/components/map/index.ts` (NEW)
-- `src/services/map/mapCacheService.ts` (NEW)
-- `src/services/map/index.ts` (NEW)
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 실시간 길안내 화면, 경로·홈 카드에서 원탭 진입 | ✅ | `RouteGuidanceScreen` (#199, #266) |
+| 탑승 열차 선택·변경(출발 시각 소급 보정), 노선 역 선택 위치 재보정 | ✅ | #288, #293 |
+| 실시간 출발 감지 soft-confirm 자동 진행, 환승 hold | ✅ | #251, #308, #523 |
+| 분기 노선 대기 구간 종점행 표시·선택 | ✅ | #311 |
+| 잠금·백그라운드 내성(진행 영속화, 알림 수명주기, 화면 꺼짐 방지, Always 권한 유도) | ✅ | #300 |
+| 발열·배터리 최적화(적응형 시계, 승강장 대기 구간만 위치 keep-alive) | ✅ | #498~#502 |
+| 하차 임박 알림(환승역·목적지 N분 전) | ✅ | #290 |
+| 출근 자동 알림 + 실시간 푸시 파이프라인 | ✅ | #256 |
+| 출퇴근 노선 공식 지연 포그라운드 알림 | ⚠️ | #267·#268. 실데이터 연동은 됐으나 운영 발화 빈도 **확인 필요** |
+| 서버 측 출퇴근 리마인더 cron | ⛔ | 사용되지 않아 제거(#539) |
+| 알림 목록(읽음/삭제), 조용한 시간대, 주말 무음, 소리/진동 설정 | ✅ | `AlertsScreen`, `NotificationTimeScreen`, `SoundSettingsScreen` |
 
-### 3.5 소셜 기능 (100%) ✅
+### 2.7 노선도
 
-**구현됨:**
-- ✅ 공유 서비스 (경로, 지연, 역 정보)
-- ✅ 친구 시스템
-- ✅ 친구 요청/수락/거부
-- ✅ 초대 코드 시스템
-- ✅ 출퇴근 공유 기능
-- ✅ 딥링크 생성
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 서울메트로 schematic 노선도(좌표 생성 파이프라인) | ✅ | `SubwayMapScreen` (#276) |
+| 내 위치 노선도 — 가장 가까운 역 강조, 핀치 줌·드래그 | ✅ | `CurrentLocationMapScreen` (#270, #284) |
 
-**관련 파일:**
-- `src/services/social/shareService.ts` (NEW)
-- `src/services/social/friendService.ts` (NEW)
-- `src/services/social/index.ts` (NEW)
+### 2.8 지연·커뮤니티
 
-### 3.6 접근성 강화 (100%) ✅
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 실시간 제보 피드(탭), 제보 작성 폼, 제보 상세, 제보 피드백 | ✅ | `DelayFeedScreen`, `ReportDetailScreen`, `ReportFeedbackScreen` |
+| 공식 지연 실데이터(data.go.kr 알림 → OfficialDelay) | ✅ | #268 |
+| 허위 제보 탐지·사용자 신뢰도 | 추정 ✅ | 서비스 존재(`src/services/delay/fraudDetectionService.ts`). 화면 노출 형태 확인 필요 |
+| 지연 증명서 PDF(expo-print) | ✅ | `DelayCertificateScreen` |
+| 앱 피드백 화면 | ✅ | `FeedbackScreen` (#92) |
 
-**구현됨:**
-- ✅ 접근성 컨텍스트
-- ✅ 시스템 접근성 설정 감지
-- ✅ 고대비 테마 (Light/Dark)
-- ✅ 텍스트 크기 조절
-- ✅ 굵은 텍스트 모드
-- ✅ 동작 줄이기 지원
-- ✅ 햅틱 피드백 설정
-- ✅ 음성 안내 연동
-- ✅ WCAG 대비율 유틸리티
-- ✅ 접근성 설정 화면
+### 2.9 즐겨찾기·설정
 
-**관련 파일:**
-- `src/contexts/AccessibilityContext.tsx` (NEW)
-- `src/services/theme/highContrastTheme.ts` (NEW)
-- `src/screens/settings/AccessibilitySettingsScreen.tsx` (NEW)
-- `src/services/accessibility/accessibilityService.ts` (NEW)
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 즐겨찾기 전역 상태, 환승역 노선별 선택, 노선 칩·스와이프·드래그·알림 끄기 | ✅ | #51, #187, #188 |
+| 전역 편집 모드(다중 선택, 일괄 삭제) | ✅ | #298 |
+| 프로필·출퇴근(경로 편집기)·지연 알림(노선 필터)·알림 시간·소리·언어·테마·위치 권한·도움말·약관·개인정보 | ✅ | `src/navigation/SettingsNavigator.tsx` 15개 화면 |
+| 고대비 모드(122개 파일 시맨틱 토큰 이관, 앱 전체 적용) | ✅ | 테마 설정에서 토글 (#226~#228) |
+| 동작 줄이기(애니메이션 4종 게이팅) | ✅ | #224 |
+| 앱 정보에 실행 중 OTA 업데이트 표시 | ✅ | #418 |
 
 ---
 
-## 4. 미구현 / 향후 계획
+## 3. 화면 구성
 
-### 4.1 위젯 (제외됨)
-> ⚠️ Expo Managed Workflow 제한으로 인해 홈 화면 위젯은 현재 구현 불가능합니다.
-> Expo의 Dev Client나 Bare Workflow로 전환 시 구현 가능합니다.
-
-- ❌ iOS 홈 화면 위젯
-- ❌ Android 위젯
-- ❌ Apple Watch 앱
-
-### 4.2 향후 고려 기능
-- ❌ 커뮤니티 게시판
-- ❌ 실시간 채팅
-- ❌ AR 네비게이션
-- ❌ 막차 알림 연동
+- **하단 탭 5개:** 홈 · 즐겨찾기 · 경로 · 제보 · 설정 (`src/navigation/RootNavigator.tsx:203-241`)
+- **스택 화면:** 역 상세, 열차 선택, 열차 위치, 지연 증명서, 제보 상세·피드백, 대체 경로, 실시간 길안내, 노선도, 내 위치 노선도, 알림, 주간 예측
+- **설정 스택 15개**, **온보딩 6개**(정거장 선택 포함), **인증 3개 + 가입 단계**
 
 ---
 
-## 5. 프로젝트 구조 (업데이트됨)
+## 4. 코드만 있고 화면에 없는 기능 (홍보 금지)
 
-```
-src/
-├── App.tsx                    # 앱 진입점
-├── navigation/                # 네비게이션 (5개 파일)
-│   ├── RootNavigator.tsx
-│   ├── SettingsNavigator.tsx
-│   ├── OnboardingNavigator.tsx
-│   └── types.ts
-├── screens/                   # 화면 (30+)
-│   ├── auth/                  # 인증 (2)
-│   ├── home/                  # 홈 (1)
-│   ├── favorites/             # 즐겨찾기 (1)
-│   ├── alerts/                # 알림 (1)
-│   ├── settings/              # 설정 (13) - VoiceSettings, AccessibilitySettings 추가
-│   ├── onboarding/            # 온보딩 (4)
-│   ├── station/               # 역 정보 (2)
-│   ├── delays/                # 지연 (2)
-│   ├── route/                 # 경로 (1)
-│   ├── prediction/            # 예측 (1)
-│   └── statistics/            # 통계 (1) - NEW
-├── components/                # 컴포넌트 (60+)
-│   ├── common/                # 공통 (6)
-│   ├── train/                 # 기차 (8)
-│   ├── station/               # 역 (3)
-│   ├── settings/              # 설정 (8)
-│   ├── favorites/             # 즐겨찾기 (3)
-│   ├── commute/               # 출퇴근 (3)
-│   ├── delays/                # 지연 (3)
-│   ├── route/                 # 경로 (2)
-│   ├── congestion/            # 혼잡도 (3)
-│   ├── pattern/               # 패턴 (2)
-│   ├── prediction/            # 예측 (1)
-│   ├── statistics/            # 통계 (4) - NEW
-│   └── map/                   # 지도 (1) - NEW
-├── services/                  # 서비스 (80+)
-│   ├── auth/                  # 인증 (3)
-│   ├── firebase/              # Firebase (1)
-│   ├── api/                   # API (4)
-│   ├── train/                 # 기차 (1)
-│   ├── arrival/               # 도착 (1)
-│   ├── data/                  # 데이터 (3)
-│   ├── favorites/             # 즐겨찾기 (1)
-│   ├── location/              # 위치 (1)
-│   ├── commute/               # 출퇴근 (1)
-│   ├── delay/                 # 지연 (5) - fraudDetection, officialDelay 추가
-│   ├── route/                 # 경로 (4) - fareService, kShortestPath 추가
-│   ├── congestion/            # 혼잡도 (5) - prediction, historical, dataQuality, heatmap 추가
-│   ├── notification/          # 알림 (10) - optimizer, topicSubscription 추가
-│   ├── pattern/               # 패턴 (5) - advancedPattern, feedbackLearning 추가
-│   ├── ml/                    # ML (5) - modelArchitecture, validation 추가
-│   ├── sound/                 # 사운드 (1)
-│   ├── email/                 # 이메일 (1)
-│   ├── i18n/                  # 다국어 (3)
-│   ├── theme/                 # 테마 (2) - highContrastTheme 추가
-│   ├── monitoring/            # 모니터링 (4)
-│   ├── certificate/           # 증명서 (3) - NEW
-│   ├── weather/               # 날씨 (1) - NEW
-│   ├── statistics/            # 통계 (1) - NEW
-│   ├── speech/                # TTS (1) - NEW
-│   ├── accessibility/         # 접근성 (1) - NEW
-│   ├── map/                   # 지도 (1) - NEW
-│   ├── social/                # 소셜 (2) - NEW
-│   └── user/                  # 사용자 (1) - NEW
-├── contexts/                  # Context (2) - AccessibilityContext 추가
-├── hooks/                     # 훅 (19개)
-├── models/                    # 모델 (12개)
-├── styles/                    # 스타일 (1)
-├── utils/                     # 유틸 (16+) - priorityQueue 추가
-└── data/                      # 정적 데이터 (4)
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 통계 대시보드 `StatisticsDashboardScreen` | 🧩 | 내비게이션 미등록(확인됨) |
+| 음성 안내 `VoiceSettingsScreen`·`ttsService` | 🧩 | 화면 미등록, `expo-speech` 의존성 없음(확인됨) |
+| 접근성 설정 전용 화면 `AccessibilitySettingsScreen` | 🧩 | 미등록. 고대비는 테마 설정에서 제공 |
+| 소셜(친구·초대 코드·출퇴근 공유) `src/services/social/*` | 🧩 | 어떤 화면에서도 import 안 됨(확인됨) |
+| TensorFlow.js LSTM 학습 | 🧩 | `@tensorflow/*` 패키지 미설치 → 통계 폴백으로 동작(확인됨) |
+| 홈 화면 위젯·Apple Watch | ❌ 미구현 | — |
 
-functions/                     # Cloud Functions
-├── src/
-│   ├── index.ts              # 메인 exports
-│   ├── types/                # 타입 정의
-│   ├── services/             # 서비스 (4)
-│   │   ├── emailService.ts
-│   │   ├── userService.ts
-│   │   ├── pushNotificationService.ts  # NEW
-│   │   └── tokenManagementService.ts   # NEW
-│   ├── admin/                # 관리자 (1) - NEW
-│   │   └── reportVerification.ts
-│   └── triggers/             # 트리거 (1) - NEW
-│       └── notificationTriggers.ts
-```
+> 이 목록은 「정리(삭제) 후보」이기도 합니다. 삭제는 별도 작업으로 `dead-code-removal-verification` 기준을 따릅니다.
 
 ---
 
-## 6. 테스트 현황
+## 5. 데이터 소스와 백엔드
 
-### 구현된 테스트
-
-| 카테고리 | 파일 |
-|---------|------|
-| Components | StationCard.test.tsx, TrainArrivalCard.test.tsx, Toast.test.tsx, LoadingScreen.test.tsx |
-| Services | seoulSubwayApi.test.ts, trainService.test.ts, commuteService.test.ts, delayReportService.test.ts, congestionService.test.ts 등 (15+) |
-| Utils | authUtils.test.ts |
-| Screens | WelcomeScreen.test.tsx |
-
-### 커버리지 목표
-
-| 메트릭 | 목표 | 현재 (추정) |
-|--------|------|------------|
-| Statements | 75% | ~60% |
-| Functions | 70% | ~55% |
-| Branches | 60% | ~45% |
-
-### 미구현 테스트
-
-- ❌ E2E 테스트 (Detox/Appium)
-- ❌ 통합 테스트 (API 연동)
-- ❌ 스냅샷 테스트 (전체 화면)
-- ❌ 성능 테스트
-- ❌ 신규 서비스 단위 테스트 (ML, Statistics, TTS 등)
+| 데이터 | 소스 | 구조 | 근거 |
+|---|---|---|---|
+| 실시간 도착 | 서울 열린데이터 `realtimeStationArrival` | **서버 수집기(1분, 일 945회, 950 가드) → Firestore → 앱.** 앱 기본값 `server`, 직접 호출은 킬 스위치 폴백 | `functions/src/triggers/realtimeArrivalCollector.ts`, `src/services/arrival/arrivalSource.ts`, `docs/runbooks/arrival-source-kill-switch.md` |
+| 실시간 열차 위치 | 같은 서울 키 | 서버 파생 `realtimePositions/all` 우선 | #459 |
+| 실시간 혼잡도 | 공공데이터포털 B553766 (2·4·5·7호선, 각 일 10,000건, 개발계정) | **앱 직접 호출**(포그라운드·포커스 시만, 31초 폴링) | `docs/plans/PLAN_realtime-scaling.md` §2 |
+| 시간표 | 서울 API + KRIC | 앱 직접 호출 + 캐시 | #482~#486 |
+| 공식 지연 | data.go.kr 알림 | 앱 | #268 |
+| 날씨 | Open-Meteo | 앱 | `src/services/weather/weatherService.ts` |
+| 사용자 데이터 | Firebase Auth · Firestore · FCM/Expo Push · App Check(모니터링) | Cloud Functions: 계정 삭제, Kakao 토큰, 푸시, 도착 수집기 | `functions/src/` |
 
 ---
 
-## 7. 알려진 이슈
+## 6. 알려진 한계·출시 전 과제
 
-### 해결됨
-
-1. ~~ML 모델 훈련 데이터 부족~~ → TensorFlow.js 훈련 서비스 + 통계 기반 폴백 구현
-2. ~~혼잡도 API 미확정~~ → 사용자 제보 + 시간대별 예측 서비스 구현
-3. ~~푸시 알림 서버 미구축~~ → FCM Cloud Functions 구현
-4. ~~대체 경로 최적화 미흡~~ → A* 알고리즘 + K-최단 경로 구현
-5. ~~접근성 부분 지원~~ → 고대비 테마 + 접근성 컨텍스트 구현
-
-### 남은 이슈
-
-1. **테스트 커버리지 부족**
-   - 신규 서비스에 대한 테스트 작성 필요
-   - 75% 커버리지 목표 달성 필요
-
-2. **오프라인 모드 제한적**
-   - 마지막 캐시 데이터만 표시
-   - 실시간 정보 불가 안내 필요
-
-3. **태블릿 레이아웃 미최적화**
-   - 폰 레이아웃만 구현
-   - 반응형 디자인 필요
+1. **규모 대응:** 혼잡도는 앱 직접 호출이라 표준 사용 기준 동시 사용자 약 250명에서 2호선 일일 한도를 넘습니다(추정). 서버 수집기 설계만 있고 미구현입니다 → `docs/plans/PLAN_realtime-scaling.md`.
+2. **키 노출 위험:** 공공데이터포털 인증키가 앱 번들에 포함돼 있습니다(같은 문서 §2).
+3. **스토어 출시 미완:** production 빌드·심사 이력 없음. 2026-08-29 QA 차단요인 중 해소 여부 재확인 필요 → `docs/qa-diagnosis-2026-08-29.md`, `HANDOFF.md`(08-30 기준).
+4. **공휴일 데이터 2027년까지.**
+5. **태블릿 레이아웃 미최적화**(이전 판 기재, 이후 변경 이력 없음 — 추정).
 
 ---
 
-## 8. 다음 개발 계획
+## 7. 품질·운영
 
-### 완료됨 ✅
-- [x] ML 훈련 데이터 파이프라인 구축
-- [x] 푸시 알림 서버 (FCM) 구축
-- [x] 혼잡도 예측 서비스 강화
-- [x] 대체 경로 알고리즘 최적화
-- [x] 지연 증명서 PDF 기능
-- [x] 음성 안내 기능
-- [x] 오프라인 지도
-- [x] 소셜 기능
-- [x] 접근성 강화
-
-### 다음 단계
-- [ ] 테스트 커버리지 75% 달성
-- [ ] 신규 서비스 단위 테스트 작성
-- [ ] E2E 테스트 구현
-- [ ] 성능 최적화
-- [ ] 태블릿 반응형 레이아웃
+- 테스트: Jest 단위·컴포넌트 테스트, Firestore 규칙 테스트(`firestore-tests/`), WDIO E2E(`e2e/`), 실기기 구동 스킬 `verify-livemetro`(#520).
+- 마지막 전체 게이트 실측(2026-08-30): jest 5,828 통과 / 커버리지 stmt 87.24% · branch 77.26% · func 89.31% · lines 88.43%. **이후 재측정 안 함 — 홍보 수치로 쓰지 않습니다.**
+- 운영 장치: 서울 API 일일 호출 카운터·한도 소진 시 호출 0, 유휴·백그라운드 폴링 정지(#363, #451), 혼잡도 일일 호출 카운터(#550), 도착 소스 킬 스위치(#470), OTA(expo-updates, #104).
+- 보안 정비(2026-10-30): FCM 토큰 무효화 범위 제한, 혼잡도 쓰기 검증(F-03, F-10).
 
 ---
 
-## 9. 최근 변경 이력 (2026-04-25 ~ 2026-05-03)
+## 8. 개발 이력 요약
 
-> 브랜치: `fix/realtime-timetable-reliability` ([PR #5](https://github.com/k002bill2/LiveMetro/pull/5))
-
-### 9.1 성능 개선 (Performance Overhaul)
-
-- **백그라운드 폴링 제거**: `useCurrentStationAlert`/`useCurrentStationAlerts`의 5s `setInterval` 3개 폐기 → `currentStationAlertService.subscribe()` 기반 pub/sub 전환 (분당 ~60 setState 절감)
-- **AlertsScreen 가상화**: `ScrollView + .map()` → `FlatList` + `removeClippedSubviews` + memoized `renderItem`
-- **StationCard 메모이제이션 안정화**: 인라인 콜백을 `useCallback` + `useMemo` Map으로 캐싱 → React.memo 동작 복원
-- **LiveClock 컴포넌트 분리**: StationDetailScreen의 60s 시계 tick이 화면 전체 re-render 유발 → 시계 노드만 격리
-- **StationCard 폴링 게이팅**: HomeScreen 5개 카드의 30s 폴링이 탭 전환 후에도 계속됨 → `arrivalsEnabled` prop + `useIsFocused()` 조합으로 비활성 시 정지
-- **useDelayDetection enabled 옵션**: 호출자가 effect 전체(초기 fetch + 폴링 + setState)를 게이트 가능
-
-**관련 파일**:
-- `src/hooks/useCurrentStationAlert.ts`, `src/hooks/useDelayDetection.ts`
-- `src/screens/main/HomeScreen.tsx`, `src/screens/main/StationDetailScreen.tsx`, `src/screens/alerts/AlertsScreen.tsx`
-- `src/components/cards/StationCard.tsx`, `src/components/clock/LiveClock.tsx`
-- `src/services/alert/currentStationAlertService.ts`
-
-### 9.2 실시간 도착 안정화 (Realtime Arrival Fixes)
-
-- **arrivalService 단일 소스**: `dataManager.subscribeToRealtimeUpdates`가 자체 폴러 대신 `arrivalService.subscribe()`로 위임 → 역당 폴러 1개 보장. `dataManager` 메서드는 `@deprecated` 표기, 기존 호출자 무중단 동작
-- **trainId 결정성**: 기존 `Date.now()` 포함 → `btrainNo|ordkey|statnId+index` 결정적 키. FlatList re-render 폭발 해결
-- **arvlCd '2' 필터링**: 당역 출발 열차 정보 행 UI 제거
-- **빈 결과 캐시 금지**: 60초 stale empty state 차단 (다음 폴링이 즉시 재시도)
-- **detectDelays 일시 비활성화**: 기존 구현이 "도착까지 남은 시간"을 schedule deviation으로 오인해 5분+ 모든 열차를 "지연"으로 false alert → `[]` 반환. 실제 지연 감지는 timetable과의 비교로 별도 후속 작업
-
-**관련 파일**:
-- `src/services/arrival/arrivalService.ts`, `src/services/data/dataManager.ts`
-- `src/hooks/useRealtimeTrains.ts`
-
-### 9.3 시간표 (Timetable) 개선
-
-- **시간 비교 정확도**: 문자열 lexicographic → `toSecondsOfDay()` 숫자 비교. `"9:35:00"` vs `"14:30:00"` 정렬 오류 수정. 24시간 초과(`"25:30:00"`) 입력 허용으로 자정 인접 비교 단순화
-- **한국 공휴일 인식**: `isKoreanHoliday()` 신규 utility — 2025-2027 fixed-date + 대체공휴일 + 음력 기반(설날/추석/부처님오신날). 평일 공휴일에 weekTag `'3'` 적용 → 어린이날 화요일 등 ~12-15일/년 잘못된 시간표 표시 수정 (TODO: 2027 이후 만료)
-- **자정 carry-over**: 22:00+에는 다음날 < 03:00 시간표 행도 upcoming에 포함 (서울 지하철 ~01:00 운행 반영). 23:55에 0건 표시되던 silent failure 해결
-- **observability 강화**: `SearchSTNTimeTableByIDService`가 XML/HTML 반환 시 (key 무효/quota 초과 등) content-type + 200자 본문을 **API 키 마스킹 후** 로깅, `timetableKeyManager.reportError()` 자동 호출
-- **웹 플랫폼 처리**: HTTP-only timetable endpoint를 웹에서 호출 시 silent `[]` 반환 → `TimetableUnsupportedOnWebError` 명시 throw. UI는 "시간표는 모바일 앱에서 확인할 수 있습니다" 표시
-
-**관련 파일**:
-- `src/utils/timeUtils.ts` (toSecondsOfDay), `src/utils/koreanHolidays.ts` (isKoreanHoliday)
-- `src/hooks/useTrainSchedule.ts`
-- `src/services/api/seoulSubwayApi.ts`
-
-### 9.4 Firestore observability
-
-- **congestionService 에러 핸들러**: `subscribeToTrainCongestion`/`subscribeToLineCongestion`이 `onSnapshot`에 error callback 없이 등록되던 문제 해결. 권한 거부/규칙 미스매치가 silent runtime error로 묻히던 것 → SUMMARY_COLLECTION + summaryId/lineId 함께 로깅, firestore.rules 누락 항목 즉시 식별 가능
-
-**관련 파일**: `src/services/congestion/congestionService.ts`
-
-### 9.5 환경설정 표준화
-
-- **변수명 sync**: `EXPO_PUBLIC_DATA_GO_KR_API_KEY` → `EXPO_PUBLIC_DATA_PORTAL_API_KEY` 리네임 (코드 참조와 일치). `EXPO_PUBLIC_DATA_PORTAL_API_KEY_2` 폴백 키 추가
-- **사용 안 되는 placeholder 제거**: AWS S3, LLM API 키 (코드 0회 참조 검증 후)
-- **`.editorconfig` 도입**: `[.env*]` 섹션에 `trim_trailing_whitespace = true` + `indent_style = unset` → dotenv silent parsing failure 재발 방지
-
-**Breaking change**: 기존 로컬 `.env`/CI secret store에서 `DATA_GO_KR_API_KEY` → `DATA_PORTAL_API_KEY` 리네임 필요.
-
-### 9.6 DX / 도구
-
-- **`functions/` ESLint 분리**: 루트 ESLint가 `firebase-functions`/`@sendgrid/mail` resolve 실패하던 CI 이슈 해결 (functions/는 자체 package.json + lint script 보유)
-- **테스트 결정성**: `useTrainSchedule` "fetch and convert" 테스트에 `setSystemTime(05:00)` 도입 → CI 실행 시각 의존성 제거
-- **`@types/react-native` devDep 추가**: RN intrinsic 타입 검사 강화
+| 시기 | 주요 마일스톤 |
+|---|---|
+| 2025-08 ~ 2026-04 | 기본 앱: 실시간 도착, 즐겨찾기, 알림, 온보딩, 다국어, 테마, Firebase |
+| 2026-05 | Wanted 디자인 시스템 전면 적용, Pretendard, 경로 탐색 고도화(요금·환승 시간·실시간 대기), 예측 화면, OTA, 시간표 그리드 |
+| 2026-06 | 실시간 길안내·열차 위치, 즐겨찾기 전역화, 고대비 앱 전체, 출퇴근 SSOT, 공식 지연, 노선도·내 위치 |
+| 2026-07 | 하차 알림, 탑승 열차 선택, 잠금·백그라운드 길안내, 즐겨찾기 편집 모드, 소셜 로그인, 계정 삭제 |
+| 2026-10 | native-stack 전환, 서울 API 한도 낭비 제거, 생체 인증 보안 강화, 보안 정비 |
+| 2026-11 | 디자인 리프레시(38개 아트보드, iOS 네이티브 갭), SMS OTP 자동 입력, 서버 실시간 도착 수집기 |
+| 2026-12 | 서버 모드 기본값·열차 위치 서버화, KRIC 시간표 확장, 환승역 노선 전환, 발열·배터리 최적화, 실시간 칸별 혼잡도, 규모 대응 설계 |
 
 ---
 
-## 10. 참고 문서
+## 9. 관련 문서
 
-- [아키텍처 상세](./architecture.md)
-- [API 레퍼런스](./api-reference.md)
-- [개발 패턴](./development-patterns.md)
-- [테스트 가이드](./testing.md)
+- [아키텍처](./architecture.md) · [API 레퍼런스](./api-reference.md) · [개발 패턴](./development-patterns.md) · [테스트](./testing.md)
+- 기능별 설계·계획: `docs/superpowers/specs/`, `docs/superpowers/plans/`
+- 규모 대응: `docs/plans/PLAN_realtime-scaling.md`
+- 실시간 도착 계약: `docs/realtime-arrival-contract.md`
