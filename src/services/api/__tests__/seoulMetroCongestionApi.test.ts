@@ -12,6 +12,7 @@ import {
   normalizeServiceKey,
   isCongestionApiLine,
   __resetCongestionApiStateForTests,
+  getCongestionDailyCallStats,
 } from '@/services/api/seoulMetroCongestionApi';
 import { CongestionLevel } from '@/models/congestion';
 import { REALTIME_CONGESTION_POLL_MS } from '@/hooks/useRealtimeTrainCongestion';
@@ -429,5 +430,57 @@ describe('serviceKey 정규화 (Encoding/Decoding 키 모두 1회 인코딩)', (
     const logs = allLogText();
     expect(logs).not.toContain(ENCODED_ONCE);
     expect(logs).not.toContain(DECODED);
+  });
+});
+
+describe('daily call counter (observability only)', () => {
+  const count = (): number => getCongestionDailyCallStats().total;
+
+  it('counts only requests that hit the network — cache hits and shared in-flight are not counted', async () => {
+    fetchMock.mockResolvedValue(okResponse(singleItemPayload()));
+    const before = count();
+    await Promise.all([fetchLineCongestion('7'), fetchLineCongestion('7')]);
+    await fetchLineCongestion('7');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(count() - before).toBe(1);
+    expect(getCongestionDailyCallStats().byEndpoint.getLine7).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not count when the key is missing (no network)', async () => {
+    delete process.env[ENV_NAME];
+    const before = count();
+    await fetchLineCongestion('7');
+    expect(count() - before).toBe(0);
+  });
+
+  it('counts a failed network request too', async () => {
+    fetchMock.mockRejectedValue(new Error('down'));
+    const before = count();
+    await fetchLineCongestion('5');
+    expect(count() - before).toBe(1);
+  });
+
+  it('does not touch the Seoul realtime counter storage key', async () => {
+    const { DAILY_CALL_STORAGE_KEY } = jest.requireActual('@/services/api/dailyCallCounter');
+    expect(DAILY_CALL_STORAGE_KEY).toBe('@livemetro/seoulApiDailyCalls');
+    const { CONGESTION_DAILY_CALL_STORAGE_KEY } = jest.requireActual('@/services/api/seoulMetroCongestionApi');
+    expect(CONGESTION_DAILY_CALL_STORAGE_KEY).toBe('@livemetro/congestionApiDailyCalls');
+  });
+});
+
+describe('P3: fetch rejecting with a key-bearing URL never leaks the key to console.warn', () => {
+  it('error message/name/stack/cause containing the URL → no key in any warn arg', async () => {
+    fetchMock.mockImplementationOnce(async (url: string) => {
+      const err = new TypeError(`Network request failed for ${url}`);
+      err.name = `TypeError ${url}`;
+      throw err;
+    });
+    await expect(fetchLineCongestion('7')).resolves.toBeNull();
+    const warnArgs = JSON.stringify(warnSpy.mock.calls);
+    expect(warnSpy).toHaveBeenCalled();
+    expect(warnArgs).not.toContain(FAKE_KEY);
+    expect(warnArgs).not.toContain(encodeURIComponent(FAKE_KEY));
+    expect(warnArgs).not.toContain('serviceKey');
+    expect(warnArgs).not.toContain('FAKE');
   });
 });
