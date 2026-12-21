@@ -29,7 +29,6 @@ const testOptions: VibrationOption[] = [
   { id: 'none' as VibrationPatternId, label: '없음', description: '진동 없음', pattern: [] },
 ];
 
-
 // Records edges so tests can assert the bottom inset (Android nav bar) is applied.
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');

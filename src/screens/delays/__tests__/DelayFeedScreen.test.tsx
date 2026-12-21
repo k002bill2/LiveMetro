@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DelayFeedScreen } from '../DelayFeedScreen';
 
@@ -64,8 +64,19 @@ jest.mock('@/services/theme', () => ({
       backgroundSecondary: '#F2F2F7',
       textInverse: '#FFFFFF',
     },
+    isDark: mockIsDark,
   }),
 }));
+
+let mockIsDark = false;
+
+jest.mock('expo-status-bar', () => ({
+  StatusBar: (props: { style?: string }) => {
+    mockStatusBarStyles.push(props.style);
+    return null;
+  },
+}));
+const mockStatusBarStyles: (string | undefined)[] = [];
 
 jest.mock('@/services/auth/AuthContext', () => ({
   useAuth: jest.fn().mockReturnValue({
@@ -729,6 +740,28 @@ describe('DelayFeedScreen', () => {
   });
 
   describe('Report Modal', () => {
+    describe.each([
+      ['ios', false, 'light'],
+      ['ios', true, 'light'],
+      ['android', false, 'dark'],
+      ['android', true, 'light'],
+    ] as const)('StatusBar on %s (isDark=%s)', (os, dark, expected) => {
+      const originalOS = Platform.OS;
+      afterEach(() => {
+        Object.defineProperty(Platform, 'OS', { configurable: true, get: () => originalOS });
+        mockIsDark = false;
+      });
+
+      it(`uses ${expected}`, () => {
+        Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+        mockIsDark = dark;
+        mockStatusBarStyles.length = 0;
+        const { getByText } = render(<DelayFeedScreen />);
+        fireEvent.press(getByText('제보하기'));
+        expect(mockStatusBarStyles[mockStatusBarStyles.length - 1]).toBe(expected);
+      });
+    });
+
     it('「제보하기」 pill opens the report modal via the existing openReportModal handler', async () => {
       const { getByText, queryByTestId } = render(<DelayFeedScreen />);
       expect(queryByTestId('delay-report-form')).toBeNull();

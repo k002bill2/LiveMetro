@@ -26,7 +26,6 @@ const options: PickerOption[] = [
   { label: '日本語', value: 'ja' },
 ];
 
-
 // Records edges so tests can assert the bottom inset (Android nav bar) is applied.
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
