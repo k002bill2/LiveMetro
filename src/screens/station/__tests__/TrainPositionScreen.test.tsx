@@ -411,6 +411,45 @@ describe('TrainPositionScreen travel direction (travelSign)', () => {
     expect(pointsUp(readMarker(view, '3201'))).toBe(true);
   });
 
+  it.each([1, 1.3, 2])('B: two stacked between cards at the first/last boundary stay inside the list content (fontScale %s)', (fs) => {
+    const realGet = Dimensions.get.bind(Dimensions);
+    const spy = jest
+      .spyOn(Dimensions, 'get')
+      .mockImplementation((dim) => (dim === 'window' ? { ...realGet('window'), fontScale: fs } : realGet(dim)));
+    try {
+      mockUseRoute.mockReturnValue({ params: { lineId: '9', focusStationId: undefined } });
+      const branch = getLineBranches('9')[0]!;
+      const lastIndex = branch.stationIds.length - 1;
+      const nameAt = (i: number): string => STATIONS[branch.stationIds[i]!]!.name;
+      const lastTerm = nameAt(lastIndex);
+      const firstTerm = nameAt(0);
+      // 9호선: terminal below the current station → +1 (first-boundary stack), above → -1 (last-boundary stack)
+      mockedUseTrainPositions.mockReturnValue(
+        okState([
+          buildPosition({ trainNo: '9101', subwayId: '1009', stationName: nameAt(lastIndex), status: 'departed_prev', direction: 'up', terminalName: firstTerm }),
+          buildPosition({ trainNo: '9102', subwayId: '1009', stationName: nameAt(lastIndex), status: 'entering', direction: 'up', terminalName: firstTerm }),
+          buildPosition({ trainNo: '9103', subwayId: '1009', stationName: nameAt(0), status: 'entering', direction: 'up', terminalName: lastTerm }),
+          buildPosition({ trainNo: '9104', subwayId: '1009', stationName: nameAt(0), status: 'departed_prev', direction: 'up', terminalName: lastTerm }),
+        ])
+      );
+      const view = render(<TrainPositionScreen />);
+      const content = StyleSheet.flatten(view.getByTestId('train-position-list').props.contentContainerStyle);
+      const paddingTop = Number(content.paddingTop ?? 0);
+      const paddingBottom = Number(content.paddingBottom ?? 0);
+      const contentHeight = paddingTop + branch.stationIds.length * TIMELINE_ROW_HEIGHT + paddingBottom;
+      for (const no of ['9101', '9102', '9103', '9104']) {
+        const m = readMarker(view, no);
+        expect(paddingTop + m.top).toBeGreaterThanOrEqual(0);
+        expect(paddingTop + m.top + m.height).toBeLessThanOrEqual(contentHeight);
+      }
+      const a = readMarker(view, '9101');
+      const b = readMarker(view, '9102');
+      expect(Math.abs(a.top - b.top)).toBeGreaterThanOrEqual(a.height);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it.each([1, 1.3, 2])('keeps the last station travel -1 between card inside the list content (fontScale %s)', (fs) => {
     const realGet = Dimensions.get.bind(Dimensions);
     const spy = jest
