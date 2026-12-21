@@ -572,6 +572,30 @@ describe('TrainMarkerOverlay arrow burst (device semantics)', () => {
     }
   });
 
+  it.each([1, -1] as const)('A: arrow translate drifts along travelSign %s during a pulse (+1 ↓, -1 ↑)', (sign) => {
+    const { runs } = installDeviceAnimated();
+    const el = (): React.ReactElement => (
+      <TrainMarkerOverlay
+        trains={[overlayTrain(2, { trainNo: '7001', status: 'departed' }, sign)]}
+        lineColor="#00A84D"
+        testID="overlay"
+      />
+    );
+    const { getByTestId, rerender } = render(el());
+    const phase = arrowRuns(runs)[0]?.value as Animated.Value;
+    const translateAt = (p: number): number => {
+      act(() => phase.setValue(p));
+      rerender(el());
+      const style = arrowStyle(getByTestId, '7001');
+      return (style.transform as { translateY: number }[])[0]!.translateY;
+    };
+    const start = translateAt(0);
+    const mid = translateAt(0.5);
+    // screen y grows downward: +1 → translateY increases over the pulse, -1 → decreases
+    expect(Math.sign(mid - start)).toBe(sign);
+    expect(Math.sign(translateAt(0.25) - start)).toBe(sign);
+  });
+
   it('D1: a stale stopAnimation callback from a mid-burst signature change does not cut the new burst', () => {
     const { runs } = installDeviceAnimated();
     const { pending } = holdStopCallbacks();
