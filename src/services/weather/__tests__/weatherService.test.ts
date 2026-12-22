@@ -20,10 +20,10 @@ const service = weatherService as unknown as {
   isCacheValid: () => boolean;
   calculateImpact: (weather: unknown) => unknown;
   initialize: () => Promise<void>;
-  getCurrentWeather: (location?: { latitude: number; longitude: number }) => Promise<unknown>;
+  getCurrentWeather: () => Promise<unknown>;
   getWeatherCondition: () => Promise<string>;
   getWeatherImpact: () => Promise<unknown>;
-  getForecast: (days?: number, location?: { latitude: number; longitude: number }) => Promise<unknown[]>;
+  getForecast: (days?: number) => Promise<unknown[]>;
   shouldAlertForWeather: () => Promise<{ shouldAlert: boolean; message?: string }>;
   getWeatherIcon: (condition: string) => string;
   getWeatherDescription: (condition: string) => string;
@@ -108,9 +108,9 @@ describe('weatherService', () => {
         }),
       });
 
-      const result = await service.getCurrentWeather({ latitude: 37.5, longitude: 127.0 });
-      expect(result).toBeDefined();
-      expect(global.fetch).toHaveBeenCalled();
+      const result = await service.getCurrentWeather();
+      expect(result).toMatchObject({ condition: 'clear', temperature: 22 });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
     it('should return null on fetch failure when no valid cache', async () => {
@@ -266,7 +266,7 @@ describe('weatherService', () => {
         }),
       });
 
-      const forecast = await service.getForecast(2, { latitude: 37.5, longitude: 127.0 });
+      const forecast = await service.getForecast(2);
       expect(forecast).toHaveLength(2);
     });
 
@@ -315,6 +315,143 @@ describe('weatherService', () => {
 
       const result = await service.shouldAlertForWeather();
       expect(result.shouldAlert).toBe(false);
+    });
+  });
+
+  describe('전송 좌표 (개인정보)', () => {
+    const requestedCoords = (): (string | null)[] => {
+      const url = String((global.fetch as jest.Mock).mock.calls[0]?.[0]);
+      const query = new URLSearchParams(url.split('?')[1]);
+      return [query.get('latitude'), query.get('longitude')];
+    };
+    // 타입을 우회해 좌표를 넘기는 호출자가 있어도 요청에 실리면 안 된다.
+    const userCoords = { latitude: 35.1796, longitude: 129.0756 };
+
+    beforeEach(() => {
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: false });
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      ['인자 없음', []],
+      ['사용자 좌표 전달', [userCoords]],
+    ])('현재 날씨는 항상 서울 시청 좌표로 요청한다 — %s', async (_name, args) => {
+      await (service.getCurrentWeather as (...a: unknown[]) => Promise<unknown>).apply(service, args);
+
+      expect(requestedCoords()).toEqual(['37.5665', '126.978']);
+    });
+
+    it.each([
+      ['인자 없음', [2]],
+      ['사용자 좌표 전달', [2, userCoords]],
+    ])('예보는 항상 서울 시청 좌표로 요청한다 — %s', async (_name, args) => {
+      await (service.getForecast as (...a: unknown[]) => Promise<unknown>).apply(service, args);
+
+      expect(requestedCoords()).toEqual(['37.5665', '126.978']);
+    });
+  });
+
+  describe('요청 타임아웃 (10초)', () => {
+    const cachedWeather = { condition: 'rain', temperature: 15 };
+    const currentBody = {
+      current: { temperature_2m: 22, relative_humidity_2m: 60, weather_code: 0, precipitation: 0 },
+    };
+    const dailyBody = {
+      daily: {
+        time: ['2026-12-22'],
+        weather_code: [0],
+        temperature_2m_max: [5],
+        temperature_2m_min: [-3],
+        precipitation_sum: [0],
+      },
+    };
+    // AbortSignal을 무시하고 끝나지 않는 요청
+    const never = (): Promise<never> => new Promise<never>(() => undefined);
+    const requests: [string, () => Promise<unknown>, unknown, unknown][] = [
+      ['현재 날씨', () => service.getCurrentWeather(), null, currentBody],
+      ['예보', () => service.getForecast(1), [], dailyBody],
+    ];
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    const expectFallbackAtTenSeconds = async (
+      request: () => Promise<unknown>,
+      fallback: unknown
+    ): Promise<void> => {
+      const settled = jest.fn();
+      void request().then(settled);
+
+      await jest.advanceTimersByTimeAsync(9999);
+      expect(settled).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledWith(fallback);
+      expect((global.fetch as jest.Mock).mock.calls[0][1].signal.aborted).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    };
+
+    it.each(requests)('%s: 응답이 없으면 10초에 중단하고 폴백한다', async (_name, request, fallback) => {
+      (global.fetch as jest.Mock).mockImplementation(never);
+
+      await expectFallbackAtTenSeconds(request, fallback);
+    });
+
+    it.each(requests)('%s: 본문 읽기가 멈춰도 10초에 중단하고 폴백한다', async (_name, request, fallback) => {
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: never });
+
+      await expectFallbackAtTenSeconds(request, fallback);
+    });
+
+    it.each(requests)('%s: 본문을 다 읽을 때까지 타이머를 유지하고 성공하면 정리한다', async (_name, request, fallback, body) => {
+      let finishBody: (value: unknown) => void = () => undefined;
+      const json = (): Promise<unknown> => new Promise(resolve => { finishBody = resolve; });
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json });
+
+      const pending = request();
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(jest.getTimerCount()).toBe(1);
+
+      finishBody(body);
+      expect(await pending).not.toEqual(fallback);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it.each(requests)('%s: 요청이 실패해도 타이머를 정리한다', async (_name, request, fallback) => {
+      let failFetch: (error: Error) => void = () => undefined;
+      (global.fetch as jest.Mock).mockReturnValue(
+        new Promise((_resolve, reject) => { failFetch = reject; })
+      );
+
+      const pending = request();
+      expect(jest.getTimerCount()).toBe(1);
+
+      failFetch(new Error('Network error'));
+      expect(await pending).toEqual(fallback);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('현재 날씨 타임아웃은 만료된 캐시를 덮어쓰지 않는다', async () => {
+      service.cache = { data: cachedWeather, timestamp: 0 };
+      (global.fetch as jest.Mock).mockImplementation(never);
+
+      const pending = service.getCurrentWeather();
+      await jest.advanceTimersByTimeAsync(10000);
+
+      expect(await pending).toBeNull();
+      expect(service.cache).toEqual({ data: cachedWeather, timestamp: 0 });
     });
   });
 

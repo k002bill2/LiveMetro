@@ -16,7 +16,6 @@ import { modelService, trainingService } from '@/services/ml';
 import { commuteLogService } from '@/services/pattern/commuteLogService';
 import { averageCommuteDurationFor } from '@/services/pattern/commuteDuration';
 import { weatherService } from '@/services/weather/weatherService';
-import { useLocation } from '@/hooks/useLocation';
 import {
   MLPrediction,
   ModelMetadata,
@@ -125,7 +124,7 @@ export function useMLPrediction(route?: MLPredictionRouteContext): UseMLPredicti
   const [isTraining, setIsTraining] = useState(false);
   const [logCount, setLogCount] = useState(0);
   const [logs, setLogs] = useState<CommuteLog[]>([]);
-  // 자동 주입 weather. weatherService가 30분 캐싱하므로 mount + 위치 변경 시
+  // 자동 주입 weather. weatherService가 30분 캐싱하므로 mount 시
   // 1회 호출이면 충분. 호출자가 PredictionOptions.weather를 명시하면 그 값을
   // 우선하여 override 가능.
   const [currentWeather, setCurrentWeather] = useState<WeatherCondition | null>(null);
@@ -136,11 +135,6 @@ export function useMLPrediction(route?: MLPredictionRouteContext): UseMLPredicti
   // and the OD-scoped one issued when the route context resolves can return
   // out of order, letting the stale mixed-population result overwrite state.
   const requestGenerationRef = useRef(0);
-
-  // useLocation은 위치 권한이 없거나 미허용이면 location=null. 그 경우
-  // weatherService.getWeatherCondition()이 null 반환 → 자동 주입 안 됨,
-  // ML은 modelService의 weather 기본값 'clear'로 동작 (graceful degrade).
-  const { location } = useLocation();
 
   // Baseline = average of past *measured* commute durations, scoped to one
   // origin→destination leg. Callers must pass the leg they are labelling: a
@@ -205,22 +199,15 @@ export function useMLPrediction(route?: MLPredictionRouteContext): UseMLPredicti
   }, [user?.id]);
 
   // Auto-fetch weather condition for ML feature injection. weatherService는
-  // 30분 internal cache + AsyncStorage 영속 캐시를 사용하므로 위치 변경 시
-  // 호출해도 실제 네트워크 요청은 드물다. mount 시 한 번 initialize()로
-  // 캐시 복원 후 location 기반으로 fetch.
-  // 좌표 원시값만 의존 — location 객체 identity 변경으로는 재요청하지 않는다.
-  const latitude = location?.latitude;
-  const longitude = location?.longitude;
+  // 30분 internal cache + AsyncStorage 영속 캐시를 사용한다. mount 시 한 번
+  // initialize()로 캐시 복원 후 fetch. 조회 실패 시 null → 자동 주입 안 됨,
+  // ML은 modelService의 weather 기본값 'clear'로 동작 (graceful degrade).
   useEffect(() => {
     let cancelled = false;
     const fetchWeather = async (): Promise<void> => {
       try {
         await weatherService.initialize();
-        const coords =
-          latitude !== undefined && longitude !== undefined
-            ? { latitude, longitude }
-            : undefined;
-        const data = await weatherService.getCurrentWeather(coords);
+        const data = await weatherService.getCurrentWeather();
         if (!cancelled) {
           setCurrentWeather(data?.condition ?? null);
         }
@@ -234,7 +221,7 @@ export function useMLPrediction(route?: MLPredictionRouteContext): UseMLPredicti
     return () => {
       cancelled = true;
     };
-  }, [latitude, longitude]);
+  }, []);
 
   // Refresh prediction
   const refreshPrediction = useCallback(

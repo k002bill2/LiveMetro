@@ -64,31 +64,28 @@ describe('useWeatherAlert', () => {
     expect(weatherService.shouldAlertForWeather).not.toHaveBeenCalled();
   });
 
-  it('location 있을 때 getCurrentWeather에 좌표 전달', async () => {
+  it('위치가 있거나 바뀌어도 위치를 읽지 않고 날씨 요청도 달라지지 않는다', async () => {
     (useLocation as jest.Mock).mockReturnValue({
-      location: { latitude: 37.5665, longitude: 126.978 },
+      location: { latitude: 35.1, longitude: 129.0 },
     });
+    const { rerender } = renderHook(() => useWeatherAlert());
+    await waitFor(() => expect(weatherService.shouldAlertForWeather).toHaveBeenCalled());
 
-    renderHook(() => useWeatherAlert());
+    (useLocation as jest.Mock).mockReturnValue({
+      location: { latitude: 35.2, longitude: 129.1 },
+    });
+    rerender({});
 
-    await waitFor(() =>
-      expect(weatherService.getCurrentWeather).toHaveBeenCalledWith({
-        latitude: 37.5665,
-        longitude: 126.978,
-      }),
-    );
+    expect((weatherService.getCurrentWeather as jest.Mock).mock.calls).toEqual([[]]);
+    expect(useLocation).not.toHaveBeenCalled();
   });
 
-  it('location 변경 시 폴링 interval을 재생성하지 않는다 (churn 방지)', async () => {
-    (useLocation as jest.Mock).mockReturnValue({
-      location: { latitude: 37.5, longitude: 127.0 },
-    });
-
+  it('리렌더 시 폴링 interval을 재생성하지 않고 unmount 시 해제한다', async () => {
     const setIntervalSpy = jest.spyOn(global, 'setInterval');
     const weatherIntervalCount = (): number =>
       setIntervalSpy.mock.calls.filter((c) => c[1] === 30 * 60 * 1000).length;
 
-    const { rerender } = renderHook(
+    const { rerender, unmount } = renderHook(
       ({ enabled }: { enabled: boolean }) => useWeatherAlert({ enabled }),
       { initialProps: { enabled: true } },
     );
@@ -98,14 +95,16 @@ describe('useWeatherAlert', () => {
     const countAfterMount = weatherIntervalCount();
     expect(countAfterMount).toBe(1);
 
-    // Location moves — the interval must NOT be torn down and recreated.
-    (useLocation as jest.Mock).mockReturnValue({
-      location: { latitude: 37.6, longitude: 127.1 },
-    });
     rerender({ enabled: true });
 
     expect(weatherIntervalCount()).toBe(countAfterMount);
 
+    const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
+    const weatherCall = setIntervalSpy.mock.calls.findIndex((c) => c[1] === 30 * 60 * 1000);
+    unmount();
+    expect(clearIntervalSpy).toHaveBeenCalledWith(setIntervalSpy.mock.results[weatherCall]?.value);
+
+    clearIntervalSpy.mockRestore();
     setIntervalSpy.mockRestore();
   });
 
