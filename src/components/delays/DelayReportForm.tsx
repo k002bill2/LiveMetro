@@ -183,6 +183,12 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const previousLineRef = useRef<string | null>(null);
 
+  const anonymousHint = resolveDisplayName(user?.displayName) === '익명'
+    ? '이름이 없어 익명으로 표시돼요'
+    : anonymous
+      ? '닉네임은 김** 형태로 표시돼요'
+      : '프로필 이름이 다른 이용자에게 표시돼요';
+
   const lineOptions = useMemo(() => {
     const availableLineIds = getAvailableLocalLineIds();
     const baseLineIds = availableLineIds.length > 0 ? availableLineIds : FALLBACK_LINE_IDS;
@@ -615,7 +621,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
           </View>
           <View style={styles.anonymousTextWrap}>
             <Text style={styles.anonymousTitle}>익명으로 제보</Text>
-            <Text style={styles.anonymousHint}>닉네임은 김** 형태로 표시돼요</Text>
+            <Text style={styles.anonymousHint}>{anonymousHint}</Text>
           </View>
           <Switch
             testID="anonymous-toggle"

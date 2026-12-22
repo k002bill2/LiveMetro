@@ -447,6 +447,53 @@ describe('DelayReportForm', () => {
       });
     });
 
+    describe('anonymous hint', () => {
+      const { useAuth } = jest.requireMock('@/services/auth/AuthContext');
+      const MASKED = '닉네임은 김** 형태로 표시돼요';
+      const PUBLIC = '프로필 이름이 다른 이용자에게 표시돼요';
+      const NAMELESS = '이름이 없어 익명으로 표시돼요';
+
+      afterEach(() => {
+        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName: 'Test User' } }));
+      });
+
+      const renderAs = (
+        displayName: string | null,
+        anonymous: boolean,
+      ): ReturnType<typeof render> => {
+        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName } }));
+        const utils = render(<DelayReportForm />);
+        if (!anonymous) {
+          fireEvent(utils.getByTestId('anonymous-toggle'), 'valueChange', false);
+        }
+        return utils;
+      };
+
+      it('promises masking while anonymous is on', () => {
+        const { queryByText } = renderAs('김철수', true);
+        expect(queryByText(MASKED)).not.toBeNull();
+        expect(queryByText(PUBLIC)).toBeNull();
+      });
+
+      it('warns that the profile name is shown when anonymous is off', () => {
+        const { queryByText } = renderAs('김철수', false);
+        expect(queryByText(PUBLIC)).not.toBeNull();
+        expect(queryByText(MASKED)).toBeNull();
+      });
+
+      it.each([
+        ['on', null, true],
+        ['off', null, false],
+        ['on', '익명 사용자', true],
+        ['off', '   ', false],
+      ])('says a nameless account shows as 익명 (switch %s, name %p)', (_label, name, anonymous) => {
+        const { queryByText } = renderAs(name, anonymous);
+        expect(queryByText(NAMELESS)).not.toBeNull();
+        expect(queryByText(MASKED)).toBeNull();
+        expect(queryByText(PUBLIC)).toBeNull();
+      });
+    });
+
     it('blocks duplicate report within 5 minutes on the same line', async () => {
       delayReportService.hasRecentReport.mockResolvedValueOnce(true);
       const utils = render(<DelayReportForm />);
