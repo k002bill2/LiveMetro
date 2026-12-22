@@ -197,11 +197,12 @@ export const HomeScreen: React.FC = () => {
   }, [showError]);
 
   const handleStationPress = useCallback(
-    (station: Station): void => {
+    (station: Station, entrySource?: 'nearby'): void => {
       navigation.navigate('StationDetail', {
         stationId: station.id,
         stationName: station.name,
         lineId: station.lineId,
+        ...(entrySource && { entrySource }),
       });
     },
     [navigation],
@@ -593,7 +594,8 @@ export const HomeScreen: React.FC = () => {
                     1,
                     Math.ceil(distanceM / WALK_METERS_PER_MINUTE),
                   )}
-                  onPress={() => handleStationPress(station)}
+                  // 위치가 꺼져 있으면 이 목록은 즐겨찾기 역이라 GPS 진입이 아니다.
+                  onPress={() => handleStationPress(station, locationActive ? 'nearby' : undefined)}
                 />
               );
             })}

@@ -2,16 +2,14 @@
  * Background location bridge for active route guidance.
  *
  * Route guidance remains time-based because subway GPS is unreliable
- * underground. The task HANDLER only stores a tiny diagnostic heartbeat snapshot
- * — but that snapshot is NOT why this task exists. The reason to register a
- * native background location task is the OS SUSPEND EXEMPTION it grants: while
- * the task is running, iOS (UIBackgroundModes: location) and Android (a
+ * underground, and the task HANDLER neither reads nor stores the coordinates it
+ * is given. The reason to register a native background location task is the OS
+ * SUSPEND EXEMPTION it grants: while the task is running, iOS (UIBackgroundModes: location) and Android (a
  * foreground service) keep the JS process alive even while the phone is locked.
  * Locking does not change React Navigation focus, so the guidance screen's
  * FOREGROUND JS keeps executing under the lock — the adaptive countdown clock,
  * the 30 s realtime poll, boarding-alert rescheduling, and departure detection
- * all continue. The diagnostic snapshot is incidental; process liveness under
- * lock is the point (AB1).
+ * all continue. Process liveness under lock is the point (AB1).
  *
  * 대기 구간 전용 keep-alive: 잠금 중 살아 있는 JS가 필요한 건 승강장 대기(board/
  * transfer — 출발 감지·탑승 알림 재예약)뿐이다. ride의 하차 알림은 진입 시 로컬
@@ -33,43 +31,23 @@ import {
 } from '@/services/guidance/guidanceSessionStore';
 
 export const GUIDANCE_BACKGROUND_LOCATION_TASK = 'livemetro-guidance-background-location';
-export const GUIDANCE_BACKGROUND_LOCATION_STORAGE_KEY = '@livemetro/guidance_background_location';
+/** 이전 버전이 마지막 좌표를 저장하던 키. 지금은 쓰지 않고 잔여분만 지운다. */
+const LEGACY_LOCATION_SNAPSHOT_KEY = '@livemetro/guidance_background_location';
 
-interface GuidanceBackgroundLocationTaskData {
-  readonly locations?: readonly Location.LocationObject[];
-}
-
-interface StoredLocationSnapshot {
-  readonly recordedAt: number;
-  readonly locations: readonly {
-    readonly timestamp: number;
-    readonly latitude: number;
-    readonly longitude: number;
-    readonly accuracy: number | null;
-  }[];
-}
-
-const storeBackgroundLocationSnapshot = async (
-  locations: readonly Location.LocationObject[]
-): Promise<void> => {
-  if (locations.length === 0) return;
-  const snapshot: StoredLocationSnapshot = {
-    recordedAt: Date.now(),
-    locations: locations.map(location => ({
-      timestamp: location.timestamp,
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      accuracy: location.coords.accuracy ?? null,
-    })),
-  };
-  await AsyncStorage.setItem(
-    GUIDANCE_BACKGROUND_LOCATION_STORAGE_KEY,
-    JSON.stringify(snapshot)
-  );
+/** 구버전 잔여 좌표를 지운다. 실패해도 throw하지 않으며 다음 앱 실행에서 다시 시도된다. */
+export const removeLegacyGuidanceLocationSnapshot = async (): Promise<void> => {
+  try {
+    await AsyncStorage.removeItem(LEGACY_LOCATION_SNAPSHOT_KEY);
+  } catch (error) {
+    if (__DEV__) {
+      // eslint-disable-next-line no-console
+      console.warn('[guidanceBackgroundLocationTask] legacy snapshot removal failed:', error);
+    }
+  }
 };
 
 /**
- * Task callback. Besides the diagnostic snapshot it is the one place that runs
+ * Task callback. It is the one place that runs
  * every ~60 s even with the screen off, so it enforces the session TTL at
  * runtime: the foreground service keeps the process alive, cold-boot hydration
  * never re-runs, and an un-arrived session would otherwise keep GPS + the
@@ -77,10 +55,9 @@ const storeBackgroundLocationSnapshot = async (
  * store is hydrated first; on an unresolved hydration we leave updates alone.
  */
 export const handleGuidanceBackgroundLocationTask = async ({
-  data,
   error,
 }: {
-  readonly data?: GuidanceBackgroundLocationTaskData;
+  readonly data?: unknown;
   readonly error: unknown;
 }): Promise<void> => {
   if (error) {
@@ -95,18 +72,11 @@ export const handleGuidanceBackgroundLocationTask = async ({
   expireStaleGuidanceSession(nowMs);
   if (isGuidanceSessionHydrated() && !isActiveGuidanceSession(getGuidanceSession(), nowMs)) {
     await stopGuidanceBackgroundLocation();
-    return;
   }
-  void storeBackgroundLocationSnapshot(data?.locations ?? []).catch((storageError) => {
-    if (__DEV__) {
-      // eslint-disable-next-line no-console
-      console.warn('[guidanceBackgroundLocationTask] snapshot persist failed:', storageError);
-    }
-  });
 };
 
 if (!TaskManager.isTaskDefined(GUIDANCE_BACKGROUND_LOCATION_TASK)) {
-  TaskManager.defineTask<GuidanceBackgroundLocationTaskData>(
+  TaskManager.defineTask(
     GUIDANCE_BACKGROUND_LOCATION_TASK,
     handleGuidanceBackgroundLocationTask
   );

@@ -1,9 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
 import {
   GUIDANCE_BACKGROUND_LOCATION_TASK,
   handleGuidanceBackgroundLocationTask,
+  removeLegacyGuidanceLocationSnapshot,
   startGuidanceBackgroundLocation,
   stopGuidanceBackgroundLocation,
 } from '../guidanceBackgroundLocationTask';
@@ -276,6 +278,44 @@ describe('guidanceBackgroundLocationTask', () => {
       await handleGuidanceBackgroundLocationTask({ data: { locations: [] }, error: null });
 
       expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('좌표 비저장', () => {
+    const store = jest.requireMock('@/services/guidance/guidanceSessionStore') as {
+      getGuidanceSession: jest.Mock;
+      isGuidanceSessionHydrated: jest.Mock;
+    };
+    const LEGACY_KEY = '@livemetro/guidance_background_location';
+
+    it('활성 세션 중 위치 콜백이 와도 좌표를 기기에 저장하지 않고 세션도 유지한다', async () => {
+      store.isGuidanceSessionHydrated.mockReturnValue(true);
+      store.getGuidanceSession.mockReturnValue({ startedAt: Date.now(), route: {} });
+      const setItem = jest.spyOn(AsyncStorage, 'setItem');
+
+      await handleGuidanceBackgroundLocationTask({
+        data: {
+          locations: [{ timestamp: 1, coords: { latitude: 37.5, longitude: 127, accuracy: 10 } }],
+        },
+        error: null,
+      });
+
+      expect(setItem).not.toHaveBeenCalled();
+      expect(mockStopLocationUpdatesAsync).not.toHaveBeenCalled();
+    });
+
+    it('이전 버전이 남긴 좌표 키를 지운다', async () => {
+      const removeItem = jest.spyOn(AsyncStorage, 'removeItem');
+
+      await removeLegacyGuidanceLocationSnapshot();
+
+      expect(removeItem).toHaveBeenCalledWith(LEGACY_KEY);
+    });
+
+    it('지우기에 실패해도 throw하지 않는다', async () => {
+      jest.spyOn(AsyncStorage, 'removeItem').mockRejectedValueOnce(new Error('disk'));
+
+      await expect(removeLegacyGuidanceLocationSnapshot()).resolves.toBeUndefined();
     });
   });
 
