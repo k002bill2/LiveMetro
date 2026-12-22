@@ -181,6 +181,9 @@ export type AppStackParamList = {
   // Post-auth/!hasCompletedOnboarding stack — shown when a phone-only user
   // (created by Step1 OTP verification) needs to attach email + password.
   EmailLink: undefined;
+  // Legal documents opened from the login screen footer.
+  PrivacyPolicy: undefined;
+  TermsOfService: undefined;
 
   // Onboarding screens
   Onboarding: undefined;

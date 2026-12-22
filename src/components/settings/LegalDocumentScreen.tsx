@@ -8,7 +8,8 @@
  * footer card highlighting SUPPORT_EMAIL.
  *
  * 37/38: the footer note leads with a decorative Mail icon and its
- * 「앱 내 도움말」 link opens the existing Settings-stack `Help` route.
+ * 「앱 내 도움말」 link opens the existing Settings-stack `Help` route. The
+ * logged-out stack has no `Help`, so there the link opens a mailto instead.
  *
  * Deliberate delta vs handoff: the PDF download pill is omitted — the app
  * has no document-export capability yet, and a dead button would violate
@@ -17,7 +18,7 @@
 
 import React, { useCallback, useMemo, useRef } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, FileText, Mail } from 'lucide-react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
@@ -54,10 +55,18 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
   const semantic = useSemanticTokens();
   const styles = useMemo(() => createStyles(semantic), [semantic]);
 
+  const hasHelpRoute = navigation.getState().routeNames.includes('Help');
+
   const handleHelpPress = useCallback((): void => {
+    if (!hasHelpRoute) {
+      Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {
+        Alert.alert('이메일 앱을 열 수 없어요', `${SUPPORT_EMAIL}으로 문의해주세요.`);
+      });
+      return;
+    }
     // pop:true — Help가 이미 스택에 있으면 그 화면으로 돌아가고(왕복 시 누적 방지), 없으면 새로 연다.
     navigation.navigate('Help', undefined, { pop: true });
-  }, [navigation]);
+  }, [hasHelpRoute, navigation]);
 
   const scrollRef = useRef<ScrollView>(null);
   // y-offsets of each section container relative to the scroll content.
@@ -155,14 +164,14 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
         ))}
 
         {/* Contact footer — design .note: Mail 16 + text, gap 8. The whole note is
-            the 44pt+ hit area for the 「앱 내 도움말」 link (existing Help route). */}
+            the 44pt+ hit area for the 「앱 내 도움말」 link (Help route, or mailto when logged out). */}
         <TouchableOpacity
           style={styles.footerCard}
           onPress={handleHelpPress}
           activeOpacity={0.7}
           accessibilityRole="link"
           accessibilityLabel={`관련 문의는 ${SUPPORT_EMAIL} 또는 ${HELP_LINK_LABEL}을 통해 보내주세요.`}
-          accessibilityHint="도움말 화면으로 이동해요"
+          accessibilityHint={hasHelpRoute ? '도움말 화면으로 이동해요' : '이메일 앱을 열어요'}
           testID="legal-help-link"
         >
           <View
