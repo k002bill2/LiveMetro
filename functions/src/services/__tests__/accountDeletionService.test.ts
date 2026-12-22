@@ -94,8 +94,12 @@ interface FakeSnapshot {
   get(field: string): unknown;
 }
 
+interface FakeReadOptions {
+  readonly fieldMask?: readonly string[];
+}
+
 interface FakeTransaction {
-  getAll(...refs: FakeRef[]): Promise<FakeSnapshot[]>;
+  getAll(...refsOrOptions: (FakeRef | FakeReadOptions)[]): Promise<FakeSnapshot[]>;
   update(ref: AdminDocumentRefLike, data: DocData): unknown;
   delete(ref: AdminDocumentRefLike): unknown;
 }
@@ -125,6 +129,10 @@ class FakeFirestore implements AdminFirestoreLike {
    * 로깅하지 않는다"는 방어가 진짜로 동작하는지 검증하기 위함이다.
    */
   failingPathErrors = new Map<string, Error>();
+  /** 실행된 쿼리마다 요청한 필드. `null`은 projection 없이 본문 전체를 읽었다는 뜻이다. */
+  readonly queryProjections: (readonly string[] | null)[] = [];
+  /** 트랜잭션에서 읽은 문서 경로와 필드 마스크(`null`은 본문 전체). */
+  readonly transactionReads: { path: string; fieldMask: readonly string[] | null }[] = [];
 
   seed(path: string, data: DocData): void {
     this.docs.set(path, data);
@@ -181,17 +189,21 @@ class FakeFirestore implements AdminFirestoreLike {
     const build = (
       predicate: (path: string, data: DocData) => boolean,
       max: number | null,
+      projection: readonly string[] | null,
     ): AdminQueryLike => ({
       where: (field: FieldRef, op: QueryOp, value: string | null): AdminQueryLike =>
         build(
           (path, data) => predicate(path, data) && matchesField(data, field, op, value),
           max,
+          projection,
         ),
-      limit: (count: number): AdminQueryLike => build(predicate, count),
+      select: (...fields: string[]): AdminQueryLike => build(predicate, max, fields),
+      limit: (count: number): AdminQueryLike => build(predicate, count, projection),
       get: async (): Promise<AdminQuerySnapshotLike> => {
         if (groupId !== null && this.failingCollectionGroups.has(groupId)) {
           throw new Error('simulated collection group query failure');
         }
+        this.queryProjections.push(projection);
         const hits = [...this.docs.entries()].filter(([path, data]) =>
           predicate(path, data),
         );
@@ -202,7 +214,7 @@ class FakeFirestore implements AdminFirestoreLike {
         };
       },
     });
-    return build(matches, null);
+    return build(matches, null, null);
   }
 
   collection(collectionPath: string): AdminCollectionLike {
@@ -232,13 +244,25 @@ class FakeFirestore implements AdminFirestoreLike {
     const batch = this.batch();
     let hasWritten = false;
     const result = await body({
-      getAll: async (...refs: FakeRef[]): Promise<FakeSnapshot[]> => {
+      getAll: async (
+        ...refsOrOptions: (FakeRef | FakeReadOptions)[]
+      ): Promise<FakeSnapshot[]> => {
         if (hasWritten) throw new Error('transactions require all reads before all writes');
-        return refs.map((ref) => ({
-          exists: this.docs.has(ref.path),
-          ref,
-          get: (field: string): unknown => this.docs.get(ref.path)?.[field],
-        }));
+        const refs = refsOrOptions.filter((arg): arg is FakeRef => 'path' in arg);
+        const options = refsOrOptions.find((arg): arg is FakeReadOptions => !('path' in arg));
+        const fieldMask = options?.fieldMask ?? null;
+        return refs.map((ref) => {
+          this.transactionReads.push({ path: ref.path, fieldMask });
+          return {
+            exists: this.docs.has(ref.path),
+            ref,
+            // 실 SDK처럼 마스크에 없는 필드는 스냅샷에 담기지 않는다.
+            get: (field: string): unknown =>
+              fieldMask === null || fieldMask.includes(field)
+                ? this.docs.get(ref.path)?.[field]
+                : undefined,
+          };
+        });
       },
       update: (ref: AdminDocumentRefLike, data: DocData): unknown => {
         hasWritten = true;
@@ -1003,6 +1027,37 @@ describe('accountDeletionService', () => {
     });
   });
 
+  describe('읽는 필드 최소화', () => {
+    it('파기 쿼리는 모두 문서 본문 없이 참조만 읽는다', async () => {
+      const h = makeHarness();
+      seedFullDataset(h.db);
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual([]);
+      expect(h.db.queryProjections.length).toBeGreaterThan(0);
+      expect(h.db.queryProjections.filter((fields) => fields?.length !== 0)).toEqual([]);
+    });
+
+    it('댓글 삭제 트랜잭션은 댓글의 존재 여부와 부모의 commentCount만 읽는다', async () => {
+      const h = makeHarness();
+      h.db.seed('delayReports/r', { userId: OTHER_UID, commentCount: 3, description: '지연' });
+      h.db.seed('delayReports/r/comments/a', { userId: UID, text: '첫 댓글' });
+      h.db.seed('delayReports/r/comments/b', { userId: UID, text: '둘째 댓글' });
+
+      await purgeUserFirestoreData(h.deps, UID);
+
+      expect(h.db.transactionReads).toEqual([
+        { path: 'delayReports/r/comments/a', fieldMask: [] },
+        { path: 'delayReports/r/comments/b', fieldMask: [] },
+        { path: 'delayReports/r', fieldMask: ['commentCount'] },
+      ]);
+      expect([...h.db.docs.entries()]).toEqual([
+        ['delayReports/r', { userId: OTHER_UID, commentCount: 1, description: '지연' }],
+      ]);
+    });
+  });
+
   describe('페이지네이션', () => {
     it('배치 상한(400)을 넘는 문서는 여러 배치로 나눠 처리한다', async () => {
       const h = makeHarness();
@@ -1061,6 +1116,7 @@ describe('accountDeletionService', () => {
       }));
       const query = {
         where: () => query,
+        select: () => query,
         limit: () => query,
         get: async () => ({ empty: false, docs: stuck }),
       } as unknown as AdminQueryLike;

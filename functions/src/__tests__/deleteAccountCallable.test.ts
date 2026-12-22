@@ -16,6 +16,7 @@ const mockEmptyQuery = {
     mockWhere(field, op, value);
     return mockEmptyQuery;
   },
+  select: (): unknown => mockEmptyQuery,
   limit: (): unknown => mockEmptyQuery,
   get: async (): Promise<unknown> => ({ empty: true, docs: [] }),
 };

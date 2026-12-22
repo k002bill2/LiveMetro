@@ -69,6 +69,8 @@ export interface AdminQueryLike {
     op: '==' | '!=' | 'array-contains',
     value: string | null,
   ): AdminQueryLike;
+  /** 인자 없이 부르면 문서 본문 없이 참조만 돌려준다. */
+  select(...fields: string[]): AdminQueryLike;
   limit(count: number): AdminQueryLike;
   get(): Promise<AdminQuerySnapshotLike>;
 }
@@ -191,13 +193,16 @@ const describeErrorCode = (error: unknown): string => {
  * 처리된 문서는 다음 페이지 쿼리에 다시 잡히지 않는다 → 루프는 종료한다.
  * 그럼에도 비정상 상황(쓰기가 조건을 바꾸지 못함)에서 무한 루프가 되지
  * 않도록 MAX_PAGES_PER_STEP로 상한을 두고 초과 시 throw 한다.
+ *
+ * 콜백에는 참조만 넘기므로 빈 `select()`로 본문을 읽지 않는다. 타인이 단
+ * 댓글처럼 크기를 통제할 수 없는 문서도 본문을 메모리에 올리지 않는다.
  */
 const forEachPage = async (
   query: AdminQueryLike,
   processPage: (refs: readonly AdminDocumentRefLike[]) => Promise<void>,
 ): Promise<void> => {
   for (let page = 0; page < MAX_PAGES_PER_STEP; page += 1) {
-    const snapshot = await query.limit(WRITE_BATCH_LIMIT).get();
+    const snapshot = await query.select().limit(WRITE_BATCH_LIMIT).get();
     if (snapshot.empty || snapshot.docs.length === 0) return;
 
     await processPage(snapshot.docs.map((document) => document.ref));
@@ -260,8 +265,11 @@ const deleteCommentsOfReport = (
 ): Promise<void> =>
   db.runTransaction(async (transaction) => {
     const reportRef = commentRefs[0]?.parent.parent ?? null;
-    const comments = await transaction.getAll(...commentRefs);
-    const report = reportRef === null ? undefined : (await transaction.getAll(reportRef))[0];
+    const comments = await transaction.getAll(...commentRefs, { fieldMask: [] });
+    const report =
+      reportRef === null
+        ? undefined
+        : (await transaction.getAll(reportRef, { fieldMask: ['commentCount'] }))[0];
 
     const existing = comments.filter((comment) => comment.exists);
     existing.forEach((comment) => transaction.delete(comment.ref));

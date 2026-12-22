@@ -41,6 +41,7 @@ const UID = 'uid-under-test';
 const makeQuery = (getImpl: () => Promise<AdminQuerySnapshotLike>): AdminQueryLike => {
   const self: AdminQueryLike = {
     where: () => self,
+    select: () => self,
     limit: () => self,
     get: getImpl,
   };
