@@ -51,6 +51,10 @@ export interface WeatherImpact {
 const STORAGE_KEY = '@livemetro:weather_cache';
 const CACHE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
 
+// 외부 날씨 API에는 사용자 위치를 보내지 않는다 — 항상 서울 시청 좌표로 조회한다.
+const SEOUL_CITY_HALL = { latitude: 37.5665, longitude: 126.978 } as const;
+const FORECAST_API_URL = `https://api.open-meteo.com/v1/forecast?latitude=${SEOUL_CITY_HALL.latitude}&longitude=${SEOUL_CITY_HALL.longitude}`;
+
 // Weather code to condition mapping (based on common weather API codes)
 const WEATHER_CODE_MAP: Record<number, WeatherCondition> = {
   0: 'clear',    // Clear sky
@@ -114,17 +118,16 @@ class WeatherService {
   }
 
   /**
-   * Get current weather
-   * @param location - User's current coordinates (optional)
+   * Get current weather (Seoul)
    */
-  async getCurrentWeather(location?: { latitude: number; longitude: number }): Promise<WeatherData | null> {
+  async getCurrentWeather(): Promise<WeatherData | null> {
     // Check cache
     if (this.isCacheValid()) {
       return this.cache.data;
     }
 
     try {
-      const weather = await this.fetchWeather(location);
+      const weather = await this.fetchWeather();
       if (weather) {
         this.cache = {
           data: weather,
@@ -165,20 +168,12 @@ class WeatherService {
   }
 
   /**
-   * Get weather forecast for next days
+   * Get weather forecast for next days (Seoul)
    * @param days - Number of forecast days
-   * @param location - User's current coordinates (optional)
    */
-  async getForecast(
-    days: number = 3,
-    location?: { latitude: number; longitude: number }
-  ): Promise<WeatherForecast[]> {
-    if (!location) {
-      return [];
-    }
-
+  async getForecast(days: number = 3): Promise<WeatherForecast[]> {
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia/Seoul&forecast_days=${days}`;
+      const url = `${FORECAST_API_URL}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia/Seoul&forecast_days=${days}`;
 
       const response = await fetch(url);
       if (!response.ok) throw new Error('Forecast fetch failed');
@@ -264,16 +259,12 @@ class WeatherService {
   // ============================================================================
 
   /**
-   * Fetch weather from API using provided coordinates
+   * Fetch Seoul weather from API
    */
-  private async fetchWeather(location?: { latitude: number; longitude: number }): Promise<WeatherData | null> {
-    if (!location) {
-      return null;
-    }
-
+  private async fetchWeather(): Promise<WeatherData | null> {
     try {
       // Using Open-Meteo API (free, no API key required)
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,precipitation&timezone=Asia/Seoul`;
+      const url = `${FORECAST_API_URL}&current=temperature_2m,relative_humidity_2m,weather_code,precipitation&timezone=Asia/Seoul`;
 
       const response = await fetch(url);
       if (!response.ok) throw new Error('Weather fetch failed');

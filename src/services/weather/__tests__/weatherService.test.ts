@@ -20,10 +20,10 @@ const service = weatherService as unknown as {
   isCacheValid: () => boolean;
   calculateImpact: (weather: unknown) => unknown;
   initialize: () => Promise<void>;
-  getCurrentWeather: (location?: { latitude: number; longitude: number }) => Promise<unknown>;
+  getCurrentWeather: () => Promise<unknown>;
   getWeatherCondition: () => Promise<string>;
   getWeatherImpact: () => Promise<unknown>;
-  getForecast: (days?: number, location?: { latitude: number; longitude: number }) => Promise<unknown[]>;
+  getForecast: (days?: number) => Promise<unknown[]>;
   shouldAlertForWeather: () => Promise<{ shouldAlert: boolean; message?: string }>;
   getWeatherIcon: (condition: string) => string;
   getWeatherDescription: (condition: string) => string;
@@ -108,9 +108,9 @@ describe('weatherService', () => {
         }),
       });
 
-      const result = await service.getCurrentWeather({ latitude: 37.5, longitude: 127.0 });
-      expect(result).toBeDefined();
-      expect(global.fetch).toHaveBeenCalled();
+      const result = await service.getCurrentWeather();
+      expect(result).toMatchObject({ condition: 'clear', temperature: 22 });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
     it('should return null on fetch failure when no valid cache', async () => {
@@ -266,7 +266,7 @@ describe('weatherService', () => {
         }),
       });
 
-      const forecast = await service.getForecast(2, { latitude: 37.5, longitude: 127.0 });
+      const forecast = await service.getForecast(2);
       expect(forecast).toHaveLength(2);
     });
 
@@ -315,6 +315,43 @@ describe('weatherService', () => {
 
       const result = await service.shouldAlertForWeather();
       expect(result.shouldAlert).toBe(false);
+    });
+  });
+
+  describe('전송 좌표 (개인정보)', () => {
+    const requestedCoords = (): (string | null)[] => {
+      const url = String((global.fetch as jest.Mock).mock.calls[0]?.[0]);
+      const query = new URLSearchParams(url.split('?')[1]);
+      return [query.get('latitude'), query.get('longitude')];
+    };
+    // 타입을 우회해 좌표를 넘기는 호출자가 있어도 요청에 실리면 안 된다.
+    const userCoords = { latitude: 35.1796, longitude: 129.0756 };
+
+    beforeEach(() => {
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: false });
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      ['인자 없음', []],
+      ['사용자 좌표 전달', [userCoords]],
+    ])('현재 날씨는 항상 서울 시청 좌표로 요청한다 — %s', async (_name, args) => {
+      await (service.getCurrentWeather as (...a: unknown[]) => Promise<unknown>).apply(service, args);
+
+      expect(requestedCoords()).toEqual(['37.5665', '126.978']);
+    });
+
+    it.each([
+      ['인자 없음', [2]],
+      ['사용자 좌표 전달', [2, userCoords]],
+    ])('예보는 항상 서울 시청 좌표로 요청한다 — %s', async (_name, args) => {
+      await (service.getForecast as (...a: unknown[]) => Promise<unknown>).apply(service, args);
+
+      expect(requestedCoords()).toEqual(['37.5665', '126.978']);
     });
   });
 

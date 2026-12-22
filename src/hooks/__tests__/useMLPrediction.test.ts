@@ -166,11 +166,7 @@ describe('useMLPrediction', () => {
       expect(result.current.error).toBe('Predict failed');
     });
 
-    it('자동 weather 주입: 위치가 있으면 weatherService.getCurrentWeather 호출 후 currentWeather를 modelService.predict에 전달', async () => {
-      // 위치 mock: 서울 시청 좌표
-      (useLocation as jest.Mock).mockReturnValue({
-        location: { latitude: 37.5665, longitude: 126.978 },
-      });
+    it('자동 weather 주입: weatherService.getCurrentWeather 호출 후 currentWeather를 modelService.predict에 전달', async () => {
       // weatherService가 'rain' 조건 반환
       (weatherService.getCurrentWeather as jest.Mock).mockResolvedValue({
         condition: 'rain',
@@ -187,12 +183,7 @@ describe('useMLPrediction', () => {
 
       await waitFor(() => expect(result.current.isModelReady).toBe(true));
       // weather fetch는 mount 시 비동기로 진행됨 — getCurrentWeather가 호출될 때까지 대기
-      await waitFor(() =>
-        expect(weatherService.getCurrentWeather).toHaveBeenCalledWith({
-          latitude: 37.5665,
-          longitude: 126.978,
-        }),
-      );
+      await waitFor(() => expect(weatherService.getCurrentWeather).toHaveBeenCalled());
 
       await act(async () => {
         await result.current.refreshPrediction();
@@ -206,10 +197,25 @@ describe('useMLPrediction', () => {
       );
     });
 
-    it('호출자가 명시한 options.weather가 자동 주입보다 우선 (override)', async () => {
+    it('위치가 있거나 바뀌어도 위치를 읽지 않고 날씨를 한 번만 요청한다', async () => {
       (useLocation as jest.Mock).mockReturnValue({
-        location: { latitude: 37.5665, longitude: 126.978 },
+        location: { latitude: 35.1, longitude: 129.0 },
       });
+      const { result, rerender } = renderHook(() => useMLPrediction());
+      await waitFor(() => expect(result.current.isModelReady).toBe(true));
+      await waitFor(() => expect(weatherService.getCurrentWeather).toHaveBeenCalled());
+
+      (useLocation as jest.Mock).mockReturnValue({
+        location: { latitude: 35.2, longitude: 129.1 },
+      });
+      rerender({});
+      await act(async () => undefined);
+
+      expect((weatherService.getCurrentWeather as jest.Mock).mock.calls).toEqual([[]]);
+      expect(useLocation).not.toHaveBeenCalled();
+    });
+
+    it('호출자가 명시한 options.weather가 자동 주입보다 우선 (override)', async () => {
       (weatherService.getCurrentWeather as jest.Mock).mockResolvedValue({
         condition: 'rain',
         temperature: 18,
@@ -237,9 +243,7 @@ describe('useMLPrediction', () => {
       );
     });
 
-    it('위치 권한 없거나 weather fetch 실패 시 weather 미주입 (graceful degrade)', async () => {
-      // 위치 null 유지 (mock 기본값) + weatherService null 반환
-      (useLocation as jest.Mock).mockReturnValue({ location: null });
+    it('weather fetch 실패 시 weather 미주입 (graceful degrade)', async () => {
       (weatherService.getCurrentWeather as jest.Mock).mockResolvedValue(null);
 
       const { result } = renderHook(() => useMLPrediction());
