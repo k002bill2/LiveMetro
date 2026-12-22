@@ -5,7 +5,7 @@
  * (functions/jest.config.js의 전제와 동일).
  *
  * 커버 대상: 파기 순서(Firestore 전부 → Auth), 부분 실패 시 Auth 미삭제,
- * 익명화가 본문·집계를 보존하는지, 멱등성, 타 사용자 문서 불변, 페이징.
+ * 본인 작성물 삭제와 부모 commentCount 정합성, 멱등성, 타 사용자 문서 불변, 페이징.
  */
 
 import { logger } from 'firebase-functions';
@@ -13,8 +13,6 @@ import {
   deleteAccountAndData,
   purgeUserFirestoreData,
   AccountDeletionError,
-  DELETED_USER_ID,
-  DELETED_USER_DISPLAY_NAME,
   AdminCollectionLike,
   AdminDocumentRefLike,
   AdminFieldPathLike,
@@ -84,6 +82,24 @@ const writeField = (data: DocData, segments: readonly string[], value: unknown):
   return { ...data, [head]: writeField(childData, rest, value) };
 };
 
+/** 실 `DocumentReference`처럼 경로와 상위 문서를 아는 ref double. */
+interface FakeRef extends AdminDocumentRefLike {
+  readonly path: string;
+  readonly parent: { readonly parent: FakeRef | null };
+}
+
+interface FakeSnapshot {
+  readonly exists: boolean;
+  readonly ref: FakeRef;
+  get(field: string): unknown;
+}
+
+interface FakeTransaction {
+  getAll(...refs: FakeRef[]): Promise<FakeSnapshot[]>;
+  update(ref: AdminDocumentRefLike, data: DocData): unknown;
+  delete(ref: AdminDocumentRefLike): unknown;
+}
+
 interface Op {
   readonly kind: 'delete' | 'update' | 'recursiveDelete' | 'deleteUser';
   readonly path: string;
@@ -114,11 +130,17 @@ class FakeFirestore implements AdminFirestoreLike {
     this.docs.set(path, data);
   }
 
+  /** 트랜잭션 시작 직전에 끼어드는 동시 쓰기(쿼리와 트랜잭션 사이의 경합 재현). */
+  beforeTransaction: (() => void) | null = null;
+
   /** ref → path 역참조 (batch가 받은 ref의 경로를 알아내기 위함). */
   private readonly refPath = new WeakMap<AdminDocumentRefLike, string>();
 
-  private makeRef(path: string): AdminDocumentRefLike {
-    const ref: AdminDocumentRefLike = {
+  private makeRef(path: string): FakeRef {
+    const parentPath = path.split('/').slice(0, -2).join('/');
+    const ref: FakeRef = {
+      path,
+      parent: { parent: parentPath === '' ? null : this.makeRef(parentPath) },
       delete: async (): Promise<unknown> => {
         if (this.failingPaths.has(path)) {
           throw this.failingPathErrors.get(path) ?? new Error('simulated delete failure');
@@ -204,8 +226,36 @@ class FakeFirestore implements AdminFirestoreLike {
     }, collectionId);
   }
 
+  /** 읽기 후 쓰기 순서와 원자적 커밋을 실 SDK처럼 강제한다. */
+  async runTransaction<R>(body: (transaction: FakeTransaction) => Promise<R>): Promise<R> {
+    this.beforeTransaction?.();
+    const batch = this.batch();
+    let hasWritten = false;
+    const result = await body({
+      getAll: async (...refs: FakeRef[]): Promise<FakeSnapshot[]> => {
+        if (hasWritten) throw new Error('transactions require all reads before all writes');
+        return refs.map((ref) => ({
+          exists: this.docs.has(ref.path),
+          ref,
+          get: (field: string): unknown => this.docs.get(ref.path)?.[field],
+        }));
+      },
+      update: (ref: AdminDocumentRefLike, data: DocData): unknown => {
+        hasWritten = true;
+        return batch.update(ref, data);
+      },
+      delete: (ref: AdminDocumentRefLike): unknown => {
+        hasWritten = true;
+        return batch.delete(ref);
+      },
+    });
+    await batch.commit();
+    return result;
+  }
+
   batch(): AdminWriteBatchLike {
     const staged: (() => void)[] = [];
+    const updatedPaths: string[] = [];
     let failed: string | null = null;
     return {
       update: (
@@ -215,6 +265,7 @@ class FakeFirestore implements AdminFirestoreLike {
       ): unknown => {
         const path = this.pathOf(ref);
         if (this.failingPaths.has(path)) failed = path;
+        updatedPaths.push(path);
         if (dataOrField instanceof FakeFieldPath) {
           staged.push(() => {
             this.ops.push({ kind: 'update', path });
@@ -258,6 +309,10 @@ class FakeFirestore implements AdminFirestoreLike {
           throw (
             this.failingPathErrors.get(failed) ?? new Error('simulated batch commit failure')
           );
+        }
+        // 실 Firestore: 없는 문서의 update는 배치 전체를 NOT_FOUND로 거부한다.
+        if (updatedPaths.some((path) => !this.docs.has(path))) {
+          throw Object.assign(new Error('5 NOT_FOUND'), { code: 5 });
         }
         staged.forEach((apply) => apply());
         return undefined;
@@ -307,9 +362,13 @@ const makeHarness = (): Harness => {
         }
         db.ops.push({ kind: 'recursiveDelete', path });
         // 하위 문서까지 실제로 지운다(재귀 삭제 의미론 재현).
-        for (const key of [...db.docs.keys()]) {
-          if (key === path || key.startsWith(`${path}/`)) db.docs.delete(key);
-        }
+        // 실 SDK는 하위 삭제가 실패해도 루트 문서까지 지운 뒤에 reject 한다.
+        const targets = [...db.docs.keys()].filter(
+          (key) => key === path || key.startsWith(`${path}/`),
+        );
+        const blocked = targets.filter((key) => db.failingPaths.has(key));
+        targets.filter((key) => !blocked.includes(key)).forEach((key) => db.docs.delete(key));
+        if (blocked.length > 0) throw new Error('simulated descendant delete failure');
       },
     },
   };
@@ -351,11 +410,12 @@ const seedFullDataset = (db: FakeFirestore): void => {
     commentCount: 1,
     timestamp: 1700000000,
   });
-  // 남의 제보에 내가 추천을 누른 흔적 — 작성자 익명화로는 지워지지 않는다.
+  // 남의 제보에 내가 추천을 누른 흔적 — 작성물 삭제로는 지워지지 않는다.
   db.seed('delayReports/r2', {
     userId: OTHER_UID,
     userDisplayName: '김철수',
     upvotes: 2,
+    commentCount: 2,
     upvotedBy: [UID, OTHER_UID],
     // 남의 제보에 내가 남긴 반응 — uid가 map의 **키**라 arrayRemove로 못 지운다.
     reactions: { helped: 0, same: 2, recovered: 0, differ: 0 },
@@ -376,6 +436,17 @@ const seedFullDataset = (db: FakeFirestore): void => {
     likedBy: ['a', 'b', 'c'],
     replyCount: 0,
   });
+  // 내 제보에 달린 남의 댓글 — 제보와 함께 사라진다(의도된 동작).
+  db.seed('delayReports/r1/comments/c-other', { userId: OTHER_UID, text: '힘내세요' });
+  // 남의 제보에 내가 단 댓글.
+  db.seed('delayReports/r2/comments/c-mine', {
+    userId: UID,
+    userDisplayName: '홍**',
+    text: '저는 강남역에서 갇혔어요',
+    likedBy: [],
+  });
+  db.seed('feedback/fb1', { userId: UID, message: '내 의견' });
+  db.seed('feedback/fb2', { userId: OTHER_UID, message: '남의 의견' });
   // 남의 댓글에 내가 좋아요를 누른 흔적.
   db.seed('delayReports/r2/comments/c2', {
     userId: OTHER_UID,
@@ -441,7 +512,7 @@ describe('accountDeletionService', () => {
 
     // uid를 문서 ID로 쓰는 컬렉션은 하위 컬렉션 유무와 무관하게 전부 재귀 삭제로
     // 통일한다 — 나중에 하위 컬렉션이 생겨도 조용히 누락되지 않는다.
-    it('uid 소유 문서는 전부 경로 기반 재귀 삭제로 처리한다', async () => {
+    it('내 제보와 uid 소유 문서는 전부 경로 기반 재귀 삭제로 처리한다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
 
@@ -451,6 +522,7 @@ describe('accountDeletionService', () => {
         .filter((op) => op.kind === 'recursiveDelete')
         .map((op) => op.path);
       expect(recursivePaths).toEqual([
+        'delayReports/r1',
         `pushTokens/${UID}`,
         `smartNotificationSettings/${UID}`,
         `commuteLogs/${UID}`,
@@ -506,43 +578,96 @@ describe('accountDeletionService', () => {
     });
   });
 
-  describe('익명화 (커뮤니티 제보는 보존)', () => {
-    it('delayReports는 작성자 식별자만 치환하고 본문·집계를 보존한다', async () => {
+  describe('본인 작성물 삭제와 타인 문서의 흔적 제거', () => {
+    it('내 지연 제보를 하위 댓글(타인 것 포함)까지 삭제한다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
 
       await deleteAccountAndData(h.deps, UID);
 
-      expect(h.db.docs.get('delayReports/r1')).toEqual({
-        userId: DELETED_USER_ID,
-        userDisplayName: DELETED_USER_DISPLAY_NAME,
-        description: '2호선 지연 심함',
-        upvotes: 7,
-        upvotedBy: ['a', 'b'],
-        commentCount: 1,
-        timestamp: 1700000000,
-      });
+      expect([...h.db.docs.keys()].filter((key) => key.startsWith('delayReports/r1'))).toEqual([]);
     });
 
-    it('제보 댓글은 userId·닉네임·badge를 지우고 본문·좋아요를 보존한다', async () => {
+    it('남의 제보에 단 내 댓글을 삭제하고 commentCount를 삭제한 수만큼 줄인다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
 
       await deleteAccountAndData(h.deps, UID);
 
-      expect(h.db.docs.get('delayReports/r1/comments/c1')).toEqual({
-        userId: DELETED_USER_ID,
-        userDisplayName: DELETED_USER_DISPLAY_NAME,
-        badge: null,
-        text: '저도 겪었어요',
-        likes: 3,
-        likedBy: ['a', 'b', 'c'],
-        replyCount: 0,
-      });
+      expect(h.db.docs.has('delayReports/r2/comments/c-mine')).toBe(false);
+      expect(h.db.docs.has('delayReports/r2/comments/c2')).toBe(true);
+      expect(h.db.docs.get('delayReports/r2')!.commentCount).toBe(1);
+    });
+
+    it('부모 제보가 이미 없어도 내 댓글을 삭제하고 부모를 되살리지 않는다', async () => {
+      const h = makeHarness();
+      h.db.seed('delayReports/gone/comments/c1', { userId: UID, text: '고아 댓글' });
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual([]);
+      expect([...h.db.docs.keys()]).toEqual([]);
+    });
+
+    it.each([
+      ['없으면 만들지 않는다', {}, undefined],
+      ['실제보다 작으면 0에서 멈춘다', { commentCount: 1 }, 0],
+    ])('부모 commentCount가 %s', async (_label, counter, expected) => {
+      const h = makeHarness();
+      h.db.seed('delayReports/legacy', { userId: OTHER_UID, ...counter });
+      h.db.seed('delayReports/legacy/comments/a', { userId: UID });
+      h.db.seed('delayReports/legacy/comments/b', { userId: UID });
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual([]);
+      expect(h.db.docs.get('delayReports/legacy')!.commentCount).toBe(expected);
+    });
+
+    it('동시 호출이 먼저 지운 댓글은 commentCount에서 다시 빼지 않는다', async () => {
+      const h = makeHarness();
+      h.db.seed('delayReports/busy', { userId: OTHER_UID, commentCount: 5 });
+      h.db.seed('delayReports/busy/comments/a', { userId: UID });
+      h.db.seed('delayReports/busy/comments/b', { userId: UID });
+      // 조회 후 트랜잭션 전에 다른 호출이 a를 지우고 카운트도 줄였다.
+      h.db.beforeTransaction = (): void => {
+        h.db.beforeTransaction = null;
+        h.db.docs.delete('delayReports/busy/comments/a');
+        h.db.seed('delayReports/busy', { userId: OTHER_UID, commentCount: 4 });
+      };
+
+      await purgeUserFirestoreData(h.deps, UID);
+
+      expect(h.db.docs.get('delayReports/busy')!.commentCount).toBe(3);
+    });
+
+    it('과거 탈퇴로 익명 처리된 문서는 건드리지 않는다', async () => {
+      const h = makeHarness();
+      const legacy: [string, DocData][] = [
+        ['delayReports/old', { userId: 'deleted-user', description: '과거 제보', commentCount: 1 }],
+        ['delayReports/old/comments/c', { userId: 'deleted-user', text: '과거 댓글' }],
+        ['congestionReports/old', { reporterId: 'deleted-user', carNumber: 1 }],
+      ];
+      seedFullDataset(h.db);
+      legacy.forEach(([path, data]) => h.db.seed(path, data));
+
+      await deleteAccountAndData(h.deps, UID);
+
+      legacy.forEach(([path, data]) => expect(h.db.docs.get(path)).toEqual(data));
+    });
+
+    it('내 의견을 삭제하고 타인 의견은 남긴다', async () => {
+      const h = makeHarness();
+      seedFullDataset(h.db);
+
+      await deleteAccountAndData(h.deps, UID);
+
+      expect(h.db.docs.has('feedback/fb1')).toBe(false);
+      expect(h.db.docs.get('feedback/fb2')).toEqual({ userId: OTHER_UID, message: '남의 의견' });
     });
 
     // "누가 무엇에 반응했는가"는 개인 식별 데이터이고 **타인의 문서**에 남으므로
-    // 작성자 익명화로는 지워지지 않는다. 반면 카운트는 커뮤니티 집계라 보존한다.
+    // 작성물 삭제로는 지워지지 않는다. 반면 카운트는 커뮤니티 집계라 보존한다.
     it('남의 제보 upvotedBy에서 내 uid만 빼고 upvotes 카운트는 보존한다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
@@ -563,21 +688,6 @@ describe('accountDeletionService', () => {
       const comment = h.db.docs.get('delayReports/r2/comments/c2');
       expect(comment!.likedBy).toEqual([OTHER_UID]);
       expect(comment!.likes).toBe(2);
-    });
-
-    it('내 제보의 반응 배열에 남은 타인 uid는 보존한다', async () => {
-      const h = makeHarness();
-      seedFullDataset(h.db);
-
-      await deleteAccountAndData(h.deps, UID);
-
-      // r1은 내가 쓴 제보 — upvotedBy에 내 uid는 없고 타인 것만 있다.
-      expect(h.db.docs.get('delayReports/r1')!.upvotedBy).toEqual(['a', 'b']);
-      expect(h.db.docs.get('delayReports/r1/comments/c1')!.likedBy).toEqual([
-        'a',
-        'b',
-        'c',
-      ]);
     });
 
     it('반응 흔적 제거는 멱등이다 (재호출 시 대상 0건)', async () => {
@@ -648,18 +758,13 @@ describe('accountDeletionService', () => {
       expect(leftovers).toEqual([]);
     });
 
-    it('congestionReports는 reporterId만 치환한다', async () => {
+    it('내 혼잡도 제보를 삭제한다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
 
       await deleteAccountAndData(h.deps, UID);
 
-      expect(h.db.docs.get('congestionReports/cr1')).toEqual({
-        reporterId: DELETED_USER_ID,
-        congestionLevel: 'CROWDED',
-        carNumber: 3,
-        trainId: 't-1',
-      });
+      expect(h.db.docs.has('congestionReports/cr1')).toBe(false);
     });
   });
 
@@ -696,19 +801,20 @@ describe('accountDeletionService', () => {
     it('앞선 단계가 실패하면 뒤 단계는 실행되지 않는다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);
-      // delayReportComments는 첫 단계다(인덱스 전제조건).
+      // 첫 단계(댓글 좋아요 흔적)부터 collection group 인덱스가 필요하다.
       h.db.failingCollectionGroups.add('comments');
 
       const result = await purgeUserFirestoreData(h.deps, UID);
 
-      expect(result.failedSteps).toEqual(['delayReportComments']);
+      expect(result.failedSteps).toEqual(['delayReportCommentLikes']);
       // 뒤따르는 파괴적 단계는 하나도 실행되지 않아야 한다.
       expect(h.db.docs.has(`users/${UID}`)).toBe(true);
       expect(h.db.docs.has(`pushTokens/${UID}`)).toBe(true);
       expect(h.db.docs.has(`commuteSettings/${UID}`)).toBe(true);
       expect(h.db.docs.has('favorites/f1')).toBe(true);
       expect(h.db.docs.has('fcm_tokens/t-mine')).toBe(true);
-      // 익명화도 첫 단계에서 멈췄으므로 내 제보는 그대로다.
+      // 첫 단계에서 멈췄으므로 내 작성물도 그대로다.
+      expect(h.db.docs.has('delayReports/r2/comments/c-mine')).toBe(true);
       expect(h.db.docs.get('delayReports/r1')).toMatchObject({ userId: UID });
     });
 
@@ -737,10 +843,8 @@ describe('accountDeletionService', () => {
       const result = await purgeUserFirestoreData(h.deps, UID);
 
       expect(result.failedSteps).toEqual(['favorites']);
-      // favorites 앞 단계(익명화)는 완료됐다.
-      expect(h.db.docs.get('delayReports/r1')).toMatchObject({
-        userId: DELETED_USER_ID,
-      });
+      // favorites 앞 단계(작성물 삭제)는 완료됐다.
+      expect(h.db.docs.has('delayReports/r1')).toBe(false);
       // favorites 뒤 단계는 실행되지 않았다.
       expect(h.db.docs.has('fcm_tokens/t-mine')).toBe(true);
       expect(h.db.docs.has(`users/${UID}`)).toBe(true);
@@ -763,6 +867,49 @@ describe('accountDeletionService', () => {
       expect(h.db.docs.has(`users/${UID}`)).toBe(false);
       expect(h.db.docs.has('favorites/f1')).toBe(false);
       expect(h.db.docs.has('fcm_tokens/t-mine')).toBe(false);
+    });
+
+    it('댓글 삭제가 중간에 실패한 뒤 재시도해도 commentCount는 한 번만 줄어든다', async () => {
+      const h = makeHarness();
+      ['p1', 'p2'].forEach((id) => {
+        h.db.seed(`delayReports/${id}`, { userId: OTHER_UID, commentCount: 5 });
+        h.db.seed(`delayReports/${id}/comments/a`, { userId: UID });
+        h.db.seed(`delayReports/${id}/comments/b`, { userId: UID });
+      });
+      h.db.failingPaths.add('delayReports/p2/comments/b');
+
+      const first = await deleteAccountAndData(h.deps, UID).catch((error: unknown) => error);
+      expect(first).toMatchObject({ failedSteps: ['delayReportComments'] });
+      expect(h.db.docs.get('delayReports/p1')!.commentCount).toBe(3);
+      // 실패한 부모는 댓글도 카운트도 그대로여야 한다(원자성).
+      expect(h.db.docs.get('delayReports/p2')!.commentCount).toBe(5);
+      expect(h.db.docs.has('delayReports/p2/comments/a')).toBe(true);
+      expect(h.deletedUsers).toEqual([]);
+
+      h.db.failingPaths.clear();
+      await deleteAccountAndData(h.deps, UID);
+
+      expect(h.db.docs.get('delayReports/p1')!.commentCount).toBe(3);
+      expect(h.db.docs.get('delayReports/p2')!.commentCount).toBe(3);
+      expect(h.deletedUsers).toEqual([UID]);
+    });
+
+    // 재귀 삭제는 하위 삭제가 실패해도 루트를 지운다. 제보가 먼저 사라지면
+    // 재시도의 userId 쿼리에 잡히지 않아 하위 댓글이 고아로 남는다.
+    it('내 제보의 하위 댓글 삭제가 실패하면 제보를 남겨 재시도가 완주한다', async () => {
+      const h = makeHarness();
+      seedFullDataset(h.db);
+      h.db.failingPaths.add('delayReports/r1/comments/c-other');
+
+      const first = await purgeUserFirestoreData(h.deps, UID);
+      expect(first.failedSteps).toEqual(['delayReports']);
+      expect(h.db.docs.has('delayReports/r1')).toBe(true);
+
+      h.db.failingPaths.clear();
+      const retry = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(retry.failedSteps).toEqual([]);
+      expect([...h.db.docs.keys()].filter((key) => key.startsWith('delayReports/r1'))).toEqual([]);
     });
 
     // 순서가 곧 실패 안전성이다: users에는 프로필과 즐겨찾기 배열
@@ -789,7 +936,7 @@ describe('accountDeletionService', () => {
 
       const result = await purgeUserFirestoreData(h.deps, UID);
 
-      expect(result.failedSteps[0]).toBe('delayReportComments');
+      expect(result.failedSteps[0]).toBe('delayReportCommentLikes');
     });
 
     // Admin SDK(gRPC) 오류 message에는 실패한 문서의 **전체 경로**가 들어가고
@@ -833,12 +980,10 @@ describe('accountDeletionService', () => {
 
       await expect(deleteAccountAndData(h.deps, UID)).resolves.toBeUndefined();
 
-      // 2회차엔 익명화/삭제 대상이 없어 batch 쓰기가 발생하지 않는다.
+      // 2회차엔 수정/삭제 대상이 없어 batch 쓰기가 발생하지 않는다.
       const secondRunOps = h.db.ops.slice(opsAfterFirst);
-      expect(secondRunOps.filter((op) => op.kind === 'update')).toEqual([]);
-      expect(h.db.docs.get('delayReports/r1')).toMatchObject({
-        userId: DELETED_USER_ID,
-      });
+      expect(secondRunOps.filter((op) => op.kind === 'update' || op.kind === 'delete')).toEqual([]);
+      expect(h.db.docs.get('delayReports/r2')!.commentCount).toBe(1);
     });
 
     it('이미 삭제된 Auth 계정(auth/user-not-found)은 성공으로 간주한다', async () => {
@@ -875,6 +1020,54 @@ describe('accountDeletionService', () => {
       expect(
         [...h.db.docs.keys()].filter((key) => key.startsWith('favorites/')),
       ).toEqual([]);
+    });
+
+    it('여러 페이지에 걸친 내 댓글을 모두 지우고 commentCount를 정확히 줄인다', async () => {
+      const h = makeHarness();
+      h.db.seed('delayReports/hot', { userId: OTHER_UID, commentCount: 1000 });
+      h.db.seed('delayReports/warm', { userId: OTHER_UID, commentCount: 60 });
+      for (let i = 0; i < 850; i += 1) {
+        h.db.seed(`delayReports/hot/comments/c${i}`, { userId: UID });
+      }
+      for (let i = 0; i < 50; i += 1) {
+        h.db.seed(`delayReports/warm/comments/c${i}`, { userId: UID });
+      }
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual([]);
+      expect([...h.db.docs.keys()]).toEqual(['delayReports/hot', 'delayReports/warm']);
+      expect(h.db.docs.get('delayReports/hot')!.commentCount).toBe(150);
+      expect(h.db.docs.get('delayReports/warm')!.commentCount).toBe(10);
+    });
+
+    it('여러 페이지에 걸친 내 제보를 모두 지운다', async () => {
+      const h = makeHarness();
+      for (let i = 0; i < 450; i += 1) {
+        h.db.seed(`delayReports/mine${i}`, { userId: UID });
+      }
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual([]);
+      expect([...h.db.docs.keys()]).toEqual([]);
+    });
+
+    it('페이지 상한을 넘기면 실패로 보고하고 Auth를 남긴다', async () => {
+      const h = makeHarness();
+      h.db.seed('favorites/stuck', { userId: UID });
+      const stuck = Array.from({ length: 400 }, () => ({
+        ref: h.db.collection('favorites').doc('stuck'),
+      }));
+      const query = {
+        where: () => query,
+        limit: () => query,
+        get: async () => ({ empty: false, docs: stuck }),
+      } as unknown as AdminQueryLike;
+      jest.spyOn(h.db, 'collectionGroup').mockImplementation(() => query);
+
+      await expect(deleteAccountAndData(h.deps, UID)).rejects.toBeInstanceOf(AccountDeletionError);
+      expect(h.deletedUsers).toEqual([]);
     });
   });
 });

@@ -72,6 +72,8 @@ const makeDeps = (options: MakeDepsOptions = {}): DepsHarness => {
   const collection = (): AdminCollectionLike => ({
     ...emptyQuery(),
     doc: (): AdminDocumentRefLike => ({
+      path: 'fixture/doc',
+      parent: { parent: null },
       delete: async (): Promise<unknown> => undefined,
     }),
   });
@@ -90,8 +92,12 @@ const makeDeps = (options: MakeDepsOptions = {}): DepsHarness => {
     throw new Error('batch() should not be called against an empty-result fixture');
   };
 
+  const runTransaction = (): never => {
+    throw new Error('runTransaction() should not be called against an empty-result fixture');
+  };
+
   const deps: AccountDeletionDeps = {
-    db: { collection, collectionGroup, batch },
+    db: { collection, collectionGroup, batch, runTransaction },
     auth: {
       deleteUser: async (uid: string): Promise<void> => {
         deletedUsers.push(uid);
