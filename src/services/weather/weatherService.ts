@@ -50,6 +50,7 @@ export interface WeatherImpact {
 
 const STORAGE_KEY = '@livemetro:weather_cache';
 const CACHE_DURATION_MS = 30 * 60 * 1000; // 30 minutes
+const REQUEST_TIMEOUT_MS = 10 * 1000; // 10 seconds
 
 // 외부 날씨 API에는 사용자 위치를 보내지 않는다 — 항상 서울 시청 좌표로 조회한다.
 const SEOUL_CITY_HALL = { latitude: 37.5665, longitude: 126.978 } as const;
@@ -175,10 +176,7 @@ class WeatherService {
     try {
       const url = `${FORECAST_API_URL}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia/Seoul&forecast_days=${days}`;
 
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Forecast fetch failed');
-
-      const data = await response.json();
+      const data = await this.fetchJsonWithTimeout(url, 'Forecast fetch failed');
 
       const forecasts: WeatherForecast[] = [];
       const daily = data.daily;
@@ -259,6 +257,38 @@ class WeatherService {
   // ============================================================================
 
   /**
+   * Fetch JSON with a single deadline covering headers AND body.
+   *
+   * The deadline is raced rather than relying on abort alone, because not every
+   * fetch implementation propagates abort into an in-progress body read.
+   */
+  private async fetchJsonWithTimeout(
+    url: string,
+    httpErrorMessage: string
+  ): ReturnType<Response['json']> {
+    const controller = new AbortController();
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        controller.abort();
+        reject(new Error('Weather request timed out'));
+      }, REQUEST_TIMEOUT_MS);
+    });
+
+    const exchange = (async (): ReturnType<Response['json']> => {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(httpErrorMessage);
+      return response.json();
+    })();
+
+    try {
+      return await Promise.race([exchange, deadline]);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /**
    * Fetch Seoul weather from API
    */
   private async fetchWeather(): Promise<WeatherData | null> {
@@ -266,10 +296,7 @@ class WeatherService {
       // Using Open-Meteo API (free, no API key required)
       const url = `${FORECAST_API_URL}&current=temperature_2m,relative_humidity_2m,weather_code,precipitation&timezone=Asia/Seoul`;
 
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Weather fetch failed');
-
-      const data = await response.json();
+      const data = await this.fetchJsonWithTimeout(url, 'Weather fetch failed');
       const current = data.current;
 
       const weatherCode = current.weather_code;

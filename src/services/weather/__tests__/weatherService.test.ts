@@ -355,6 +355,106 @@ describe('weatherService', () => {
     });
   });
 
+  describe('요청 타임아웃 (10초)', () => {
+    const cachedWeather = { condition: 'rain', temperature: 15 };
+    const currentBody = {
+      current: { temperature_2m: 22, relative_humidity_2m: 60, weather_code: 0, precipitation: 0 },
+    };
+    const dailyBody = {
+      daily: {
+        time: ['2026-12-22'],
+        weather_code: [0],
+        temperature_2m_max: [5],
+        temperature_2m_min: [-3],
+        precipitation_sum: [0],
+      },
+    };
+    // AbortSignal을 무시하고 끝나지 않는 요청
+    const never = (): Promise<never> => new Promise<never>(() => undefined);
+    const requests: [string, () => Promise<unknown>, unknown, unknown][] = [
+      ['현재 날씨', () => service.getCurrentWeather(), null, currentBody],
+      ['예보', () => service.getForecast(1), [], dailyBody],
+    ];
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    const expectFallbackAtTenSeconds = async (
+      request: () => Promise<unknown>,
+      fallback: unknown
+    ): Promise<void> => {
+      const settled = jest.fn();
+      void request().then(settled);
+
+      await jest.advanceTimersByTimeAsync(9999);
+      expect(settled).not.toHaveBeenCalled();
+
+      await jest.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledWith(fallback);
+      expect((global.fetch as jest.Mock).mock.calls[0][1].signal.aborted).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    };
+
+    it.each(requests)('%s: 응답이 없으면 10초에 중단하고 폴백한다', async (_name, request, fallback) => {
+      (global.fetch as jest.Mock).mockImplementation(never);
+
+      await expectFallbackAtTenSeconds(request, fallback);
+    });
+
+    it.each(requests)('%s: 본문 읽기가 멈춰도 10초에 중단하고 폴백한다', async (_name, request, fallback) => {
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: never });
+
+      await expectFallbackAtTenSeconds(request, fallback);
+    });
+
+    it.each(requests)('%s: 본문을 다 읽을 때까지 타이머를 유지하고 성공하면 정리한다', async (_name, request, fallback, body) => {
+      let finishBody: (value: unknown) => void = () => undefined;
+      const json = (): Promise<unknown> => new Promise(resolve => { finishBody = resolve; });
+      (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json });
+
+      const pending = request();
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(jest.getTimerCount()).toBe(1);
+
+      finishBody(body);
+      expect(await pending).not.toEqual(fallback);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it.each(requests)('%s: 요청이 실패해도 타이머를 정리한다', async (_name, request, fallback) => {
+      let failFetch: (error: Error) => void = () => undefined;
+      (global.fetch as jest.Mock).mockReturnValue(
+        new Promise((_resolve, reject) => { failFetch = reject; })
+      );
+
+      const pending = request();
+      expect(jest.getTimerCount()).toBe(1);
+
+      failFetch(new Error('Network error'));
+      expect(await pending).toEqual(fallback);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('현재 날씨 타임아웃은 만료된 캐시를 덮어쓰지 않는다', async () => {
+      service.cache = { data: cachedWeather, timestamp: 0 };
+      (global.fetch as jest.Mock).mockImplementation(never);
+
+      const pending = service.getCurrentWeather();
+      await jest.advanceTimersByTimeAsync(10000);
+
+      expect(await pending).toBeNull();
+      expect(service.cache).toEqual({ data: cachedWeather, timestamp: 0 });
+    });
+  });
+
   describe('getWeatherIcon', () => {
     it('should return correct icons', () => {
       expect(service.getWeatherIcon('clear')).toBe('sun');

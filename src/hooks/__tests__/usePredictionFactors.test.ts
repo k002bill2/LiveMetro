@@ -17,7 +17,7 @@
  *   present" signal; the pattern factor is informational/neutral.
  */
 
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { CongestionLevel } from '@/models/train';
 import { usePredictionFactors } from '@/hooks/usePredictionFactors';
 
@@ -198,5 +198,46 @@ describe('usePredictionFactors', () => {
     expect(weather?.label).toBe('날씨 정보 없음');
     expect(weather?.impact).toBe('neutral');
     expect(result.current.factors).toHaveLength(4);
+  });
+
+  describe('날씨 요청이 응답하지 않을 때', () => {
+    const originalFetch = global.fetch;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      // 타임아웃은 weatherService가 책임지므로 이 사례는 실제 서비스로 확인한다.
+      const actual = jest.requireActual<{ weatherService: typeof weatherService }>(
+        '@/services/weather/weatherService'
+      );
+      (weatherService.getCurrentWeather as jest.Mock).mockImplementation(() =>
+        actual.weatherService.getCurrentWeather()
+      );
+      global.fetch = jest.fn(() => new Promise<Response>(() => undefined));
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+      jest.clearAllTimers();
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('10초 뒤 로딩을 끝내고 나머지 요소를 표시한다', async () => {
+      const { result } = renderHook(() =>
+        usePredictionFactors({ lineId: '2', direction: 'up', dayOfWeek: WEDNESDAY })
+      );
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10000);
+      });
+
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(result.current.loading).toBe(false);
+      expect(result.current.factors.map(f => f.id)).toEqual([
+        'weather', 'congestion', 'delay', 'pattern',
+      ]);
+      expect(result.current.factors[0]?.label).toBe('날씨 정보 없음');
+    });
   });
 });
