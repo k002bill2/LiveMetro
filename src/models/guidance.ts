@@ -85,6 +85,11 @@ export interface GuidanceSession {
   readonly startedAt: number;
   /** Firestore commute log id created for this active guidance session. */
   readonly commuteLogId?: string;
+  /**
+   * 출발역 또는 도착역이 GPS 자동 입력에서 온 세션 — 위치에서 나온 기록을 서버에
+   * 남기지 않도록 commuteLogs를 만들지도 고치지도 않는다. 부재 = 기존처럼 기록.
+   */
+  readonly excludeFromCommuteLog?: true;
   /** Epoch ms when the destination arrival was persisted to the commute log. */
   readonly commuteLogCompletedAt?: number;
   /**

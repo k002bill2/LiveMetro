@@ -87,6 +87,7 @@ export const startGuidanceCommuteLog = async (
   session: GuidanceSession
 ): Promise<GuidanceSession | null> => {
   if (session.commuteLogId || session.commuteLogCompletedAt) return session;
+  if (session.excludeFromCommuteLog) return session;
 
   const input = buildGuidanceCommuteLogInput(session);
   if (!input) return null;
@@ -145,9 +146,9 @@ export const completeGuidanceCommuteLog = async (
 
   if (session.commuteLogCompletedAt || liveSession?.commuteLogCompletedAt) return;
 
-  if (!isPlausibleCompletion(session, completedAt)) {
-    // Skip the arrival write (the departure log stays open — same rule as the
-    // prod cleanup), but DO stamp commuteLogCompletedAt: the sync hook retries
+  if (session.excludeFromCommuteLog || !isPlausibleCompletion(session, completedAt)) {
+    // Skip the arrival write (an implausible journey's departure log stays open —
+    // same rule as the prod cleanup), but DO stamp commuteLogCompletedAt: the sync hook retries
     // on every emit while localCompletedAt is set without it, and the outbox
     // slot only clears on resolve. Stamp + resolve terminates both loops.
     const current = getGuidanceSession();

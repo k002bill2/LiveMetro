@@ -40,6 +40,12 @@ interface StationLite {
   name: string;
 }
 
+/** 슬롯에 담긴 역. 표시가 역 자체에 붙어 있어 출발·도착을 맞바꿔도 따라간다. */
+interface SelectedStation extends StationLite {
+  /** GPS로 찾은 가장 가까운 역이 자동 입력된 경우에만 true. */
+  readonly fromGps?: true;
+}
+
 type NavigationProp = NativeStackNavigationProp<AppStackParamList>;
 type RoutesTabRouteProp = RouteProp<{ Routes: RouteSearchInitialParams | undefined }, 'Routes'>;
 
@@ -90,8 +96,8 @@ export const RoutesTabScreen: React.FC = () => {
     minUpdateInterval: 30000,
   });
 
-  const [fromStation, setFromStation] = useState<StationLite | null>(initialFromStation);
-  const [toStation, setToStation] = useState<StationLite | null>(initialToStation);
+  const [fromStation, setFromStation] = useState<SelectedStation | null>(initialFromStation);
+  const [toStation, setToStation] = useState<SelectedStation | null>(initialToStation);
   const [departureMode, setDepartureMode] = useState<DepartureMode>('now');
   const [departureTime, setDepartureTime] = useState<Date | null>(null);
   const [pickerSlot, setPickerSlot] = useState<'from' | 'to' | null>(null);
@@ -127,7 +133,7 @@ export const RoutesTabScreen: React.FC = () => {
       // — otherwise routeService cannot reach any neighbor from it and the
       // user gets a stale "no route" until they manually pick another station.
       if (graphMatch && isRoutableStation(graphMatch.id)) {
-        setFromStation({ id: graphMatch.id, name: graphMatch.name });
+        setFromStation({ id: graphMatch.id, name: graphMatch.name, fromGps: true });
       }
     }
   }, [closestStation, fromStation, initialFromStation]);
@@ -200,6 +206,7 @@ export const RoutesTabScreen: React.FC = () => {
       fromStationName: fromStation.name,
       toStationName: toStation.name,
       startedAt: Date.now(),
+      ...((fromStation.fromGps || toStation.fromGps) && { excludeFromCommuteLog: true as const }),
     });
     navigation.navigate('RouteGuidance');
   }, [sortedRoutes, expandedRouteId, fromStation, toStation, navigation]);
