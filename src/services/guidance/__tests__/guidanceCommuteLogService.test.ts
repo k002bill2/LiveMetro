@@ -138,6 +138,53 @@ describe('guidanceCommuteLogService', () => {
     expect(getGuidanceSession()?.commuteLogId).toBe('log-1');
   });
 
+  describe('excludeFromCommuteLog session (GPS-derived station)', () => {
+    const openLog = {
+      id: 'auto-log',
+      departureStationName: '시청',
+      arrivalStationName: '건대입구',
+      departureTime: '08:00',
+    };
+
+    it('neither creates nor adopts a log on start', async () => {
+      const session = makeSession({ excludeFromCommuteLog: true });
+      setGuidanceSession(session);
+      mockedGetTodayLogsByDeparture.mockResolvedValue([openLog]);
+
+      await startGuidanceCommuteLog('user-1', session);
+
+      expect(mockedLogCommute).not.toHaveBeenCalled();
+      expect(mockedUpdateLog).not.toHaveBeenCalled();
+      expect(getGuidanceSession()).toEqual(session);
+    });
+
+    it('neither adopts nor updates a log on completion, but stamps it as done', async () => {
+      const session = makeSession({ excludeFromCommuteLog: true });
+      setGuidanceSession(session);
+      mockedGetTodayLogsByDeparture.mockResolvedValue([openLog]);
+
+      await completeGuidanceCommuteLog('user-1', session, COMPLETED_AT);
+
+      expect(mockedLogCommute).not.toHaveBeenCalled();
+      expect(mockedUpdateLog).not.toHaveBeenCalled();
+      expect(getGuidanceSession()?.commuteLogCompletedAt).toBe(COMPLETED_AT);
+    });
+
+    it('leaves a different active journey unstamped when an orphan completes', async () => {
+      const active = makeSession({ startedAt: STARTED_AT + 1 });
+      setGuidanceSession(active);
+
+      await completeGuidanceCommuteLog(
+        'user-1',
+        makeSession({ excludeFromCommuteLog: true }),
+        COMPLETED_AT
+      );
+
+      expect(mockedLogCommute).not.toHaveBeenCalled();
+      expect(getGuidanceSession()).toEqual(active);
+    });
+  });
+
   it('updates arrivalTime on an existing commute log when guidance completes', async () => {
     const session = makeSession({ commuteLogId: 'log-1' });
     setGuidanceSession(session);

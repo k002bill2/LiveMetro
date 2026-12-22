@@ -16,7 +16,11 @@ jest.mock('lucide-react-native', () => ({
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: jest.fn(),
+    getState: () => ({ routeNames: ['Help'] }),
+  }),
 }));
 
 jest.mock('@/services/theme', () => ({

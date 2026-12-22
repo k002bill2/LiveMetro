@@ -10,6 +10,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useGuidanceBackgroundLocationSync } from '../useGuidanceBackgroundLocationSync';
 import { useGuidanceSession } from '@/hooks/useGuidanceSession';
 import {
+  removeLegacyGuidanceLocationSnapshot,
   startGuidanceBackgroundLocation,
   stopGuidanceBackgroundLocation,
 } from '@/services/guidance/guidanceBackgroundLocationTask';
@@ -28,6 +29,7 @@ jest.mock('@/services/guidance/guidanceSessionStore', () => ({
 jest.mock('@/services/guidance/guidanceBackgroundLocationTask', () => ({
   startGuidanceBackgroundLocation: jest.fn(() => Promise.resolve(true)),
   stopGuidanceBackgroundLocation: jest.fn(() => Promise.resolve()),
+  removeLegacyGuidanceLocationSnapshot: jest.fn(() => Promise.resolve()),
 }));
 
 const mockUseGuidanceSession = useGuidanceSession as jest.Mock;
@@ -58,6 +60,15 @@ describe('useGuidanceBackgroundLocationSync', () => {
     jest.clearAllMocks();
     mockStart.mockResolvedValue(true);
     mockStop.mockResolvedValue(undefined);
+  });
+
+  it('앱 실행당 한 번만 구버전 좌표 키를 지운다 (세션 변경에는 반복하지 않음)', () => {
+    mockUseGuidanceSession.mockReturnValue(null);
+    const { rerender } = renderHook(() => useGuidanceBackgroundLocationSync());
+    mockUseGuidanceSession.mockReturnValue(makeSession());
+    rerender({});
+
+    expect(removeLegacyGuidanceLocationSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it('does not start for an active session — stop-only safety net (keep-alive is owned by the guidance screen)', () => {

@@ -122,6 +122,8 @@ export type AppStackParamList = {
     stationId: string;
     stationName: string;
     lineId: string;
+    /** 'nearby' = GPS로 찾은 주변 역 카드에서 진입. 이 진입은 자동 통근 기록을 남기지 않는다. */
+    entrySource?: 'nearby';
   };
   // 탑승 열차 선택 — drill-in from StationDetail. Same station triplet as
   // StationDetail so the boarding screen can target the identical station+line.
@@ -179,6 +181,9 @@ export type AppStackParamList = {
   // Post-auth/!hasCompletedOnboarding stack — shown when a phone-only user
   // (created by Step1 OTP verification) needs to attach email + password.
   EmailLink: undefined;
+  // Legal documents opened from the login screen footer.
+  PrivacyPolicy: undefined;
+  TermsOfService: undefined;
 
   // Onboarding screens
   Onboarding: undefined;

@@ -24,7 +24,7 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View, ViewStyle, TextStyle } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, ViewStyle, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, Eye, Mail } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -43,9 +43,6 @@ import { TermsFooter } from '@/components/auth/TermsFooter';
 import { AppStackParamList } from '@/navigation/types';
 import { useAppleAuthAvailability } from '@/hooks/useAppleAuthAvailability';
 import { isSocialAuthError, type SocialSignInResult } from '@/services/auth/social/types';
-
-const TOS_URL = 'https://livemetro.app/terms';
-const PRIVACY_URL = 'https://livemetro.app/privacy';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -185,12 +182,6 @@ export const AuthScreen: React.FC = () => {
       setLoading(false);
     }
   }, [signInAnonymously]);
-
-  const openExternal = useCallback((url: string) => {
-    Linking.openURL(url).catch(() => {
-      // silently ignore — link unavailable
-    });
-  }, []);
 
   if (autoLoggingIn) {
     return (
@@ -336,8 +327,8 @@ export const AuthScreen: React.FC = () => {
           <View style={styles.spacer} />
 
           <TermsFooter
-            onTermsPress={() => openExternal(TOS_URL)}
-            onPrivacyPress={() => openExternal(PRIVACY_URL)}
+            onTermsPress={() => navigation.navigate('TermsOfService')}
+            onPrivacyPress={() => navigation.navigate('PrivacyPolicy')}
             testID="auth-terms"
           />
         </View>

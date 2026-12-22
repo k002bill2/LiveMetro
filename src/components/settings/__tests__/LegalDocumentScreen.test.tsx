@@ -5,7 +5,8 @@
  */
 
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { Alert, Linking } from 'react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   LegalDocumentScreen,
   type LegalSection,
@@ -18,8 +19,13 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 const mockNavigate = jest.fn();
+let mockRouteNames: string[] = [];
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: jest.fn(),
+    getState: () => ({ routeNames: mockRouteNames }),
+  }),
 }));
 
 jest.mock('@/services/theme', () => ({
@@ -50,6 +56,7 @@ const defaultProps = {
 describe('LegalDocumentScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRouteNames = ['SettingsHome', 'Help', 'PrivacyPolicy', 'TermsOfService'];
   });
 
   describe('Meta card', () => {
@@ -185,7 +192,46 @@ describe('LegalDocumentScreen', () => {
       expect(link.props.accessibilityLabel).toBe(
         '관련 문의는 k002bill2@gmail.com 또는 앱 내 도움말을 통해 보내주세요.',
       );
+      expect(link.props.accessibilityHint).toBe('도움말 화면으로 이동해요');
       expect(link).toHaveStyle({ minHeight: 44 });
+    });
+  });
+
+  describe('Help link without a Help route (logged-out stack)', () => {
+    beforeEach(() => {
+      mockRouteNames = ['Auth', 'PrivacyPolicy', 'TermsOfService'];
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('opens a mailto link to the support address instead of navigating', () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+
+      fireEvent.press(getByTestId('legal-help-link'));
+
+      expect(openURL.mock.calls).toEqual([['mailto:k002bill2@gmail.com']]);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the address in an alert when no mail app can open the link', async () => {
+      jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no mail app'));
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+
+      fireEvent.press(getByTestId('legal-help-link'));
+
+      await waitFor(() =>
+        expect(alert).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('k002bill2@gmail.com')),
+      );
+    });
+
+    it('describes the mail action to screen readers', () => {
+      const { getByTestId } = render(<LegalDocumentScreen {...defaultProps} />);
+
+      expect(getByTestId('legal-help-link').props.accessibilityHint).toBe('이메일 앱을 열어요');
     });
   });
 
