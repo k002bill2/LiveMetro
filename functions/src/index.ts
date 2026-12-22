@@ -292,7 +292,7 @@ export const kakaoLogin = onCall<KakaoLoginRequest>(
  */
 export const deleteAccount = onCall<unknown>(
   // 기본 60초로는 제보·댓글·이동 로그가 많은 계정에서 매 호출이 타임아웃해
-  // 영구 실패(=삭제 불가능한 계정)가 된다. 12단계 페이지 순회에 여유를 준다.
+  // 영구 실패(=삭제 불가능한 계정)가 된다. 모든 파기 단계의 페이지 순회에 여유를 준다.
   { region: 'asia-northeast3', timeoutSeconds: 300 },
   async (request): Promise<DeleteAccountResponse> => {
     const db = getFirestore();

@@ -77,8 +77,11 @@ describe('helpContent', () => {
       expect(steps).toEqual([...steps].sort((a, b) => a - b));
     });
 
-    it('제보와 댓글은 삭제되지 않고 익명 처리된다고 안내한다', () => {
-      expect(answer).toMatch(/제보와 댓글은 삭제되지 않고 익명 처리/);
+    it('작성물과 내 제보에 달린 다른 이용자의 댓글이 함께 삭제된다고 안내한다', () => {
+      expect(answer).toContain(
+        '작성한 지연·혼잡도 제보와 댓글, 내 제보에 달린 다른 이용자의 댓글도 함께 영구 삭제됩니다',
+      );
+      expect(answer).not.toContain('익명');
       expect(answer).not.toContain('모든 데이터가 영구 삭제');
     });
 

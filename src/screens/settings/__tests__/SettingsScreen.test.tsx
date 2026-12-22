@@ -1274,7 +1274,7 @@ describe('SettingsScreen', () => {
       expect(getByTestId('settings-delete-account')).toBeTruthy();
     });
 
-    it('1차 경고에 익명 보존 정책과 되돌릴 수 없음을 명시한다', () => {
+    it('1차 경고에 작성물 삭제와 되돌릴 수 없음을 명시한다', () => {
       (useAuth as jest.Mock).mockReturnValue(authWithDeletion({}));
       const { getByTestId } = render(<SettingsScreen {...defaultProps} />);
 
@@ -1283,8 +1283,18 @@ describe('SettingsScreen', () => {
       const firstCall = (Alert.alert as jest.Mock).mock.calls.find(
         (c) => c[0] === '계정 삭제',
       );
-      expect(firstCall![1]).toContain('익명 처리');
+      expect(firstCall![1]).toContain('작성한 지연·혼잡도 제보와 댓글');
+      expect(firstCall![1]).toContain('다른 이용자의 댓글도 함께 삭제됩니다');
+      expect(firstCall![1]).not.toContain('익명');
       expect(firstCall![1]).toContain('되돌릴 수 없습니다');
+    });
+
+    it('버튼 아래 안내가 작성물 보존을 약속하지 않는다', () => {
+      (useAuth as jest.Mock).mockReturnValue(authWithDeletion({}));
+      const { getByText, queryByText } = render(<SettingsScreen {...defaultProps} />);
+
+      expect(getByText('계정과 개인 데이터, 작성한 제보와 댓글이 영구 삭제됩니다.')).toBeTruthy();
+      expect(queryByText(/익명 처리/)).toBeNull();
     });
 
     it('1차 확인만으로는 삭제하지 않는다 (2단계 확인)', () => {

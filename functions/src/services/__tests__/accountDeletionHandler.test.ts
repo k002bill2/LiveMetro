@@ -32,6 +32,7 @@ import {
   AdminQueryLike,
   AdminQuerySnapshotLike,
   AdminWriteBatchLike,
+  purgeUserFirestoreData,
 } from '../accountDeletionService';
 
 const UID = 'uid-under-test';
@@ -40,6 +41,7 @@ const UID = 'uid-under-test';
 const makeQuery = (getImpl: () => Promise<AdminQuerySnapshotLike>): AdminQueryLike => {
   const self: AdminQueryLike = {
     where: () => self,
+    select: () => self,
     limit: () => self,
     get: getImpl,
   };
@@ -50,7 +52,7 @@ const emptyQuery = (): AdminQueryLike =>
   makeQuery(async () => ({ empty: true, docs: [] }));
 
 interface MakeDepsOptions {
-  /** 지정하면 `collectionGroup('comments')` 첫 조회(delayReportComments 단계)가 이 오류로 실패한다. */
+  /** 지정하면 `collectionGroup('comments')` 조회가 이 오류로 실패한다. */
   readonly failCommentsCollectionGroup?: Error;
 }
 
@@ -72,6 +74,8 @@ const makeDeps = (options: MakeDepsOptions = {}): DepsHarness => {
   const collection = (): AdminCollectionLike => ({
     ...emptyQuery(),
     doc: (): AdminDocumentRefLike => ({
+      path: 'fixture/doc',
+      parent: { parent: null },
       delete: async (): Promise<unknown> => undefined,
     }),
   });
@@ -90,8 +94,12 @@ const makeDeps = (options: MakeDepsOptions = {}): DepsHarness => {
     throw new Error('batch() should not be called against an empty-result fixture');
   };
 
+  const runTransaction = (): never => {
+    throw new Error('runTransaction() should not be called against an empty-result fixture');
+  };
+
   const deps: AccountDeletionDeps = {
-    db: { collection, collectionGroup, batch },
+    db: { collection, collectionGroup, batch, runTransaction },
     auth: {
       deleteUser: async (uid: string): Promise<void> => {
         deletedUsers.push(uid);
@@ -165,7 +173,10 @@ describe('accountDeletionHandler', () => {
         details: httpsError.details,
       });
       expect(exposed).not.toContain(UID);
-      expect(exposed).not.toContain('delayReportComments');
+      // 단계 순서가 바뀌어도 무력화되지 않게 실제 실패한 단계명을 구해 검사한다.
+      const { failedSteps } = await purgeUserFirestoreData(deps, UID);
+      expect(failedSteps).not.toHaveLength(0);
+      failedSteps.forEach((step) => expect(exposed).not.toContain(step));
       expect(exposed).not.toContain('NOT_FOUND');
       expect(exposed).not.toContain('projects/livemetro');
       // 파기가 실패했으니 Auth 레코드는 살아 있어야 한다(재시도 가능).
