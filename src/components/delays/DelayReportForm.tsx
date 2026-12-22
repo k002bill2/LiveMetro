@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Clock, AlertTriangle, Users, Zap, Ban, MoreHorizontal, Send, X, Bookmark, Image as ImageIcon, Camera, Mic, Info, Search, MapPin, ShieldCheck } from 'lucide-react-native';
+import { Clock, AlertTriangle, Users, Zap, Ban, MoreHorizontal, Send, X, Bookmark, Image as ImageIcon, Camera, Mic, Search, MapPin, ShieldCheck } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { useAuth } from '@/services/auth/AuthContext';
@@ -19,6 +19,7 @@ import {
   getLocalStationsByLine,
 } from '@/services/data/stationsDataService';
 import { ReportType, ReportTypeLabels, ReportSeverity } from '@/models/delayReport';
+import { anonymizeDisplayName, resolveDisplayName } from '@/models/reportComment';
 import { getLineShortLabel } from '@/components/design/LineBadge';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { getDirectionOptions } from '@/utils/directionOptions';
@@ -328,7 +329,9 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
 
       await delayReportService.submitReport({
         userId: user.id,
-        userDisplayName: user.displayName || '익명',
+        userDisplayName: anonymous
+          ? anonymizeDisplayName(user.displayName)
+          : resolveDisplayName(user.displayName),
         lineId: selectedLine,
         stationId: findStationCdByNameAndLine(stationName, selectedLine)
           ?? (initialLineId === selectedLine && initialStationName === stationName ? initialStationId : undefined)
@@ -359,6 +362,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
     description,
     estimatedDelay,
     direction,
+    anonymous,
     initialStationId,
     initialLineId,
     initialStationName,
@@ -622,19 +626,6 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
           />
         </View>
       </View>
-
-      {/* GPS info card — stub: distance calculation wired in Phase B */}
-      {stationName ? (
-        <View style={styles.gpsCardWrap}>
-          <View style={styles.gpsCard} testID="gps-info-card">
-            <Info size={16} color={semantic.primaryNormal} />
-            <Text style={styles.gpsCardText}>
-              현재 위치가 <Text style={styles.gpsCardTextStrong}>{stationName} 반경 200m</Text> 안이에요. GPS 기반 자동
-              검증돼서 가중치가 올라가요.
-            </Text>
-          </View>
-        </View>
-      ) : null}
       </ScrollView>
 
       {/* Sticky footer — bookmark + 제보 등록 CTA */}
@@ -951,31 +942,6 @@ const createStyles = (semantic: WantedSemanticTheme) =>
       fontWeight: '500',
       fontFamily: weightToFontFamily('500'),
       color: semantic.labelAlt,
-    },
-    gpsCardWrap: {
-      paddingHorizontal: WANTED_TOKENS.spacing.s5,
-      paddingTop: WANTED_TOKENS.spacing.s3,
-    },
-    gpsCard: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: WANTED_TOKENS.spacing.s2,
-      paddingVertical: WANTED_TOKENS.spacing.s3,
-      paddingHorizontal: WANTED_TOKENS.spacing.s3,
-      backgroundColor: semantic.primaryBg,
-      borderRadius: WANTED_TOKENS.radius.r6,
-    },
-    gpsCardText: {
-      flex: 1,
-      fontSize: MIN_FONT_SIZE,
-      lineHeight: 20,
-      fontWeight: '500',
-      fontFamily: weightToFontFamily('500'),
-      color: semantic.primaryNormal,
-    },
-    gpsCardTextStrong: {
-      fontWeight: '700',
-      fontFamily: weightToFontFamily('700'),
     },
     footer: {
       flexDirection: 'row',

@@ -61,6 +61,28 @@ describe('ReportDetailScreen', () => {
     expect(getByTestId('report-detail-credibility')).toBeTruthy();
   });
 
+  it('does not claim GPS verification', () => {
+    const { queryByText } = render(<ReportDetailScreen report={baseReport} />);
+    expect(queryByText(/GPS/)).toBeNull();
+  });
+
+  it('shows a whole emoji as the reporter avatar initial', () => {
+    const { getByText } = render(
+      <ReportDetailScreen report={{ ...baseReport, userDisplayName: '😀**' }} />,
+    );
+    expect(getByText('😀')).toBeTruthy();
+  });
+
+  it('shows only a masked name in related reports', async () => {
+    const { delayReportService } = jest.requireMock('@/services/delay/delayReportService');
+    delayReportService.getLineReports.mockResolvedValueOnce([
+      { ...baseReport, id: 'r-2', userDisplayName: '😀영희' },
+    ]);
+    const { findByText, queryByText } = render(<ReportDetailScreen report={baseReport} />);
+    expect(await findByText(/강남 😀\*\* ·/)).toBeTruthy();
+    expect(queryByText(/영희/)).toBeNull();
+  });
+
   it('renders body text from description', () => {
     const { getByTestId } = render(<ReportDetailScreen report={baseReport} />);
     expect(getByTestId('report-detail-body').props.children).toBe(baseReport.description);

@@ -23,7 +23,6 @@ jest.mock('lucide-react-native', () => ({
   Image: 'Image',
   Camera: 'Camera',
   Mic: 'Mic',
-  Info: 'Info',
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -284,12 +283,12 @@ describe('DelayReportForm', () => {
     expect(getByTestId('bookmark-toggle')).toBeTruthy();
   });
 
-  it('shows GPS info card when station name is filled', () => {
-    const { getByTestId, queryByTestId } = render(<DelayReportForm />);
-    expect(queryByTestId('gps-info-card')).toBeNull();
+  it('does not claim GPS verification after a station is picked', () => {
+    const { getByTestId, queryByText } = render(<DelayReportForm />);
 
     fireEvent.press(getByTestId('station-recommend-강남'));
-    expect(getByTestId('gps-info-card')).toBeTruthy();
+
+    expect(queryByText(/GPS|반경 200m/)).toBeNull();
   });
 
   it('keeps submit button disabled when line is not selected', () => {
@@ -377,6 +376,75 @@ describe('DelayReportForm', () => {
       });
       expect(Alert.alert).toHaveBeenCalledWith('제보 완료', '소중한 제보 감사합니다!');
       expect(mockOnSubmitSuccess).toHaveBeenCalled();
+    });
+
+    describe('reporter name', () => {
+      const { useAuth } = jest.requireMock('@/services/auth/AuthContext');
+      const defaultAuth = { user: { id: 'user-1', displayName: 'Test User' } };
+
+      afterEach(() => {
+        useAuth.mockImplementation(() => defaultAuth);
+      });
+
+      const submitAs = async (
+        displayName: string | null | undefined,
+        anonymous: boolean,
+      ): Promise<Record<string, unknown>> => {
+        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName } }));
+        const utils = render(<DelayReportForm />);
+        fillValidForm(utils);
+        // 다른 입력이 콜백을 다시 만들지 않도록 스위치를 마지막에 바꾼다.
+        if (!anonymous) {
+          fireEvent(utils.getByTestId('anonymous-toggle'), 'valueChange', false);
+        }
+        fireEvent.press(utils.getByText('제보 등록'));
+        await waitFor(() => expect(delayReportService.submitReport).toHaveBeenCalledTimes(1));
+        return delayReportService.submitReport.mock.calls[0][0];
+      };
+
+      it('never sends the full name while anonymous is on (default)', async () => {
+        const payload = await submitAs('김철수', true);
+        expect(payload.userDisplayName).toBe('김**');
+        expect(JSON.stringify(payload)).not.toContain('철수');
+      });
+
+      it('sends the profile name when anonymous is switched off', async () => {
+        const payload = await submitAs('김철수', false);
+        expect(payload.userDisplayName).toBe('김철수');
+      });
+
+      it('masks again when anonymous is switched back on', async () => {
+        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName: '김철수' } }));
+        const utils = render(<DelayReportForm />);
+        fillValidForm(utils);
+        fireEvent(utils.getByTestId('anonymous-toggle'), 'valueChange', false);
+        fireEvent(utils.getByTestId('anonymous-toggle'), 'valueChange', true);
+        fireEvent.press(utils.getByText('제보 등록'));
+        await waitFor(() =>
+          expect(delayReportService.submitReport).toHaveBeenCalledWith(
+            expect.objectContaining({ userDisplayName: '김**' }),
+          ),
+        );
+      });
+
+      it.each([
+        ['emoji-leading', '😀철수', '😀**'],
+        ['single-character', '김', '김**'],
+        ['whitespace-only', '   ', '익명'],
+        ['missing', null, '익명'],
+        ['AuthContext placeholder', '익명 사용자', '익명'],
+      ])('masks a %s name while anonymous is on', async (_label, name, expected) => {
+        const payload = await submitAs(name, true);
+        expect(payload.userDisplayName).toBe(expected);
+      });
+
+      it.each([
+        ['whitespace-only', '   '],
+        ['missing', undefined],
+      ])('sends 익명 for a %s name when anonymous is off', async (_label, name) => {
+        const payload = await submitAs(name, false);
+        expect(payload.userDisplayName).toBe('익명');
+      });
     });
 
     it('blocks duplicate report within 5 minutes on the same line', async () => {
