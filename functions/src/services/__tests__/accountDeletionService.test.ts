@@ -1172,6 +1172,62 @@ describe('accountDeletionService', () => {
       expect(h.deletedUsers).toEqual([UID]);
     });
 
+    // 뒤쪽 절반만 실패시키면 앞쪽 절반의 오류가 삼켜지는 회귀를 놓친다.
+    it('나눈 앞쪽 절반이 계속 실패하면 그 단계를 실패로 보고하고 Auth를 남긴다', async () => {
+      const h = seedMyBigComments();
+      h.db.failingPaths.add('delayReports/r/comments/c0');
+
+      await expect(deleteAccountAndData(h.deps, UID)).rejects.toMatchObject({
+        failedSteps: ['delayReportComments'],
+      });
+
+      expect(h.db.docs.has('delayReports/r/comments/c0')).toBe(true);
+      expect(h.deletedUsers).toEqual([]);
+    });
+
+    it('좋아요·반응 흔적 제거 묶음이 크면 나눠서 모두 지우고 다른 필드와 집계는 보존한다', async () => {
+      const h = makeHarness();
+      h.db.maxCommitSize = 2;
+      h.db.sizeError = grpcError(3, TOO_BIG);
+      const indexes = [0, 1, 2, 3, 4];
+      const comment = { userId: OTHER_UID, text: '남의 댓글', likes: 2, __size: 1 };
+      const report = {
+        userId: OTHER_UID,
+        description: '지연',
+        reactions: { helped: 0, same: 2, recovered: 0, differ: 0 },
+        __size: 1,
+      };
+      indexes.forEach((i) => {
+        h.db.seed(`delayReports/liked/comments/c${i}`, {
+          ...comment,
+          likedBy: [UID, OTHER_UID],
+        });
+        h.db.seed(`delayReports/reacted${i}`, {
+          ...report,
+          reactedBy: { [UID]: 'same', [OTHER_UID]: 'same' },
+        });
+        // 값이 null인 구버전 키는 `== null` 쿼리로만 잡힌다.
+        h.db.seed(`delayReports/cleared${i}`, {
+          ...report,
+          reactedBy: { [UID]: null, [OTHER_UID]: 'same' },
+        });
+      });
+
+      await deleteAccountAndData(h.deps, UID);
+
+      indexes.forEach((i) => {
+        expect(h.db.docs.get(`delayReports/liked/comments/c${i}`)).toEqual({
+          ...comment,
+          likedBy: [OTHER_UID],
+        });
+        [`delayReports/reacted${i}`, `delayReports/cleared${i}`].forEach((path) => {
+          expect(h.db.docs.get(path)).toEqual({ ...report, reactedBy: { [OTHER_UID]: 'same' } });
+        });
+      });
+      expect(h.db.docs.size).toBe(15);
+      expect(h.deletedUsers).toEqual([UID]);
+    });
+
     it('나눈 뒤 일부만 성공해도 재시도까지 합쳐 commentCount를 한 번씩만 줄인다', async () => {
       const h = seedMyBigComments();
       h.db.failingPaths.add('delayReports/r/comments/c4');
