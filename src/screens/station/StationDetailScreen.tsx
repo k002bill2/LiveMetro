@@ -146,6 +146,7 @@ const StationDetailScreen: React.FC = () => {
     stationId,
     stationName = '강남',
     lineId = '2',
+    entrySource,
   } = route.params || {};
 
   // 환승역 노선 전환: 헤더 배지 탭으로 바뀌는 "현재 보고 있는 노선". 초기값은
@@ -214,7 +215,8 @@ const StationDetailScreen: React.FC = () => {
     // 노선 탭 전환은 "보기" 전환일 뿐 이동이 아니다 — route lineId로 고정해
     // 탭을 누를 때마다 출퇴근 자동 로깅이 재실행되지 않게 한다.
     lineId,
-    enabled: isFocused,
+    // GPS로 찾은 역은 서버 이동 기록에 남기지 않는다.
+    enabled: isFocused && entrySource !== 'nearby',
   });
 
   // 악천후(moderate/severe) 시 weather SubwayAlert을 생성하여 기존 alerts와 합침.

@@ -78,6 +78,7 @@ export type RootStackParamList = {
     stationId: string;
     stationName: string;
     lineId: string;
+    entrySource?: 'nearby';
   };
   TrainSelection: {
     stationId: string;
