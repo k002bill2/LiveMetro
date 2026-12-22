@@ -58,7 +58,6 @@ describe('PdfService', () => {
     it('should accept custom options', async () => {
       const certificate = createMockCertificate();
       const options: Partial<PdfTemplateOptions> = {
-        includeQrCode: false,
         language: 'en',
       };
 
@@ -115,7 +114,6 @@ describe('PdfService', () => {
     it('should accept custom options', async () => {
       const certificate = createMockCertificate();
       const options: Partial<PdfTemplateOptions> = {
-        includeQrCode: true,
         watermark: 'COPY',
       };
 
@@ -137,7 +135,7 @@ describe('PdfService', () => {
     it('should accept custom options', async () => {
       const certificate = createMockCertificate();
       const options: Partial<PdfTemplateOptions> = {
-        includeQrCode: false,
+        language: 'ko',
       };
 
       const result = await pdfService.printCertificate(certificate, options);
@@ -171,13 +169,41 @@ describe('PdfService', () => {
 
     it('should export PdfTemplateOptions type', () => {
       const options: PdfTemplateOptions = {
-        includeQrCode: true,
         logoUrl: 'https://example.com/logo.png',
         watermark: 'SAMPLE',
         language: 'ko',
       };
-      expect(options.includeQrCode).toBe(true);
       expect(options.language).toBe('ko');
+    });
+  });
+
+  describe('certificate HTML', () => {
+    const nativeGlobals = globalThis as { ExpoModules?: Record<string, unknown> };
+    let originalModules: Record<string, unknown> | undefined;
+
+    beforeEach(() => {
+      originalModules = nativeGlobals.ExpoModules;
+      nativeGlobals.ExpoModules = { ...originalModules, ExpoPrint: {} };
+    });
+
+    afterEach(() => {
+      nativeGlobals.ExpoModules = originalModules;
+    });
+
+    it.each([
+      ['printCertificate', 'printAsync'],
+      ['generateCertificatePdf', 'printToFileAsync'],
+    ] as const)('%s sends HTML without external URLs or QR text', async (method, printMethod) => {
+      const print = jest.requireMock<Record<string, jest.Mock>>('expo-print');
+
+      await pdfService[method](createMockCertificate());
+
+      const html: string = print[printMethod]?.mock.calls[0]?.[0]?.html;
+      expect(html).not.toMatch(/https?:\/\//);
+      expect(html).not.toMatch(/QR/i);
+      expect(html).toContain('DELAY-2024-001');
+      expect(html).toContain('<div class="minutes">15</div>');
+      expect(html).toContain('공식 지연증명서는 또타지하철 앱에서 발급받으실 수 있습니다.');
     });
   });
 
