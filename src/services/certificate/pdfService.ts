@@ -126,7 +126,6 @@ export interface PdfGenerationResult {
  * PDF template options
  */
 export interface PdfTemplateOptions {
-  readonly includeQrCode: boolean;
   readonly logoUrl?: string;
   readonly watermark?: string;
   readonly language: 'ko' | 'en';
@@ -137,7 +136,6 @@ export interface PdfTemplateOptions {
 // ============================================================================
 
 const DEFAULT_OPTIONS: PdfTemplateOptions = {
-  includeQrCode: true,
   language: 'ko',
 };
 
@@ -288,16 +286,12 @@ class PdfService {
    */
   private generateHtml(
     certificate: DelayCertificate,
-    options: PdfTemplateOptions
+    _options: PdfTemplateOptions
   ): string {
     const lineColor = LINE_COLORS[certificate.lineId] || '#333333';
     const reasonLabel = REASON_LABELS_KO[certificate.reason];
     const dateStr = this.formatDate(certificate.date);
     const createdAtStr = this.formatDate(certificate.createdAt);
-
-    const qrCodeSection = options.includeQrCode
-      ? this.generateQrCodeSection(certificate.certificateNumber)
-      : '';
 
     return `
 <!DOCTYPE html>
@@ -404,21 +398,6 @@ class PdfService {
       font-size: 18px;
       color: #666;
     }
-    .qr-section {
-      text-align: center;
-      padding: 20px;
-      border-top: 1px dashed #ddd;
-      margin-top: 24px;
-    }
-    .qr-section img {
-      width: 120px;
-      height: 120px;
-    }
-    .qr-section .hint {
-      font-size: 11px;
-      color: #999;
-      margin-top: 8px;
-    }
     .footer {
       text-align: center;
       padding: 16px;
@@ -500,8 +479,6 @@ class PdfService {
         </div>
       </div>
 
-      ${qrCodeSection}
-
       <div class="warning">
         ※ 본 증명서는 참고용이며, 공식 지연증명서는 또타지하철 앱에서 발급받으실 수 있습니다.
       </div>
@@ -514,22 +491,6 @@ class PdfService {
 </body>
 </html>
     `.trim();
-  }
-
-  /**
-   * Generate QR code section HTML
-   */
-  private generateQrCodeSection(certificateNumber: string): string {
-    // QR code API endpoint (using a free QR code service)
-    const qrData = encodeURIComponent(`LIVEMETRO:CERT:${certificateNumber}`);
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${qrData}`;
-
-    return `
-      <div class="qr-section">
-        <img src="${qrUrl}" alt="QR Code">
-        <div class="hint">QR 코드를 스캔하여 증명서를 검증하세요</div>
-      </div>
-    `;
   }
 
   /**
