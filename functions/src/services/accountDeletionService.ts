@@ -212,17 +212,52 @@ const forEachPage = async (
   throw new Error('paged write exceeded the maximum page count');
 };
 
-/** 페이지마다 write batch 하나로 쓰기를 적용한다. */
+/** gRPC `INVALID_ARGUMENT`. */
+const GRPC_INVALID_ARGUMENT = 3;
+/** 커밋 크기 한도 초과 문구: "Transaction too big", 구형은 "transaction or write too big". */
+const COMMIT_TOO_BIG_MESSAGE = /transaction (or write )?too big/i;
+
+/**
+ * 크기 전용 오류 코드가 없어 코드와 문구를 함께 본다. message는 판정에만
+ * 쓰고 로그에 남기지 않는다(문서 경로에 uid가 포함된다).
+ */
+const isCommitTooBig = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error as { code?: unknown }).code === GRPC_INVALID_ARGUMENT &&
+  COMMIT_TOO_BIG_MESSAGE.test(error.message);
+
+/**
+ * 묶음을 커밋하고, 크기 한도에 걸리면 반으로 나눠 차례로 다시 시도한다.
+ * 한 건도 커밋할 수 없거나 다른 오류면 그대로 던진다. 거부된 커밋은 아무것도
+ * 쓰지 않으므로 나눠서 다시 시도해도 같은 쓰기가 두 번 적용되지 않는다.
+ */
+const commitInHalvesIfTooBig = async (
+  refs: readonly AdminDocumentRefLike[],
+  commit: (refs: readonly AdminDocumentRefLike[]) => Promise<unknown>,
+): Promise<void> => {
+  try {
+    await commit(refs);
+  } catch (error) {
+    if (refs.length < 2 || !isCommitTooBig(error)) throw error;
+    const middle = Math.ceil(refs.length / 2);
+    await commitInHalvesIfTooBig(refs.slice(0, middle), commit);
+    await commitInHalvesIfTooBig(refs.slice(middle), commit);
+  }
+};
+
+/** 페이지마다 write batch 하나로 쓰기를 적용한다(크기 한도에 걸리면 나눈다). */
 const runPagedWrite = (
   db: AdminFirestoreLike,
   query: AdminQueryLike,
   apply: (batch: AdminWriteBatchLike, ref: AdminDocumentRefLike) => void,
 ): Promise<void> =>
-  forEachPage(query, async (refs) => {
-    const batch = db.batch();
-    refs.forEach((ref) => apply(batch, ref));
-    await batch.commit();
-  });
+  forEachPage(query, (pageRefs) =>
+    commitInHalvesIfTooBig(pageRefs, (refs) => {
+      const batch = db.batch();
+      refs.forEach((ref) => apply(batch, ref));
+      return batch.commit();
+    }),
+  );
 
 /**
  * uid를 문서 ID로 쓰는 문서와 그 하위 컬렉션 전체를 재귀 삭제한다
@@ -289,7 +324,7 @@ const deleteCommentsOfReport = (
 const deleteReportComments = ({ db }: AccountPurgeDeps, uid: string): Promise<void> =>
   forEachPage(db.collectionGroup('comments').where('userId', '==', uid), async (refs) => {
     for (const commentRefs of groupByParentReport(refs).values()) {
-      await deleteCommentsOfReport(db, commentRefs);
+      await commitInHalvesIfTooBig(commentRefs, (part) => deleteCommentsOfReport(db, part));
     }
   });
 

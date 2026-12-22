@@ -134,6 +134,12 @@ class FakeFirestore implements AdminFirestoreLike {
   /** 트랜잭션에서 읽은 문서 경로와 필드 마스크(`null`은 본문 전체). */
   readonly transactionReads: { path: string; fieldMask: readonly string[] | null }[] = [];
 
+  /** 커밋 하나가 담을 수 있는 문서 크기 합(`__size` 필드). 넘으면 sizeError로 거부한다. */
+  maxCommitSize = Number.POSITIVE_INFINITY;
+  sizeError: Error = new Error('unset');
+  /** 커밋을 시도할 때마다 그 커밋이 건드린 문서 경로. 실패한 시도도 남는다. */
+  readonly commitAttempts: (readonly string[])[] = [];
+
   seed(path: string, data: DocData): void {
     this.docs.set(path, data);
   }
@@ -280,6 +286,7 @@ class FakeFirestore implements AdminFirestoreLike {
   batch(): AdminWriteBatchLike {
     const staged: (() => void)[] = [];
     const updatedPaths: string[] = [];
+    const touchedPaths: string[] = [];
     let failed: string | null = null;
     return {
       update: (
@@ -290,6 +297,7 @@ class FakeFirestore implements AdminFirestoreLike {
         const path = this.pathOf(ref);
         if (this.failingPaths.has(path)) failed = path;
         updatedPaths.push(path);
+        touchedPaths.push(path);
         if (dataOrField instanceof FakeFieldPath) {
           staged.push(() => {
             this.ops.push({ kind: 'update', path });
@@ -322,6 +330,7 @@ class FakeFirestore implements AdminFirestoreLike {
       delete: (ref: AdminDocumentRefLike): unknown => {
         const path = this.pathOf(ref);
         if (this.failingPaths.has(path)) failed = path;
+        touchedPaths.push(path);
         staged.push(() => {
           this.ops.push({ kind: 'delete', path });
           this.docs.delete(path);
@@ -329,6 +338,12 @@ class FakeFirestore implements AdminFirestoreLike {
         return undefined;
       },
       commit: async (): Promise<unknown> => {
+        this.commitAttempts.push(touchedPaths);
+        const size = touchedPaths.reduce(
+          (sum, path) => sum + Number(this.docs.get(path)?.__size ?? 0),
+          0,
+        );
+        if (size > this.maxCommitSize) throw this.sizeError;
         if (failed !== null) {
           throw (
             this.failingPathErrors.get(failed) ?? new Error('simulated batch commit failure')
@@ -1055,6 +1070,125 @@ describe('accountDeletionService', () => {
       expect([...h.db.docs.entries()]).toEqual([
         ['delayReports/r', { userId: OTHER_UID, commentCount: 1, description: '지연' }],
       ]);
+    });
+  });
+
+  describe('커밋 크기 한도', () => {
+    const grpcError = (code: number, message: string): Error =>
+      Object.assign(new Error(message), { code });
+    const TOO_BIG = '3 INVALID_ARGUMENT: Transaction too big. Decrease transaction size.';
+
+    /** 내 제보 하나와 거기 달린 남의 큰 댓글 5개. 커밋 하나에는 2개까지만 들어간다. */
+    const seedBigForeignComments = (): Harness => {
+      const h = makeHarness();
+      h.db.maxCommitSize = 2;
+      h.db.sizeError = grpcError(3, TOO_BIG);
+      h.db.seed('delayReports/r', { userId: UID });
+      for (let i = 0; i < 5; i += 1) {
+        h.db.seed(`delayReports/r/comments/c${i}`, { userId: OTHER_UID, __size: 1 });
+      }
+      return h;
+    };
+
+    it.each([TOO_BIG, '3 INVALID_ARGUMENT: datastore transaction or write too big.'])(
+      '남의 댓글 묶음이 크면 나눠서 모두 지우고 탈퇴를 끝낸다 (%s)',
+      async (message) => {
+        const h = seedBigForeignComments();
+        h.db.sizeError = grpcError(3, message);
+
+        await deleteAccountAndData(h.deps, UID);
+
+        expect([...h.db.docs.keys()]).toEqual([]);
+        expect(h.deletedUsers).toEqual([UID]);
+        const reportIndex = h.db.ops.findIndex((op) => op.path === 'delayReports/r');
+        const lastCommentIndex = h.db.ops.map((op) => op.kind).lastIndexOf('delete');
+        expect(lastCommentIndex).toBeLessThan(reportIndex);
+      },
+    );
+
+    it('댓글 하나도 한도를 넘으면 그 단계를 실패로 보고하고 제보와 Auth를 남긴다', async () => {
+      const h = seedBigForeignComments();
+      h.db.seed('delayReports/r/comments/c4', { userId: OTHER_UID, __size: 3 });
+
+      await expect(deleteAccountAndData(h.deps, UID)).rejects.toMatchObject({
+        failedSteps: ['delayReports'],
+      });
+
+      expect(h.db.commitAttempts[h.db.commitAttempts.length - 1]).toEqual([
+        'delayReports/r/comments/c4',
+      ]);
+      expect([...h.db.docs.keys()]).toEqual(['delayReports/r', 'delayReports/r/comments/c4']);
+      expect(h.deletedUsers).toEqual([]);
+    });
+
+    it.each([
+      ['권한 오류', 7, '7 PERMISSION_DENIED: denied'],
+      ['크기와 무관한 INVALID_ARGUMENT', 3, '3 INVALID_ARGUMENT: bad field'],
+      ['문구만 같은 다른 코드', 13, '13 INTERNAL: Transaction too big'],
+    ])('%s는 나누지 않고 바로 실패한다', async (_name, code, message) => {
+      const h = seedBigForeignComments();
+      h.db.sizeError = grpcError(code, message);
+
+      const result = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(result.failedSteps).toEqual(['delayReports']);
+      expect(h.db.commitAttempts).toHaveLength(1);
+      expect(h.db.docs.size).toBe(6);
+    });
+
+    it('크기 오류의 message를 로그에 남기지 않는다', async () => {
+      const h = seedBigForeignComments();
+      h.db.maxCommitSize = 0;
+      h.db.sizeError = grpcError(3, `${TOO_BIG} documents/users/${UID}`);
+
+      await purgeUserFirestoreData(h.deps, UID);
+
+      expect(loggerErrorSpy.mock.calls).toEqual([
+        ['deleteAccount purge step failed', { step: 'delayReports', code: '3' }],
+      ]);
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    /** 남의 제보에 내가 단 큰 댓글 5개(그 제보의 전체 댓글은 9개). */
+    const seedMyBigComments = (): Harness => {
+      const h = makeHarness();
+      h.db.maxCommitSize = 2;
+      h.db.sizeError = grpcError(3, TOO_BIG);
+      h.db.seed('delayReports/r', { userId: OTHER_UID, commentCount: 9 });
+      for (let i = 0; i < 5; i += 1) {
+        h.db.seed(`delayReports/r/comments/c${i}`, { userId: UID, __size: 1 });
+      }
+      return h;
+    };
+
+    it('내 댓글 묶음이 크면 나눠 지우고 commentCount를 지운 수만큼만 줄인다', async () => {
+      const h = seedMyBigComments();
+
+      await deleteAccountAndData(h.deps, UID);
+
+      expect([...h.db.docs.entries()]).toEqual([
+        ['delayReports/r', { userId: OTHER_UID, commentCount: 4 }],
+      ]);
+      expect(h.deletedUsers).toEqual([UID]);
+    });
+
+    it('나눈 뒤 일부만 성공해도 재시도까지 합쳐 commentCount를 한 번씩만 줄인다', async () => {
+      const h = seedMyBigComments();
+      h.db.failingPaths.add('delayReports/r/comments/c4');
+
+      const first = await purgeUserFirestoreData(h.deps, UID);
+
+      expect(first.failedSteps).toEqual(['delayReportComments']);
+      const remaining = [...h.db.docs.keys()].filter((path) => path.includes('/comments/'));
+      expect(remaining).toContain('delayReports/r/comments/c4');
+      expect(remaining.length).toBeLessThan(5);
+      expect(h.db.docs.get('delayReports/r')!.commentCount).toBe(4 + remaining.length);
+
+      h.db.failingPaths.clear();
+      await deleteAccountAndData(h.deps, UID);
+
+      expect(h.db.docs.get('delayReports/r')!.commentCount).toBe(4);
+      expect(h.deletedUsers).toEqual([UID]);
     });
   });
 
