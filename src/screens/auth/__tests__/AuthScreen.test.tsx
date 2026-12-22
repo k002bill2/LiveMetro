@@ -357,13 +357,16 @@ describe('AuthScreen', () => {
     await waitFor(() => expect(signInAnonymously).toHaveBeenCalled());
   });
 
-  it('opens external URLs when terms / privacy links are pressed', async () => {
+  it.each([
+    ['auth-terms-tos', 'TermsOfService'],
+    ['auth-terms-privacy', 'PrivacyPolicy'],
+  ])('opens the in-app legal document when %s is pressed', async (testID, route) => {
     const linkingSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const { getByTestId } = render(<AuthScreen />);
     await flushBootstrap();
-    fireEvent.press(getByTestId('auth-terms-tos'));
-    fireEvent.press(getByTestId('auth-terms-privacy'));
-    expect(linkingSpy).toHaveBeenCalledTimes(2);
+    fireEvent.press(getByTestId(testID));
+    expect(mockNavigate.mock.calls).toEqual([[route]]);
+    expect(linkingSpy).not.toHaveBeenCalled();
     linkingSpy.mockRestore();
   });
 

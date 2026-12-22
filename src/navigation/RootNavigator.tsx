@@ -7,7 +7,7 @@ import React from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, Star, Route as RouteIcon, Megaphone, Settings, CircleHelp } from 'lucide-react-native';
 
 import { useAuth } from '../services/auth/AuthContext';
@@ -43,6 +43,8 @@ import { AlternativeRoutesScreen } from '../screens/route/AlternativeRoutesScree
 import { RouteGuidanceScreen } from '../screens/guidance/RouteGuidanceScreen';
 import { RoutesTabScreen } from '../screens/route/RoutesTabScreen';
 import { WeeklyPredictionScreen } from '../screens/prediction';
+import { PrivacyPolicyScreen } from '@/screens/settings/PrivacyPolicyScreen';
+import { TermsOfServiceScreen } from '@/screens/settings/TermsOfServiceScreen';
 import type { RouteSearchInitialParams } from './types';
 import { ROOT_STACK_ID } from './types';
 import { buildStackScreenOptions } from '@/navigation/headerOptions';
@@ -67,6 +69,8 @@ export type RootStackParamList = {
   SignupStep2: undefined;
   SignupStep3: undefined;
   EmailLink: undefined;
+  PrivacyPolicy: undefined;
+  TermsOfService: undefined;
   Main: undefined;
   Onboarding: undefined;
   StationNavigator: {
@@ -245,6 +249,22 @@ const MainTabNavigator: React.FC = () => {
   );
 };
 
+// The logged-out stack has no tab bar, so legal documents must clear the system
+// navigation bar themselves (the Settings stack gets that from the tab bar).
+const LoggedOutLegalLayout: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const semantic = useSemanticTokens();
+  return (
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: semantic.bgSubtlePage }}>
+      {children}
+    </SafeAreaView>
+  );
+};
+
+// `layout` is called as a plain function, so hooks must live in the component above.
+const renderLoggedOutLegalLayout = ({ children }: { children: React.ReactElement }): React.ReactElement => (
+  <LoggedOutLegalLayout>{children}</LoggedOutLegalLayout>
+);
+
 // Inner navigator component that uses onboarding context
 const RootNavigatorContent: React.FC = () => {
   const { user, loading } = useAuth();
@@ -266,11 +286,28 @@ const RootNavigatorContent: React.FC = () => {
   // Not authenticated - show welcome/auth flow
   if (!user) {
     return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        screenOptions={(props) => ({
+          ...buildStackScreenOptions(semantic)(props),
+          headerShown: false,
+        })}
+      >
         <Stack.Screen name="Auth" component={AuthScreen} />
         <Stack.Screen name="EmailLogin" component={EmailLoginScreen} />
         <Stack.Screen name="SignupStep1" component={SignupStep1Screen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
+        <Stack.Screen
+          name="TermsOfService"
+          component={TermsOfServiceScreen}
+          layout={renderLoggedOutLegalLayout}
+          options={{ headerShown: true, title: '서비스이용약관' }}
+        />
+        <Stack.Screen
+          name="PrivacyPolicy"
+          component={PrivacyPolicyScreen}
+          layout={renderLoggedOutLegalLayout}
+          options={{ headerShown: true, title: '개인정보처리방침' }}
+        />
       </Stack.Navigator>
     );
   }
