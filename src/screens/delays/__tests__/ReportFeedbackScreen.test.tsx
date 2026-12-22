@@ -149,6 +149,26 @@ describe('ReportFeedbackScreen', () => {
     });
   });
 
+  it('masks the commenter name both in the server payload and on screen', async () => {
+    const { useAuth } = jest.requireMock('@/services/auth/AuthContext');
+    const defaultAuth = useAuth.getMockImplementation();
+    const auth = { user: { id: 'u-me', displayName: '김철수' } };
+    useAuth.mockImplementation(() => auth);
+    try {
+      const { getByTestId, findByText, queryByText } = render(
+        <ReportFeedbackScreen report={baseReport} />,
+      );
+      fireEvent.changeText(getByTestId('comment-input'), '저도 그래요');
+      fireEvent.press(getByTestId('comment-submit'));
+
+      expect(await findByText('김**')).toBeTruthy();
+      expect(queryByText('김철수')).toBeNull();
+      expect(mockAddComment.mock.calls[0]![0]).toMatchObject({ userDisplayName: '김**' });
+    } finally {
+      useAuth.mockImplementation(defaultAuth);
+    }
+  });
+
   it('disables comment submit when input is empty', () => {
     const { getByTestId } = render(<ReportFeedbackScreen report={baseReport} />);
     const submit = getByTestId('comment-submit');

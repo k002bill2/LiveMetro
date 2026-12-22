@@ -386,11 +386,17 @@ describe('DelayReportForm', () => {
         useAuth.mockImplementation(() => defaultAuth);
       });
 
+      // 실제 AuthContext처럼 렌더 사이에 같은 user 객체를 돌려줘야 낡은 콜백 값이 드러난다.
+      const signInAs = (displayName: string | null | undefined): void => {
+        const auth = { user: { id: 'user-1', displayName } };
+        useAuth.mockImplementation(() => auth);
+      };
+
       const submitAs = async (
         displayName: string | null | undefined,
         anonymous: boolean,
       ): Promise<Record<string, unknown>> => {
-        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName } }));
+        signInAs(displayName);
         const utils = render(<DelayReportForm />);
         fillValidForm(utils);
         // 다른 입력이 콜백을 다시 만들지 않도록 스위치를 마지막에 바꾼다.
@@ -414,7 +420,7 @@ describe('DelayReportForm', () => {
       });
 
       it('masks again when anonymous is switched back on', async () => {
-        useAuth.mockImplementation(() => ({ user: { id: 'user-1', displayName: '김철수' } }));
+        signInAs('김철수');
         const utils = render(<DelayReportForm />);
         fillValidForm(utils);
         fireEvent(utils.getByTestId('anonymous-toggle'), 'valueChange', false);
@@ -492,6 +498,24 @@ describe('DelayReportForm', () => {
         expect(queryByText(MASKED)).toBeNull();
         expect(queryByText(PUBLIC)).toBeNull();
       });
+    });
+
+    it('locks the anonymous switch while submitting and unlocks it after a failure', async () => {
+      let failSubmit: (error: Error) => void = () => {};
+      delayReportService.submitReport.mockImplementationOnce(
+        () => new Promise<void>((_resolve, reject) => { failSubmit = reject; }),
+      );
+      const utils = render(<DelayReportForm />);
+      fillValidForm(utils);
+      const isLocked = (): boolean => utils.getByTestId('anonymous-toggle').props.disabled === true;
+      expect(isLocked()).toBe(false);
+
+      fireEvent.press(utils.getByText('제보 등록'));
+      expect(isLocked()).toBe(true);
+
+      await waitFor(() => expect(delayReportService.submitReport).toHaveBeenCalled());
+      failSubmit(new Error('network'));
+      await waitFor(() => expect(isLocked()).toBe(false));
     });
 
     it('blocks duplicate report within 5 minutes on the same line', async () => {

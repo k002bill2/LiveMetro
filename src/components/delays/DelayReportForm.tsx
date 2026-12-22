@@ -627,6 +627,7 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
             testID="anonymous-toggle"
             value={anonymous}
             onValueChange={setAnonymous}
+            disabled={submitting}
             trackColor={{ false: semantic.lineNormal, true: semantic.primaryNormal }}
             accessibilityLabel="익명으로 제보"
           />
