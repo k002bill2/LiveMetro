@@ -2,6 +2,7 @@
  * Help Content Tests
  */
 
+import { PRIVACY_SECTIONS } from '@/screens/settings/legalContent';
 import { FAQ_DATA, FAQ_CATEGORIES, SUPPORT_EMAIL, SUPPORT_PHONE, FAQItem } from '../helpContent';
 
 describe('helpContent', () => {
@@ -66,9 +67,40 @@ describe('helpContent', () => {
     });
   });
 
+  describe('계정 삭제 FAQ', () => {
+    const answer = FAQ_DATA.find((item) => item.id === 'account-1')?.answer ?? '';
+
+    it('앱 안의 실제 삭제 절차를 버튼 문구 순서대로 안내한다', () => {
+      const steps = ['설정 탭', '"계정 삭제"', '"계속"', '"영구 삭제"'].map((s) => answer.indexOf(s));
+
+      expect(steps).not.toContain(-1);
+      expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    });
+
+    it('제보와 댓글은 삭제되지 않고 익명 처리된다고 안내한다', () => {
+      expect(answer).toMatch(/제보와 댓글은 삭제되지 않고 익명 처리/);
+      expect(answer).not.toContain('모든 데이터가 영구 삭제');
+    });
+
+    it('앱에서 삭제할 수 없을 때의 문의처로 이메일을 남긴다', () => {
+      expect(answer).toMatch(new RegExp(`앱에서 삭제할 수 없.*${SUPPORT_EMAIL}`));
+    });
+  });
+
   describe('Support Info', () => {
     it('should have support email', () => {
-      expect(SUPPORT_EMAIL).toBe('support@livemetro.app');
+      expect(SUPPORT_EMAIL).toBe('k002bill2@gmail.com');
+    });
+
+    it('FAQ와 처리방침 본문에 안내된 이메일은 모두 SUPPORT_EMAIL이다', () => {
+      const texts = [
+        ...FAQ_DATA.map((item) => item.answer),
+        ...PRIVACY_SECTIONS.flatMap((section) => section.body),
+      ];
+      const emails = texts.flatMap((text) => text.match(/[\w.+-]+@[\w-]+(?:\.[a-z]+)+/g) ?? []);
+
+      expect(emails).toHaveLength(4);
+      expect(new Set(emails)).toEqual(new Set([SUPPORT_EMAIL]));
     });
 
     it('should have support phone', () => {

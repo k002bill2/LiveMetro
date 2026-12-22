@@ -3,6 +3,9 @@
  * Questions and answers for the Help screen
  */
 
+/** 앱 전체에서 안내하는 단일 문의 이메일. */
+export const SUPPORT_EMAIL = 'k002bill2@gmail.com';
+
 export interface FAQItem {
   id: string;
   category: string;
@@ -25,7 +28,7 @@ export const FAQ_DATA: FAQItem[] = [
     category: '알림',
     question: '알림이 오지 않아요',
     answer:
-      '알림이 오지 않는 경우 다음을 확인해주세요:\n\n1. 설정 > 소리 설정에서 "푸시 알림"이 켜져 있는지 확인\n2. 기기의 설정 > 알림에서 LiveMetro 앱 알림이 허용되어 있는지 확인\n3. 설정 > 지연 알림에서 알림이 활성화되어 있는지 확인\n4. 방해 금지 모드가 활성화되어 있지 않은지 확인\n\n그래도 문제가 해결되지 않으면 support@livemetro.app로 문의해주세요.',
+      `알림이 오지 않는 경우 다음을 확인해주세요:\n\n1. 설정 > 소리 설정에서 "푸시 알림"이 켜져 있는지 확인\n2. 기기의 설정 > 알림에서 LiveMetro 앱 알림이 허용되어 있는지 확인\n3. 설정 > 지연 알림에서 알림이 활성화되어 있는지 확인\n4. 방해 금지 모드가 활성화되어 있지 않은지 확인\n\n그래도 문제가 해결되지 않으면 ${SUPPORT_EMAIL}으로 문의해주세요.`,
   },
   {
     id: 'notification-2',
@@ -87,7 +90,7 @@ export const FAQ_DATA: FAQItem[] = [
     category: '계정',
     question: '계정을 삭제하려면?',
     answer:
-      '계정 삭제는 다음 절차를 따라주세요:\n\n1. support@livemetro.app로 이메일 발송\n2. 제목: "계정 삭제 요청"\n3. 본문에 등록된 이메일 주소 포함\n\n계정 삭제 시 모든 데이터가 영구 삭제되며 복구할 수 없습니다. 신중하게 결정해주세요.',
+      `계정은 앱에서 바로 삭제할 수 있습니다:\n\n1. 설정 탭으로 이동\n2. 화면 맨 아래 "계정 삭제" 선택\n3. 안내를 확인하고 "계속" 선택\n4. 마지막 확인에서 "영구 삭제" 선택\n\n계정과 개인 데이터는 영구 삭제되며 복구할 수 없습니다. 작성한 제보와 댓글은 삭제되지 않고 익명 처리됩니다.\n\n앱에서 삭제할 수 없는 경우 ${SUPPORT_EMAIL}으로 문의해주세요.`,
   },
   {
     id: 'account-2',
@@ -103,7 +106,7 @@ export const FAQ_DATA: FAQItem[] = [
     category: '기타',
     question: '앱이 느려요',
     answer:
-      '앱이 느린 경우 다음을 시도해보세요:\n\n1. 앱을 완전히 종료 후 다시 실행\n2. 기기 재시작\n3. 앱 업데이트 확인 (최신 버전 사용)\n4. 기기 저장 공간 확인 (여유 공간 확보)\n\n문제가 지속되면 앱 정보(설정 > 앱 정보)를 확인하여 support@livemetro.app로 문의해주세요.',
+      `앱이 느린 경우 다음을 시도해보세요:\n\n1. 앱을 완전히 종료 후 다시 실행\n2. 기기 재시작\n3. 앱 업데이트 확인 (최신 버전 사용)\n4. 기기 저장 공간 확인 (여유 공간 확보)\n\n문제가 지속되면 앱 정보(설정 > 앱 정보)를 확인하여 ${SUPPORT_EMAIL}으로 문의해주세요.`,
   },
   {
     id: 'other-2',
@@ -121,7 +124,6 @@ export const FAQ_DATA: FAQItem[] = [
   },
 ];
 
-export const SUPPORT_EMAIL = 'support@livemetro.app';
 export const SUPPORT_PHONE = '1234-5678';
 
 export default FAQ_DATA;

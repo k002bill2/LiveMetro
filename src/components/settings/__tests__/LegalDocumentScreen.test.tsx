@@ -147,8 +147,8 @@ describe('LegalDocumentScreen', () => {
     it('highlights the privacy contact e-mail', () => {
       const { getByText } = render(<LegalDocumentScreen {...defaultProps} />);
 
-      expect(getByText('privacy@livemetro.kr')).toHaveTextContent(
-        'privacy@livemetro.kr',
+      expect(getByText('k002bill2@gmail.com')).toHaveTextContent(
+        'k002bill2@gmail.com',
       );
     });
   });
@@ -183,7 +183,7 @@ describe('LegalDocumentScreen', () => {
 
       expect(link.props.accessibilityRole).toBe('link');
       expect(link.props.accessibilityLabel).toBe(
-        '관련 문의는 privacy@livemetro.kr 또는 앱 내 도움말을 통해 보내주세요.',
+        '관련 문의는 k002bill2@gmail.com 또는 앱 내 도움말을 통해 보내주세요.',
       );
       expect(link).toHaveStyle({ minHeight: 44 });
     });

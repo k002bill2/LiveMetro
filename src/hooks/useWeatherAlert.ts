@@ -7,16 +7,14 @@
  *
  * 호출 시점:
  *   - mount 시 1회
- *   - location 변경 시 (weatherService가 위치 기반 fetch)
  *   - WEATHER_ALERT_REFRESH_MS 간격으로 주기적 재평가 (캐시 hit이 대부분)
  *
  * 호출자는 useAutoCommuteLog처럼 useIsFocused 등으로 gating 가능.
  * weatherService 자체가 30분 internal cache + AsyncStorage 영속 캐시를
  * 갖고 있어 네트워크 부담은 적다.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { weatherService } from '@/services/weather/weatherService';
-import { useLocation } from '@/hooks/useLocation';
 import type { SubwayAlert } from '@/models/publicData';
 
 interface UseWeatherAlertOptions {
@@ -42,15 +40,7 @@ const buildWeatherAlert = (message: string): SubwayAlert => {
 };
 
 export const useWeatherAlert = ({ enabled = true }: UseWeatherAlertOptions = {}): SubwayAlert | null => {
-  const { location } = useLocation();
   const [weatherAlert, setWeatherAlert] = useState<SubwayAlert | null>(null);
-
-  // Keep the latest location in a ref so the polling interval (created once per
-  // `enabled`) reads fresh coords WITHOUT being torn down and recreated on every
-  // location change. Previously location was an effect dep, so frequent GPS
-  // updates churned the interval and re-fired evaluate() needlessly.
-  const locationRef = useRef(location);
-  locationRef.current = location;
 
   useEffect(() => {
     if (!enabled) {
@@ -63,13 +53,8 @@ export const useWeatherAlert = ({ enabled = true }: UseWeatherAlertOptions = {})
     const evaluate = async (): Promise<void> => {
       try {
         await weatherService.initialize();
-        // location이 없어도 weatherService가 cache로 fallback 시도
-        const loc = locationRef.current;
-        const coords = loc
-          ? { latitude: loc.latitude, longitude: loc.longitude }
-          : undefined;
         // weatherService의 cache hit이 대부분이라 네트워크 부담 적음
-        await weatherService.getCurrentWeather(coords);
+        await weatherService.getCurrentWeather();
         const result = await weatherService.shouldAlertForWeather();
         if (cancelled) return;
         if (result.shouldAlert && result.message) {
