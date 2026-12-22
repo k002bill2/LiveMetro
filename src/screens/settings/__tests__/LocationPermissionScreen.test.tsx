@@ -1,7 +1,7 @@
 // Jest mocks MUST come before imports (Jest hoisting requirement)
 import React from 'react';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { LocationPermissionScreen } from '../LocationPermissionScreen';
 
@@ -71,24 +71,31 @@ jest.mock('@/components/settings/SettingToggle', () => {
     __esModule: true,
     default: ({
       label,
+      subtitle,
       value,
       onValueChange,
       disabled,
     }: {
       label: string;
+      subtitle?: string;
       value: boolean;
       onValueChange: (v: boolean) => void;
       disabled?: boolean;
     }) =>
       React.createElement(
-        TouchableOpacity,
-        {
-          testID: `toggle-${label}`,
-          disabled,
-          accessibilityState: { checked: value, disabled: !!disabled },
-          onPress: () => onValueChange(!value),
-        },
-        React.createElement(Text, null, label),
+        React.Fragment,
+        null,
+        React.createElement(
+          TouchableOpacity,
+          {
+            testID: `toggle-${label}`,
+            disabled,
+            accessibilityState: { checked: value, disabled: !!disabled },
+            onPress: () => onValueChange(!value),
+          },
+          React.createElement(Text, null, label),
+        ),
+        subtitle ? React.createElement(Text, null, subtitle) : null,
       ),
   };
 });
@@ -504,6 +511,65 @@ describe('LocationPermissionScreen', () => {
     });
   });
 
+  describe('「항상 허용」 안내', () => {
+    // 길안내는 「앱 사용 중」 권한으로 동작한다(guidanceBackgroundLocationTask).
+    const originalOS = Platform.OS;
+    const originalVersion = Object.getOwnPropertyDescriptor(Platform, 'Version');
+
+    beforeEach(() => {
+      (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({
+        status: 'granted',
+      });
+    });
+
+    afterEach(() => {
+      Platform.OS = originalOS;
+      if (originalVersion) Object.defineProperty(Platform, 'Version', originalVersion);
+    });
+
+    it('토글 설명에서 길안내에 필요하지 않다고 알린다', async () => {
+      const { getByText } = render(<LocationPermissionScreen {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(getByText('항상 허용 권한 · 길안내에는 필요하지 않음')).toBeTruthy();
+      });
+    });
+
+    it('Android 안내 창은 「앱 사용 중」 권한으로 충분하다고 알린다', async () => {
+      Platform.OS = 'android';
+      Object.defineProperty(Platform, 'Version', { configurable: true, get: () => 34 });
+      const { getByText, getByTestId } = render(<LocationPermissionScreen {...defaultProps} />);
+      await waitFor(() => {
+        expect(getByText('위치 권한 활성화')).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId('toggle-백그라운드 새로고침'));
+
+      const [title, message] = (Alert.alert as jest.Mock).mock.calls[0];
+      expect(title).toBe('항상 허용은 필요하지 않습니다');
+      expect(message).toContain('길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.');
+      expect(message).not.toMatch(/알림을 받으려면/);
+    });
+
+    it('거부해도 「항상 허용」을 선택하라고 요구하지 않는다', async () => {
+      const { locationService } = require('@/services/location/locationService');
+      (locationService.requestBackgroundPermission as jest.Mock).mockResolvedValue(false);
+      const { getByText, getByTestId } = render(<LocationPermissionScreen {...defaultProps} />);
+      await waitFor(() => {
+        expect(getByText('위치 권한 활성화')).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId('toggle-백그라운드 새로고침'));
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          '항상 허용 꺼짐',
+          '길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.',
+        );
+      });
+    });
+  });
+
   describe('Background Permission Flow', () => {
     it('shows background toggle off when background is not granted', async () => {
       (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({
@@ -702,9 +768,7 @@ describe('LocationPermissionScreen', () => {
       // Verify denial alert was shown
       await waitFor(() => {
         const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-        const hasDenialAlert = alertCalls.some((call) =>
-          call[0]?.includes('권한 거부') || call[0]?.includes('거부')
-        );
+        const hasDenialAlert = alertCalls.some((call) => call[0] === '항상 허용 꺼짐');
         expect(hasDenialAlert).toBeTruthy();
       });
     });
