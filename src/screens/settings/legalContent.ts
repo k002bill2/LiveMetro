@@ -66,7 +66,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     title: '이용자의 권리와 행사 방법',
     body: [
       '이용자는 언제든지 개인정보 열람, 정정, 삭제, 처리정지를 요청할 수 있습니다.',
-      '요청은 앱 내 [설정 → 계정 → 개인정보 관리] 또는 privacy@livemetro.kr 로 신청할 수 있습니다.',
+      '요청은 앱 내 [설정 → 계정 → 개인정보 관리] 또는 k002bill2@gmail.com 로 신청할 수 있습니다.',
     ],
   },
 ] as const;

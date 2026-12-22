@@ -46,7 +46,7 @@ jest.mock('@/utils/helpContent', () => ({
       answer: '고객센터로 문의하세요.',
     },
   ],
-  SUPPORT_EMAIL: 'support@livemetro.app',
+  SUPPORT_EMAIL: 'k002bill2@gmail.com',
   SUPPORT_PHONE: '1234-5678',
 }));
 
@@ -109,7 +109,7 @@ describe('HelpScreen', () => {
 
     expect(getByTestId('help-contact-email')).toHaveTextContent(/이메일 문의/);
     expect(getByTestId('help-contact-email')).toHaveTextContent(
-      /support@livemetro\.app/
+      /k002bill2@gmail\.com/
     );
     expect(getByTestId('help-contact-phone')).toHaveTextContent(/전화 문의/);
     expect(getByTestId('help-contact-phone')).toHaveTextContent(/1234-5678/);
@@ -246,7 +246,7 @@ describe('HelpScreen', () => {
     fireEvent.press(getByTestId('help-contact-email'));
 
     expect(Linking.openURL).toHaveBeenCalledWith(
-      'mailto:support@livemetro.app'
+      'mailto:k002bill2@gmail.com'
     );
   });
 

@@ -5,7 +5,7 @@
  * Layout: meta card (file-text tile + version title + last-updated +
  * intro) → table of contents (tap scrolls to the section) → numbered
  * sections ("제 N 조" eyebrow + title + bullet paragraphs) → contact
- * footer card highlighting privacy@livemetro.kr.
+ * footer card highlighting SUPPORT_EMAIL.
  *
  * 37/38: the footer note leads with a decorative Mail icon and its
  * 「앱 내 도움말」 link opens the existing Settings-stack `Help` route.
@@ -23,8 +23,8 @@ import { ChevronRight, FileText, Mail } from 'lucide-react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { SettingsStackParamList } from '@/navigation/types';
+import { SUPPORT_EMAIL } from '@/utils/helpContent';
 
-const CONTACT_EMAIL = 'privacy@livemetro.kr';
 const HELP_LINK_LABEL = '앱 내 도움말';
 
 /** One numbered article ("제 N 조") of a legal document. */
@@ -161,7 +161,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
           onPress={handleHelpPress}
           activeOpacity={0.7}
           accessibilityRole="link"
-          accessibilityLabel={`관련 문의는 ${CONTACT_EMAIL} 또는 ${HELP_LINK_LABEL}을 통해 보내주세요.`}
+          accessibilityLabel={`관련 문의는 ${SUPPORT_EMAIL} 또는 ${HELP_LINK_LABEL}을 통해 보내주세요.`}
           accessibilityHint="도움말 화면으로 이동해요"
           testID="legal-help-link"
         >
@@ -173,7 +173,7 @@ export const LegalDocumentScreen: React.FC<LegalDocumentScreenProps> = ({
             <Mail size={16} color={semantic.labelAlt} strokeWidth={2} />
           </View>
           <Text style={styles.footerText} lineBreakStrategyIOS="hangul-word">
-            관련 문의는 <Text style={styles.footerEmail}>{CONTACT_EMAIL}</Text>{' '}
+            관련 문의는 <Text style={styles.footerEmail}>{SUPPORT_EMAIL}</Text>{' '}
             또는 <Text style={styles.footerLink}>{HELP_LINK_LABEL}</Text>을 통해 보내주세요.
           </Text>
         </TouchableOpacity>
