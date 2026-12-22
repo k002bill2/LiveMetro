@@ -15,6 +15,7 @@ import { ChevronLeft, MoreHorizontal, MessageSquare } from 'lucide-react-native'
 
 import { delayReportService } from '@/services/delay/delayReportService';
 import { DelayReport, ReportTypeLabels, calculateCredibilityScore } from '@/models/delayReport';
+import { anonymizeDisplayName, getDisplayNameInitial } from '@/models/reportComment';
 import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { LineBadge, Pill, type LineId, type PillTone } from '@/components/design';
@@ -159,12 +160,12 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
         {/* Reporter row */}
         <View style={styles.reporterCard}>
           <View style={styles.reporterAvatar}>
-            <Text style={styles.reporterAvatarText}>{(report.userDisplayName ?? '익')[0]}</Text>
+            <Text style={styles.reporterAvatarText}>{getDisplayNameInitial(report.userDisplayName)}</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.reporterName}>{report.userDisplayName ?? '익명'}</Text>
             <Text style={styles.reporterMeta} testID="report-detail-credibility">
-              신뢰도 {credibility} · 누적 제보 {report.upvotes}건 · GPS 검증
+              신뢰도 {credibility} · 누적 제보 {report.upvotes}건
             </Text>
           </View>
           <TouchableOpacity
@@ -253,7 +254,7 @@ export const ReportDetailScreen: React.FC<ReportDetailScreenProps> = ({ report, 
                 <LineBadge line={r.lineId as LineId} size={20} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.relatedTitle}>
-                    {r.stationName} {(r.userDisplayName ?? '익')[0]}** · {formatMinAgo(new Date(r.timestamp))}
+                    {r.stationName} {anonymizeDisplayName(r.userDisplayName)} · {formatMinAgo(new Date(r.timestamp))}
                   </Text>
                   {r.description ? (
                     <Text style={styles.relatedDesc} numberOfLines={1}>

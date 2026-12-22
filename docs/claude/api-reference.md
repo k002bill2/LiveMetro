@@ -178,7 +178,7 @@ congestionSummary/    # Aggregated per-train congestion (doc id: {lineId}_{direc
 
 delayReports/         # User-submitted delay reports (Phase 3)
   ├─ userId           # Report author's user ID
-  ├─ userDisplayName  # Author's display name
+  ├─ userDisplayName  # Author's name; masked ("김**") before write unless the user turned anonymous off
   ├─ lineId           # Affected line (1-9)
   ├─ stationId        # Station where delay observed
   ├─ stationName      # Station name (display)
@@ -213,6 +213,7 @@ return () => unsubscribe();
 
 ```typescript
 import { delayReportService } from '@/services/delay/delayReportService';
+import { anonymizeDisplayName } from '@/models/reportComment';
 
 // Subscribe to real-time delay reports
 const unsubscribe = delayReportService.subscribeToActiveReports(
@@ -224,7 +225,7 @@ const unsubscribe = delayReportService.subscribeToActiveReports(
 // Submit a new report
 await delayReportService.submitReport({
   userId: user.id,
-  userDisplayName: user.displayName || 'Anonymous',
+  userDisplayName: anonymizeDisplayName(user.displayName), // mask before writing; full name only if the user turned anonymous off
   lineId: '2',
   stationId: 'gangnam',
   stationName: '강남',

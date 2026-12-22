@@ -16,7 +16,7 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { delayReportService } from '@/services/delay/delayReportService';
 import { reportCommentService } from '@/services/delay/reportCommentService';
 import { DelayReport, ReportTypeLabels, REACTION_KINDS, ReactionKind, ReactionLabels, ReactionCounts, emptyReactionCounts, totalReactions } from '@/models/delayReport';
-import { CommentSortMode, CommentSortLabels, ReportComment, anonymizeDisplayName } from '@/models/reportComment';
+import { CommentSortMode, CommentSortLabels, ReportComment, anonymizeDisplayName, getDisplayNameInitial } from '@/models/reportComment';
 import { LineBadge, Pill, type LineId } from '@/components/design';
 import { WANTED_TOKENS, typeStyle, type WantedSemanticTheme } from '@/styles/modernTheme';
 
@@ -299,7 +299,7 @@ export const ReportFeedbackScreen: React.FC<ReportFeedbackScreenProps> = ({ repo
             comments.map((c, idx) => (
               <View key={c.id} style={[styles.commentItem, idx === 0 && styles.commentItemFirst]} testID={`comment-${c.id}`}>
                 <View style={styles.commentAvatar}>
-                  <Text style={styles.commentAvatarText}>{c.userDisplayName[0]}</Text>
+                  <Text style={styles.commentAvatarText}>{getDisplayNameInitial(c.userDisplayName)}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.commentHeader}>

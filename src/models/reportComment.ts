@@ -46,11 +46,26 @@ export const CommentSortLabels: Record<CommentSortMode, string> = {
   popular: '인기순',
 };
 
+const NAMELESS_LABEL = '익명';
+/** AuthContext fills this in when the account has no profile name. */
+const AUTH_NAMELESS_PLACEHOLDER = '익명 사용자';
+
+/** Trimmed profile name, or "익명" when the user has no real name. */
+export const resolveDisplayName = (name: string | undefined | null): string => {
+  const trimmed = name?.trim();
+  return !trimmed || trimmed === AUTH_NAMELESS_PLACEHOLDER ? NAMELESS_LABEL : trimmed;
+};
+
+/** First whole character — indexing with [0] would split an emoji in half. */
+export const getDisplayNameInitial = (name: string | undefined | null): string =>
+  Array.from(resolveDisplayName(name))[0] ?? '';
+
 /**
  * Anonymize a display name to design-handoff form ("김**", "이**").
- * Preserves first character + 2 asterisks. Empty → "익**".
+ * Shared by delay reports and comments; call it before writing to the server.
+ * Nameless → "익명".
  */
-export const anonymizeDisplayName = (name: string | undefined | null): string => {
-  if (!name || name.length === 0) return '익**';
-  return `${name[0]}**`;
-};
+export const anonymizeDisplayName = (name: string | undefined | null): string =>
+  resolveDisplayName(name) === NAMELESS_LABEL
+    ? NAMELESS_LABEL
+    : `${getDisplayNameInitial(name)}**`;
