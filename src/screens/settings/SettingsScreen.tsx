@@ -273,8 +273,9 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         '• 즐겨찾는 역, 출퇴근 경로 설정',
         '• 이동 기록과 패턴 분석 데이터',
         '• 알림 설정 및 푸시 토큰',
+        '• 작성한 지연·혼잡도 제보와 댓글',
         '',
-        '작성하신 지연·혼잡도 제보는 다른 이용자에게 도움이 되므로 삭제되지 않고 익명 처리됩니다.',
+        '작성하신 제보에 달린 다른 이용자의 댓글도 함께 삭제됩니다.',
         '',
         '이 작업은 되돌릴 수 없습니다.',
       ].join('\n'),
@@ -845,8 +846,8 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
           <Text style={styles.deleteAccountHint}>
             {language === 'ko'
-              ? '계정과 개인 데이터가 영구 삭제됩니다. 작성한 제보는 익명 처리 후 유지됩니다.'
-              : 'Your account and personal data are erased permanently. Reports you posted are kept anonymized.'}
+              ? '계정과 개인 데이터, 작성한 제보와 댓글이 영구 삭제됩니다.'
+              : 'Your account, personal data, and the reports and comments you posted are erased permanently.'}
           </Text>
         </View>
       </ScrollView>
