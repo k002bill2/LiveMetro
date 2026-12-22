@@ -17,7 +17,7 @@ import React, { useEffect, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BellRing, ChevronRight, Crosshair, MapPin, Navigation, Route, RotateCw, Settings, ShieldCheck, TrainFront, Zap, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Crosshair, MapPin, Navigation, Route, RotateCw, Settings, ShieldCheck, TrainFront, Zap, type LucideIcon } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
@@ -45,13 +45,14 @@ interface PurposeRow {
   readonly tinted?: boolean;
 }
 
-// 디자인 4행. sub 카피는 실기능 기준으로 보정: "가까운 5개역"=홈 maxStations:5,
-// 환승 안내는 위치 자동이 아닌 길안내 화면 기능이라 "길안내 중"으로 한정.
+// 디자인 4행. 실제로 위치를 쓰는 기능만 적는다(방침 제9조와 같은 내용):
+// "가까운 5개역"=홈 maxStations:5, 자동 입력=RoutesTabScreen,
+// 노선도=CurrentLocationMapScreen, 길안내=useGuidanceKeepAlive.
 const PURPOSE_ROWS: readonly PurposeRow[] = [
   { Icon: Navigation, label: '주변 역 자동 검색', sub: '현재 위치 기준 가까운 5개역', tinted: true },
-  { Icon: TrainFront, label: '출발/도착 자동 인식', sub: '가까운 역의 노선·도착 정보 자동 표시' },
-  { Icon: BellRing, label: '역 근처 알림', sub: '설정한 출퇴근 역 도착 시 알림' },
-  { Icon: Route, label: '환승 안내', sub: '길안내 중 환승역에서 다음 노선 안내' },
+  { Icon: TrainFront, label: '가까운 역 자동 입력', sub: '경로를 찾을 때 출발역으로 입력' },
+  { Icon: MapPin, label: '노선도에 가까운 역 표시', sub: '지금 있는 곳과 가까운 역 확인' },
+  { Icon: Route, label: '길안내 유지', sub: '승강장에서 기다리는 동안 안내 유지' },
 ];
 
 export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
@@ -135,7 +136,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
     return new Promise((resolve) => {
       Alert.alert(
         '위치 권한이 필요합니다',
-        '주변 역 찾기와 도착 알림을 위해 위치 정보가 필요합니다.\n\n• 현재 위치 기반 가까운 역 표시\n• 역 도착 시 자동 알림\n• 출퇴근 경로 추천',
+        '주변 역 찾기와 길안내를 위해 위치 정보가 필요합니다.\n\n• 현재 위치 기반 가까운 역 표시\n• 경로를 찾을 때 가까운 역 자동 입력\n• 승강장에서 기다리는 동안 길안내 유지',
         [
           { text: '허용 안함', onPress: () => resolve(false), style: 'cancel' },
           { text: '계속', onPress: () => resolve(true) },
@@ -456,7 +457,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
         >
           <ShieldCheck size={16} color={semantic.labelAlt} strokeWidth={2} />
           <Text style={styles.privacyText}>
-            위치 정보는 기기에만 저장되며, LiveMetro 서버로 전송되지 않습니다.
+            GPS 좌표는 기기 안에서만 사용합니다. 주변 역 이름은 도착 정보를 조회할 때 외부 서비스로 보낼 수 있습니다.
           </Text>
           <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
         </TouchableOpacity>

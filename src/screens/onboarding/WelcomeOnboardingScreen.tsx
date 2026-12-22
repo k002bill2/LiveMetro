@@ -188,7 +188,7 @@ export const WelcomeOnboardingScreen: React.FC<Props> = ({ navigation }) => {
             style={styles.privacyIcon}
           />
           <Text style={[styles.privacyText, { color: semantic.labelAlt }]}>
-            {'모든 정보는 기기에만 저장되며,\n언제든지 설정에서 변경할 수 있어요.'}
+            {'계정, 설정, 출퇴근 경로는 서버에 저장되며,\n언제든지 설정에서 변경할 수 있어요.'}
           </Text>
         </View>
 
