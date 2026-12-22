@@ -4,7 +4,7 @@
  * 구조: 검색 바(radius 14 카드) + 빠른 문의 2-그리드 + 단일 열림 FAQ 아코디언
  * (Q/A 서클 배지) + "그 외" Row 섹션.
  *
- * 콘텐츠 honesty: 문의 채널은 코드에 실재하는 이메일/전화만 배치(카카오톡
+ * 콘텐츠 honesty: 문의 채널은 코드에 실재하는 이메일만 배치(카카오톡
  * 채널 없음). FAQ는 기존 helpContent가 SoT이며, 디자인 FAQS 중 앱 사실과
  * 일치하는 "계정 없이 이용" 1건만 채택(익명 로그인 실재). 혼잡도 센서·ML
  * 정확도 등 미검증 주장은 복사하지 않음.
@@ -14,12 +14,12 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { useSemanticTokens } from '@/services/theme';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking, Alert, LayoutAnimation } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronRight, ChevronUp, Mail, MessageSquare, Phone, Search, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Mail, MessageSquare, Search, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '@/styles/modernTheme';
 
 import { SettingsStackParamList } from '@/navigation/types';
-import { FAQ_DATA, SUPPORT_EMAIL, SUPPORT_PHONE, FAQItem } from '@/utils/helpContent';
+import { FAQ_DATA, SUPPORT_EMAIL, FAQItem } from '@/utils/helpContent';
 
 
 // 디자인 FAQS 중 앱 사실과 일치하여 채택한 항목 (익명 로그인 실재 —
@@ -36,7 +36,7 @@ const ADOPTED_DESIGN_FAQS: readonly FAQItem[] = [
 
 const ALL_FAQS: readonly FAQItem[] = [...FAQ_DATA, ...ADOPTED_DESIGN_FAQS];
 
-// 빠른 문의 채널 — 코드에 실재하는 채널만 (mailto / tel).
+// 빠른 문의 채널 — 코드에 실재하는 채널만 (mailto).
 type ContactTone = 'blue' | 'neutral';
 
 interface ContactChannel {
@@ -58,15 +58,6 @@ const CONTACT_CHANNELS: readonly ContactChannel[] = [
     url: `mailto:${SUPPORT_EMAIL}`,
     errorMessage: '이메일 앱을 열 수 없습니다.',
     tone: 'blue',
-  },
-  {
-    id: 'phone',
-    Icon: Phone,
-    label: '전화 문의',
-    sub: SUPPORT_PHONE,
-    url: `tel:${SUPPORT_PHONE}`,
-    errorMessage: '전화 앱을 열 수 없습니다.',
-    tone: 'neutral',
   },
 ];
 
