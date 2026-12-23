@@ -99,6 +99,10 @@ export const THEME_COLORS = {
   },
 } as const;
 
+/** Own keys only: `in` also accepts Object.prototype keys such as 'constructor'. */
+const isLineColorKey = (key: string): key is keyof typeof SUBWAY_LINE_COLORS =>
+  Object.prototype.hasOwnProperty.call(SUBWAY_LINE_COLORS, key);
+
 /**
  * Get subway line color by line ID
  */
@@ -111,8 +115,8 @@ export const getSubwayLineColor = (lineId: string): string => {
   const normalizedId = lineId.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
 
   // Check exact matches first
-  if (normalizedId in SUBWAY_LINE_COLORS) {
-    return SUBWAY_LINE_COLORS[normalizedId as keyof typeof SUBWAY_LINE_COLORS];
+  if (isLineColorKey(normalizedId)) {
+    return SUBWAY_LINE_COLORS[normalizedId];
   }
 
   // Graph slugs LineBadge also badges — keep rail colour == badge colour.
@@ -178,8 +182,8 @@ export const getSubwayLineColor = (lineId: string): string => {
   const numericMatch = lineId.match(/\d+/);
   if (numericMatch) {
     const lineNumber = numericMatch[0];
-    if (lineNumber in SUBWAY_LINE_COLORS) {
-      return SUBWAY_LINE_COLORS[lineNumber as keyof typeof SUBWAY_LINE_COLORS];
+    if (isLineColorKey(lineNumber)) {
+      return SUBWAY_LINE_COLORS[lineNumber];
     }
   }
   

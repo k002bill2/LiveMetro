@@ -82,18 +82,25 @@ const LINE_LABELS: Record<string, LineLabel> = {
 };
 
 /**
+ * Registered label for a line id. Own keys only: report line ids are written by
+ * other users, and a plain lookup of 'constructor' returns a built-in.
+ */
+const findLineLabel = (line: LineId): LineLabel | undefined =>
+  Object.prototype.hasOwnProperty.call(LINE_LABELS, line) ? LINE_LABELS[line] : undefined;
+
+/**
  * Look up the short Korean label for a line id (graph slug, digit, or alias).
  * Returns null when the id has no registered alias — callers decide how to
  * fall back (e.g. JourneyStrip uses the digit itself for numeric ids and the
  * first char as a last resort).
  */
 export const getLineShortLabel = (line: LineId): string | null => {
-  const meta = LINE_LABELS[String(line)];
+  const meta = findLineLabel(line);
   return meta ? meta.label : null;
 };
 
 /** LineBadge가 라벨을 그릴 수 있는 노선 id인지(LINE_LABELS 등록 여부). */
-export const hasLineBadge = (line: LineId): boolean => LINE_LABELS[String(line)] !== undefined;
+export const hasLineBadge = (line: LineId): boolean => findLineLabel(line) !== undefined;
 
 interface LineBadgeProps {
   line: LineId;
@@ -116,7 +123,7 @@ export const fontSizeFor = (size: number): number => {
 
 const LineBadgeImpl: React.FC<LineBadgeProps> = ({ line, size: requestedSize = 24, style, testID }) => {
   const size = badgeBoxSize(requestedSize);
-  const meta = LINE_LABELS[String(line)];
+  const meta = findLineLabel(line);
 
   const computed = useMemo(() => {
     if (!meta) return null;

@@ -91,6 +91,10 @@ describe('colorUtils', () => {
   });
 
   describe('getSubwayLineColor', () => {
+    it('should return default color for Object.prototype keys', () => {
+      expect(getSubwayLineColor('constructor')).toBe('#6b7280');
+    });
+
     it('should return correct color for numeric line IDs', () => {
       expect(getSubwayLineColor('1')).toBe('#0052A4');
       expect(getSubwayLineColor('2')).toBe('#00A84D');
