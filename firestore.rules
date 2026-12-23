@@ -86,6 +86,10 @@ service cloud.firestore {
       return v is string && v.size() > 0 && v.size() <= 64;
     }
 
+    function isStringUpTo(v, max) {
+      return v is string && v.size() <= max;
+    }
+
     // TRAIN_CAR_COUNT = 10.
     function isCarNumber(v) {
       return v is int && v >= 1 && v <= 10;
@@ -264,6 +268,65 @@ service cloud.firestore {
 
     // Delay Reports - granular update rules
     match /delayReports/{reportId} {
+      // The lines the report form offers: convertLineNumToLineId over
+      // src/data/seoulStations.json, same 24 ids as
+      // functions/src/triggers/lineNames.ts. Add a line here before the app
+      // ships it. Installed apps crash on ids such as 'constructor'.
+      function isReportLineId(v) {
+        return v in ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'GTX-A',
+          '경강선', '경의선', '경춘선', '공항철도', '김포도시철도', '서해선',
+          '수인분당선', '신림선', '신분당선', '용인경전철', '우이신설경전철',
+          '의정부경전철', '인천2', '인천선'];
+      }
+
+      // models/delayReport.ts ReportType / ReportSeverity.
+      function isReportType(v) {
+        return v in ['delay', 'accident', 'crowded', 'door_issue',
+          'signal_issue', 'stopped', 'other'];
+      }
+
+      function isReportSeverity(v) {
+        return v in ['low', 'medium', 'high', 'critical'];
+      }
+
+      // The stepper stops at 60, but the first app version had a free 3-digit
+      // input. null means "no estimate".
+      function isDelayMinutes(v) {
+        return v == null || (v is int && v >= 1 && v <= 999);
+      }
+
+      // Every client-supplied field is typed and bounded so that one report
+      // cannot grow towards the 1 MiB document limit or pin itself on top of
+      // the list. Reading a missing field denies the write; only `direction` is
+      // optional, because app versions before #214 do not send it.
+      function hasValidReportValues(data) {
+        return isStringUpTo(data.userDisplayName, 256)
+          && isReportLineId(data.lineId)
+          && isIdString(data.stationId)
+          && isIdString(data.stationName)
+          && isReportType(data.reportType)
+          && isReportSeverity(data.severity)
+          && isStringUpTo(data.description, 200)
+          && isDelayMinutes(data.estimatedDelayMinutes)
+          && (data.get('direction', null) == null || isStringUpTo(data.direction, 64))
+          && data.active is bool
+          && isNotFuture(data.timestamp)
+          && isNotFuture(data.updatedAt);
+      }
+
+      // Only changed fields are checked, so the owner can still resolve a
+      // report stored before these limits existed.
+      function ownerChangesValid() {
+        let data = request.resource.data;
+        let changed = data.diff(resource.data).affectedKeys();
+        return (!('active' in changed) || data.active is bool)
+          && (!('resolvedAt' in changed) || isNotFuture(data.resolvedAt))
+          && (!('description' in changed) || isStringUpTo(data.description, 200))
+          && (!('severity' in changed) || isReportSeverity(data.severity))
+          && (!('estimatedDelayMinutes' in changed) || isDelayMinutes(data.estimatedDelayMinutes))
+          && updatedAtNotFuture();
+      }
+
       allow read: if request.auth != null;
 
       // Only authenticated users can create, must set own userId.
@@ -281,7 +344,8 @@ service cloud.firestore {
         && request.resource.data.verified == false
         && request.resource.data.upvotes == 0
         && request.resource.data.upvotedBy == []
-        && !('status' in request.resource.data);
+        && !('status' in request.resource.data)
+        && hasValidReportValues(request.resource.data);
 
       // Any authenticated user may change the shared aggregates, but only as
       // their own single toggle (F-03). Separate allow branches, each with its
@@ -306,7 +370,8 @@ service cloud.firestore {
       // Owner can resolve or update their own report
       allow update: if request.auth != null
         && resource.data.userId == request.auth.uid
-        && onlyUpdates(['active', 'resolvedAt', 'updatedAt', 'description', 'severity', 'estimatedDelayMinutes']);
+        && onlyUpdates(['active', 'resolvedAt', 'updatedAt', 'description', 'severity', 'estimatedDelayMinutes'])
+        && ownerChangesValid();
 
       // Only owner can delete
       allow delete: if request.auth != null
@@ -320,10 +385,6 @@ service cloud.firestore {
     // reportId matching the path); like-toggle (any auth user) may touch only
     // like fields; no client deletes (no client delete path exists).
     match /delayReports/{reportId}/comments/{commentId} {
-      function isStringUpTo(v, max) {
-        return v is string && v.size() <= max;
-      }
-
       allow read: if request.auth != null;
       // Field allowlist mirrors reportCommentService.addComment(); like/reply
       // counters start at zero (F-03). Every free-form field is typed and
