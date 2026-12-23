@@ -149,6 +149,7 @@ export type PurgeStep =
   | 'delayReportCommentLikes'
   | 'users'
   | 'commuteSettings'
+  | 'reportLimits'
   | 'commuteLogs'
   | 'commutePatterns'
   | 'smartNotificationSettings'
@@ -490,6 +491,7 @@ const PURGE_STEPS: readonly PurgeStepRunner[] = [
   { step: 'commuteLogs', run: recursiveDeleteOwnedTree('commuteLogs') },
   { step: 'commutePatterns', run: recursiveDeleteOwnedTree('commutePatterns') },
   { step: 'commuteSettings', run: recursiveDeleteOwnedTree('commuteSettings') },
+  { step: 'reportLimits', run: recursiveDeleteOwnedTree('reportLimits') },
   { step: 'users', run: recursiveDeleteOwnedTree('users') },
 ];
 

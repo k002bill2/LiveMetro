@@ -2,7 +2,7 @@ import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { DelayReportForm } from '../DelayReportForm';
-import { ReportTypeLabels } from '@/models/delayReport';
+import { ReportLimitError, ReportTypeLabels } from '@/models/delayReport';
 
 jest.mock('lucide-react-native', () => ({
   Clock: 'Clock',
@@ -547,6 +547,27 @@ describe('DelayReportForm', () => {
           '제보 전송에 실패했습니다. 다시 시도해주세요.',
         );
       });
+    });
+
+    it('explains the hourly limit and keeps what was typed', async () => {
+      delayReportService.submitReport.mockRejectedValueOnce(new ReportLimitError());
+      const onSubmitSuccess = jest.fn();
+      const utils = render(<DelayReportForm onSubmitSuccess={onSubmitSuccess} />);
+      fillValidForm(utils);
+      const description = '예) 교대역 사이 신호장애로 5분째 정차 중입니다.';
+      fireEvent.changeText(utils.getByPlaceholderText(description), '10분째 정차');
+
+      fireEvent.press(utils.getByText('제보 등록'));
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          '잠시만요',
+          '제보는 1시간에 5번까지 할 수 있어요. 잠시 후 다시 시도해주세요.',
+        );
+      });
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      expect(onSubmitSuccess).not.toHaveBeenCalled();
+      expect(utils.getByPlaceholderText(description).props.value).toBe('10분째 정차');
     });
 
     it('requires login before submitting', async () => {

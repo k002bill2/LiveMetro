@@ -7,7 +7,6 @@ import {
   collection,
   doc,
   getDoc,
-  addDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -17,10 +16,13 @@ import {
   onSnapshot,
   getDocs,
   Timestamp,
+  DocumentReference,
   arrayUnion,
   arrayRemove,
   increment,
   deleteField,
+  runTransaction,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { firestore as db } from '@/services/firebase/config';
 import {
@@ -32,10 +34,16 @@ import {
   ReactionKind,
   ReactionCounts,
   REACTION_KINDS,
+  ReportLimitError,
 } from '@/models/delayReport';
 
 const COLLECTION_NAME = 'delayReports';
 const MAX_REPORT_AGE_HOURS = 4; // Reports older than this are considered inactive
+
+/** reportLimits/{uid}: how many reports the account made in its current hour. */
+const LIMITS_COLLECTION_NAME = 'reportLimits';
+/** firestore.rules rejects a higher count. */
+const MAX_REPORTS_PER_WINDOW = 5;
 
 /** firestore.rules rejects a longer userDisplayName on create. */
 const MAX_DISPLAY_NAME_LENGTH = 256;
@@ -62,6 +70,8 @@ const isReportSeverity = (v: unknown): v is ReportSeverity =>
 /** Kinds nobody picked yet are absent from the stored map. */
 const isReactionCounts = (v: unknown): v is ReactionCounts =>
   isRecord(v) && REACTION_KINDS.every(kind => isMissing(v[kind]) || isNumber(v[kind]));
+const isPermissionDenied = (error: unknown): boolean =>
+  isRecord(error) && error.code === 'permission-denied';
 const isReactedBy = (v: unknown): v is Record<string, ReactionKind> => isRecord(v);
 
 /** A stored field has a type the screens cannot render. Names the field only. */
@@ -100,7 +110,8 @@ interface ReportSnapshot {
  */
 class DelayReportService {
   /**
-   * Submit a new delay report
+   * Submit a new delay report. Throws ReportLimitError when the account has
+   * used up its reports for the hour.
    */
   async submitReport(input: CreateReportInput): Promise<DelayReport> {
     const now = new Date();
@@ -124,14 +135,55 @@ class DelayReportService {
       updatedAt: Timestamp.fromDate(now),
     };
 
-    const docRef = await addDoc(collection(db, COLLECTION_NAME), reportData);
+    const reportRef = doc(collection(db, COLLECTION_NAME));
+    await this.saveCountedReport(reportRef, reportData);
 
     return {
-      id: docRef.id,
+      id: reportRef.id,
       ...reportData,
       timestamp: now,
       updatedAt: now,
     } as DelayReport;
+  }
+
+  /**
+   * Save the report and count it in reportLimits/{uid}, or save neither.
+   *
+   * Only the server knows whether the hour is over, so the device clock is
+   * never consulted: below the limit the count goes up, at the limit a new
+   * window is requested and the rules deny it if the hour is not over.
+   */
+  private async saveCountedReport(
+    reportRef: DocumentReference,
+    reportData: { readonly userId: string } & Record<string, unknown>
+  ): Promise<void> {
+    const limitRef = doc(db, LIMITS_COLLECTION_NAME, reportData.userId);
+    let limitReached = false;
+
+    try {
+      await runTransaction(db, async transaction => {
+        const limitData = (await transaction.get(limitRef)).data();
+        // An earlier attempt was saved but its response was lost.
+        if (limitData?.lastReportId === reportRef.id) return;
+
+        const count: unknown = limitData?.count;
+        limitReached = isNumber(count) && count >= MAX_REPORTS_PER_WINDOW;
+
+        transaction.set(reportRef, reportData);
+        if (isNumber(count) && !limitReached) {
+          transaction.update(limitRef, { count: count + 1, lastReportId: reportRef.id });
+        } else {
+          transaction.set(limitRef, {
+            windowStart: serverTimestamp(),
+            count: 1,
+            lastReportId: reportRef.id,
+          });
+        }
+      });
+    } catch (error) {
+      if (limitReached && isPermissionDenied(error)) throw new ReportLimitError();
+      throw error;
+    }
   }
 
   /**

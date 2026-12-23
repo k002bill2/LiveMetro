@@ -18,7 +18,7 @@ import {
   getAvailableLocalLineIds,
   getLocalStationsByLine,
 } from '@/services/data/stationsDataService';
-import { ReportType, ReportTypeLabels, ReportSeverity } from '@/models/delayReport';
+import { ReportLimitError, ReportType, ReportTypeLabels, ReportSeverity } from '@/models/delayReport';
 import { anonymizeDisplayName, resolveDisplayName } from '@/models/reportComment';
 import { getLineShortLabel } from '@/components/design/LineBadge';
 import { getSubwayLineColor } from '@/utils/colorUtils';
@@ -355,8 +355,12 @@ export const DelayReportForm: React.FC<DelayReportFormProps> = ({
 
       Alert.alert('제보 완료', '소중한 제보 감사합니다!');
       onSubmitSuccess?.();
-    } catch {
-      Alert.alert('오류', '제보 전송에 실패했습니다. 다시 시도해주세요.');
+    } catch (error) {
+      if (error instanceof ReportLimitError) {
+        Alert.alert('잠시만요', '제보는 1시간에 5번까지 할 수 있어요. 잠시 후 다시 시도해주세요.');
+      } else {
+        Alert.alert('오류', '제보 전송에 실패했습니다. 다시 시도해주세요.');
+      }
     } finally {
       setSubmitting(false);
     }

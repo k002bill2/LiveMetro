@@ -149,6 +149,14 @@ export interface DelayReport {
   commentCount?: number;
 }
 
+/** The account already made the maximum number of reports for the hour. */
+export class ReportLimitError extends Error {
+  constructor() {
+    super('Hourly delay report limit reached');
+    this.name = 'ReportLimitError';
+  }
+}
+
 /**
  * Report summary for display
  */
