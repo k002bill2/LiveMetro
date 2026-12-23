@@ -3,7 +3,7 @@
  */
 
 import { delayReportService } from '../delayReportService';
-import { ReportType, ReportSeverity } from '@/models/delayReport';
+import { DelayReport, ReportType, ReportSeverity } from '@/models/delayReport';
 
 // Mock Firebase
 jest.mock('@/services/firebase/config', () => ({
@@ -134,6 +134,26 @@ describe('DelayReportService', () => {
     });
   });
 
+  describe('submitReport 표시 이름 길이', () => {
+    const submittedName = async (userDisplayName: string): Promise<string> => {
+      mockAddDoc.mockResolvedValue({ id: 'new-report-id' });
+      await delayReportService.submitReport({ ...mockReportInput, userDisplayName });
+      return mockAddDoc.mock.calls[0][1].userDisplayName;
+    };
+
+    it('256자까지는 그대로 보낸다', async () => {
+      await expect(submittedName('가'.repeat(256))).resolves.toBe('가'.repeat(256));
+    });
+
+    it('규칙 상한 256자를 넘으면 줄인다', async () => {
+      await expect(submittedName('가'.repeat(300))).resolves.toBe('가'.repeat(256));
+    });
+
+    it('이모지를 반으로 자르지 않는다', async () => {
+      await expect(submittedName(`${'가'.repeat(255)}😀`)).resolves.toBe('가'.repeat(255));
+    });
+  });
+
   describe('getLineReports', () => {
     it('should return reports for a specific line', async () => {
       mockGetDocs.mockResolvedValue({
@@ -195,6 +215,123 @@ describe('DelayReportService', () => {
 
       expect(callback).toHaveBeenCalled();
       expect(typeof unsubscribe).toBe('function');
+    });
+  });
+
+  describe('잘못된 문서가 섞인 목록', () => {
+    const docWith = (id: string, overrides: Record<string, unknown>) => ({
+      id,
+      data: () => ({ ...mockReportDoc.data(), ...overrides }),
+    });
+
+    const listReaders: [string, (docs: unknown[]) => Promise<DelayReport[]>][] = [
+      ['getLineReports', docs => {
+        mockGetDocs.mockResolvedValue({ docs });
+        return delayReportService.getLineReports('2');
+      }],
+      ['getActiveReports', docs => {
+        mockGetDocs.mockResolvedValue({ docs });
+        return delayReportService.getActiveReports();
+      }],
+      ['subscribeToLineReports', docs => {
+        mockOnSnapshot.mockImplementation((_, next) => {
+          next({ docs });
+          return jest.fn();
+        });
+        return new Promise(resolve => {
+          delayReportService.subscribeToLineReports('2', resolve);
+        });
+      }],
+      ['subscribeToActiveReports', docs => {
+        mockOnSnapshot.mockImplementation((_, next) => {
+          next({ docs });
+          return jest.fn();
+        });
+        return new Promise(resolve => {
+          delayReportService.subscribeToActiveReports(resolve);
+        });
+      }],
+    ];
+
+    it.each(listReaders)('%s는 변환할 수 없는 문서만 건너뛴다', async (_name, read) => {
+      const reports = await read([
+        docWith('good-1', {}),
+        docWith('bad-date', { updatedAt: 'tomorrow' }),
+        docWith('bad-text', { description: ['x'] }),
+        docWith('good-2', {}),
+      ]);
+
+      expect(reports.map(r => r.id)).toEqual(['good-1', 'good-2']);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['문자열 timestamp', { timestamp: 'tomorrow' }],
+      ['문자열 updatedAt', { updatedAt: 'tomorrow' }],
+      ['문자열 resolvedAt', { resolvedAt: 'tomorrow' }],
+      ['맵 updatedAt', { updatedAt: { toDate: 'x' } }],
+      ['숫자 userId', { userId: 1 }],
+      ['맵 userDisplayName', { userDisplayName: {} }],
+      ['맵 lineId', { lineId: {} }],
+      ['숫자 stationId', { stationId: 1 }],
+      ['맵 stationName', { stationName: {} }],
+      ['허용값 밖 reportType', { reportType: 'alien' }],
+      ['허용값 밖 severity', { severity: 'apocalyptic' }],
+      ['맵 description', { description: {} }],
+      ['문자열 estimatedDelayMinutes', { estimatedDelayMinutes: '10' }],
+      ['맵 direction', { direction: {} }],
+      ['맵 upvotes', { upvotes: {} }],
+      ['문자열 upvotedBy', { upvotedBy: 'user-1' }],
+      ['맵 upvotedBy', { upvotedBy: {} }],
+      ['문자열 verified', { verified: 'yes' }],
+      ['문자열 active', { active: 'yes' }],
+      ['문자열 reactions', { reactions: 'x' }],
+      ['개수가 맵인 reactions', { reactions: { helped: {} } }],
+      ['배열 reactedBy', { reactedBy: [] }],
+      ['맵 commentCount', { commentCount: {} }],
+    ])('%s 문서는 목록에서 빠지고 getReport는 null을 반환한다', async (_name, overrides) => {
+      mockGetDocs.mockResolvedValue({ docs: [docWith('bad', overrides), docWith('good', {})] });
+      const reports = await delayReportService.getActiveReports();
+      expect(reports.map(r => r.id)).toEqual(['good']);
+
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockGetDoc.mockResolvedValue({ ...docWith('bad', overrides), exists: () => true });
+      await expect(delayReportService.getReport('bad')).resolves.toBeNull();
+      errorSpy.mockRestore();
+    });
+
+    it('나중에 추가된 필드가 없는 옛 문서는 유지한다', async () => {
+      const oldDoc = {
+        id: 'old',
+        data: () => ({
+          userId: 'user-123',
+          lineId: '2',
+          stationId: '0222',
+          stationName: '강남',
+          reportType: ReportType.DELAY,
+          severity: ReportSeverity.MEDIUM,
+          description: '',
+          estimatedDelayMinutes: null,
+          timestamp: { toDate: () => new Date('2024-01-15T08:30:00') },
+        }),
+      };
+      mockGetDocs.mockResolvedValue({ docs: [oldDoc] });
+
+      const [report] = await delayReportService.getActiveReports();
+
+      expect(report).toMatchObject({ id: 'old', upvotes: 0, upvotedBy: [], verified: false, active: true });
+      expect(report?.direction).toBeUndefined();
+      expect(report?.reactions).toBeUndefined();
+      expect(report?.commentCount).toBeUndefined();
+    });
+
+    it('일부 종류만 있는 reactions와 null 반응이 남은 reactedBy를 유지한다', async () => {
+      mockGetDocs.mockResolvedValue({
+        docs: [docWith('partial', { reactions: { helped: 1 }, reactedBy: { 'user-1': null }, direction: null })],
+      });
+
+      const reports = await delayReportService.getActiveReports();
+
+      expect(reports.map(r => r.id)).toEqual(['partial']);
     });
   });
 

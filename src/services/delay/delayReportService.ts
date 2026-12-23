@@ -30,10 +30,70 @@ import {
   ReportType,
   ReportSeverity,
   ReactionKind,
+  ReactionCounts,
+  REACTION_KINDS,
 } from '@/models/delayReport';
 
 const COLLECTION_NAME = 'delayReports';
 const MAX_REPORT_AGE_HOURS = 4; // Reports older than this are considered inactive
+
+/** firestore.rules rejects a longer userDisplayName on create. */
+const MAX_DISPLAY_NAME_LENGTH = 256;
+
+/** Cut to the limit without leaving half an emoji (a lone surrogate). */
+const truncateDisplayName = (name: string): string =>
+  name.slice(0, MAX_DISPLAY_NAME_LENGTH).replace(/\p{Surrogate}$/u, '');
+
+interface TimestampLike {
+  toDate: () => Date;
+}
+
+const isMissing = (v: unknown): v is null | undefined => v === undefined || v === null;
+const isString = (v: unknown): v is string => typeof v === 'string';
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isString);
+const isTimestamp = (v: unknown): v is TimestampLike => isRecord(v) && typeof v.toDate === 'function';
+const isReportType = (v: unknown): v is ReportType => Object.values<unknown>(ReportType).includes(v);
+const isReportSeverity = (v: unknown): v is ReportSeverity =>
+  Object.values<unknown>(ReportSeverity).includes(v);
+/** Kinds nobody picked yet are absent from the stored map. */
+const isReactionCounts = (v: unknown): v is ReactionCounts =>
+  isRecord(v) && REACTION_KINDS.every(kind => isMissing(v[kind]) || isNumber(v[kind]));
+const isReactedBy = (v: unknown): v is Record<string, ReactionKind> => isRecord(v);
+
+/** A stored field has a type the screens cannot render. Names the field only. */
+class InvalidReportFieldError extends Error {
+  constructor(field: string) {
+    super(`Invalid delay report field: ${field}`);
+    this.name = 'InvalidReportFieldError';
+  }
+}
+
+const required = <T>(
+  data: Record<string, unknown>,
+  field: string,
+  isValid: (v: unknown) => v is T
+): T => {
+  const value = data[field];
+  if (!isValid(value)) throw new InvalidReportFieldError(field);
+  return value;
+};
+
+/** Older documents lack fields added later, so a missing value is not an error. */
+const optional = <T>(
+  data: Record<string, unknown>,
+  field: string,
+  isValid: (v: unknown) => v is T
+): T | undefined => (isMissing(data[field]) ? undefined : required(data, field, isValid));
+
+/** The parts of a Firestore document snapshot the conversion reads. */
+interface ReportSnapshot {
+  readonly id: string;
+  data: () => Record<string, unknown> | undefined;
+}
 
 /**
  * Delay Report Service
@@ -47,7 +107,7 @@ class DelayReportService {
 
     const reportData = {
       userId: input.userId,
-      userDisplayName: input.userDisplayName || '익명',
+      userDisplayName: truncateDisplayName(input.userDisplayName || '익명'),
       lineId: input.lineId,
       stationId: input.stationId,
       stationName: input.stationName,
@@ -91,7 +151,7 @@ class DelayReportService {
     );
 
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => this.docToReport(doc));
+    return this.docsToReports(snapshot.docs);
   }
 
   /**
@@ -110,7 +170,7 @@ class DelayReportService {
     );
 
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => this.docToReport(doc));
+    return this.docsToReports(snapshot.docs);
   }
 
   /**
@@ -135,7 +195,7 @@ class DelayReportService {
     return onSnapshot(
       q,
       snapshot => {
-        const reports = snapshot.docs.map(doc => this.docToReport(doc));
+        const reports = this.docsToReports(snapshot.docs);
         callback(reports);
       },
       error => {
@@ -168,7 +228,7 @@ class DelayReportService {
     return onSnapshot(
       q,
       snapshot => {
-        const reports = snapshot.docs.map(doc => this.docToReport(doc));
+        const reports = this.docsToReports(snapshot.docs);
         callback(reports);
       },
       error => {
@@ -363,32 +423,48 @@ class DelayReportService {
   }
 
   /**
-   * Convert Firestore document to DelayReport
+   * Convert a list, leaving out documents that cannot be converted so that one
+   * malformed report does not hide the others.
    */
-  private docToReport(doc: any): DelayReport {
-    const data = doc.data();
+  private docsToReports(docs: readonly ReportSnapshot[]): DelayReport[] {
+    return docs.flatMap(doc => {
+      try {
+        return [this.docToReport(doc)];
+      } catch (error) {
+        if (error instanceof InvalidReportFieldError) return [];
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * Convert Firestore document to DelayReport.
+   * Throws InvalidReportFieldError when a field has an unusable type.
+   */
+  private docToReport(doc: ReportSnapshot): DelayReport {
+    const data = doc.data() ?? {};
     return {
       id: doc.id,
-      userId: data.userId,
-      userDisplayName: data.userDisplayName,
-      lineId: data.lineId,
-      stationId: data.stationId,
-      stationName: data.stationName,
-      reportType: data.reportType,
-      severity: data.severity,
-      description: data.description,
-      estimatedDelayMinutes: data.estimatedDelayMinutes,
-      direction: data.direction ?? undefined,
-      timestamp: data.timestamp?.toDate() || new Date(),
-      upvotes: data.upvotes || 0,
-      upvotedBy: data.upvotedBy || [],
-      verified: data.verified || false,
-      active: data.active ?? true,
-      resolvedAt: data.resolvedAt?.toDate(),
-      updatedAt: data.updatedAt?.toDate() || new Date(),
-      reactions: data.reactions,
-      reactedBy: data.reactedBy,
-      commentCount: data.commentCount,
+      userId: required(data, 'userId', isString),
+      userDisplayName: optional(data, 'userDisplayName', isString),
+      lineId: required(data, 'lineId', isString),
+      stationId: required(data, 'stationId', isString),
+      stationName: required(data, 'stationName', isString),
+      reportType: required(data, 'reportType', isReportType),
+      severity: required(data, 'severity', isReportSeverity),
+      description: optional(data, 'description', isString),
+      estimatedDelayMinutes: optional(data, 'estimatedDelayMinutes', isNumber),
+      direction: optional(data, 'direction', isString),
+      timestamp: optional(data, 'timestamp', isTimestamp)?.toDate() ?? new Date(),
+      upvotes: optional(data, 'upvotes', isNumber) ?? 0,
+      upvotedBy: optional(data, 'upvotedBy', isStringArray) ?? [],
+      verified: optional(data, 'verified', isBoolean) ?? false,
+      active: optional(data, 'active', isBoolean) ?? true,
+      resolvedAt: optional(data, 'resolvedAt', isTimestamp)?.toDate(),
+      updatedAt: optional(data, 'updatedAt', isTimestamp)?.toDate() ?? new Date(),
+      reactions: optional(data, 'reactions', isReactionCounts),
+      reactedBy: optional(data, 'reactedBy', isReactedBy),
+      commentCount: optional(data, 'commentCount', isNumber),
     };
   }
 }
