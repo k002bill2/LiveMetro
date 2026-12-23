@@ -419,6 +419,8 @@ const seedFullDataset = (db: FakeFirestore): void => {
   db.seed(`users/${UID}`, { email: 'target@example.com' });
   db.seed(`users/${OTHER_UID}`, { email: 'bystander@example.com' });
   db.seed(`commuteSettings/${UID}`, { departureTime: '08:00' });
+  db.seed(`reportLimits/${UID}`, { count: 2, lastReportId: 'r1' });
+  db.seed(`reportLimits/${OTHER_UID}`, { count: 1, lastReportId: 'r2' });
   db.seed(`commuteLogs/${UID}/logs/log1`, { startedAt: 1 });
   db.seed(`commutePatterns/${UID}/patterns/mon`, { confidence: 0.8 });
   db.seed(`smartNotificationSettings/${UID}`, { enabled: true });
@@ -542,6 +544,8 @@ describe('accountDeletionService', () => {
 
       expect(h.db.docs.has(`users/${UID}`)).toBe(false);
       expect(h.db.docs.has(`commuteSettings/${UID}`)).toBe(false);
+      expect(h.db.docs.has(`reportLimits/${UID}`)).toBe(false);
+      expect(h.db.docs.has(`reportLimits/${OTHER_UID}`)).toBe(true);
       expect(h.db.docs.has(`commuteLogs/${UID}/logs/log1`)).toBe(false);
       expect(h.db.docs.has(`commutePatterns/${UID}/patterns/mon`)).toBe(false);
       expect(h.db.docs.has(`smartNotificationSettings/${UID}`)).toBe(false);
@@ -567,6 +571,7 @@ describe('accountDeletionService', () => {
         `commuteLogs/${UID}`,
         `commutePatterns/${UID}`,
         `commuteSettings/${UID}`,
+        `reportLimits/${UID}`,
         `users/${UID}`,
       ]);
     });
@@ -831,6 +836,18 @@ describe('accountDeletionService', () => {
       await expect(deleteAccountAndData(h.deps, UID)).rejects.toBeInstanceOf(
         AccountDeletionError,
       );
+      expect(h.deletedUsers).toEqual([]);
+    });
+
+    it('제보 횟수 문서 삭제가 실패하면 그 단계로 보고하고 프로필과 Auth를 남긴다', async () => {
+      const h = makeHarness();
+      seedFullDataset(h.db);
+      h.recursiveFailures.add(`reportLimits/${UID}`);
+
+      await expect(deleteAccountAndData(h.deps, UID)).rejects.toMatchObject({
+        failedSteps: ['reportLimits'],
+      });
+      expect(h.db.docs.has(`users/${UID}`)).toBe(true);
       expect(h.deletedUsers).toEqual([]);
     });
 
