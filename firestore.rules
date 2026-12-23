@@ -320,9 +320,16 @@ service cloud.firestore {
     // reportId matching the path); like-toggle (any auth user) may touch only
     // like fields; no client deletes (no client delete path exists).
     match /delayReports/{reportId}/comments/{commentId} {
+      function isStringUpTo(v, max) {
+        return v is string && v.size() <= max;
+      }
+
       allow read: if request.auth != null;
       // Field allowlist mirrors reportCommentService.addComment(); like/reply
-      // counters start at zero (F-03).
+      // counters start at zero (F-03). Every free-form field is typed and
+      // bounded so a comment cannot grow towards the 1 MiB document limit:
+      // text <= 200 is ReportFeedbackScreen's maxLength; the client sends a
+      // masked name ("김**") and null when there is no badge.
       allow create: if request.auth != null
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.reportId == reportId
@@ -330,6 +337,12 @@ service cloud.firestore {
           'reportId', 'userId', 'userDisplayName', 'badge', 'text',
           'createdAt', 'likes', 'likedBy', 'replyCount'
         ])
+        && isStringUpTo(request.resource.data.text, 200)
+        && request.resource.data.text.size() > 0
+        && isStringUpTo(request.resource.data.userDisplayName, 64)
+        && (request.resource.data.badge == null
+          || isStringUpTo(request.resource.data.badge, 32))
+        && request.resource.data.createdAt is timestamp
         && request.resource.data.likes == 0
         && request.resource.data.likedBy == []
         && request.resource.data.replyCount == 0;

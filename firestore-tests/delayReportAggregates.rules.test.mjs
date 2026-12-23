@@ -238,6 +238,49 @@ describe('delayReports commentCount + comments (F-03)', () => {
     await assertSucceeds(batch2.commit());
   });
 
+  it('allows the comment and its commentCount +1 in one batch (current app)', async () => {
+    await seedReport();
+    const db = dbAs('bob');
+    const reportDoc = doc(db, 'delayReports', 'r1');
+    const batch = writeBatch(db);
+    batch.set(doc(collection(reportDoc, 'comments')), legitComment('bob'));
+    batch.update(reportDoc, { commentCount: increment(1) });
+    await assertSucceeds(batch.commit());
+  });
+
+  // Hangul is 3 bytes per character: the limits count characters, not bytes.
+  for (const [name, overrides] of [
+    ['200-character text', { text: '가'.repeat(200) }],
+    ['64-character userDisplayName', { userDisplayName: '가'.repeat(64) }],
+    ['string badge of 32 characters', { badge: '가'.repeat(32) }],
+    ['legacy nameless label', { userDisplayName: '익**' }],
+  ]) {
+    it(`allows a comment with a ${name}`, async () => {
+      await assertSucceeds(setDoc(commentRef('bob'), legitComment('bob', overrides)));
+    });
+  }
+
+  // Lists and maps also have size(), so a huge element inside a short list is
+  // what gets through when only the length is checked.
+  const hugeList = ['x'.repeat(100000)];
+  for (const [name, overrides] of [
+    ['201-character text', { text: '가'.repeat(201) }],
+    ['empty text', { text: '' }],
+    ['numeric text', { text: 1 }],
+    ['null text', { text: null }],
+    ['list text', { text: hugeList }],
+    ['65-character userDisplayName', { userDisplayName: '가'.repeat(65) }],
+    ['null userDisplayName', { userDisplayName: null }],
+    ['list userDisplayName', { userDisplayName: hugeList }],
+    ['33-character badge', { badge: '가'.repeat(33) }],
+    ['list badge', { badge: hugeList }],
+    ['string createdAt', { createdAt: 'x'.repeat(100000) }],
+  ]) {
+    it(`denies a comment with a ${name}`, async () => {
+      await assertDenied(setDoc(commentRef('mallory'), legitComment('mallory', overrides)));
+    });
+  }
+
   it('denies commentCount jumps and decreases', async () => {
     await seedReport({ commentCount: 3 });
     await assertDenied(updateDoc(reportRef('mallory'), { commentCount: increment(5) }));
