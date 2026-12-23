@@ -273,6 +273,7 @@ describe('DelayReportService', () => {
       ['맵 userDisplayName', { userDisplayName: {} }],
       ['맵 lineId', { lineId: {} }],
       ['숫자 stationId', { stationId: 1 }],
+      ['stationName 없는', { stationName: undefined }],
       ['맵 stationName', { stationName: {} }],
       ['허용값 밖 reportType', { reportType: 'alien' }],
       ['허용값 밖 severity', { severity: 'apocalyptic' }],
@@ -282,6 +283,7 @@ describe('DelayReportService', () => {
       ['맵 upvotes', { upvotes: {} }],
       ['문자열 upvotedBy', { upvotedBy: 'user-1' }],
       ['맵 upvotedBy', { upvotedBy: {} }],
+      ['문자열이 아닌 원소가 있는 upvotedBy', { upvotedBy: ['user-1', 1] }],
       ['문자열 verified', { verified: 'yes' }],
       ['문자열 active', { active: 'yes' }],
       ['문자열 reactions', { reactions: 'x' }],
@@ -332,6 +334,26 @@ describe('DelayReportService', () => {
       const reports = await delayReportService.getActiveReports();
 
       expect(reports.map(r => r.id)).toEqual(['partial']);
+    });
+
+    it('음수 reactions 문서를 유지한다', async () => {
+      mockGetDocs.mockResolvedValue({ docs: [docWith('negative', { reactions: { helped: -1 } })] });
+
+      const reports = await delayReportService.getActiveReports();
+
+      expect(reports.map(r => r.id)).toEqual(['negative']);
+    });
+
+    it('필드 오류가 아닌 예외는 삼키지 않는다', async () => {
+      const broken = {
+        id: 'broken',
+        data: () => {
+          throw new TypeError('unexpected');
+        },
+      };
+      mockGetDocs.mockResolvedValue({ docs: [broken] });
+
+      await expect(delayReportService.getActiveReports()).rejects.toThrow('unexpected');
     });
   });
 
