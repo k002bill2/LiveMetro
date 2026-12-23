@@ -378,6 +378,44 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
     }
 
+    // Per-account report quota: at most 5 reports per 1-hour window. The app
+    // writes this document in the same commit as the report. Only request.time
+    // counts, because a report's own `timestamp` comes from the client.
+    // There is no "window still open" check on the counting branch: finishing
+    // an old window is never more than starting a new one would allow.
+    match /reportLimits/{userId} {
+      function isOwnLimit() {
+        let data = request.resource.data;
+        return request.auth != null
+          && request.auth.uid == userId
+          && data.keys().hasOnly(['windowStart', 'count', 'lastReportId'])
+          && data.count is int
+          && isIdString(data.lastReportId);
+      }
+
+      function startsWindow() {
+        return request.resource.data.windowStart == request.time
+          && request.resource.data.count == 1;
+      }
+
+      function windowEnded() {
+        return request.time >= resource.data.windowStart + duration.value(1, 'h');
+      }
+
+      function countsInWindow() {
+        return request.resource.data.windowStart == resource.data.windowStart
+          && request.resource.data.count == resource.data.count + 1
+          && request.resource.data.count <= 5;
+      }
+
+      allow get: if request.auth != null && request.auth.uid == userId;
+      allow create: if isOwnLimit() && startsWindow();
+      allow update: if isOwnLimit()
+        && ((windowEnded() && startsWindow()) || countsInWindow());
+      // Deleting the document would reset the count.
+      allow delete: if false;
+    }
+
     // Report comments - per-report subcollection (delayReports/{reportId}/comments).
     // reportCommentService.ts: collection(reportRef, 'comments'). Firestore rules
     // do NOT cascade from the parent delayReports match, so this needs its own
