@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { ReportFeedbackScreen } from '../ReportFeedbackScreen';
-import { ReportType, ReportSeverity } from '@/models/delayReport';
+import { ReactionCounts, ReportType, ReportSeverity } from '@/models/delayReport';
 
 const mockListComments = jest.fn();
 const mockAddComment = jest.fn();
@@ -90,6 +90,18 @@ describe('ReportFeedbackScreen', () => {
     const { getByTestId } = render(<ReportFeedbackScreen report={baseReport} />);
     const total = getByTestId('feedback-total-participants');
     expect(total.props.children.join('')).toContain('45');
+  });
+
+  it('counts only the stored kinds after the first reaction', () => {
+    // The first reaction stores a map with just that kind.
+    const report = { ...baseReport, reactions: { helped: 1 } as ReactionCounts };
+    const { getByTestId, getByText } = render(<ReportFeedbackScreen report={report} />);
+    const barWidth = (kind: string): unknown =>
+      StyleSheet.flatten(getByTestId(`reaction-bar-${kind}`).props.children.props.style).width;
+
+    expect(getByText('총 1명 참여')).toBeTruthy();
+    expect(barWidth('helped')).toBe('100%');
+    expect(barWidth('same')).toBe('4%');
   });
 
   it('renders 4 reaction bar segments + tiles', () => {

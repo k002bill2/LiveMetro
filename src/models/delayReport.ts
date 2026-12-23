@@ -85,10 +85,11 @@ export const emptyReactionCounts = (): ReactionCounts => ({
 });
 
 /**
- * Sum total reactions — used for bar chart normalization.
+ * Sum total reactions — used for bar chart normalization. Kinds nobody picked
+ * yet are absent from the stored map.
  */
 export const totalReactions = (counts: ReactionCounts): number =>
-  counts.helped + counts.same + counts.recovered + counts.differ;
+  REACTION_KINDS.reduce((sum, kind) => sum + (counts[kind] ?? 0), 0);
 
 /**
  * Delay report interface
