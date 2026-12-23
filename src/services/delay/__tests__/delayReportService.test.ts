@@ -3,7 +3,7 @@
  */
 
 import { delayReportService } from '../delayReportService';
-import { DelayReport, ReportType, ReportSeverity } from '@/models/delayReport';
+import { DelayReport, ReportLimitError, ReportType, ReportSeverity } from '@/models/delayReport';
 
 // Mock Firebase
 jest.mock('@/services/firebase/config', () => ({
@@ -11,7 +11,7 @@ jest.mock('@/services/firebase/config', () => ({
 }));
 
 // Mock Firestore functions
-const mockAddDoc = jest.fn();
+const mockRunTransaction = jest.fn();
 const mockGetDocs = jest.fn();
 const mockGetDoc = jest.fn();
 const mockUpdateDoc = jest.fn();
@@ -20,8 +20,11 @@ const mockOnSnapshot = jest.fn();
 
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn(() => 'mockCollectionRef'),
-  doc: jest.fn(() => 'mockDocRef'),
-  addDoc: (...args: unknown[]) => mockAddDoc(...args),
+  // doc(collection) makes a ref with a new id; doc(db, path, id) points at one.
+  doc: jest.fn((...args: unknown[]) =>
+    args.length === 1 ? { id: 'new-report-id' } : args.slice(1).join('/')),
+  runTransaction: (...args: unknown[]) => mockRunTransaction(...args),
+  serverTimestamp: jest.fn(() => ({ type: 'serverTimestamp' })),
   getDocs: (...args: unknown[]) => mockGetDocs(...args),
   getDoc: (...args: unknown[]) => mockGetDoc(...args),
   updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
@@ -103,9 +106,38 @@ describe('DelayReportService', () => {
     });
   });
 
+  /**
+   * Firestore stand-in for submitReport: `limits` holds what the server returns
+   * on each transaction attempt, and writes count only once an attempt commits.
+   */
+  const mockServer = (
+    limits: (Record<string, unknown> | undefined)[],
+    commitError?: Error,
+  ): { ref: unknown; data: Record<string, unknown> }[] => {
+    const saved: { ref: unknown; data: Record<string, unknown> }[] = [];
+    mockRunTransaction.mockImplementation(
+      async (_db: unknown, body: (transaction: unknown) => Promise<unknown>) => {
+        let writes: typeof saved = [];
+        for (const limit of limits) {
+          const attempt: typeof saved = [];
+          const write = (ref: unknown, data: Record<string, unknown>): void => {
+            attempt.push({ ref, data });
+          };
+          await body({ get: async () => ({ data: () => limit }), set: write, update: write });
+          writes = attempt;
+        }
+        if (commitError) throw commitError;
+        saved.push(...writes);
+      },
+    );
+    return saved;
+  };
+  const firestoreError = (code: string): Error => Object.assign(new Error(code), { code });
+  const LIMIT_PATH = 'reportLimits/user-123';
+
   describe('submitReport', () => {
     it('should submit a new delay report', async () => {
-      mockAddDoc.mockResolvedValue({ id: 'new-report-id' });
+      const saved = mockServer([undefined]);
 
       const result = await delayReportService.submitReport(mockReportInput);
 
@@ -113,11 +145,12 @@ describe('DelayReportService', () => {
       expect(result.lineId).toBe('2');
       expect(result.stationName).toBe('강남');
       expect(result.reportType).toBe(ReportType.DELAY);
-      expect(mockAddDoc).toHaveBeenCalled();
+      expect(result.timestamp).toBeInstanceOf(Date);
+      expect(saved[0]).toMatchObject({ ref: { id: 'new-report-id' }, data: { lineId: '2' } });
     });
 
     it('should use default values for optional fields', async () => {
-      mockAddDoc.mockResolvedValue({ id: 'new-report-id' });
+      mockServer([undefined]);
 
       const minimalInput = {
         userId: 'user-123',
@@ -134,11 +167,94 @@ describe('DelayReportService', () => {
     });
   });
 
+  describe('submitReport 횟수 제한', () => {
+    const newWindow = {
+      ref: LIMIT_PATH,
+      data: { windowStart: { type: 'serverTimestamp' }, count: 1, lastReportId: 'new-report-id' },
+    };
+
+    it('첫 제보는 제보와 새 창을 저장 요청 한 번으로 저장한다', async () => {
+      const saved = mockServer([undefined]);
+
+      await delayReportService.submitReport(mockReportInput);
+
+      expect(mockRunTransaction).toHaveBeenCalledTimes(1);
+      expect(saved).toHaveLength(2);
+      expect(saved[1]).toEqual(newWindow);
+    });
+
+    it('상한 전에는 windowStart를 건드리지 않고 횟수만 1 올린다', async () => {
+      const saved = mockServer([{ windowStart: 'server-time', count: 4, lastReportId: 'old' }]);
+
+      await delayReportService.submitReport(mockReportInput);
+
+      expect(saved).toHaveLength(2);
+      expect(saved[1]).toEqual({
+        ref: LIMIT_PATH,
+        data: { count: 5, lastReportId: 'new-report-id' },
+      });
+    });
+
+    it('5건을 채운 뒤에는 새 창을 요청한다', async () => {
+      const saved = mockServer([{ windowStart: 'server-time', count: 5, lastReportId: 'old' }]);
+
+      await delayReportService.submitReport(mockReportInput);
+
+      expect(saved[1]).toEqual(newWindow);
+    });
+
+    it('서버가 새 창을 거부하면 ReportLimitError를 던지고 아무것도 저장하지 않는다', async () => {
+      const saved = mockServer([{ count: 5, lastReportId: 'old' }], firestoreError('permission-denied'));
+
+      await expect(delayReportService.submitReport(mockReportInput))
+        .rejects.toBeInstanceOf(ReportLimitError);
+      expect(saved).toEqual([]);
+    });
+
+    it('상한 전의 거부는 원래 오류를 그대로 던진다', async () => {
+      const error = firestoreError('permission-denied');
+      const saved = mockServer([{ count: 2, lastReportId: 'old' }], error);
+
+      await expect(delayReportService.submitReport(mockReportInput)).rejects.toBe(error);
+      expect(saved).toEqual([]);
+    });
+
+    it('상한이어도 네트워크 오류는 원래 오류를 그대로 던진다', async () => {
+      const error = firestoreError('unavailable');
+      mockServer([{ count: 5, lastReportId: 'old' }], error);
+
+      await expect(delayReportService.submitReport(mockReportInput)).rejects.toBe(error);
+    });
+
+    it('다른 기기와 겹쳐 다시 시도하면 새로 읽은 횟수로 저장한다', async () => {
+      const saved = mockServer([
+        { count: 2, lastReportId: 'old' },
+        { count: 3, lastReportId: 'other-device' },
+      ]);
+
+      await delayReportService.submitReport(mockReportInput);
+
+      expect(saved[1]?.data).toEqual({ count: 4, lastReportId: 'new-report-id' });
+    });
+
+    it('응답만 잃은 저장을 다시 시도해도 두 번 세지 않는다', async () => {
+      const saved = mockServer([
+        { count: 2, lastReportId: 'old' },
+        { count: 3, lastReportId: 'new-report-id' },
+      ]);
+
+      const result = await delayReportService.submitReport(mockReportInput);
+
+      expect(result.id).toBe('new-report-id');
+      expect(saved).toEqual([]);
+    });
+  });
+
   describe('submitReport 표시 이름 길이', () => {
-    const submittedName = async (userDisplayName: string): Promise<string> => {
-      mockAddDoc.mockResolvedValue({ id: 'new-report-id' });
+    const submittedName = async (userDisplayName: string): Promise<unknown> => {
+      const saved = mockServer([undefined]);
       await delayReportService.submitReport({ ...mockReportInput, userDisplayName });
-      return mockAddDoc.mock.calls[0][1].userDisplayName;
+      return saved[0]?.data.userDisplayName;
     };
 
     it('256자까지는 그대로 보낸다', async () => {
