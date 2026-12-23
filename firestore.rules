@@ -327,6 +327,16 @@ service cloud.firestore {
           && updatedAtNotFuture();
       }
 
+      // The same commit must count this report in reportLimits/{uid}. The id has
+      // to differ before and match after, so the limit document was really
+      // written (its own rules then enforce the count): one count cannot cover
+      // two reports, nor a report deleted and created again under the same id.
+      function isCountedReport() {
+        let limit = /databases/$(database)/documents/reportLimits/$(request.auth.uid);
+        return (!exists(limit) || get(limit).data.lastReportId != reportId)
+          && getAfter(limit).data.lastReportId == reportId;
+      }
+
       allow read: if request.auth != null;
 
       // Only authenticated users can create, must set own userId.
@@ -345,7 +355,8 @@ service cloud.firestore {
         && request.resource.data.upvotes == 0
         && request.resource.data.upvotedBy == []
         && !('status' in request.resource.data)
-        && hasValidReportValues(request.resource.data);
+        && hasValidReportValues(request.resource.data)
+        && isCountedReport();
 
       // Any authenticated user may change the shared aggregates, but only as
       // their own single toggle (F-03). Separate allow branches, each with its
