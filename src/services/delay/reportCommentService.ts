@@ -8,7 +8,6 @@
 import {
   collection,
   doc,
-  addDoc,
   getDocs,
   query,
   orderBy,
@@ -27,7 +26,8 @@ const SUBCOLLECTION_COMMENTS = 'comments';
 
 class ReportCommentService {
   /**
-   * Add a new comment. Increments `commentCount` on the parent report.
+   * Add a new comment and increment `commentCount` on the parent report in one
+   * atomic batch: if the commit fails, neither is saved and the error propagates.
    * Returns the created comment id.
    */
   async addComment(input: CreateCommentInput): Promise<string> {
@@ -35,7 +35,10 @@ class ReportCommentService {
     const reportRef = doc(db, COLLECTION_REPORTS, input.reportId);
     const commentsCol = collection(reportRef, SUBCOLLECTION_COMMENTS);
 
-    const commentRef = await addDoc(commentsCol, {
+    const commentRef = doc(commentsCol);
+
+    const batch = writeBatch(db);
+    batch.set(commentRef, {
       reportId: input.reportId,
       userId: input.userId,
       userDisplayName: input.userDisplayName,
@@ -46,8 +49,6 @@ class ReportCommentService {
       likedBy: [],
       replyCount: 0,
     });
-
-    const batch = writeBatch(db);
     batch.update(reportRef, { commentCount: increment(1) });
     await batch.commit();
 

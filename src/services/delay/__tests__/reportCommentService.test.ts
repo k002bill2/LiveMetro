@@ -2,6 +2,8 @@ import { reportCommentService } from '../reportCommentService';
 
 const mockAddDoc = jest.fn();
 const mockGetDocs = jest.fn();
+const mockNewDocId = jest.fn();
+const mockBatchSet = jest.fn();
 const mockBatchUpdate = jest.fn();
 const mockBatchCommit = jest.fn();
 const mockIncrement = jest.fn((n: number) => ({ __inc: n }));
@@ -10,7 +12,7 @@ const mockArrayRemove = jest.fn((v: unknown) => ({ __remove: v }));
 
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn((parent, name) => ({ parent, name })),
-  doc: jest.fn((...args: unknown[]) => ({ __doc: args })),
+  doc: jest.fn((...args: unknown[]) => ({ __doc: args, id: mockNewDocId() })),
   addDoc: (...args: unknown[]) => mockAddDoc(...args),
   getDocs: (...args: unknown[]) => mockGetDocs(...args),
   query: (...args: unknown[]) => ({ __query: args }),
@@ -20,6 +22,7 @@ jest.mock('firebase/firestore', () => ({
     fromDate: jest.fn((date: Date) => ({ toDate: () => date })),
   },
   writeBatch: jest.fn(() => ({
+    set: mockBatchSet,
     update: mockBatchUpdate,
     commit: mockBatchCommit,
   })),
@@ -36,6 +39,8 @@ describe('reportCommentService', () => {
   beforeEach(() => {
     mockAddDoc.mockReset();
     mockGetDocs.mockReset();
+    mockNewDocId.mockReset();
+    mockBatchSet.mockReset();
     mockBatchUpdate.mockReset();
     mockBatchCommit.mockReset();
     mockBatchCommit.mockResolvedValue(undefined);
@@ -43,7 +48,7 @@ describe('reportCommentService', () => {
 
   describe('addComment', () => {
     it('writes comment with trimmed text and increments parent commentCount', async () => {
-      mockAddDoc.mockResolvedValueOnce({ id: 'c-1' });
+      mockNewDocId.mockReturnValueOnce('r-1').mockReturnValueOnce('c-1');
 
       const id = await reportCommentService.addComment({
         reportId: 'r-1',
@@ -53,7 +58,8 @@ describe('reportCommentService', () => {
       });
 
       expect(id).toBe('c-1');
-      const [, payload] = mockAddDoc.mock.calls[0]!;
+      const [ref, payload] = mockBatchSet.mock.calls[0]!;
+      expect(ref.id).toBe('c-1');
       expect(payload).toMatchObject({
         reportId: 'r-1',
         userId: 'u-1',
@@ -65,11 +71,29 @@ describe('reportCommentService', () => {
         badge: null,
       });
       expect(mockBatchUpdate).toHaveBeenCalledWith(expect.anything(), { commentCount: { __inc: 1 } });
-      expect(mockBatchCommit).toHaveBeenCalled();
+      expect(mockBatchCommit).toHaveBeenCalledTimes(1);
+      expect(mockAddDoc).not.toHaveBeenCalled();
+    });
+
+    it('propagates a commit failure without saving the comment separately', async () => {
+      const failure = new Error('commit failed');
+      mockBatchCommit.mockRejectedValueOnce(failure);
+
+      await expect(
+        reportCommentService.addComment({
+          reportId: 'r-1',
+          userId: 'u-1',
+          userDisplayName: '이**',
+          text: 'hello',
+        }),
+      ).rejects.toBe(failure);
+
+      expect(mockAddDoc).not.toHaveBeenCalled();
+      expect(mockBatchSet).toHaveBeenCalledTimes(1);
+      expect(mockBatchCommit).toHaveBeenCalledTimes(1);
     });
 
     it('persists badge when provided', async () => {
-      mockAddDoc.mockResolvedValueOnce({ id: 'c-2' });
       await reportCommentService.addComment({
         reportId: 'r-1',
         userId: 'u-2',
@@ -77,7 +101,7 @@ describe('reportCommentService', () => {
         text: '복구 됐어요',
         badge: '복구 확인',
       });
-      const [, payload] = mockAddDoc.mock.calls[0]!;
+      const [, payload] = mockBatchSet.mock.calls[0]!;
       expect(payload.badge).toBe('복구 확인');
     });
   });
