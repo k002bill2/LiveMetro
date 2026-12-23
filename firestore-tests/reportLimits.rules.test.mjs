@@ -170,12 +170,73 @@ describe('reportLimits transitions', () => {
   });
 });
 
-// Installed app versions do not write reportLimits yet.
-describe('delayReports create before the limit is enforced', () => {
+describe('delayReports create requires a counted report', () => {
   beforeEach(clearData);
   after(cleanup);
 
-  it('allows a report without a limit document', async () => {
-    await assertSucceeds(addDoc(collection(dbAs('alice'), 'delayReports'), legitReport('alice')));
+  it('denies a report without a limit document', async () => {
+    await assertDenied(addDoc(collection(dbAs('alice'), 'delayReports'), legitReport('alice')));
+  });
+
+  it('denies a report that leaves the existing limit untouched', async () => {
+    await seedLimit();
+    await assertDenied(setDoc(reportRef(dbAs('alice'), 'r1'), legitReport('alice')));
+  });
+
+  it('denies a report when the limit counts a different id', async () => {
+    const db = dbAs('alice');
+    const batch = writeBatch(db);
+    batch.set(reportRef(db, 'r1'), legitReport('alice'));
+    batch.set(limitRef(db), newWindow('other'));
+    await assertDenied(batch.commit());
+  });
+
+  it('denies two reports for one count', async () => {
+    const db = dbAs('alice');
+    const batch = writeBatch(db);
+    batch.set(reportRef(db, 'r1'), legitReport('alice'));
+    batch.set(reportRef(db, 'r2'), legitReport('alice'));
+    batch.set(limitRef(db), newWindow('r2'));
+    await assertDenied(batch.commit());
+  });
+
+  it('denies two reports in one batch even when both are counted', async () => {
+    const db = dbAs('alice');
+    const batch = writeBatch(db);
+    batch.set(reportRef(db, 'r1'), legitReport('alice'));
+    batch.set(limitRef(db), newWindow('r1'));
+    batch.set(reportRef(db, 'r2'), legitReport('alice'));
+    batch.update(limitRef(db), nextCount(2, 'r2'));
+    await assertDenied(batch.commit());
+  });
+
+  it('denies creating a deleted report again under the counted id', async () => {
+    const db = dbAs('alice');
+    await assertSucceeds(submit(db, 'r1', 1));
+    await assertSucceeds(deleteDoc(reportRef(db, 'r1')));
+    await assertDenied(setDoc(reportRef(db, 'r1'), legitReport('alice')));
+    await assertDenied(submit(db, 'r1', 2));
+    await assertSucceeds(submit(db, 'r2', 2));
+  });
+
+  it('denies a report for an id counted in an earlier commit', async () => {
+    const db = dbAs('alice');
+    await assertSucceeds(setDoc(limitRef(db), newWindow('r1')));
+    await assertDenied(setDoc(reportRef(db, 'r1'), legitReport('alice')));
+  });
+
+  it('denies a report counted on another user\'s limit', async () => {
+    await seed('reportLimits/mallory', { windowStart: minutesAgo(10), count: 5, lastReportId: 'old' });
+    const db = dbAs('mallory');
+    const batch = writeBatch(db);
+    batch.set(reportRef(db, 'r1'), legitReport('mallory'));
+    batch.set(limitRef(db), newWindow('r1'));
+    await assertDenied(batch.commit());
+  });
+
+  it('still lets the owner delete a report', async () => {
+    const db = dbAs('alice');
+    await assertSucceeds(submit(db, 'r1', 1));
+    await assertSucceeds(deleteDoc(reportRef(db, 'r1')));
   });
 });

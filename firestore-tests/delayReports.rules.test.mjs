@@ -6,9 +6,11 @@
  */
 import { after, beforeEach, describe, it } from 'node:test';
 import {
-  addDoc, collection, deleteField, doc, getDoc, setDoc, updateDoc, Timestamp, arrayUnion, increment,
+  deleteField, doc, getDoc, setDoc, updateDoc, Timestamp, arrayUnion, increment,
 } from 'firebase/firestore';
-import { assertDenied, assertSucceeds, cleanup, clearData, dbAs, seed } from './helpers.mjs';
+import {
+  assertDenied, assertSucceeds, cleanup, clearData, createCountedReport, dbAs, seed,
+} from './helpers.mjs';
 
 /** Mirrors src/services/delay/delayReportService.ts submitReport() payload. */
 const legitReport = (userId, overrides = {}) => {
@@ -39,47 +41,40 @@ describe('delayReports create (F-01)', () => {
   after(cleanup);
 
   it('allows the legit submitReport shape (null optionals)', async () => {
-    const db = dbAs('alice');
-    await assertSucceeds(addDoc(collection(db, 'delayReports'), legitReport('alice')));
+    await assertSucceeds(createCountedReport('alice', legitReport('alice')));
   });
 
   it('allows the legit shape with optional values set', async () => {
-    const db = dbAs('alice');
-    await assertSucceeds(addDoc(collection(db, 'delayReports'),
+    await assertSucceeds(createCountedReport('alice',
       legitReport('alice', { estimatedDelayMinutes: 10, direction: 'up', description: '정차 중' })));
   });
 
   it('denies a forged status:"verified" report', async () => {
-    const db = dbAs('mallory');
-    await assertDenied(addDoc(collection(db, 'delayReports'),
+    await assertDenied(createCountedReport('mallory',
       legitReport('mallory', { status: 'verified', delayMinutes: 30 })));
   });
 
   it('denies verified:true on create', async () => {
-    const db = dbAs('mallory');
-    await assertDenied(addDoc(collection(db, 'delayReports'), legitReport('mallory', { verified: true })));
+    await assertDenied(createCountedReport('mallory', legitReport('mallory', { verified: true })));
   });
 
   it('denies pre-inflated upvotes on create', async () => {
-    const db = dbAs('mallory');
-    await assertDenied(addDoc(collection(db, 'delayReports'), legitReport('mallory', { upvotes: 999 })));
+    await assertDenied(createCountedReport('mallory', legitReport('mallory', { upvotes: 999 })));
   });
 
   it('denies unknown fields (lineName/reason push copy) on create', async () => {
-    const db = dbAs('mallory');
-    await assertDenied(addDoc(collection(db, 'delayReports'),
+    await assertDenied(createCountedReport('mallory',
       legitReport('mallory', { lineName: '피싱', reason: 'http://evil' })));
   });
 
   it('denies creating a report for another user', async () => {
-    const db = dbAs('mallory');
-    await assertDenied(addDoc(collection(db, 'delayReports'), legitReport('alice')));
+    await assertDenied(createCountedReport('mallory', legitReport('alice')));
   });
 
   it('still allows an upvote by another user and denies a status update', async () => {
     const alice = dbAs('alice');
     const ref = doc(alice, 'delayReports', 'r1');
-    await assertSucceeds(setDoc(ref, legitReport('alice')));
+    await assertSucceeds(createCountedReport('alice', legitReport('alice'), 'r1'));
     const bob = dbAs('bob');
     const bobRef = doc(bob, 'delayReports', 'r1');
     await assertSucceeds(updateDoc(bobRef, {
@@ -120,7 +115,7 @@ describe('delayReports create value limits (S1)', () => {
   after(cleanup);
 
   const create = (uid, overrides) =>
-    addDoc(collection(dbAs(uid), 'delayReports'), legitReport(uid, overrides));
+    createCountedReport(uid, legitReport(uid, overrides));
 
   // Shapes real app versions send. Hangul is 3 bytes per character: the limits
   // count characters, not bytes.
@@ -145,7 +140,7 @@ describe('delayReports create value limits (S1)', () => {
 
   it('allows the first app version shape (no direction field)', async () => {
     const { direction: _direction, ...payload } = legitReport('alice', { estimatedDelayMinutes: 15 });
-    await assertSucceeds(addDoc(collection(dbAs('alice'), 'delayReports'), payload));
+    await assertSucceeds(createCountedReport('alice', payload));
   });
 
   for (const lineId of [

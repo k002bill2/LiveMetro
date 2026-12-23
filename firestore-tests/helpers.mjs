@@ -6,7 +6,9 @@
  * `npm run test:rules` (firebase emulators:exec sets FIRESTORE_EMULATOR_HOST).
  */
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, terminate } from 'firebase/firestore';
+import {
+  collection, connectFirestoreEmulator, doc, getFirestore, serverTimestamp, terminate, writeBatch,
+} from 'firebase/firestore';
 import assert from 'node:assert/strict';
 
 export const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-livemetro';
@@ -67,6 +69,22 @@ export async function assertDenied(promise) {
     assert.equal(err.code, 'permission-denied', `expected permission-denied, got ${err.code}`);
     return true;
   });
+}
+
+/**
+ * Create a delay report as `uid` the way the app does: in one commit with the
+ * account's first reportLimits count.
+ */
+export function createCountedReport(uid, report, reportId) {
+  const db = dbAs(uid);
+  const reports = collection(db, 'delayReports');
+  const ref = reportId ? doc(reports, reportId) : doc(reports);
+  const batch = writeBatch(db);
+  batch.set(ref, report);
+  batch.set(doc(db, 'reportLimits', uid), {
+    windowStart: serverTimestamp(), count: 1, lastReportId: ref.id,
+  });
+  return batch.commit();
 }
 
 /** Encode a JS value as a Firestore REST `Value` (seed-only; subset we need). */

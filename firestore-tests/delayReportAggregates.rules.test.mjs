@@ -10,7 +10,9 @@ import {
   addDoc, arrayRemove, arrayUnion, collection, deleteField, doc, increment, setDoc,
   Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
-import { assertDenied, assertSucceeds, cleanup, clearData, dbAs, seed } from './helpers.mjs';
+import {
+  assertDenied, assertSucceeds, cleanup, clearData, createCountedReport, dbAs, seed,
+} from './helpers.mjs';
 
 const now = () => Timestamp.fromDate(new Date());
 /** Beyond the 15-minute clock-skew allowance (D5). */
@@ -65,7 +67,7 @@ describe('delayReports upvotes (F-03)', () => {
   after(cleanup);
 
   it('allows the legit upvote then un-upvote by the caller', async () => {
-    await assertSucceeds(setDoc(doc(dbAs('alice'), 'delayReports', 'r1'), legitReport('alice')));
+    await assertSucceeds(createCountedReport('alice', legitReport('alice'), 'r1'));
     await assertSucceeds(updateDoc(reportRef('bob'), upvote('bob')));
     await assertSucceeds(updateDoc(reportRef('bob'), unvote('bob')));
   });
@@ -137,7 +139,7 @@ describe('delayReports upvotes (F-03)', () => {
   });
 
   it('denies pre-seeded upvotedBy on create', async () => {
-    await assertDenied(addDoc(collection(dbAs('mallory'), 'delayReports'),
+    await assertDenied(createCountedReport('mallory',
       legitReport('mallory', { upvotedBy: ['alice', 'carol'] })));
   });
 });
@@ -147,7 +149,7 @@ describe('delayReports reactions (F-03)', () => {
   after(cleanup);
 
   it('allows first reaction, change of kind, and clear (legit flow)', async () => {
-    await assertSucceeds(setDoc(doc(dbAs('alice'), 'delayReports', 'r1'), legitReport('alice')));
+    await assertSucceeds(createCountedReport('alice', legitReport('alice'), 'r1'));
     await assertSucceeds(updateDoc(reportRef('bob'), setReaction('bob', null, 'helped')));
     await assertSucceeds(updateDoc(reportRef('bob'), setReaction('bob', 'helped', 'same')));
     await assertSucceeds(updateDoc(reportRef('bob'), clearReaction('bob', 'same')));
@@ -226,7 +228,7 @@ describe('delayReports commentCount + comments (F-03)', () => {
   });
 
   it('allows the legit addComment flow (comment + commentCount +1)', async () => {
-    await assertSucceeds(setDoc(doc(dbAs('alice'), 'delayReports', 'r1'), legitReport('alice')));
+    await assertSucceeds(createCountedReport('alice', legitReport('alice'), 'r1'));
     const db = dbAs('bob');
     const reportDoc = doc(db, 'delayReports', 'r1');
     await assertSucceeds(addDoc(collection(reportDoc, 'comments'), legitComment('bob')));
