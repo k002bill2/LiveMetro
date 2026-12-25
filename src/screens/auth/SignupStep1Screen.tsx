@@ -1,12 +1,12 @@
 /**
- * SignupStep1Screen — 회원가입 1/3 (NICE 본인 인증, UI mock).
+ * SignupStep1Screen — 회원가입 1/3 (휴대전화 인증).
  *
  * Two internal phases driven by `phase` state:
  *   - 'input': carrier (3×2 grid) + name + phone + birth → "인증 요청" CTA
  *   - 'otp':   6-digit OTP entry with countdown + resend → "인증" → SignUp
  *
- * Pure UI mock — no NICE SDK integration. The backend stub remains a
- * follow-up phase (decision in plan: src/services/auth/niceAuth.ts deferred).
+ * 인증은 Firebase 전화 인증(AuthContext 의 signInWithPhoneNumber)이 처리한다.
+ * 통신사·이름·생년월일은 화면 안에서만 쓰고 저장하지 않는다.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -380,7 +380,7 @@ export const SignupStep1Screen: React.FC = () => {
                 본인 인증
               </Text>
               <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
-                휴대폰 번호로 인증을 진행해요.{'\n'}입력하신 번호는 본인 확인 외 사용되지 않아요.
+                휴대폰 번호로 인증을 진행해요.{'\n'}입력하신 번호는 가입과 로그인에 사용해요.
               </Text>
 
               <Text
@@ -544,7 +544,7 @@ export const SignupStep1Screen: React.FC = () => {
                 <Text
                   style={[styles.infoText, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
                 >
-                  본인 인증은 NICE 평가정보를 통해 처리되며,{'\n'}입력하신 정보는 LiveMetro에 저장되지 않아요.
+                  휴대전화 인증은 Google(Firebase)이 처리하며, 전화번호는 로그인 계정에 저장돼요.{'\n'}통신사, 이름, 생년월일은 저장하지 않아요.
                 </Text>
               </View>
 
