@@ -18,7 +18,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { getSubwayLineColor } from '@/utils/colorUtils';
 import { truncateMinutes } from '@/utils/dateUtils';
-import { resolveCanonicalLineId } from '@/utils/canonicalLine';
+import { getLineName } from '@/models/route';
 import { LineBadge } from './LineBadge';
 
 /** Display leg — structurally the same as the hook's CommuteRouteLeg. */
@@ -30,12 +30,7 @@ export interface RouteDisplayLeg {
   readonly minutes: number;
 }
 
-/** "2" → "2호선", 'bundang' → "수인분당선"; unknown ids fall back to raw. */
-export const routeLineLabel = (lineId: string): string => {
-  const canonical = resolveCanonicalLineId(lineId);
-  if (canonical === null) return lineId;
-  return /^\d+$/.test(canonical) ? `${canonical}호선` : canonical;
-};
+export const routeLineLabel = getLineName;
 
 interface RouteTimelineProps {
   origin: string;

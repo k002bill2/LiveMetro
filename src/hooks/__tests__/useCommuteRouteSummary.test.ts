@@ -9,6 +9,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { fareService, getDiverseRoutes } from '@services/route';
 import { routeVia } from '@services/route/routeVia';
+import { getLineName } from '@/models/route';
 import { resolveInternalStationId } from '@utils/stationIdResolver';
 import { useCommuteRouteSummary } from '../useCommuteRouteSummary';
 
@@ -259,7 +260,7 @@ describe('legs (display-only derivation of route.segments)', () => {
       toStationId: to,
       toStationName: to,
       lineId,
-      lineName: `${lineId}호선`,
+      lineName: getLineName(lineId),
       estimatedMinutes: minutes,
       isTransfer,
     });
@@ -288,7 +289,7 @@ describe('legs (display-only derivation of route.segments)', () => {
       expect(result.current.legs).toEqual([
         { lineId: '2', lineName: '2호선', fromStationName: '홍대입구', toStationName: '교대', stationCount: 2, minutes: 24 },
         { lineId: '3', lineName: '3호선', fromStationName: '교대', toStationName: '양재', stationCount: 1, minutes: 2 },
-        { lineId: 'sinbundang', lineName: 'sinbundang호선', fromStationName: '양재', toStationName: '판교', stationCount: 2, minutes: 13 },
+        { lineId: 'sinbundang', lineName: '신분당선', fromStationName: '양재', toStationName: '판교', stationCount: 2, minutes: 13 },
       ]);
     });
 
