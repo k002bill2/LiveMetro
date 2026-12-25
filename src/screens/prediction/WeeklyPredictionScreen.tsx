@@ -43,6 +43,7 @@ import { type DayOfWeek, type PredictedCommute } from '@/models/pattern';
 import { type Direction } from '@/models/route';
 import { selectCommuteRoute } from '@services/route/selectCommuteRoute';
 import { deriveLoopDirection } from '@/utils/loopDirection';
+import { isCommutePredictionEnabled, ROUTE_BASED_ESTIMATE_LABEL } from '@/utils/commutePrediction';
 
 /**
  * Format an "HH:mm" time string as "오전/오후 h:mm".
@@ -70,6 +71,7 @@ const WEEKDAY_LABELS: readonly WeekdayLabel[] = ['월', '화', '수', '목', '�
 // PredictedCommute.dayOfWeek is the numeric `DayOfWeek` type (Sun=0..Sat=6),
 // so Mon-Fri map to [1,2,3,4,5].
 const WEEKDAY_KEYS = [1, 2, 3, 4, 5] as const;
+const NO_WEEK_PREDICTIONS: readonly PredictedCommute[] = [];
 
 /**
  * Build the Mon-Fri DayBarData[] consumed by WeeklyTrendChart from the
@@ -160,6 +162,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
   }, [navigation]);
 
   const { user } = useAuth();
+  const predictionEnabled = isCommutePredictionEnabled(user);
 
   // 출퇴근 hero 추정치는 HomeScreen과 단일 소스(useCommuteHeroEstimate)를
   // 공유한다. 이 hook이 useMLPrediction/useFirestoreMorningCommute/
@@ -174,7 +177,10 @@ export const WeeklyPredictionScreen: React.FC = () => {
     hasRealPrediction,
   } = useCommuteHeroEstimate();
 
-  const { todayPrediction, weekPredictions } = useCommutePattern();
+  // 스위치가 꺼지면 기록 기반 값은 여기서 끊는다 — 추세는 빈 상태, 노선·방향은 등록 경로.
+  const commutePattern = useCommutePattern();
+  const todayPrediction = predictionEnabled ? commutePattern.todayPrediction : null;
+  const weekPredictions = predictionEnabled ? commutePattern.weekPredictions : NO_WEEK_PREDICTIONS;
   const { scheduleDepartureAlert } = useIntegratedAlerts();
 
   // 전체 경로 타임라인 — 설정된 출퇴근 OD에서 길안내와 동일한
@@ -289,6 +295,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
     lineId: factorsLineId,
     direction: congestionContext?.direction,
     dayOfWeek: todayDow,
+    historyEnabled: predictionEnabled,
   });
 
   // Section 7: hourly congestion forecast — TODO(혼잡도): disabled until a data
@@ -365,7 +372,9 @@ export const WeeklyPredictionScreen: React.FC = () => {
             <Pill tone="primary" size="sm" testID="commute-prediction-tag">
               <View style={styles.tagInner}>
                 <Sparkles size={12} color={semantic.primaryNormal} strokeWidth={2.2} />
-                <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>출퇴근 예측</Text>
+                <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>
+                  {predictionEnabled ? '출퇴근 예측' : ROUTE_BASED_ESTIMATE_LABEL}
+                </Text>
               </View>
             </Pill>
             {arrivalLabel && (
@@ -439,7 +448,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
                     style={[styles.confidenceMeta, { color: semantic.labelAlt }]}
                     testID="commute-prediction-collecting"
                   >
-                    데이터 수집중
+                    {predictionEnabled ? '데이터 수집중' : '예측 꺼짐'}
                   </Text>
                 )}
               </View>
@@ -593,6 +602,13 @@ export const WeeklyPredictionScreen: React.FC = () => {
           onPress={async () => {
             if (!user?.id) {
               Alert.alert('알림 설정 실패', '로그인이 필요합니다.');
+              return;
+            }
+            if (!predictionEnabled) {
+              Alert.alert(
+                '출퇴근 예측이 꺼져 있어요',
+                '출퇴근 설정에서 출퇴근 시간 예측을 켜면 출발 알림을 예약할 수 있어요.',
+              );
               return;
             }
             const alert = await scheduleDepartureAlert();

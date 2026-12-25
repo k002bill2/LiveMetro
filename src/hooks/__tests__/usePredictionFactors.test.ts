@@ -240,4 +240,18 @@ describe('usePredictionFactors', () => {
       expect(result.current.factors[0]?.label).toBe('날씨 정보 없음');
     });
   });
+
+  it('historyEnabled=false이면 패턴 기록이 있어도 "데이터 부족"을 표시한다', async () => {
+    const { result } = renderHook(() =>
+      usePredictionFactors({
+        lineId: '2',
+        direction: 'up',
+        dayOfWeek: WEDNESDAY,
+        historyEnabled: false,
+      })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.factors.find(f => f.id === 'pattern')?.value).toBe('데이터 부족');
+  });
 });

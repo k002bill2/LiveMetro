@@ -129,6 +129,13 @@ describe('MLHeroCard', () => {
     expect(placeholder.getByText('경로를 설정하면 예상 소요 시간과 도착 시각을 알려드려요')).toBeTruthy();
   });
 
+  it('uses the tagLabel prop for both the tag and the accessibility label', () => {
+    const card = wrap(<MLHeroCard predictedMinutes={28} tagLabel="경로 기준 예상" />);
+    expect(card.getByText('경로 기준 예상')).toBeTruthy();
+    expect(card.getByLabelText('경로 기준 예상 28분')).toBeTruthy();
+    expect(card.queryByText('출퇴근 예측')).toBeNull();
+  });
+
   it('fires onPress when tapped', () => {
     const onPress = jest.fn();
     const { getByTestId } = wrap(<MLHeroCard predictedMinutes={28} onPress={onPress} />);
