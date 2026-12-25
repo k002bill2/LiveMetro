@@ -73,7 +73,7 @@ EOF
 ```
 
 ## 주의사항
-- 커밋 전 `/verify-app` 실행 권장
+- 커밋 전 `/verify-app` 통과 필수 (마지막 변경 이후 결과만 인정)
 - 민감한 정보 (API 키, 비밀번호) 포함 여부 확인
 - 브랜치 이름은 `feature/`, `fix/`, `refactor/` 접두사 사용
 - 머지 후 ghost-merge 검증 필수: `git merge-base --is-ancestor <PR-head> origin/main`

@@ -12,7 +12,7 @@ argument-hint: [커밋 메시지]
 
 1. `git status --short` 확인
 2. 변경사항 없으면 중단
-3. `git add -A`
+3. 이번 작업에서 바꾼 파일만 `git add -- <파일>`로 스테이징한다(`git add -A` 금지). `git diff --cached --stat`으로 다른 작업의 변경이 없는지 확인한다
 4. 커밋 메시지:
    - $ARGUMENTS 있으면 그대로 사용
    - 없으면 변경 내용 분석하여 Conventional Commits 형식 자동 생성

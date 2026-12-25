@@ -35,7 +35,8 @@ npm test -- --coverage --coverageReporters="text-summary"
 
 ### 4. 개발 빌드 검증
 ```bash
-npm run build:development
+npx expo-doctor
+npx expo export   # 로컬 번들 검증. EAS 빌드는 CI/배포에서 실행
 ```
 **통과 기준**: 빌드 성공
 
