@@ -5,14 +5,11 @@ description: "음성 합성(TTS), 알림음, 진동, 접근성 서비스 통합.
 
 # Audio & Accessibility Skill
 
-## Resources
-
-- `scripts/tts-test-runner.py` - TTS 안내 문구 생성/검증
-- `assets/accessibility-config.json` - 접근성 설정 (TTS, 진동, 화면 읽기)
-
 ## Overview
 
-LiveMetro의 음성 안내(TTS), 알림음/진동 재생, 접근성(VoiceOver/TalkBack) 기능을 다루는 스킬. 세 서비스(`ttsService`, `soundService`, `accessibilityService`)가 싱글톤 패턴으로 동작하며, 각각 AsyncStorage에 설정을 영속화한다.
+LiveMetro의 음성 안내(TTS), 알림음/진동 재생, 접근성(VoiceOver/TalkBack) 기능을 다루는 스킬. 세 서비스(`ttsService`, `soundService`, `accessibilityService`)가 싱글톤 패턴으로 동작하며, `ttsService`와 `accessibilityService`만 AsyncStorage에 저장한다. 알림음·진동 설정은 사용자 preferences 에 저장한다.
+
+> **음성과 알림음 재생은 현재 동작하지 않는다.** `expo-speech` 가 설치돼 있지 않아 `ttsService.speak()` 는 소리 없이 끝나고, `soundService.isAudioAvailable()` 은 모든 빌드에서 false 다. 살리려면 의존성을 추가하고 네이티브 빌드를 새로 해야 한다.
 
 ## 서비스 아키텍처
 
@@ -20,7 +17,7 @@ LiveMetro의 음성 안내(TTS), 알림음/진동 재생, 접근성(VoiceOver/Ta
 User Preferences (models/user.ts)
   └── SoundPreferences { soundId, vibrationPattern, volume }
 
-Services (싱글톤, AsyncStorage 영속화):
+Services (싱글톤):
   ├── ttsService     ─ expo-speech 래핑, 큐 기반 음성 안내
   ├── soundService   ─ 알림음 재생(제한적) + Vibration API
   └── accessibilityService ─ AccessibilityInfo 래핑, 시스템 설정 감지
@@ -210,7 +207,6 @@ const isScreenReader = await accessibilityService.isScreenReaderActive();
 const isReduceMotion = await accessibilityService.isReduceMotionEnabled();
 
 // 스크린리더 안내 방송
-accessibilityService.announce('열차가 3분 후 도착합니다');
 accessibilityService.announceForAccessibility('지연 알림', { priority: 'high' });
 
 // 접근성 라벨 생성 헬퍼
@@ -276,9 +272,9 @@ if (accessibilityService.shouldUseHapticFeedback()) { /* 햅틱 실행 */ }
 
 1. **expo-speech lazy load**: `loadSpeechModule()`이 null을 반환할 수 있음. 항상 null 체크 필요
 2. **iOS 진동 제한**: `Vibration.vibrate(pattern)`은 iOS에서 패턴 무시, 단순 진동만 동작
-3. **Expo Go 사운드 제약**: `expo-av` 미사용. EAS Build에서만 실제 사운드 재생 가능
+3. **사운드 미구현**: 모든 빌드에서 미리듣기는 Alert 만 띄운다
 4. **cleanup 필수**: `soundService.cleanup()`, `accessibilityService.subscribe()` 반환값으로 해제
-5. **설정 영속화**: 세 서비스 모두 AsyncStorage 키가 다름 (`@livemetro:tts_settings`, `@livemetro:accessibility_settings`)
+5. **설정 영속화**: 두 서비스의 AsyncStorage 키 (`@livemetro:tts_settings`, `@livemetro:accessibility_settings`)
 6. **혼잡도 레벨**: 1-2 여유, 3-4 보통, 5-6 약간 혼잡, 7-8 혼잡, 9-10 매우 혼잡
 
 ## 관련 파일

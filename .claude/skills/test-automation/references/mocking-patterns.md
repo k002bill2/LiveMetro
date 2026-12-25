@@ -1,6 +1,6 @@
 # Jest Mocking Patterns — LiveMetro
 
-외부 의존성 모킹 모범 모음. SKILL.md의 "Step 4: Mock External Dependencies"에서 referenced. **모든 mock은 `jest.mock()` factory 내부에 inline 정의** — 외부 변수 참조 금지 (호이스팅 함정).
+외부 의존성 모킹 모범 모음. SKILL.md의 "Step 4: Mock External Dependencies"에서 referenced. mock 은 `jest.mock()` factory 안에 정의한다. 호이스팅 때문에 factory 밖 변수는 이름이 `mock` 으로 시작할 때만 참조할 수 있다.
 
 ## Firebase
 
@@ -71,13 +71,15 @@ jest.mock('@/services/train/trainService', () => ({
 }));
 ```
 
+아래 두 예제의 `ViewProps` 는 `import type { ViewProps } from 'react-native'` 로 가져온다.
+
 ## expo-linear-gradient (View Pass-through)
 
 ```typescript
 jest.mock('expo-linear-gradient', () => {
   const { View } = require('react-native');
   return {
-    LinearGradient: ({ children, style, testID }: any) => (
+    LinearGradient: ({ children, style, testID }: ViewProps) => (
       <View style={style} testID={testID}>{children}</View>
     ),
   };
@@ -90,7 +92,7 @@ jest.mock('expo-linear-gradient', () => {
 jest.mock('lucide-react-native', () => {
   const { View } = require('react-native');
   return new Proxy({}, {
-    get: () => ({ children }: any) => <View>{children}</View>,
+    get: () => ({ children }: ViewProps) => <View>{children}</View>,
   });
 });
 ```
@@ -100,11 +102,11 @@ jest.mock('lucide-react-native', () => {
 Atomic 컴포넌트가 themeContext 직접 import 시 index alias만 모킹하면 우회 못 함. 두 path 다 모킹.
 
 ```typescript
-jest.mock('@/contexts/themeContext', () => ({
-  useTheme: () => ({ colors: mockColors, dark: false }),
+jest.mock('@/services/theme/themeContext', () => ({
+  useTheme: () => ({ colors: mockColors, isDark: false }),
 }));
-jest.mock('@/theme', () => ({
-  useTheme: () => ({ colors: mockColors, dark: false }),
+jest.mock('@/services/theme', () => ({
+  useTheme: () => ({ colors: mockColors, isDark: false }),
 }));
 ```
 
@@ -120,4 +122,4 @@ afterEach(() => jest.useRealTimers());
 - **Atom barrel cascade**: `@/components/design` barrel import는 모든 atom 로드 → mock 부재 시 폭발. **직접 path 사용 권장**.
 - **Pill atom mock에 Text wrap 필수**: `Pill: ({children}) => children`은 RNTL `getByText`가 raw string 미인식. `<Text>{children}</Text>` wrap.
 - **TDD RED mockResolvedValueOnce 누출**: 미구현 함수가 once 큐 안 소비 → 인접 테스트 누출. GREEN 진입 후 해소.
-- **useAuth mock shape**: `user, firebaseUser, loading, signInAnonymously, signInWithEmail, signUpWithEmail, signOut, updateUserProfile, resetPassword, changePassword` 전부 포함.
+- **useAuth mock shape**: `src/services/auth/AuthContext.tsx` 의 `AuthContextType` 전체를 채운다 (소셜·전화 로그인, `updateUserPreferences` 포함).

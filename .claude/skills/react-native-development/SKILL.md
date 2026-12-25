@@ -29,18 +29,6 @@ description: React Native component development with TypeScript, Expo, and React
 
 코드 예제 전체: [references/code-patterns.md](references/code-patterns.md)
 
-## File Organization
-
-```
-src/
-├── components/   # 재사용 UI
-│   └── train/   # 도메인별
-├── screens/     # 화면 컴포넌트
-├── hooks/       # 커스텀 훅
-├── navigation/  # 네비게이션 설정
-└── utils/       # 유틸
-```
-
 ## BANNED Patterns (Hard Failures)
 
 ### Code
@@ -53,7 +41,7 @@ src/
 | `console.log()` in prod | 제거 또는 `__DEV__` 가드 | 성능 저하 + 정보 노출 |
 | `useEffect` 무 cleanup | return cleanup | 메모리 누수 |
 | `setTimeout/Interval` 무 clear | `clearTimeout/Interval` in cleanup | 언마운트 후 크래시 |
-| `onPress={() => ...}` 인라인 | `useCallback` | 매 렌더마다 새 함수 |
+| `memo` 자식에 넘기는 인라인 핸들러 | `useCallback` | 매 렌더마다 새 함수라 `memo` 가 무효 |
 | 하드코딩 색상 `'#007AFF'` | `colors.primary` (테마) | 다크모드 미지원 |
 | `Dimensions.get` 모듈 레벨 | `useWindowDimensions()` | 회전 시 미갱신 |
 | `fontWeight: '700'` 단독 | `weightToFontFamily('700')` | Pretendard PostScript name 매칭 — pre-commit `lint:typography` 차단 |
@@ -61,38 +49,12 @@ src/
 ### Architecture
 | BANNED | USE INSTEAD | WHY |
 |--------|-------------|-----|
-| 한 파일에 다중 export | 컴포넌트당 1파일 | tree-shaking 저해 |
 | 800줄 초과 파일 | 유틸/서브컴포넌트로 분리 | 응집도 저하 (golden-principles 파일 한도) |
 | Props drilling 3단계+ | Context 또는 composition | 중간 컴포넌트 결합 → 리팩토링 취약 |
 | 컴포넌트에 비동기 로직 직접 | 커스텀 훅 추출 | 렌더 책임 혼재 → 테스트/재사용 어려움 |
 
-## Pre-Output Checklist
+## 완료 전
 
-- [ ] 모든 `useEffect`에 cleanup 함수
-- [ ] 모든 터치 요소에 `accessibilityLabel`
-- [ ] `StyleSheet.create()` 사용
-- [ ] path alias (`@/`) 사용
-- [ ] `any` 타입 없음
-- [ ] 컴포넌트에 `displayName`
-- [ ] 색상은 테마 토큰 (다크모드 대응)
-
-## Accessibility
-
-- 터치 요소: `accessibilityLabel` 필수
-- 적절한 `accessibilityRole` 사용
-- 명도 대비 비율 확보
-- VoiceOver / TalkBack 지원
-
-## Testing
-
-- 모든 컴포넌트 단위 테스트
-- 사용자 인터랙션 테스트
-- 에러 상태 테스트
-- API / 네비게이션 모킹
-
-## Important Notes
-
-- path alias (`@/`) 사용 — 상대 경로 금지
-- useEffect cleanup 필수 (구독·타이머)
-- iOS/Android 키보드 dismiss 처리
-- 두 플랫폼 모두 테스트 후 커밋
+- 접근성·색상 토큰·글꼴은 `.claude/rules/react-native-patterns.md` 를 따른다
+- iOS·Android 키보드 dismiss 를 처리한다
+- 확인하지 못한 플랫폼은 미확인으로 보고한다

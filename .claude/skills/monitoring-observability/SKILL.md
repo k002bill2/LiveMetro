@@ -10,6 +10,8 @@ description: "앱 성능 모니터링, 헬스체크, 크래시 리포팅 시스�
 LiveMetro 앱의 3대 모니터링 서비스: **성능 모니터링**, **헬스체크**, **크래시 리포팅**.
 `MonitoringManager`가 세 서비스를 통합 관리하며, 모두 싱글턴 패턴으로 동작한다.
 
+> **미배선:** 앱 코드에서 `monitoringManager.initialize()` 를 호출하는 곳이 없고, 크래시 전송 함수(`sendToService`)는 비어 있어 리포트가 외부로 나가지 않는다. 배선하면 헬스체크가 서울 API 를 주기적으로 호출해 일일 한도를 쓰므로 먼저 간격을 정한다.
+
 ## Architecture
 
 ```
@@ -172,17 +174,17 @@ await monitoringManager.initialize({
 });
 ```
 
-> DEV 환경에서는 crashReporting과 performance가 기본 비활성. healthCheck는 항상 활성.
+> DEV 환경에서는 crashReporting과 performance가 기본 비활성. healthCheck 는 `initialize()` 를 호출한 뒤에만 돈다.
 
 ### 2. API 호출 성능 기록
 
 ```typescript
 const startTime = Date.now();
 try {
-  const result = await seoulSubwayApi.getRealtimeArrival('강남역');
-  monitoringManager.recordApiCall('getRealtimeArrival', Date.now() - startTime, true);
+  const result = await arrivalService.getArrivals('강남');
+  monitoringManager.recordApiCall('getArrivals', Date.now() - startTime, true);
 } catch (error) {
-  monitoringManager.recordApiCall('getRealtimeArrival', Date.now() - startTime, false);
+  monitoringManager.recordApiCall('getArrivals', Date.now() - startTime, false);
   await monitoringManager.reportError(error as Error, { action: 'fetch_arrival' });
 }
 ```
@@ -225,8 +227,7 @@ await crashReportingService.reportError(error, {
 // 처리된 예외 보고 (handled exception)
 await crashReportingService.reportHandledException(error, { retry: true });
 
-// 디버깅용 브레드크럼 추가
-crashReportingService.addBreadcrumb('역 선택', 'navigation', { station: '강남역' });
+// addBreadcrumb 는 현재 아무 일도 하지 않는다
 ```
 
 ### 6. 헬스체크 수행
@@ -322,7 +323,7 @@ healthCheckService.destroy();           // stopMonitoring + 이력 초기화
 1. **Seoul API 30초 폴링 규칙**: dataFreshness 임계값이 30,000ms인 이유. 이보다 짧은 폴링 금지
 2. **메모리 누수 방지**: `performanceMonitor.clearMetrics()`로 주기적 정리, 메트릭 배열은 각 키당 최대 100개
 3. **큐 크기 제한**: 성능 메트릭 100건, 크래시 리포트 50건으로 제한하여 스토리지 압박 방지
-4. **DEV vs PROD**: DEV에서는 콘솔 로그만, PROD에서만 외부 서비스 전송
+4. **DEV vs PROD**: DEV에서는 콘솔 로그만, 외부 전송은 미구현
 5. **ErrorBoundary 연동**: `componentDidCatch`에서 `performanceMonitor.startMeasure/endMeasure` 사용
 
 ## 상세 API 레퍼런스

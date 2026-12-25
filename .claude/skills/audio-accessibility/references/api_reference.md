@@ -109,7 +109,7 @@ service_alert:
 
 | 이름 | 타입 | 설명 |
 |------|------|------|
-| `NOTIFICATION_SOUNDS` | `readonly SoundOption[]` | 6개 알림음 메타 |
+| `NOTIFICATION_SOUNDS` | `readonly SoundOption[]` | 4개 알림음 메타 |
 | `VIBRATION_PATTERNS` | `readonly VibrationOption[]` | 6개 진동 패턴 메타 |
 | `getVibrationPattern` | `(id) => number[]` | 패턴 배열 반환 |
 

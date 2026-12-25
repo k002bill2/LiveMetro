@@ -68,7 +68,7 @@ Jest + React Native Testing Library 기반 단위·통합 테스트 작성 가�
 ### Mock
 | BANNED | USE INSTEAD |
 |--------|-------------|
-| `jest.fn()` 외부 → `jest.mock` 내부 참조 | factory 내부 inline 정의 |
+| factory 밖 변수를 `jest.mock` 안에서 참조 | factory 안에서 정의. 꼭 필요하면 이름을 `mock` 으로 시작 |
 | `as any` mock 타입 우회 | `as jest.Mock` |
 | `getByText` (중복 텍스트) | `getByTestId` |
 | `expect(x).toBeTruthy()` 존재만 확인 | `toHaveTextContent` / `toBeVisible` |
@@ -84,35 +84,12 @@ Jest + React Native Testing Library 기반 단위·통합 테스트 작성 가�
 | snapshot만 작성 | snapshot + 행동 테스트 |
 | timer mock cleanup 누락 | `afterEach`에 `useRealTimers` |
 
-### LLM Laziness 방지
-| BANNED | REQUIRED |
-|--------|----------|
-| `// ... similar tests` 생략 | 모든 케이스 명시 작성 |
-| `// Add more tests as needed` | 필요한 테스트 전부 작성 |
-| Happy path만 | Happy + Error + Edge 의무 |
-
-## Pre-Output Checklist
-
-- [ ] 외부 의존성 전부 mock 처리
-- [ ] `beforeEach`에서 `jest.clearAllMocks()`
-- [ ] Error 케이스 1개 이상
-- [ ] Edge 케이스 (null, undefined, 빈 배열)
-- [ ] 비동기에 `waitFor` 또는 `act` 사용
-- [ ] Firebase/타이머 cleanup 테스트
-- [ ] mock 변수가 factory 내부 inline
-
 ## Running
 
 ```bash
 npm test                                            # 전체
 npm test -- --watch                                 # watch
 npm test -- --coverage                              # 커버리지 리포트
-npm test -- src/components/__tests__/StationCard    # 특정 파일
+npm test -- src/components/station/__tests__/StationCard    # 특정 파일
 npm test -- -t "renders correctly"                  # 특정 케이스
 ```
-
-## Resources
-
-- [RNTL 공식 문서](https://callstack.github.io/react-native-testing-library/)
-- [Jest 공식 문서](https://jestjs.io/docs/getting-started)
-- [Testing Hooks](https://callstack.github.io/react-native-testing-library/docs/api#renderhook)

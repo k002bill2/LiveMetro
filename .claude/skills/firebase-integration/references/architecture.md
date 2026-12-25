@@ -27,62 +27,13 @@ export const trainService = new TrainService();
 
 ## 2. Multi-tier Fallback (캐싱 전략)
 
-우선순위: **Seoul API → Firebase → AsyncStorage 캐시**. 실시간성을 잃지 않으면서 빈 화면을 막는 표준 패턴.
-
-```typescript
-/**
- * Priority: Seoul API → Firebase → Local Cache
- */
-const getTrainData = async (stationId: string): Promise<Train[]> => {
-  try {
-    // 1. Try Seoul API (primary source)
-    const apiData = await seoulApi.getArrivals(stationId);
-    if (apiData.length > 0) {
-      await cacheData(stationId, apiData);
-      return apiData;
-    }
-  } catch (error) {
-    console.log('Seoul API failed, trying Firebase');
-  }
-
-  try {
-    // 2. Fallback to Firebase
-    const fbData = await trainService.getTrainsByStation(stationId);
-    if (fbData.length > 0) {
-      return fbData;
-    }
-  } catch (error) {
-    console.log('Firebase failed, using cache');
-  }
-
-  // 3. Last resort: Local cache
-  return await getCachedData(stationId);
-};
-```
+실시간 도착은 `arrivalService.getArrivals(stationName)` 을 거친다. 순서는 서버가 수집한 Firestore 캐시 → Seoul API 직접 호출 → AsyncStorage 이며, 정본은 `src/services/arrival/arrivalSource.ts` 다. 새 폴백을 따로 만들지 않는다.
 
 ## 3. Firestore Security Rules
 
-LiveMetro 규칙의 기본 골격. 공개 read + 사용자 격리 write.
+정본은 `firestore.rules` 다. 공용 데이터도 로그인한 사용자만 읽고, 클라이언트는 쓰지 못한다. `users` 는 create·update 에서 보호 필드를 검사하고 delete 를 금지한다. 예제를 베끼지 말고 해당 파일의 기존 패턴을 따른다.
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Public read for subway data
-    match /stations/{stationId} {
-      allow read: if true;
-      allow write: if false; // Only through admin
-    }
-
-    // User-specific data
-    match /users/{userId} {
-      allow read, write: if request.auth.uid == userId;
-    }
-  }
-}
-```
-
-> Rules 변경 시 `firebase emulators:exec --only firestore "npm test:rules"` 통과 필수.
+> Rules 변경 시 `npm run test:rules` (에뮬레이터 실행 포함) 통과 필수.
 
 ## 4. Batch Operations
 
@@ -99,14 +50,7 @@ await batch.commit();
 
 ## 5. Offline Persistence
 
-Firestore는 기본적으로 오프라인 캐시를 자동 제공. 네트워크 토글이 필요한 경우만 명시적으로 제어.
-
-```typescript
-import { enableNetwork, disableNetwork } from 'firebase/firestore';
-
-// Firestore automatically caches data for offline use
-// Monitor connectivity and inform users
-```
+이 앱은 `getFirestore(app)` 만 쓰므로 디스크에 남는 Firestore 캐시가 없다. 재시작 뒤에도 필요한 데이터는 AsyncStorage 에 따로 저장한다.
 
 ## Common Pitfalls (PR 차단 사유)
 

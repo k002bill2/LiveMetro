@@ -14,20 +14,15 @@ description: "서울 지하철 역정보를 앱에서 조회/소비하는 가이
 
 - **Seoul API 원시 응답 파싱/정규화/타입 변환** (arvlDt 초 단위 처리, updnLine 방향 매핑, 응답 shape 정규화) → `subway-data-processor`
 - **외부 Seoul Open API 호출 자체** (fetch, rate-limit/backoff, timeout, API 키 관리, 429 처리) → `api-integration`
-- **경로 탐색·환승·요금 계산** (A*/K-shortest, 최단경로, 환승 시간, 요금 타입) → `route-fare-calculation`
+- **경로 탐색·환승·요금 계산** (Dijkstra/K-shortest, 최단경로, 환승 시간, 요금 타입) → `route-fare-calculation`
 - **주변역의 GPS/정확도 메커니즘** (위치 권한, watchPosition, accuracy 게이트, 적응형 radius 확장 로직) → `location-services`. 이 스킬은 `useNearbyStations`의 **결과 소비만** 담당한다 (radius/maxStations 옵션을 넘기고 `nearbyStations`/`closestStation`을 화면에 쓰는 일). 트리거 키워드 "주변역/가까운역"이 두 스킬에 겹쳐 보이지만, 위치를 *어떻게 측정하느냐*는 `location-services`, 측정된 역 목록을 *어떻게 쓰느냐*가 여기다.
 - **이 스킬은 위 레이어를 호출해 결과를 소비할 뿐**, 그 내부 로직을 새로 작성/수정하지 않는다.
 
 ## 핵심 서비스 계층
 
 ```
-Seoul Open API → seoulSubwayApi.ts (rate limit 30초)
-                        ↓
-Firebase Firestore → trainService.ts (통합 레이어)
-                        ↓
-로컬 JSON 캐시 → stationsDataService.ts (폴백)
-                        ↓
-AsyncStorage → stationCacheService.ts (TTL 7일)
+역 정보:     로컬 JSON (stationsDataService) → Firestore (trainService)
+실시간 도착: arrivalService (서버 수집 Firestore → Seoul API → AsyncStorage)
 ```
 
 ## 역 조회 패턴
@@ -36,7 +31,7 @@ AsyncStorage → stationCacheService.ts (TTL 7일)
 ```typescript
 import { trainService } from '@/services/train/trainService';
 
-// Firebase → Local 폴백 자동 처리
+// 로컬 JSON 우선, 없으면 Firebase
 const station = await trainService.getStation(stationId);
 // stationId: "0222" (station_cd) 또는 "강남" (이름)
 ```
@@ -53,7 +48,7 @@ const results = searchLocalStations('gangnam');
 ### 노선별 역 목록
 ```typescript
 const stations = await trainService.getStationsByLine('2');
-// Firebase → getLocalStationsByLine 폴백
+// 로컬 JSON 우선, 없으면 Firebase
 ```
 
 ### 주변역 조회
@@ -80,6 +75,8 @@ const arrivals = info.arrivals;  // readonly TrainArrival[]
 ```
 
 ### 시간표 조회
+`getTimetableProvider(line) === 'seoul-metro'` 일 때만 호출한다. 화면에서는 KRIC 까지 처리하는 `useTrainSchedule` 을 쓴다.
+
 ```typescript
 const timetable = await seoulSubwayApi.getStationTimetable(
   '0222',   // station_cd
@@ -107,7 +104,7 @@ const branches = getLineBranches(lineKey);       // 노선 서비스 분기들(L
 const color = LINE_COLORS[lineKey];
 ```
 
-**왜 둘 다 필요한가**: `Station.lineId`는 비숫자 노선에서 Seoul API 한글명('수인분당선')으로 들어오는데, API 호출은 그 한글명을 원하고(`toSeoulApiLineName`), 로컬 역 목록/색상 테이블은 lines.json 슬러그('bundang')로 키잉되어 있다(`resolveLineKey`). 한쪽 함수만 쓰면 입력 도메인이 어긋나 조회가 silent-empty가 된다. 실제 wiring은 `useTrainPositions.ts`(API 쪽)와 `TrainPositionScreen.tsx:42-46`(로컬 쪽) 주석에 명시돼 있다.
+**왜 둘 다 필요한가**: `Station.lineId`는 비숫자 노선에서 Seoul API 한글명('수인분당선')으로 들어오는데, API 호출은 그 한글명을 원하고(`toSeoulApiLineName`), 로컬 역 목록/색상 테이블은 lines.json 슬러그('bundang')로 키잉되어 있다(`resolveLineKey`). 한쪽 함수만 쓰면 입력 도메인이 어긋나 조회가 silent-empty가 된다. 실제 wiring은 `useTrainPositions.ts`(API 쪽)와 `TrainPositionScreen.tsx`(로컬 쪽) 주석에 명시돼 있다.
 
 ## Station 모델
 
@@ -134,7 +131,7 @@ interface Station {
 ## 필수 규칙
 
 - **Rate Limit**: Seoul API 호출 시 30초 최소 간격 준수
-- **Fallback**: Firebase 실패 시 반드시 로컬 데이터 폴백
+- **Fallback**: 역 데이터는 `trainService` 를 거친다. 폴백은 그 안에 있다
 - **Cleanup**: `trainService.subscribeToTrainUpdates()` 반환 함수로 구독 정리
 - **에러 처리**: throw 대신 빈 배열/null 반환
 - **캐싱**: `stationCacheService` TTL 7일, 불필요한 API 호출 방지

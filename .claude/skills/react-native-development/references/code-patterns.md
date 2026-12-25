@@ -37,19 +37,6 @@ const styles = StyleSheet.create({
 });
 ```
 
-## 2. File Organization
-
-```
-src/
-├── components/        # Reusable UI components
-│   └── train/        # Domain-specific components
-├── screens/          # Screen components
-│   └── home/         # Feature-based screens
-├── hooks/            # Custom React hooks
-├── navigation/       # Navigation configuration
-└── utils/            # Helper functions
-```
-
 ## 3. Performance (memo · useMemo · useCallback)
 
 ```tsx
@@ -94,7 +81,7 @@ const [error, setError] = useState<string | null>(null);
 try {
   await someAsyncOperation();
 } catch (err) {
-  setError(err instanceof Error ? err.message : 'Unknown error');
+  setError('정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); // 기술 오류 문자열은 노출하지 않는다
   console.error('Operation failed:', err);
 }
 
@@ -109,7 +96,7 @@ try {
 ```tsx
 import { useWindowDimensions } from 'react-native';
 
-function ResponsiveCard(): JSX.Element {
+function ResponsiveCard(): React.JSX.Element {
   // 1순위: 회전·분할화면에 반응하는 훅 (SKILL.md BANNED: 모듈 레벨 Dimensions.get)
   const { width } = useWindowDimensions();
 
@@ -121,19 +108,6 @@ function ResponsiveCard(): JSX.Element {
 
 > **예외 — 정적 레이아웃**: 회전 대응이 불필요한 1회성 상수(예: 스플래시 고정 비율)에 한해 모듈 레벨 `Dimensions.get('window')`을 쓸 수 있다. 그 외 동적 레이아웃은 항상 `useWindowDimensions()` (모듈 레벨은 회전 시 갱신 안 됨 → SKILL.md Hard Failure).
 
-## 7. Platform-Specific Styles
-
-```tsx
-const styles = StyleSheet.create({
-  text: {
-    ...Platform.select({
-      ios: { fontFamily: 'System' },
-      android: { fontFamily: 'Roboto' },
-    }),
-  },
-});
-```
-
 ## 8. Loading State 패턴
 
 ```tsx
@@ -141,9 +115,12 @@ const [loading, setLoading] = useState(true);
 const [data, setData] = useState<DataType | null>(null);
 
 useEffect(() => {
+  let active = true;
   fetchData()
-    .then(setData)
-    .finally(() => setLoading(false));
+    .then((d) => { if (active) setData(d); })
+    .catch((e) => console.error('load failed:', e))
+    .finally(() => { if (active) setLoading(false); });
+  return () => { active = false; };
 }, []);
 
 if (loading) {
@@ -162,19 +139,5 @@ if (loading) {
   ListHeaderComponent={<Header />}
   onEndReached={loadMore}
   onEndReachedThreshold={0.5}
-/>
-```
-
-## 10. Form Input
-
-```tsx
-const [value, setValue] = useState('');
-
-<TextInput
-  value={value}
-  onChangeText={setValue}
-  placeholder="Enter text"
-  autoCapitalize="none"
-  autoCorrect={false}
 />
 ```

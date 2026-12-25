@@ -7,7 +7,7 @@ description: "지하철 이용 통계 및 분석 시스템. 일일/주간 통계
 
 ## Overview
 
-CommuteLog 데이터를 집계하여 일일/주간/월간 통계를 산출하고, 차트 컴포넌트로 시각화하는 시스템. StatisticsService(싱글턴)가 집계를 담당하고, 4개 차트 컴포넌트가 표시를 담당한다.
+CommuteLog 데이터를 집계하여 일일/주간 통계를 산출하고, 차트 컴포넌트로 시각화하는 시스템. StatisticsService(싱글턴)가 집계를 담당하고, 4개 차트 컴포넌트가 표시를 담당한다.
 
 ## 데이터 모델
 
@@ -45,7 +45,7 @@ CommuteLog 데이터를 집계하여 일일/주간/월간 통계를 산출하고
 ### 집계 메서드
 
 ```typescript
-// 종합 요약 (캐시 저장됨, 30분 유효)
+// 종합 요약 (호출마다 다시 계산한다)
 const summary = await statisticsService.calculateSummary(logs);
 
 // 일일 통계

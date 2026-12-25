@@ -17,12 +17,12 @@ description: Firebase integration for authentication, Firestore database, and re
 
 | 컬렉션 | 용도 | 권한 |
 |--------|------|------|
-| `subwayLines/` | 노선 메타데이터 (색상, 이름) | public read |
-| `stations/` | 역 정보 + 좌표 | public read |
-| `trains/` | 실시간 열차 위치 | public read |
-| `trainDelays/` | 지연/장애 알림 | public read |
-| `congestionData/` | 차량별 혼잡도 | public read |
-| `users/` | 사용자 설정 / 즐겨찾기 | uid-scoped write |
+| `subwayLines/` | 노선 메타데이터 (색상, 이름) | 로그인 사용자 read, 클라이언트 write 금지 |
+| `stations/` | 역 정보 + 좌표 | 로그인 사용자 read, 클라이언트 write 금지 |
+| `trains/` | 실시간 열차 위치 | 로그인 사용자 read, 클라이언트 write 금지 |
+| `trainDelays/` | 지연/장애 알림 | 로그인 사용자 read, 클라이언트 write 금지 |
+| `congestionData/` | 차량별 혼잡도 | 로그인 사용자 read, 클라이언트 write 금지 |
+| `users/` | 사용자 설정 / 즐겨찾기 | 본인만 read·create·update. `role`·`isAdmin` 등은 변경 불가, delete 금지 |
 
 > 위 표는 자주 쓰는 컬렉션 발췌이며 전체가 아니다. `delayReports/`(+ `comments/` 서브컬렉션)·`congestionReports/`·`congestionSummary/`·`favorites/`·`commuteSettings/`·`commutePatterns/`·`commuteLogs/`·`smartNotificationSettings/`·`pushTokens/`·`pushDedup/` 등도 존재한다. **전체 컬렉션·권한 모델의 SSOT는 `firestore.rules`** — 권한 가정 전 반드시 해당 파일을 확인할 것.
 
@@ -35,7 +35,7 @@ description: Firebase integration for authentication, Firestore database, and re
 | 실시간 구독 + cleanup | [references/patterns.md](references/patterns.md) §3 |
 | FirebaseError 매핑 / 사용자 메시지 | [references/patterns.md](references/patterns.md) §4 |
 | Service 클래스 / 모듈 인스턴스 구조 | [references/architecture.md](references/architecture.md) §1 |
-| Seoul API → Firebase → 캐시 fallback | [references/architecture.md](references/architecture.md) §2 |
+| 실시간 도착 폴백 | [references/architecture.md](references/architecture.md) §2 |
 | Firestore Security Rules 작성 | [references/architecture.md](references/architecture.md) §3 |
 | Batch / Offline 처리 | [references/architecture.md](references/architecture.md) §4-5 |
 
