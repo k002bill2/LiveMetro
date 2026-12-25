@@ -951,8 +951,8 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
           <SettingToggle
             icon={Sparkles}
             iconTint={{ bg: semantic.violetBg, fg: semantic.violetText }}
-            label="ML 출퇴근 시간 예측"
-            subtitle="과거 이용 데이터 기반 정확도 ±3분"
+            label="출퇴근 시간 예측"
+            subtitle="최근 30일 출퇴근 기록 기준"
             value={smartFeatures.mlPredictionEnabled}
             onValueChange={(v) => handleToggleSmartFeature('mlPredictionEnabled', v)}
             disabled={saving}
@@ -980,7 +980,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
             }
           />
           <Text style={styles.smartFooter}>
-            머신러닝이 평소 이용 패턴을 학습해 더 정확한 예측을 제공해요. 데이터는 기기에만 저장됩니다.
+            같은 요일의 출퇴근 기록을 평균 내 예측해요. 출퇴근 경로와 이동 기록은 서버 계정에 저장됩니다.
           </Text>
         </SettingSection>
       </ScrollView>

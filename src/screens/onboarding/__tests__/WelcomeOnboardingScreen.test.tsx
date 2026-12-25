@@ -66,6 +66,14 @@ describe('WelcomeOnboardingScreen', () => {
     expect(getByTestId('welcome-card-alerts')).toBeTruthy();
   });
 
+  it('describes the prediction card by what it actually does', () => {
+    const { getByText } = render(
+      <WelcomeOnboardingScreen navigation={baseNavigation} route={baseRoute} />,
+    );
+    expect(getByText('출퇴근 예측')).toBeTruthy();
+    expect(getByText('내 출퇴근 기록으로 소요 시간 예측')).toBeTruthy();
+  });
+
   it('navigates to CommuteRoute when "시작하기" is pressed', () => {
     const { getByTestId } = render(
       <WelcomeOnboardingScreen navigation={baseNavigation} route={baseRoute} />,

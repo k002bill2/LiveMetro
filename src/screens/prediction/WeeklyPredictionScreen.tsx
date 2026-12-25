@@ -24,7 +24,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/services/auth/AuthContext';
 import { Alert, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ArrowRight, Bell, ChevronLeft, ChevronRight, Settings2, ShieldCheck, Sparkles, TrendingDown } from 'lucide-react-native';
+import { ArrowRight, Bell, ChevronLeft, ChevronRight, Settings2, ShieldCheck, Sparkles } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -201,8 +201,8 @@ export const WeeklyPredictionScreen: React.FC = () => {
   );
 
   // hasRealPrediction(=실 ML 예측 존재)는 hook이 단일 판정한다. false면 신뢰도
-  // "87% · 지난 30일 학습"과 델타 "3분 빨라요"는 모두 거짓 fallback이므로, 신뢰도
-  // 자리에는 "데이터 수집중"을 표기하고 델타 pill은 숨겨 정직한 빈 상태를 만든다.
+  // "87% · 최근 30일 기록"은 거짓 fallback이므로, 신뢰도 자리에는 "데이터 수집중"을
+  // 표기해 정직한 빈 상태를 만든다.
   const confidencePct =
     effectiveHero?.confidence != null ? Math.round(effectiveHero.confidence * 100) : 87;
   const arrivalTime = effectiveHero?.arrivalTime ?? '';
@@ -365,7 +365,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
             <Pill tone="primary" size="sm" testID="commute-prediction-tag">
               <View style={styles.tagInner}>
                 <Sparkles size={12} color={semantic.primaryNormal} strokeWidth={2.2} />
-                <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>ML 예측</Text>
+                <Text style={[styles.tagText, { color: semantic.primaryNormal }]}>출퇴근 예측</Text>
               </View>
             </Pill>
             {arrivalLabel && (
@@ -389,16 +389,6 @@ export const WeeklyPredictionScreen: React.FC = () => {
                 </Text>
                 <Text style={[styles.bigUnit, { color: semantic.labelNeutral }]}>분</Text>
               </View>
-              {hasRealPrediction && (
-                <View style={styles.deltaPillWrap}>
-                  <Pill tone="pos" size="md">
-                    <View style={styles.tagInner}>
-                      <TrendingDown size={12} color={WANTED_TOKENS.status.green700} strokeWidth={2.4} />
-                      <Text style={styles.deltaText}>3분 빨라요</Text>
-                    </View>
-                  </Pill>
-                </View>
-              )}
             </View>
 
             {/* Range bar — hidden until a shared estimate is available. */}
@@ -442,7 +432,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
                 {hasRealPrediction ? (
                   <>
                     <Text style={[styles.confidenceValue, { color: semantic.labelStrong }]}>{confidencePct}%</Text>
-                    <Text style={[styles.confidenceMeta, { color: semantic.labelAlt }]}>· 지난 30일 학습</Text>
+                    <Text style={[styles.confidenceMeta, { color: semantic.labelAlt }]}>· 최근 30일 기록</Text>
                   </>
                 ) : (
                   <Text
@@ -620,7 +610,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
               // flushed yet — surface a likely-cause hint instead.
               Alert.alert(
                 '알림 설정 실패',
-                '출퇴근 패턴이 충분히 학습되지 않았거나 일시적 오류입니다. 잠시 후 다시 시도해주세요.',
+                '출퇴근 기록이 부족하거나 일시적 오류입니다. 잠시 후 다시 시도해주세요.',
               );
             }
           }}
@@ -764,14 +754,6 @@ const createStyles = (semantic: ReturnType<typeof useSemanticTokens>) => {
     },
     bigUnit: {
       ...typeStyle('title2'),
-    },
-    deltaPillWrap: {
-      marginBottom: spacing.s5 / 2,
-    },
-    deltaText: {
-      fontSize: MIN_FONT_SIZE,
-      fontFamily: weightToFontFamily('700'),
-      color: WANTED_TOKENS.status.green700,
     },
     rangeWrap: {
       gap: spacing.s2,

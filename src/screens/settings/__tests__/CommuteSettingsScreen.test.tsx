@@ -362,6 +362,19 @@ describe('CommuteSettingsScreen', () => {
     expect(flat.lineHeight).toBe(20);
   });
 
+  it('describes prediction as record-based and server-stored', async () => {
+    const { getByText, queryByText } = render(<CommuteSettingsScreen {...createProps()} />);
+    await waitFor(() => expect(getByText('출퇴근 시간 예측')).toBeTruthy());
+    expect(getByText('최근 30일 출퇴근 기록 기준')).toBeTruthy();
+    expect(
+      getByText(
+        '같은 요일의 출퇴근 기록을 평균 내 예측해요. 출퇴근 경로와 이동 기록은 서버 계정에 저장됩니다.',
+      ),
+    ).toBeTruthy();
+    expect(queryByText(/기기에만 저장/)).toBeNull();
+    expect(queryByText(/머신러닝/)).toBeNull();
+  });
+
   it('handles load error gracefully', async () => {
     mockLoadCommuteRoutes.mockRejectedValue(new Error('Network error'));
     const { getByText } = render(<CommuteSettingsScreen {...createProps()} />);
