@@ -140,7 +140,8 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
         [
           { text: '허용 안함', onPress: () => resolve(false), style: 'cancel' },
           { text: '계속', onPress: () => resolve(true) },
-        ]
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
       );
     });
   };
@@ -190,13 +191,18 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
 
       // Show Android 11+ guide
       if (Platform.OS === 'android' && Platform.Version >= 30) {
-        await new Promise<void>((resolve) => {
+        const proceed = await new Promise<boolean>((resolve) => {
           Alert.alert(
             '항상 허용은 필요하지 않습니다',
             '길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.\n\n그래도 "항상 허용"으로 바꾸려면:\n1. "권한" 메뉴 선택\n2. "위치" 선택\n3. "항상 허용" 선택',
-            [{ text: '설정으로 이동', onPress: () => resolve() }]
+            [
+              { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+              { text: '설정으로 이동', onPress: () => resolve(true) },
+            ],
+            { cancelable: true, onDismiss: () => resolve(false) }
           );
         });
+        if (!proceed) return;
       }
 
       setRequestingBackground(true);

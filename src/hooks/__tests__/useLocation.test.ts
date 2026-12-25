@@ -4,8 +4,9 @@
  */
 
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import { AppState, AppStateStatus } from 'react-native';
-import { useLocation, useCurrentLocation } from '../useLocation';
+import { Alert, AppState, AppStateStatus, Platform } from 'react-native';
+import { useLocation, useCurrentLocation, resetLocationPermissionState } from '../useLocation';
+import { useNearbyStations } from '../useNearbyStations';
 import { locationService, LocationCoordinates } from '../../services/location/locationService';
 
 // Mock dependencies
@@ -27,12 +28,22 @@ jest.mock('expo-location', () => ({
 
 // Mock Alert
 jest.mock('react-native/Libraries/Alert/Alert', () => ({
-  alert: jest.fn((_, __, buttons) => {
-    // Automatically press the "confirm" button (second option)
-    if (buttons && buttons.length > 1) {
-      buttons[1].onPress?.();
-    }
-  }),
+  __esModule: true,
+  default: {
+    alert: jest.fn((_, __, buttons) => {
+      // Automatically press the "confirm" button (second option)
+      if (buttons && buttons.length > 1) {
+        buttons[1].onPress?.();
+      }
+    }),
+  },
+}));
+
+jest.mock('../../services/train/trainService', () => ({
+  trainService: {
+    getSubwayLines: jest.fn(() => Promise.resolve([])),
+    getStationsByLine: jest.fn(() => Promise.resolve([])),
+  },
 }));
 
 const mockLocationService = locationService as jest.Mocked<typeof locationService>;
@@ -59,6 +70,7 @@ const createMockLocation = (overrides?: Partial<LocationCoordinates>): LocationC
 describe('useLocation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetLocationPermissionState();
     mockLocationService.initialize.mockResolvedValue(true);
     mockLocationService.getCurrentLocation.mockResolvedValue(createMockLocation());
     mockLocationService.startLocationTracking.mockResolvedValue(true);
@@ -725,6 +737,155 @@ describe('useLocation', () => {
         expect.any(Function),
         expect.objectContaining({ mode: 'highAccuracy' })
       );
+    });
+  });
+});
+
+describe('위치 권한 요청 공유', () => {
+  const ExpoLocation = require('expo-location');
+  const TITLE = '위치 권한이 필요합니다';
+  const originalOS = Platform.OS;
+  const originalVersion = Object.getOwnPropertyDescriptor(Platform, 'Version');
+  type Buttons = { text?: string; onPress?: () => void }[];
+  let status = 'undetermined';
+  let answer: string | null = null;
+  const alerts: { title: string; buttons: Buttons; options?: { onDismiss?: () => void; cancelable?: boolean } }[] = [];
+  let alertSpy: jest.SpyInstance;
+  const explanations = (): typeof alerts => alerts.filter(a => a.title === TITLE);
+  const press = async (index: number, text: string): Promise<void> => {
+    await act(async () => {
+      explanations()[index]?.buttons.find(b => b.text === text)?.onPress?.();
+    });
+  };
+  const flush = async (): Promise<void> => {
+    await act(async () => {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    });
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetLocationPermissionState();
+    status = 'undetermined';
+    answer = null;
+    alerts.length = 0;
+    ExpoLocation.getForegroundPermissionsAsync.mockImplementation(async () => ({ status }));
+    mockLocationService.initialize.mockImplementation(async () => {
+      status = 'granted';
+      return true;
+    });
+    mockLocationService.getCurrentLocation.mockResolvedValue(null);
+    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons, options) => {
+      alerts.push({ title, buttons: (buttons ?? []) as Buttons, options });
+      if (answer) (buttons as Buttons | undefined)?.find(b => b.text === answer)?.onPress?.();
+    });
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+    ExpoLocation.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    Platform.OS = originalOS;
+    if (originalVersion) Object.defineProperty(Platform, 'Version', originalVersion);
+    jest.useRealTimers();
+  });
+
+  it('useNearbyStations 마운트에 설명 창은 1번만 뜬다', async () => {
+    renderHook(() => useNearbyStations());
+    await flush();
+    expect(explanations()).toHaveLength(1);
+  });
+
+  it('훅 인스턴스 2개를 동시에 마운트해도 1번이고 결과가 모두에게 전달된다', async () => {
+    const { result } = renderHook(() => ({ a: useLocation(), b: useLocation() }));
+    await flush();
+    expect(explanations()).toHaveLength(1);
+    await press(0, '계속');
+    await flush();
+    expect(result.current.a.hasPermission).toBe(true);
+    expect(result.current.b.hasPermission).toBe(true);
+    expect(mockLocationService.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('창이 뜨기 전에 권한이 허용되면 설명 창이 뜨지 않는다', async () => {
+    ExpoLocation.getForegroundPermissionsAsync.mockImplementation(async () => {
+      status = 'granted';
+      return { status };
+    });
+    renderHook(() => useNearbyStations());
+    await flush();
+    expect(explanations()).toHaveLength(0);
+  });
+
+  it('허용 안함 뒤 재시도 타이머가 지나도 다시 뜨지 않고, 직접 새로고침하면 다시 뜬다', async () => {
+    jest.useFakeTimers();
+    const { result } = renderHook(() => useNearbyStations());
+    await flush();
+    await press(0, '허용 안함');
+    await flush();
+    await act(async () => {
+      jest.advanceTimersByTime(20000);
+    });
+    await flush();
+    expect(explanations()).toHaveLength(1);
+    await act(async () => {
+      result.current.refresh();
+    });
+    await flush();
+    expect(explanations()).toHaveLength(2);
+  });
+
+  it('Android 뒤로 가기로 설명 창을 닫으면 거부로 끝난다', async () => {
+    const { result } = renderHook(() => useLocation());
+    await flush();
+    expect(explanations()[0]?.options?.cancelable).toBe(true);
+    await act(async () => {
+      explanations()[0]?.options?.onDismiss?.();
+    });
+    await flush();
+    expect(result.current.loading).toBe(false);
+    expect(mockLocationService.initialize).not.toHaveBeenCalled();
+  });
+
+  it('요청이 실패한 뒤 다음 요청은 정상 동작한다', async () => {
+    ExpoLocation.getForegroundPermissionsAsync.mockRejectedValueOnce(new Error('boom'));
+    answer = '계속';
+    const { result } = renderHook(() => useLocation());
+    await flush();
+    expect(result.current.hasPermission).toBe(false);
+    await act(async () => {
+      await result.current.getCurrentLocation();
+    });
+    expect(result.current.hasPermission).toBe(true);
+    expect(explanations()).toHaveLength(1);
+  });
+
+  describe('항상 허용 안내 창', () => {
+    const GUIDE = '항상 허용은 필요하지 않습니다';
+    const openGuide = async (): Promise<{ done: Promise<boolean> }> => {
+      Platform.OS = 'android';
+      Object.defineProperty(Platform, 'Version', { configurable: true, get: () => 34 });
+      status = 'granted';
+      const { result } = renderHook(() => useLocation());
+      await flush();
+      let done!: Promise<boolean>;
+      await act(async () => {
+        done = result.current.requestBackgroundPermission();
+      });
+      await flush();
+      return { done };
+    };
+
+    it.each(['취소', '뒤로 가기'])('%s로 닫으면 백그라운드 권한을 요청하지 않는다', async (how) => {
+      const { done } = await openGuide();
+      const guide = alerts.find(a => a.title === GUIDE);
+      expect(guide?.buttons.map(b => b.text)).toEqual(['취소', '설정으로 이동']);
+      await act(async () => {
+        if (how === '취소') guide?.buttons[0]?.onPress?.();
+        else guide?.options?.onDismiss?.();
+        await expect(done).resolves.toBe(false);
+      });
+      expect(mockLocationService.requestBackgroundPermission).not.toHaveBeenCalled();
+      expect(alerts).toHaveLength(1);
     });
   });
 });

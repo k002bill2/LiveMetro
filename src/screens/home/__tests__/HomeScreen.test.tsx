@@ -156,6 +156,17 @@ jest.mock('@/hooks/useNearbyStations', () => ({
   useNearbyStations: () => mockUseNearbyStations(),
 }));
 
+// The shared permission flow (explanation alert, single in-flight request) is
+// covered in useLocation.test.ts; here it delegates to the system-request mock.
+const mockEnsureLocationPermission = jest.fn(async (_request: { userInitiated: boolean }) => {
+  const { status } = await require('expo-location').requestForegroundPermissionsAsync();
+  return status === 'granted' ? 'granted' : 'denied';
+});
+jest.mock('@/hooks/useLocation', () => ({
+  ensureLocationPermission: (request: { userInitiated: boolean }) =>
+    mockEnsureLocationPermission(request),
+}));
+
 const mockScheduleDepartureAlert = jest.fn();
 jest.mock('@/hooks/useDelayDetection', () => ({
   useDelayDetection: jest.fn(() => ({ delays: [], loading: false, error: null })),
@@ -1246,6 +1257,16 @@ describe('HomeScreen', () => {
       fireEvent.press(getByText('위치 권한 허용'));
       await waitFor(() =>
         expect(mockShowInfo).toHaveBeenCalledWith('위치 권한이 필요합니다. 설정에서 수동으로 허용해주세요.')
+      );
+    });
+  });
+
+  describe('Location permission path', () => {
+    it('asks through the shared flow on mount, as an automatic request', async () => {
+      mockLocationRequest.mockResolvedValue({ status: 'granted' });
+      render(<HomeScreen />);
+      await waitFor(() =>
+        expect(mockEnsureLocationPermission).toHaveBeenCalledWith({ userInitiated: false }),
       );
     });
   });
