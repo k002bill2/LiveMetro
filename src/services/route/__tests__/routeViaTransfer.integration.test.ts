@@ -6,8 +6,9 @@
  */
 import { routeVia } from '@services/route/routeVia';
 import { getFastestRoute } from '@services/route/kShortestPath';
+import { resolveInternalStationId } from '@utils/stationIdResolver';
 import { LINE_STATIONS, STATIONS } from '@/utils/subwayMapData';
-import { AVG_TRANSFER_TIME, type Route } from '@models/route';
+import { AVG_TRANSFER_TIME, type Route, type RouteSegment } from '@models/route';
 
 const SANGOK = 's_ec82b0ea';
 
@@ -24,11 +25,18 @@ const revisits = (route: Route): boolean => {
 const transferNames = (route: Route): string[] =>
   route.segments.filter((s) => s.isTransfer).map((s) => s.fromStationName);
 
+// 구간 → 하위 노선(`2::0` 본선, `2::2` 신정지선). 한 구간은 하위 노선 하나에만 속한다.
+const SUB_LINE_OF_HOP = new Map<string, string>();
+
+const subLineOf = (s: RouteSegment): string =>
+  SUB_LINE_OF_HOP.get(`${s.lineId}|${s.fromStationId}|${s.toStationId}`)!;
+
+/** 그래프와 같은 기준: 들어온 하위 노선과 나가는 하위 노선이 다르면 환승이다. */
 const changesLineAt = (route: Route, via: string): boolean => {
   const rides = route.segments.filter((s) => !s.isTransfer);
   const into = rides.find((s) => s.toStationId === via);
   const out = rides.find((s) => s.fromStationId === via);
-  return !!into && !!out && into.lineId !== out.lineId;
+  return !!into && !!out && subLineOf(into) !== subLineOf(out);
 };
 
 /** 추천 목록과 같은 기준의 1회 환승 후보. */
@@ -41,21 +49,24 @@ const candidateVias = (from: string, to: string): string[] =>
     })
     .map(([id]) => id);
 
-// 역 단위 인접 목록: 역 → [이웃 역, 노선].
+// 역 단위 인접 목록: 역 → [이웃 역, 하위 노선].
 const ADJACENT = new Map<string, [string, string][]>();
-const link = (a: string, b: string, line: string): void => {
-  ADJACENT.set(a, [...(ADJACENT.get(a) ?? []), [b, line]]);
-  ADJACENT.set(b, [...(ADJACENT.get(b) ?? []), [a, line]]);
+const link = (a: string, b: string, line: string, sub: number): void => {
+  const subLine = `${line}::${sub}`;
+  SUB_LINE_OF_HOP.set(`${line}|${a}|${b}`, subLine);
+  SUB_LINE_OF_HOP.set(`${line}|${b}|${a}`, subLine);
+  ADJACENT.set(a, [...(ADJACENT.get(a) ?? []), [b, subLine]]);
+  ADJACENT.set(b, [...(ADJACENT.get(b) ?? []), [a, subLine]]);
 };
 Object.entries(LINE_STATIONS).forEach(([line, subs]) =>
   subs.forEach((ids, sub) => {
-    ids.slice(1).forEach((id, i) => link(ids[i]!, id, line));
-    if (line === '2' && sub === 0) link(ids[ids.length - 1]!, ids[0]!, line);
+    ids.slice(1).forEach((id, i) => link(ids[i]!, id, line, sub));
+    if (line === '2' && sub === 0) link(ids[ids.length - 1]!, ids[0]!, line, sub);
   }),
 );
 
 /**
- * 구현과 무관한 존재 판정: via에서 서로 다른 노선으로 나가 from과 to에 각각
+ * 구현과 무관한 존재 판정: via에서 서로 다른 하위 노선으로 나가 from과 to에 각각
  * 닿는, 역이 겹치지 않는 두 길이 있는가 (역 용량 1, 유량 2의 최대 유량).
  */
 const validRouteExists = (from: string, via: string, to: string): boolean => {
@@ -170,5 +181,99 @@ describe('routeVia — 고른 환승역에서 갈아탄다', () => {
       return !satisfied && validRouteExists(from, via, to);
     });
     expect(broken.map((id) => STATIONS[id]!.name)).toEqual([]);
+  });
+});
+
+describe('routeVia — 본선↔지선도 갈아타는 것이다', () => {
+  const autoTransfersAt = (auto: Route, via: string): boolean =>
+    auto.segments.some((s) => s.isTransfer && s.fromStationId === via) && !revisits(auto);
+
+  it.each([
+    ['문래 → 양천구청', '0235', '0248', 11.4],
+    ['양천구청 → 문래', '0248', '0235', 11.4],
+    ['양천구청 → 강남', '0248', '0222', 42.2],
+    ['강남 → 양천구청', '0222', '0248', 42.2],
+    ['신정네거리 → 구로디지털단지', '0249', '0232', 17.0],
+    ['신정네거리 → 홍대입구', '0249', '0239', 25.4],
+  ])('%s: 신도림을 고르면 자동 경로와 같다', (_label, fromCd, toCd, minutes) => {
+    const from = resolveInternalStationId(fromCd)!;
+    const to = resolveInternalStationId(toCd)!;
+    const auto = getFastestRoute(from, to)!;
+    const route = routeVia(from, 'sindorim', to)!;
+
+    expect(route.totalMinutes).toBeCloseTo(minutes, 6);
+    expect(transferNames(route)).toEqual(['신도림']);
+    expect(route.segments).toEqual(auto.segments);
+  });
+
+  it.each([
+    ['konkuk_univ', 100.98],
+    ['gangnam_gu_office', 75.8],
+    ['daelim', 76.56],
+    ['sindorim', 83.6],
+  ])('산곡 ↔ 선릉, %s: 다른 노선 간 환승 시간은 그대로다', (via, minutes) => {
+    expect(routeVia(SANGOK, via, 'seolleung')!.totalMinutes).toBeCloseTo(minutes, 2);
+    expect(routeVia('seolleung', via, SANGOK)!.totalMinutes).toBeCloseTo(minutes, 2);
+  });
+
+  it('같은 하위 노선으로 분기역을 지나가면 환승이 아니다 (뚝섬 → 성수 → 건대입구)', () => {
+    const trunk = LINE_STATIONS['2']![0]!;
+    const seongsu = trunk.indexOf('seongsu');
+    const route = routeVia(trunk[seongsu - 1]!, 'seongsu', trunk[seongsu + 1]!)!;
+
+    expect(route.transferCount).toBe(0);
+  });
+
+  it('이어 붙인 경로가 되돌아가면 본선↔지선 환승으로 다시 찾는다 (도화 → 구로 → 구일)', () => {
+    const idOf = (name: string): string =>
+      LINE_STATIONS['1']!.flat().find((id) => STATIONS[id]!.name === name)!;
+    const route = routeVia(idOf('도화'), 'guro', idOf('구일'))!;
+
+    expect(revisits(route)).toBe(false);
+    expect(changesLineAt(route, 'guro')).toBe(true);
+  });
+
+  // 분기역 전수: 한 노선의 하위 노선 둘 이상에 있는 역.
+  const junctions = Object.entries(LINE_STATIONS).flatMap(([line, subs]) =>
+    [...new Set(subs.flat())]
+      .map((id) => ({ line, id, subs: subs.filter((ids) => ids.includes(id)) }))
+      .filter((junction) => junction.subs.length > 1),
+  );
+
+  it.each(junctions.map((j) => [`${j.line} ${STATIONS[j.id]!.name}`, j] as const))(
+    '%s: 자동 경로가 여기서 갈아타면, 직접 골라도 느려지지 않는다',
+    (_label, { id: via, subs }) => {
+      const near = subs.map((ids) => {
+        const at = ids.indexOf(via);
+        return [at - 3, at - 1, at + 1, at + 3]
+          .map((i) => ids[i])
+          .filter((id): id is string => !!id && id !== via);
+      });
+      const pairs = near.flatMap((froms, i) =>
+        near.flatMap((tos, j) => (i === j ? [] : froms.flatMap((f) => tos.map((t) => [f, t])))),
+      );
+      const compared = pairs.flatMap(([from, to]) => {
+        const auto = getFastestRoute(from!, to!);
+        if (!auto || !autoTransfersAt(auto, via)) return [];
+        const route = routeVia(from!, via, to!)!;
+        return [{ from, to, auto: auto.totalMinutes, chosen: route.totalMinutes }];
+      });
+
+      expect(compared.length).toBeGreaterThan(0);
+      expect(compared.filter((c) => c.chosen > c.auto + 1e-6)).toEqual([]);
+    },
+  );
+
+  it.each(
+    junctions
+      .filter((j) => STATIONS[j.id]!.lines.length === 1)
+      .map((j) => [`${j.line} ${STATIONS[j.id]!.name}`, j] as const),
+  )('%s: 노선이 하나뿐인 분기역도 환승 표시와 시간이 들어간다', (_label, { id: via, subs }) => {
+    const [from, to] = subs.map((ids) => ids[ids.indexOf(via) - 1] ?? ids[ids.indexOf(via) + 1]!);
+    const auto = getFastestRoute(from!, to!)!;
+    const route = routeVia(from!, via, to!)!;
+
+    expect(transferNames(auto)).toEqual([STATIONS[via]!.name]);
+    expect(route.segments).toEqual(auto.segments);
   });
 });
