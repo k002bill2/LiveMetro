@@ -19,12 +19,12 @@ import { useSemanticTokens } from '@/services/theme';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Map as MapIcon, MapPin, Megaphone, Search, TrainFront } from 'lucide-react-native';
-import * as Location from 'expo-location';
 import { NavigationProp, useIsFocused, useNavigation } from '@react-navigation/native';
 
 import { useAuth } from '../../services/auth/AuthContext';
 import { useI18n } from '../../services/i18n';
 import { useNearbyStations } from '../../hooks/useNearbyStations';
+import { ensureLocationPermission } from '@/hooks/useLocation';
 import { useDelayDetection } from '../../hooks/useDelayDetection';
 import { useCommuteHeroEstimate } from '../../hooks/useCommuteHeroEstimate';
 import { useStartCommuteGuidance } from '../../hooks/useStartCommuteGuidance';
@@ -185,9 +185,8 @@ export const HomeScreen: React.FC = () => {
   const initializeScreen = useCallback(async (): Promise<void> => {
     try {
       setLoading(true);
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      const granted = status === 'granted';
-      setLocationPermission(granted);
+      const result = await ensureLocationPermission({ userInitiated: false });
+      setLocationPermission(result === 'granted');
       // Favorites are no longer loaded here — they flow reactively from
       // FavoritesContext (see favoriteStations memo above).
     } catch {
@@ -270,8 +269,8 @@ export const HomeScreen: React.FC = () => {
   }, [navigation]);
 
   const requestLocationPermission = useCallback(async (): Promise<void> => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status === 'granted') {
+    const result = await ensureLocationPermission({ userInitiated: true });
+    if (result === 'granted') {
       setLocationPermission(true);
       showSuccess('위치 권한이 허용되었습니다');
       refreshNearby();

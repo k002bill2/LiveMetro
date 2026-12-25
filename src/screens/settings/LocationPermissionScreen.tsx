@@ -140,7 +140,8 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
         [
           { text: '허용 안함', onPress: () => resolve(false), style: 'cancel' },
           { text: '계속', onPress: () => resolve(true) },
-        ]
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
       );
     });
   };

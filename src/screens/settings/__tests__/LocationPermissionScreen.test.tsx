@@ -354,7 +354,7 @@ describe('LocationPermissionScreen', () => {
         expect(Alert.alert).toHaveBeenCalledWith(
           '위치 권한이 필요합니다',
           expect.any(String),
-          expect.any(Array),
+          expect.any(Array), expect.any(Object)
         );
       });
     });
@@ -373,6 +373,7 @@ describe('LocationPermissionScreen', () => {
           '위치 권한이 필요합니다',
           expect.stringContaining('주변 역 찾기'),
           expect.any(Array),
+          expect.any(Object),
         );
       });
     });

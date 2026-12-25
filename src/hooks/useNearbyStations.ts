@@ -281,7 +281,7 @@ export const useNearbyStations = (options: UseNearbyStationsOptions = {}) => {
       clearTimeout(autoRetryTimerRef.current);
       autoRetryTimerRef.current = null;
     }
-    getCurrentLocation();
+    getCurrentLocation({ userInitiated: true });
   }, [getCurrentLocation]);
 
   /**
