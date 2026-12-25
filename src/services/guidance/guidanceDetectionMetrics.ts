@@ -63,7 +63,7 @@ export const DETECTION_METRICS_CAP = 200;
 
 /**
  * Physical retention window (90 days). Bounded to honor the privacy policy's
- * "로그 데이터: 최대 90일 동안 보존" promise (privacyPolicyContent.ts §5): this
+ * 90-day promise for on-device guidance records (legalContent.ts 제 4 조): this
  * device-local log carries station/line/timestamp (locational) data, so it must
  * not physically outlive that window even if the cap isn't reached.
  */
