@@ -92,6 +92,16 @@ beforeEach(() => {
 });
 
 describe('SignupStep1Screen', () => {
+  it('states the actual Firebase phone auth and storage behaviour, without NICE copy', () => {
+    const { getByText, queryByText } = render(<SignupStep1Screen />);
+    expect(getByText(/입력하신 번호는 가입과 로그인에 사용해요\./)).toBeTruthy();
+    expect(
+      getByText(/휴대전화 인증은 Google\(Firebase\)이 처리하며, 전화번호는 로그인 계정에 저장돼요\.\s통신사, 이름, 생년월일은 저장하지 않아요\./),
+    ).toBeTruthy();
+    expect(queryByText(/NICE/)).toBeNull();
+    expect(queryByText(/본인 확인 외/)).toBeNull();
+  });
+
   it('renders input phase with disabled "인증 요청" button when fields incomplete', () => {
     const { getByTestId, getByText } = render(<SignupStep1Screen />);
     expect(getByTestId('signup-step1-title')).toBeTruthy();
