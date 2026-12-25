@@ -91,6 +91,8 @@ firestore-debug.log
 *.mov
 *.mp4
 *.avi
+# 홈페이지에 쓰는 소개 영상(6.4MB)만 예외로 추적
+!livemetro-web/media/congestion-film/livemetro-congestion-20s-v2.mp4
 
 logs
 dev-debug.log
