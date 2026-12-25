@@ -194,7 +194,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       <View style={styles.tagRow}>
         <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
           <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
-          <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
+          <Text style={[styles.tagText, { color: ink.tagFg }]}>출퇴근 예측</Text>
         </Pill>
         {confidencePct !== null && (
           <Text
@@ -303,7 +303,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     testID: testID ?? 'ml-hero-card',
     onPress,
     accessibilityRole: onPress ? ('button' as const) : undefined,
-    accessibilityLabel: `ML 출퇴근 예측 ${displayMinutes}분`,
+    accessibilityLabel: `출퇴근 예측 ${displayMinutes}분`,
   };
 
   if (!footer && !routeArea && !stats) {
@@ -393,7 +393,7 @@ MLHeroCard.displayName = 'MLHeroCard';
  */
 const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
   title = '출퇴근 경로 설정',
-  message = '경로를 설정하면 ML이 예상 소요 시간과 도착 시각을 알려드려요',
+  message = '경로를 설정하면 예상 소요 시간과 도착 시각을 알려드려요',
   ctaLabel = '지금 설정하기',
   onPress,
   style,
@@ -415,7 +415,7 @@ const MLHeroCardPlaceholderImpl: React.FC<MLHeroCardPlaceholderProps> = ({
     >
       <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
         <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
-        <Text style={[styles.tagText, { color: ink.tagFg }]}>ML 출퇴근 예측</Text>
+        <Text style={[styles.tagText, { color: ink.tagFg }]}>출퇴근 예측</Text>
       </Pill>
 
       <View style={styles.summary}>

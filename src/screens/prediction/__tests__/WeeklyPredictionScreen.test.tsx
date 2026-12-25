@@ -292,10 +292,10 @@ describe('WeeklyPredictionScreen', () => {
     expect(getByTestId('commute-prediction-back')).toBeTruthy();
   });
 
-  it('renders ML 예측 tag in the hero header', () => {
+  it('renders 출퇴근 예측 tag in the hero header', () => {
     const { getByTestId, getByText } = render(<WeeklyPredictionScreen />);
     expect(getByTestId('commute-prediction-tag')).toBeTruthy();
-    expect(getByText('ML 예측')).toBeTruthy();
+    expect(getByText('출퇴근 예측')).toBeTruthy();
   });
 
   it('renders hero lead text', () => {
@@ -805,10 +805,10 @@ describe('WeeklyPredictionScreen', () => {
   it('shows "데이터 수집중" when no real ML prediction exists', () => {
     const { getByText, queryByText } = render(<WeeklyPredictionScreen />);
     expect(getByText('데이터 수집중')).toBeTruthy();
-    expect(queryByText('· 지난 30일 학습')).toBeNull();
+    expect(queryByText('· 최근 30일 기록')).toBeNull();
   });
 
-  // Happy: a real prediction (non-null) restores the percentage + learning
+  // Happy: a real prediction (non-null) restores the percentage + record
   // meta and removes the collecting label. Uses mockReturnValue (not Once)
   // because the screen re-renders on async slot state updates and each render
   // re-reads useMLPrediction — a one-shot override would be consumed by the
@@ -840,7 +840,8 @@ describe('WeeklyPredictionScreen', () => {
     });
     const { getByText, queryByText, findByText } = render(<WeeklyPredictionScreen />);
     expect(await findByText('92%')).toBeTruthy();
-    expect(getByText('· 지난 30일 학습')).toBeTruthy();
+    expect(getByText('· 최근 30일 기록')).toBeTruthy();
+    expect(queryByText('3분 빨라요')).toBeNull();
     expect(queryByText('데이터 수집중')).toBeNull();
   });
 });

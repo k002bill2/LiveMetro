@@ -8,7 +8,7 @@ import React from 'react';
 import { Search, Map, Megaphone, FileText, Bell } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { render, fireEvent, renderHook } from '@testing-library/react-native';
-import { MLHeroCard } from '../MLHeroCard';
+import { MLHeroCard, MLHeroCardPlaceholder } from '../MLHeroCard';
 import { HomeTopBar } from '../HomeTopBar';
 import { QuickActionsGrid } from '../QuickActionsGrid';
 import { ThemeProvider, useSemanticTokens } from '@/services/theme';
@@ -117,6 +117,16 @@ describe('MLHeroCard', () => {
   it('renders no footer container when the footer prop is absent', () => {
     const { queryByTestId } = wrap(<MLHeroCard predictedMinutes={28} />);
     expect(queryByTestId('ml-hero-footer')).toBeNull();
+  });
+
+  it('labels the card and placeholder without claiming ML', () => {
+    const card = wrap(<MLHeroCard predictedMinutes={28} />);
+    expect(card.getByText('출퇴근 예측')).toBeTruthy();
+    expect(card.getByLabelText('출퇴근 예측 28분')).toBeTruthy();
+
+    const placeholder = wrap(<MLHeroCardPlaceholder />);
+    expect(placeholder.getByText('출퇴근 예측')).toBeTruthy();
+    expect(placeholder.getByText('경로를 설정하면 예상 소요 시간과 도착 시각을 알려드려요')).toBeTruthy();
   });
 
   it('fires onPress when tapped', () => {

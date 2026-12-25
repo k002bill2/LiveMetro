@@ -68,8 +68,8 @@ const VALUE_PROPS: readonly ValueProp[] = [
     id: 'ml',
     icon: Sparkles,
     tone: 'violet',
-    title: 'ML 출퇴근 예측',
-    body: '내 패턴을 학습해 ±3분 정확도',
+    title: '출퇴근 예측',
+    body: '내 출퇴근 기록으로 소요 시간 예측',
   },
   {
     id: 'alerts',
