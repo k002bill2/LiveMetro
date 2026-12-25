@@ -9,7 +9,7 @@
  *
  * Synced with the Wanted v6 hand-off (auth-signup-steps.jsx:236): SignupHeader
  * (no back chevron), ring hero with single outer pulse, avatar-first
- * summary card, grouped icon checklist, tinted bonus note.
+ * summary card, grouped icon checklist, tinted info note.
  * Design refresh (artboard 09): single primaryBg ring + 80px check core,
  * solid avatar, Wanted badge pills, CTA block pinned to the bottom.
  */
@@ -32,7 +32,6 @@ import {
   Bell,
   Check,
   ChevronRight,
-  Gift,
   Star,
   TramFront,
 } from 'lucide-react-native';
@@ -359,18 +358,14 @@ export const SignupStep3Screen: React.FC = () => {
           })}
         </View>
 
-        {/* Welcome bonus — primary tinted note */}
+        {/* Route setup note — primary tinted */}
         <View
           style={[styles.bonus, { backgroundColor: semantic.primaryBg }]}
           testID="signup-step3-bonus"
         >
-          <Gift size={18} color={semantic.primaryNormal} strokeWidth={2} />
+          <TramFront size={18} color={semantic.primaryNormal} strokeWidth={2} />
           <Text style={[styles.bonusText, { color: semantic.primaryNormal }]}>
-            첫 가입 보너스{' '}
-            <Text style={styles.bonusEmph}>
-              30일 ML 예측 무제한
-            </Text>{' '}
-            활성화됨
+            경로를 등록하면 예상 소요 시간을 알려드려요
           </Text>
         </View>
 
@@ -588,10 +583,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '500',
     fontFamily: weightToFontFamily('500'),
-  },
-  bonusEmph: {
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
   },
   ctaWrap: {
     marginTop: 'auto',

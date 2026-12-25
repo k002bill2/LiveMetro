@@ -256,7 +256,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
             style={[styles.subtitle, { color: semantic.labelAlt }]}
             testID="signup-step2-subtitle"
           >
-            이메일로 가입하면 출퇴근 패턴 학습과{'\n'}기기 간 동기화를 사용할 수 있어요.
+            이메일로 가입하면 출퇴근 기록 저장과{'\n'}기기 간 동기화를 사용할 수 있어요.
           </Text>
 
           <View style={styles.fields}>

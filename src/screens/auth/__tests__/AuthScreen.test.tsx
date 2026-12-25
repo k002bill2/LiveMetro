@@ -205,6 +205,11 @@ describe('AuthScreen', () => {
     expect(getByTestId('auth-terms')).toBeTruthy();
   });
 
+  it('describes prediction as based on commute records', async () => {
+    const { findByText } = render(<AuthScreen />);
+    expect(await findByText(/내 출퇴근 기록으로 도착 시간을 예측하고,/)).toBeTruthy();
+  });
+
   it('navigates to EmailLogin when the email CTA is pressed', async () => {
     const { getByTestId } = render(<AuthScreen />);
     await flushBootstrap();

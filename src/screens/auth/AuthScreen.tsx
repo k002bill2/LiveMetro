@@ -250,7 +250,7 @@ export const AuthScreen: React.FC = () => {
           <View style={styles.headWrap}>
             <Text style={titleStyle}>출퇴근, 1초도 낭비 없이.</Text>
             <Text style={subtitleStyle}>
-              내 출퇴근 패턴을 학습해 도착 시간을 예측하고,{'\n'}실시간 혼잡도와 지연 정보를 알려드려요.
+              내 출퇴근 기록으로 도착 시간을 예측하고,{'\n'}실시간 혼잡도와 지연 정보를 알려드려요.
             </Text>
           </View>
 

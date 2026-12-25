@@ -112,6 +112,7 @@ describe('SignupStep3Screen', () => {
     expect(getByTestId('checklist-alerts')).toBeTruthy();
     expect(getByTestId('checklist-favorites')).toBeTruthy();
     expect(getByTestId('signup-step3-bonus')).toBeTruthy();
+    expect(getByText('경로를 등록하면 예상 소요 시간을 알려드려요')).toBeTruthy();
     expect(getByTestId('signup-step3-cta-secondary')).toBeTruthy();
   });
 

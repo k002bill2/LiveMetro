@@ -85,6 +85,11 @@ describe('SignUpScreen', () => {
     expect(getByText(/로그인/)).toBeTruthy();
   });
 
+  it('describes email signup benefits without claiming pattern learning', () => {
+    const { getByText } = render(<SignUpScreen />);
+    expect(getByText(/출퇴근 기록 저장과/)).toBeTruthy();
+  });
+
   it('shows password strength bars and "안전" label when all 4 criteria are met', () => {
     const { getByTestId, getByText } = render(<SignUpScreen />);
     fireEvent.changeText(getByTestId('password-input'), 'Pass1234!');
