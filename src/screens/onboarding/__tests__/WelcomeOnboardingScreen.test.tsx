@@ -74,6 +74,14 @@ describe('WelcomeOnboardingScreen', () => {
     expect(getByText('내 출퇴근 기록으로 소요 시간 예측')).toBeTruthy();
   });
 
+  it('계정·설정·출퇴근 경로가 서버에 저장된다고 안내한다', () => {
+    const { getByText, queryByText } = render(
+      <WelcomeOnboardingScreen navigation={baseNavigation} route={baseRoute} />,
+    );
+    expect(getByText(/계정, 설정, 출퇴근 경로는 서버에 저장되며/)).toBeTruthy();
+    expect(queryByText(/기기에만 저장/)).toBeNull();
+  });
+
   it('navigates to CommuteRoute when "시작하기" is pressed', () => {
     const { getByTestId } = render(
       <WelcomeOnboardingScreen navigation={baseNavigation} route={baseRoute} />,

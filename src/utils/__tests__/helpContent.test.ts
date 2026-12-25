@@ -3,7 +3,7 @@
  */
 
 import { PRIVACY_SECTIONS } from '@/screens/settings/legalContent';
-import { FAQ_DATA, FAQ_CATEGORIES, SUPPORT_EMAIL, SUPPORT_PHONE, FAQItem } from '../helpContent';
+import { FAQ_DATA, FAQ_CATEGORIES, SUPPORT_EMAIL, FAQItem } from '../helpContent';
 
 describe('helpContent', () => {
   describe('FAQ_CATEGORIES', () => {
@@ -90,6 +90,20 @@ describe('helpContent', () => {
     });
   });
 
+  describe('위치 권한 FAQ', () => {
+    const answer = FAQ_DATA.find((item) => item.id === 'location-1')?.answer ?? '';
+
+    it('GPS 좌표는 기기 안에서만 쓰고, 주변 역 이름은 외부로 나갈 수 있다고 안내한다', () => {
+      expect(answer).toContain('GPS 좌표는 기기 안에서만 이용하며 서버로 보내지 않습니다');
+      expect(answer).toMatch(/주변 역의 이름은[^\n]*전송될 수 있습니다/);
+      expect(answer).not.toContain('위치 정보는 기기에만 저장');
+    });
+
+    it('방침에 없는 위치 이용 목적을 안내하지 않는다', () => {
+      expect(answer).not.toMatch(/경로 분석|위치 기반 실시간 지연 알림/);
+    });
+  });
+
   describe('Support Info', () => {
     it('should have support email', () => {
       expect(SUPPORT_EMAIL).toBe('k002bill2@gmail.com');
@@ -104,11 +118,5 @@ describe('helpContent', () => {
 
       expect(emails).toHaveLength(4);
       expect(new Set(emails)).toEqual(new Set([SUPPORT_EMAIL]));
-    });
-
-    it('should have support phone', () => {
-      expect(SUPPORT_PHONE).toBeDefined();
-      expect(typeof SUPPORT_PHONE).toBe('string');
-    });
-  });
+    });  });
 });

@@ -47,7 +47,6 @@ jest.mock('@/utils/helpContent', () => ({
     },
   ],
   SUPPORT_EMAIL: 'k002bill2@gmail.com',
-  SUPPORT_PHONE: '1234-5678',
 }));
 
 const mockNavigate = jest.fn();
@@ -104,15 +103,14 @@ describe('HelpScreen', () => {
     expect(getByText('4개 질문')).toHaveTextContent('4개 질문');
   });
 
-  it('renders both real contact channels (email + phone)', () => {
-    const { getByTestId, queryByText } = render(<HelpScreen />);
+  it('renders only the real contact channel (email)', () => {
+    const { getByTestId, queryByTestId, queryByText } = render(<HelpScreen />);
 
     expect(getByTestId('help-contact-email')).toHaveTextContent(/이메일 문의/);
     expect(getByTestId('help-contact-email')).toHaveTextContent(
       /k002bill2@gmail\.com/
     );
-    expect(getByTestId('help-contact-phone')).toHaveTextContent(/전화 문의/);
-    expect(getByTestId('help-contact-phone')).toHaveTextContent(/1234-5678/);
+    expect(queryByTestId('help-contact-phone')).toBeNull();
     // 코드에 없는 채널은 배치 금지 (honesty)
     expect(queryByText('카카오톡 상담')).toBeNull();
   });
@@ -248,14 +246,6 @@ describe('HelpScreen', () => {
     expect(Linking.openURL).toHaveBeenCalledWith(
       'mailto:k002bill2@gmail.com'
     );
-  });
-
-  it('opens tel url when phone contact card is pressed', () => {
-    const { getByTestId } = render(<HelpScreen />);
-
-    fireEvent.press(getByTestId('help-contact-phone'));
-
-    expect(Linking.openURL).toHaveBeenCalledWith('tel:1234-5678');
   });
 
   it('shows friendly alert when email app cannot be opened', async () => {

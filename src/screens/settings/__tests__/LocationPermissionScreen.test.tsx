@@ -148,8 +148,22 @@ describe('LocationPermissionScreen', () => {
       });
 
       expect(getByText('주변 역 자동 검색')).toBeTruthy();
-      expect(getByText('출발/도착 자동 인식')).toBeTruthy();
-      expect(getByText('역 근처 알림')).toBeTruthy();
+      expect(getByText('가까운 역 자동 입력')).toBeTruthy();
+      expect(getByText('노선도에 가까운 역 표시')).toBeTruthy();
+      expect(getByText('길안내 유지')).toBeTruthy();
+    });
+
+    it('앱에 없는 위치 기능(역 도착 알림·경로 추천)을 사용 목적으로 안내하지 않는다', async () => {
+      const { getByText, queryByText } = render(<LocationPermissionScreen {...defaultProps} />);
+
+      await waitFor(() => {
+        expect(getByText('위치 권한 요청')).toBeTruthy();
+      });
+      expect(queryByText(/역 근처 알림|도착 시 알림/)).toBeNull();
+
+      fireEvent.press(getByText('위치 권한 요청'));
+      const [, message] = (Alert.alert as jest.Mock).mock.calls[0];
+      expect(message).not.toMatch(/자동 알림|도착 알림|경로 추천/);
     });
 
     it('renders detail settings section with background toggle', async () => {
@@ -164,12 +178,13 @@ describe('LocationPermissionScreen', () => {
       expect(getByTestId('toggle-백그라운드 새로고침')).toHaveTextContent('백그라운드 새로고침');
     });
 
-    it('renders privacy notice', async () => {
-      const { getByText } = render(<LocationPermissionScreen {...defaultProps} />);
+    it('GPS 좌표는 기기 안에서만 쓰고, 주변 역 이름은 도착 정보 조회에 쓰일 수 있다고 안내한다', async () => {
+      const { getByText, queryByText } = render(<LocationPermissionScreen {...defaultProps} />);
 
       await waitFor(() => {
-        expect(getByText(/위치 정보는 기기에만 저장/)).toBeTruthy();
+        expect(getByText(/GPS 좌표는 기기 안에서만[^.]*\. 주변 역 이름은 도착 정보를 조회할 때/)).toBeTruthy();
       });
+      expect(queryByText(/서버로 전송되지 않/)).toBeNull();
     });
 
     it('renders system settings button when permission is granted', async () => {
@@ -189,9 +204,9 @@ describe('LocationPermissionScreen', () => {
 
       await waitFor(() => {
         expect(getByText('현재 위치 기준 가까운 5개역')).toBeTruthy();
-        expect(getByText('가까운 역의 노선·도착 정보 자동 표시')).toBeTruthy();
-        expect(getByText('길안내 중 환승역에서 다음 노선 안내')).toBeTruthy();
-        expect(getByText('설정한 출퇴근 역 도착 시 알림')).toBeTruthy();
+        expect(getByText('경로를 찾을 때 출발역으로 입력')).toBeTruthy();
+        expect(getByText('지금 있는 곳과 가까운 역 확인')).toBeTruthy();
+        expect(getByText('승강장에서 기다리는 동안 안내 유지')).toBeTruthy();
       });
     });
   });
@@ -997,14 +1012,15 @@ describe('LocationPermissionScreen', () => {
       await waitFor(() => {
         // Check all feature titles
         expect(getByText('주변 역 자동 검색')).toBeTruthy();
-        expect(getByText('출발/도착 자동 인식')).toBeTruthy();
-        expect(getByText('역 근처 알림')).toBeTruthy();
+        expect(getByText('가까운 역 자동 입력')).toBeTruthy();
+        expect(getByText('노선도에 가까운 역 표시')).toBeTruthy();
+        expect(getByText('길안내 유지')).toBeTruthy();
       });
 
       // Verify descriptions
       expect(getByText(/가까운 5개역/)).toBeTruthy();
-      expect(getByText(/노선·도착 정보 자동 표시/)).toBeTruthy();
-      expect(getByText(/출퇴근 역 도착 시 알림/)).toBeTruthy();
+      expect(getByText(/출발역으로 입력/)).toBeTruthy();
+      expect(getByText(/승강장에서 기다리는 동안/)).toBeTruthy();
     });
 
     it('alerts instead of requesting when toggling background with denied foreground', async () => {
