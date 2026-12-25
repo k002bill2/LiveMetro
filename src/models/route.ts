@@ -5,6 +5,7 @@
 
 import LINE_SPEEDS_JSON from '@/data/lineSpeed.json';
 import SEGMENT_SPEED_JSON from '@/data/segmentSpeed.json';
+import { resolveCanonicalLineId } from '@/utils/canonicalLine';
 
 /**
  * Canonical travel direction used for storage, queries, and ML pipelines.
@@ -325,25 +326,13 @@ export const AVG_TRANSFER_TIME = 4;
 export const TRANSFER_PENALTY_MINUTES = 4;
 
 /**
- * Line name mapping
- */
-export const LINE_NAMES: Record<string, string> = {
-  '1': '1호선',
-  '2': '2호선',
-  '3': '3호선',
-  '4': '4호선',
-  '5': '5호선',
-  '6': '6호선',
-  '7': '7호선',
-  '8': '8호선',
-  '9': '9호선',
-};
-
-/**
- * Get line name by ID
+ * Display name of a route lineId: '2' → '2호선', 'bundang' → '수인분당선'.
+ * Unknown ids fall back to the raw value.
  */
 export const getLineName = (lineId: string): string => {
-  return LINE_NAMES[lineId] || `${lineId}호선`;
+  const canonical = resolveCanonicalLineId(lineId);
+  if (canonical === null) return lineId;
+  return /^\d+$/.test(canonical) ? `${canonical}호선` : canonical;
 };
 
 /**

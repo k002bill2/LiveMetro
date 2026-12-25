@@ -473,7 +473,8 @@ describe('CommuteRouteScreen (step 2/4 redesign)', () => {
       expect(minutesOf(utils, 'fastest')).toBe('76');
       expect(minutesOf(utils, 'gangnam_gu_office')).toBe('76');
       expect(minutesOf(utils, 'daelim')).toBe('77');
-      expect(minutesOf(utils, 'konkuk_univ')).toBe('89');
+      // 건대입구에서 2호선으로 갈아타는 경로의 분 (강남구청으로 되돌아가던 89분 아님).
+      expect(minutesOf(utils, 'konkuk_univ')).toBe('101');
       // 같은 역의 개별 옵션과 자동 옵션은 같은 SSOT 경로 → 같은 분.
       expect(minutesOf(utils, 'gangnam_gu_office')).toBe(
         String(ssotViaMinutes('3762', 'gangnam_gu_office', '0220')),

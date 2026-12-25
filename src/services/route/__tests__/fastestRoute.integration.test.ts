@@ -112,10 +112,28 @@ describe('getFastestRoute — same route as getDiverseRoutes[0]', () => {
   });
 });
 
+/** The stitched legs change lines at the via and visit no station twice. */
+const stitchIsKept = (from: string, via: string, to: string): boolean => {
+  const rides = [getFastestRoute(from, via)!, getFastestRoute(via, to)!].map((leg) =>
+    leg.segments.filter((s) => !s.isTransfer),
+  );
+  const [into, out] = rides as [RouteSegment[], RouteSegment[]];
+  const visited = [from, ...[...into, ...out].map((s) => s.toStationId)];
+  return (
+    into[into.length - 1]!.lineId !== out[0]!.lineId && new Set(visited).size === visited.length
+  );
+};
+
+// Vias where the stitched legs double back are replaced on purpose — see
+// routeViaTransfer.integration.
 describe('routeVia — result unchanged by the fast leg search', () => {
   const cases = ODS.flatMap(([f, t]) =>
     candidateVias(f, t).map((v): [string, string, string] => [f, v, t]),
-  );
+  ).filter(([f, v, t]) => stitchIsKept(f, v, t));
+
+  it('still covers vias where the stitch is kept', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(10);
+  });
 
   it.each(cases)('%s → (%s) → %s', (f, v, t) => {
     routeCache.clear();

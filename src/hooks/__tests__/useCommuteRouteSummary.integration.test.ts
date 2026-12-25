@@ -12,6 +12,8 @@
  * 선택되는 것 — `getDiverseRoutes[0]` 반환과 정확히 일치해야 함.
  */
 import { renderHook } from '@testing-library/react-native';
+import { routeVia } from '@services/route/routeVia';
+import { useCommuteRouteSteps } from '../useCommuteRouteSteps';
 import { useCommuteRouteSummary } from '../useCommuteRouteSummary';
 
 describe('useCommuteRouteSummary — integration (no service mocks)', () => {
@@ -41,6 +43,25 @@ describe('useCommuteRouteSummary — integration (no service mocks)', () => {
     expect(legs[1]?.fromStationName).toBe('강남구청');
     expect(legs[1]?.lineId).toBe('bundang');
     expect(legs.reduce((n, l) => n + l.stationCount, 0)).toBe(result.current.stationCount);
+  });
+
+  it('산곡→선릉, 건대입구 환승: 추천 분·요약·길안내 단계가 모두 같은 경로다', () => {
+    // 온보딩 추천은 slug로 routeVia를 부르고, 저장 후 화면은 station_cd로 훅을 부른다.
+    const recommended = routeVia('s_ec82b0ea', 'konkuk_univ', 'seolleung')!;
+    const { result: summary } = renderHook(() => useCommuteRouteSummary('3762', '0220', '0212'));
+    const { result: steps } = renderHook(() => useCommuteRouteSteps('3762', '0220', '0212'));
+
+    expect(summary.current.rideMinutes).toBe(recommended.totalMinutes);
+    expect(summary.current.legs?.map((l) => [l.lineName, l.toStationName])).toEqual([
+      ['7호선', '건대입구'],
+      ['2호선', '선릉'],
+    ]);
+    const transfers = steps.current.flatMap((s) => (s.kind === 'transfer' ? [s.stationName] : []));
+    expect(transfers).toEqual(['건대입구']);
+    expect(steps.current.reduce((sum, s) => sum + s.durationMinutes, 0)).toBeCloseTo(
+      recommended.totalMinutes,
+      6,
+    );
   });
 
   it('산곡↔선릉 (internal slug 입력): boundary normalize도 동일 결과', () => {
