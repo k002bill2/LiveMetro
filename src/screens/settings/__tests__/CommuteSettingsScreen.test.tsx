@@ -5,7 +5,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { WANTED_TOKENS } from '@/styles/modernTheme';
-import { render, waitFor, fireEvent } from '@testing-library/react-native';
+import { render, waitFor, fireEvent, within } from '@testing-library/react-native';
 import { CommuteSettingsScreen } from '../CommuteSettingsScreen';
 import { useAuth } from '@/services/auth/AuthContext';
 import {
@@ -13,6 +13,7 @@ import {
   saveCommuteRoutes,
   updateEveningEnabled,
 } from '@/services/commute/commuteService';
+import { useMLPrediction } from '@/hooks/useMLPrediction';
 import { useCommuteRouteSummary } from '@/hooks/useCommuteRouteSummary';
 import { selectCommuteRoute } from '@/services/route/selectCommuteRoute';
 import { commuteReminderService, notificationService } from '@/services/notification';
@@ -114,7 +115,7 @@ jest.mock('@/components/common/Toast', () => {
 // Hero ETA wires up useMLPrediction. Stub it to a "no data yet" state so
 // tests don't pull in TF-disabled paths or async firestore subscriptions.
 jest.mock('@/hooks/useMLPrediction', () => ({
-  useMLPrediction: () => ({
+  useMLPrediction: jest.fn(() => ({
     prediction: null,
     // Leg-scoped selector: "no measured logs for this OD yet" → null.
     baselineMinutesFor: () => null,
@@ -132,7 +133,7 @@ jest.mock('@/hooks/useMLPrediction', () => ({
     getWeekPredictions: jest.fn(),
     clearCache: jest.fn(),
     checkReliability: jest.fn(() => false),
-  }),
+  })),
 }));
 
 // Hero ETA also reads the shared graph estimate (useCommuteRouteSummary) for
@@ -1288,6 +1289,92 @@ describe('CommuteSettingsScreen', () => {
       expect(getAllByText('직행 · 환승 없음').length).toBeGreaterThan(0);
     });
     expect(queryByText('환승 1회 · 교대')).toBeNull();
+  });
+
+  describe('출퇴근 시간 예측 스위치', () => {
+    const originalMLImpl = (useMLPrediction as jest.Mock).getMockImplementation();
+
+    beforeEach(() => {
+      (useMLPrediction as jest.Mock).mockImplementation(() => ({
+        prediction: { confidence: 0.5 },
+        baselineMinutesFor: () => 48,
+      }));
+      (useCommuteRouteSummary as jest.Mock).mockReturnValue({ ready: true, rideMinutes: 25.7 });
+      mockLoadCommuteRoutes.mockResolvedValue(morningOnlyRoutes());
+    });
+
+    afterEach(() => {
+      (useMLPrediction as jest.Mock).mockImplementation(originalMLImpl);
+      mockUseAuth.mockReset();
+    });
+
+    // 실제 AuthContext처럼 저장이 끝나면 user.preferences가 갱신되는 스텁.
+    const installStatefulAuth = (initial: boolean): void => {
+      const useStubAuth = (): any => {
+        const [user, setUser] = React.useState<any>(() => ({
+          id: 'user-1',
+          preferences: {
+            commuteSchedule: {
+              smartFeatures: {
+                mlPredictionEnabled: initial,
+                autoAlternativeRoutes: true,
+                autoDepartureDetection: 'sometimes',
+              },
+            },
+          },
+        }));
+        const updateUserPreferences = async (updates: object): Promise<void> => {
+          setUser((prev: any) => ({ ...prev, preferences: { ...prev.preferences, ...updates } }));
+        };
+        return { user, updateUserPreferences };
+      };
+      mockUseAuth.mockImplementation(useStubAuth);
+    };
+
+    const predictionSwitch = (view: ReturnType<typeof render>): any => {
+      let node: any = view.getByText('출퇴근 시간 예측');
+      while (node && within(node).queryAllByRole('switch').length === 0) node = node.parent;
+      return within(node).getAllByRole('switch')[0];
+    };
+
+    it('꺼짐이면 상단 카드와 아침 도착 시각이 경로 검색 시간을 쓴다', async () => {
+      installStatefulAuth(false);
+      const view = render(<CommuteSettingsScreen {...createProps()} />);
+
+      expect(await view.findByText('경로 기준 예상')).toBeTruthy();
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent('25');
+      expect(view.getByText('±2분')).toBeTruthy();
+      expect(view.getByText(/도착 ~08:25/)).toBeTruthy();
+    });
+
+    it('꺼짐이고 경로 시간이 없으면 예측 준비 중을 유지한다', async () => {
+      installStatefulAuth(false);
+      (useCommuteRouteSummary as jest.Mock).mockReturnValue({ ready: false });
+      const view = render(<CommuteSettingsScreen {...createProps()} />);
+
+      expect(await view.findByText('예측 준비 중')).toBeTruthy();
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent('32');
+      expect(view.queryByText('경로 기준 예상')).toBeNull();
+      expect(view.queryByText(/도착 ~/)).toBeNull();
+    });
+
+    it('스위치를 끄고 켜면 같은 화면의 상단 카드가 바로 바뀐다', async () => {
+      installStatefulAuth(true);
+      const view = render(<CommuteSettingsScreen {...createProps()} />);
+
+      expect(await view.findByText('오늘 출근 예측')).toBeTruthy();
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent('48');
+      expect(view.getByText(/도착 ~08:48/)).toBeTruthy();
+
+      fireEvent(predictionSwitch(view), 'valueChange', false);
+      expect(await view.findByText('경로 기준 예상')).toBeTruthy();
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent('25');
+
+      await waitFor(() => expect(predictionSwitch(view).props.disabled).toBeFalsy());
+      fireEvent(predictionSwitch(view), 'valueChange', true);
+      expect(await view.findByText('오늘 출근 예측')).toBeTruthy();
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent('48');
+    });
   });
 });
 

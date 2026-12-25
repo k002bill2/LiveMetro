@@ -766,4 +766,64 @@ describe('useCommuteHeroEstimate direction=auto (evening switch)', () => {
       expect(result.current.effectiveHero?.departureTime).toBe('08:00');
     });
   });
+
+  describe('출퇴근 시간 예측 스위치', () => {
+    const setup = (mlPredictionEnabled: boolean): void => {
+      mockUseAuth.mockReturnValue({
+        user: {
+          id: 'u1',
+          preferences: { commuteSchedule: { smartFeatures: { mlPredictionEnabled } } },
+        },
+      });
+      mockUseMLPrediction.mockReturnValue({
+        prediction: {
+          predictedDepartureTime: '07:40',
+          predictedArrivalTime: '08:28',
+          confidence: 0.9,
+          originStationName: '서울역',
+          destinationStationName: '강남역',
+        },
+        baselineMinutesFor: () => 40,
+      });
+      mockUseFirestoreMorningCommute.mockReturnValue({
+        departureTime: '08:00',
+        stationId: '0150',
+        destinationStationId: '0220',
+      });
+      mockUseCommuteRouteSummary.mockReturnValue({ ready: true, rideMinutes: 25 });
+      mockGetStation.mockImplementation(async (id: string) =>
+        id === '0150'
+          ? { id: '0150', name: '서울역', lineId: '1' }
+          : { id: '0220', name: '강남역', lineId: '2' },
+      );
+    };
+
+    it('꺼짐이면 유효한 예측이 있어도 경로 검색 시간과 등록 출발 시각을 쓴다', async () => {
+      setup(false);
+      const { result } = renderHook(() => useCommuteHeroEstimate());
+
+      await waitFor(() => expect(result.current.effectiveHero).not.toBeNull());
+      expect(result.current.effectiveHero).toEqual({
+        predictedMinutes: 25,
+        deltaMinutes: undefined,
+        arrivalTime: '08:25',
+        departureTime: '08:00',
+        confidence: undefined,
+        origin: '서울역',
+        destination: '강남역',
+      });
+      expect(result.current.effectiveDepartureTime).toBe('08:00');
+      expect(result.current.hasRealPrediction).toBe(false);
+    });
+
+    it('켜짐이면 기록 기반 예측을 그대로 쓴다', async () => {
+      setup(true);
+      const { result } = renderHook(() => useCommuteHeroEstimate());
+
+      await waitFor(() => expect(result.current.effectiveHero?.predictedMinutes).toBe(48));
+      expect(result.current.effectiveHero?.deltaMinutes).toBe(8);
+      expect(result.current.effectiveDepartureTime).toBe('07:40');
+      expect(result.current.hasRealPrediction).toBe(true);
+    });
+  });
 });

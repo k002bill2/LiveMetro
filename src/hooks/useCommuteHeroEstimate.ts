@@ -23,6 +23,8 @@
  *                                             on resolved endpoint names, faithful
  *                                             to the original HomeScreen behavior.
  *   null when neither is available.
+ *
+ * 「출퇴근 시간 예측」 스위치가 꺼져 있으면 1을 건너뛰고 2만 쓴다.
  */
 import { useEffect, useMemo, useState } from 'react';
 
@@ -41,6 +43,7 @@ import {
   isWrappedTimePair,
   minutesBetween,
 } from '@screens/home/homeTimeFormat';
+import { isCommutePredictionEnabled } from '@/utils/commutePrediction';
 import { resolveActiveCommuteType, type CommuteLeg } from '@/utils/commuteSchedule';
 
 /** Minimum ML confidence for the prediction to be promoted as the hero. */
@@ -123,6 +126,7 @@ export function useCommuteHeroEstimate(
   direction: 'morning' | 'auto' = 'morning',
 ): CommuteHeroEstimate {
   const { user } = useAuth();
+  const predictionEnabled = isCommutePredictionEnabled(user);
 
   // Declared before useMLPrediction (hook order) — the resolved names feed the
   // prediction's route context; the resolving effect lives further down.
@@ -240,7 +244,7 @@ export function useCommuteHeroEstimate(
 
   // 1. ML prediction — door-to-door minutes from predicted departure→arrival.
   const heroProps = useMemo<CommuteHeroValue | null>(() => {
-    if (!mlPrediction) return null;
+    if (!predictionEnabled || !mlPrediction) return null;
     // Morning-only is enforced *here*, not just at the effectiveHero gate
     // below, because the baseline lookup depends on it: commuteStationNames
     // tracks the ACTIVE leg, so on the evening leg it would name the reverse
@@ -296,7 +300,7 @@ export function useCommuteHeroEstimate(
       origin: commuteStationNames.origin,
       destination: commuteStationNames.destination,
     };
-  }, [mlPrediction, activeLeg, baselineMinutesFor, commuteStationNames]);
+  }, [predictionEnabled, mlPrediction, activeLeg, baselineMinutesFor, commuteStationNames]);
 
   // 2. Registered commute + graph route summary fallback. Gated on resolved
   // endpoint names (faithful to HomeScreen) so the route label is always

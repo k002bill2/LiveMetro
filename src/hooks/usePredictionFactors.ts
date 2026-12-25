@@ -63,6 +63,8 @@ export interface UsePredictionFactorsParams {
    */
   readonly direction: Direction | undefined;
   readonly dayOfWeek: DayOfWeek;
+  /** false면 출퇴근 기록에서 나온 패턴 요인을 빈 상태로 둔다. 기본값 true. */
+  readonly historyEnabled?: boolean;
 }
 
 export interface UsePredictionFactorsReturn {
@@ -254,7 +256,8 @@ export function usePredictionFactors(
 ): UsePredictionFactorsReturn {
   const [factors, setFactors] = useState<readonly PredictionFactor[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const { patterns } = useCommutePattern();
+  const { patterns: recordedPatterns } = useCommutePattern();
+  const patterns = params.historyEnabled === false ? undefined : recordedPatterns;
 
   useEffect(() => {
     let cancelled = false;

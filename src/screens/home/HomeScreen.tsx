@@ -36,6 +36,7 @@ import { CommunityDelayCard, CommuteRouteCard, CommuteRouteCardPlaceholder, Home
 import type { LineId } from '../../components/design';
 import { GuidanceActiveBanner } from '../../components/guidance/GuidanceActiveBanner';
 import { useToast } from '../../components/common/Toast';
+import { isCommutePredictionEnabled, ROUTE_BASED_ESTIMATE_LABEL } from '@/utils/commutePrediction';
 import { WANTED_TOKENS, weightToFontFamily, type WantedSemanticTheme, MIN_FONT_SIZE } from '../../styles/modernTheme';
 
 import { Station } from '../../models/train';
@@ -414,6 +415,7 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.heroWrap}>
         {effectiveHero ? (
           <MLHeroCard
+            tagLabel={isCommutePredictionEnabled(user) ? undefined : ROUTE_BASED_ESTIMATE_LABEL}
             origin={effectiveHero.origin}
             destination={effectiveHero.destination}
             predictedMinutes={effectiveHero.predictedMinutes}

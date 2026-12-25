@@ -39,6 +39,8 @@ export interface MLHeroRoute {
 }
 
 interface MLHeroCardProps {
+  /** 태그 문구 겸 접근성 라벨 머리말 — defaults to "출퇴근 예측" */
+  tagLabel?: string;
   /** "홍대입구" → 출발역 표시명 */
   origin?: string;
   /** "강남" → 도착역 표시명 */
@@ -119,6 +121,7 @@ const usePillInk = (): { tagBg: string; tagFg: string; fasterFg: string; fasterI
 };
 
 const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
+  tagLabel = '출퇴근 예측',
   origin,
   destination,
   predictedMinutes,
@@ -194,7 +197,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
       <View style={styles.tagRow}>
         <Pill tone="primary" size="md" style={{ backgroundColor: ink.tagBg }}>
           <Sparkles size={12} color={ink.tagFg} strokeWidth={2.4} />
-          <Text style={[styles.tagText, { color: ink.tagFg }]}>출퇴근 예측</Text>
+          <Text style={[styles.tagText, { color: ink.tagFg }]}>{tagLabel}</Text>
         </Pill>
         {confidencePct !== null && (
           <Text
@@ -303,7 +306,7 @@ const MLHeroCardImpl: React.FC<MLHeroCardProps> = ({
     testID: testID ?? 'ml-hero-card',
     onPress,
     accessibilityRole: onPress ? ('button' as const) : undefined,
-    accessibilityLabel: `출퇴근 예측 ${displayMinutes}분`,
+    accessibilityLabel: `${tagLabel} ${displayMinutes}분`,
   };
 
   if (!footer && !routeArea && !stats) {

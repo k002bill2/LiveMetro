@@ -1722,4 +1722,76 @@ describe('HomeScreen', () => {
       await waitFor(() => expect(getByTestId('debug-panel')).toBeTruthy());
     });
   });
+
+  // ---------- 출퇴근 시간 예측 스위치 ----------
+
+  describe('출퇴근 시간 예측 스위치', () => {
+    const { useMLPrediction } = jest.requireMock('@/hooks/useMLPrediction') as {
+      useMLPrediction: jest.Mock;
+    };
+    const originalMLImpl = useMLPrediction.getMockImplementation();
+
+    afterEach(() => {
+      useMLPrediction.mockImplementation(originalMLImpl);
+    });
+
+    const setup = (mlPredictionEnabled: boolean): void => {
+      withMorningCommute();
+      const { useAuth: authMock } = jest.requireMock('@/services/auth/AuthContext') as {
+        useAuth: jest.Mock;
+      };
+      const auth = authMock();
+      const user = {
+        ...auth.user,
+        preferences: {
+          ...auth.user.preferences,
+          commuteSchedule: {
+            ...auth.user.preferences.commuteSchedule,
+            smartFeatures: {
+              mlPredictionEnabled,
+              autoAlternativeRoutes: true,
+              autoDepartureDetection: 'sometimes',
+            },
+          },
+        },
+      };
+      authMock.mockImplementation(() => ({ ...auth, user }));
+      mockGetStation.mockImplementation((id: string) =>
+        Promise.resolve(
+          id === 'gangnam' ? mockStation('gangnam', '강남') : mockStation('jamsil', '잠실'),
+        ),
+      );
+      mockUseCommuteRouteSummary.mockReturnValue({ ready: true, rideMinutes: 18 });
+      useMLPrediction.mockImplementation(() => ({
+        prediction: {
+          predictedDepartureTime: '08:10',
+          predictedArrivalTime: '08:55',
+          confidence: 0.9,
+          originStationName: '강남',
+          destinationStationName: '잠실',
+        },
+        baselineMinutesFor: () => 40,
+      }));
+    };
+
+    it('꺼짐이면 경로 기준 예상 태그와 경로 검색 시간을 보여준다', async () => {
+      setup(false);
+      const { findByLabelText, getByText, queryByText, queryByTestId } = render(<HomeScreen />);
+
+      expect(await findByLabelText('경로 기준 예상 18분', {}, { timeout: 5000 })).toBeTruthy();
+      expect(getByText('경로 기준 예상')).toBeTruthy();
+      expect(queryByText('출퇴근 예측')).toBeNull();
+      expect(queryByTestId('ml-hero-confidence')).toBeNull();
+      expect(queryByText(/^평소/)).toBeNull();
+    });
+
+    it('켜짐이면 기존 예측 태그와 기록 기반 시간을 보여준다', async () => {
+      setup(true);
+      const { findByLabelText, getByText, queryByText } = render(<HomeScreen />);
+
+      expect(await findByLabelText('출퇴근 예측 45분', {}, { timeout: 5000 })).toBeTruthy();
+      expect(getByText('신뢰도 90%')).toBeTruthy();
+      expect(queryByText('경로 기준 예상')).toBeNull();
+    });
+  });
 });

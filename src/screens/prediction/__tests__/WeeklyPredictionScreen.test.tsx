@@ -8,6 +8,7 @@
  */
 
 import React from 'react';
+import { Alert } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { congestionService } from '@/services/congestion/congestionService';
 import { WeeklyPredictionScreen } from '../WeeklyPredictionScreen';
@@ -17,6 +18,7 @@ import { useFirestoreMorningCommute } from '@/hooks/useFirestoreMorningCommute';
 import { useCommuteRouteSummary } from '@/hooks/useCommuteRouteSummary';
 import { useCommuteRouteSteps } from '@/hooks/useCommuteRouteSteps';
 import { usePredictionFactors } from '@/hooks/usePredictionFactors';
+import { useIntegratedAlerts } from '@/hooks/useIntegratedAlerts';
 import { selectCommuteRoute } from '@services/route/selectCommuteRoute';
 import { trainService } from '@/services/train/trainService';
 import { useAuth } from '@/services/auth/AuthContext';
@@ -800,7 +802,7 @@ describe('WeeklyPredictionScreen', () => {
   });
 
   // Edge: no real ML prediction yet (useMLPrediction → prediction: null, the
-  // default mock). The hardcoded "87% · 지난 30일 학습" would be a false claim,
+  // default mock). The hardcoded "87% · 최근 30일 기록" would be a false claim,
   // so the confidence slot reads "데이터 수집중" instead.
   it('shows "데이터 수집중" when no real ML prediction exists', () => {
     const { getByText, queryByText } = render(<WeeklyPredictionScreen />);
@@ -1004,5 +1006,138 @@ describe('WeeklyPredictionScreen — unified headline source', () => {
     expect(getByTestId('weekly-bar-1')).toBeTruthy();
     expect(getByTestId('weekly-bar-placeholder-2')).toBeTruthy();
     expect(queryAllByText('30분')).toHaveLength(0);
+  });
+});
+
+describe('WeeklyPredictionScreen — 출퇴근 시간 예측 스위치', () => {
+  const scheduleDepartureAlert = jest.fn();
+  let alertSpy: jest.SpyInstance;
+  const route = {
+    departureStationId: '0150',
+    departureStationName: '서울역',
+    arrivalStationId: '0220',
+    arrivalStationName: '강남역',
+    lineIds: ['4'],
+  };
+
+  const setup = (mlPredictionEnabled: boolean): void => {
+    (useAuth as jest.Mock).mockReturnValue({
+      user: {
+        id: 'test-user-id',
+        preferences: { commuteSchedule: { smartFeatures: { mlPredictionEnabled } } },
+      },
+    });
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    scheduleDepartureAlert.mockResolvedValue(null);
+    (useIntegratedAlerts as jest.Mock).mockReturnValue({ scheduleDepartureAlert });
+    (useFirestoreMorningCommute as jest.Mock).mockReturnValue({
+      stationId: '0150',
+      destinationStationId: '0220',
+      departureTime: '08:00',
+      bufferMinutes: 0,
+    });
+    (trainService.getStation as jest.Mock).mockImplementation((id: string) =>
+      Promise.resolve(
+        id === '0150' ? { id: '0150', name: '서울역' } : { id: '0220', name: '강남역' },
+      ),
+    );
+    (useCommuteRouteSummary as jest.Mock).mockReturnValue({ ready: true, rideMinutes: 26 });
+    (useCommuteRouteSteps as jest.Mock).mockReturnValue([]);
+    (selectCommuteRoute as jest.Mock).mockReturnValue({
+      segments: [{ fromStationId: 'a', toStationId: 'b', lineId: '1', isTransfer: false }],
+    });
+    (useMLPrediction as jest.Mock).mockReturnValue({
+      prediction: {
+        predictedDepartureTime: '08:30',
+        predictedArrivalTime: '09:15',
+        confidence: 0.9,
+        originStationName: '서울역',
+        destinationStationName: '강남역',
+      },
+      baselineMinutesFor: () => null,
+    });
+    (useCommutePattern as jest.Mock).mockReturnValue({
+      todayPrediction: { dayOfWeek: 2, predictedMinutes: 45, direction: 'up', route },
+      weekPredictions: [{ dayOfWeek: 2, predictedMinutes: 82, route }],
+      patterns: [],
+    });
+  });
+
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  it('꺼짐이면 경로 기준 문구와 경로 검색 시간을 보여준다', async () => {
+    setup(false);
+    const { findByText, getByText, queryByText } = render(<WeeklyPredictionScreen />);
+
+    expect(await findByText('예상 26분')).toBeTruthy();
+    expect(getByText('경로 기준 예상')).toBeTruthy();
+    expect(getByText('예측 꺼짐')).toBeTruthy();
+    expect(queryByText('출퇴근 예측')).toBeNull();
+    expect(queryByText('데이터 수집중')).toBeNull();
+    expect(queryByText('90%')).toBeNull();
+  });
+
+  it('꺼짐이면 요일별 추세는 빈 상태이고 요인은 등록 경로만 쓴다', async () => {
+    setup(false);
+    const { findByText, getByText, queryByText } = render(<WeeklyPredictionScreen />);
+
+    await findByText('예상 26분');
+    expect(getByText('이번 주 데이터 부족')).toBeTruthy();
+    expect(queryByText('82분')).toBeNull();
+    expect(usePredictionFactors).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lineId: '1', direction: undefined, historyEnabled: false }),
+    );
+  });
+
+  it('꺼짐이면 알림 버튼이 예약하지 않고 안내를 띄운다', async () => {
+    setup(false);
+    const { findByText, getByTestId } = render(<WeeklyPredictionScreen />);
+    await findByText('예상 26분');
+
+    fireEvent.press(getByTestId('commute-prediction-cta'));
+
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith(
+        '출퇴근 예측이 꺼져 있어요',
+        '출퇴근 설정에서 출퇴근 시간 예측을 켜면 출발 알림을 예약할 수 있어요.',
+      ),
+    );
+    expect(scheduleDepartureAlert).toHaveBeenCalledTimes(0);
+  });
+
+  it('켜짐이면 기록 기반 문구·추세·노선을 그대로 쓴다', async () => {
+    setup(true);
+    const { findByText, getByText, queryByText } = render(<WeeklyPredictionScreen />);
+
+    expect(await findByText('예상 45분')).toBeTruthy();
+    expect(getByText('출퇴근 예측')).toBeTruthy();
+    expect(getByText('90%')).toBeTruthy();
+    expect(getByText('82분')).toBeTruthy();
+    expect(queryByText('예측 꺼짐')).toBeNull();
+    expect(usePredictionFactors).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lineId: '4', direction: 'up' }),
+    );
+  });
+
+  it('켜짐에서 알림 예약이 실패하면 기록 부족 안내를 띄운다', async () => {
+    setup(true);
+    const { findByText, getByTestId } = render(<WeeklyPredictionScreen />);
+    await findByText('예상 45분');
+
+    fireEvent.press(getByTestId('commute-prediction-cta'));
+
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith(
+        '알림 설정 실패',
+        '출퇴근 기록이 부족하거나 일시적 오류입니다. 잠시 후 다시 시도해주세요.',
+      ),
+    );
+    expect(scheduleDepartureAlert).toHaveBeenCalledTimes(1);
   });
 });

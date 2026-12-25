@@ -32,6 +32,7 @@ import { useMLPrediction } from '@/hooks/useMLPrediction';
 import { useCommuteRouteSummary } from '@/hooks/useCommuteRouteSummary';
 import { useCommuteRouteSteps } from '@/hooks/useCommuteRouteSteps';
 import type { TransferStep } from '@/models/guidance';
+import { isCommutePredictionEnabled, ROUTE_BASED_ESTIMATE_LABEL } from '@/utils/commutePrediction';
 import { truncateMinutes } from '@/utils/dateUtils';
 import {
   CommuteRoute,
@@ -330,6 +331,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
   // hero ETA derivation lives below (after `morningRoute` is declared) so it can
   // fall back to the shared graph-search estimate for the configured route.
   const { baselineMinutesFor, prediction } = useMLPrediction();
+  const predictionEnabled = isCommutePredictionEnabled(user);
 
   // Toast feedback for the "저장" header action. Settings already persist
   // optimistically on each change, so the toast is an explicit confirmation
@@ -415,10 +417,12 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
   // Scoped to the morning leg specifically: this number is labelled 출근 (hero
   // card + the morning RouteCard below), and the return trip runs measurably
   // slower, so a leg-blind average would misreport both directions.
-  const baselineMinutes = baselineMinutesFor(
-    morningRoute?.departureStation.stationName,
-    morningRoute?.arrivalStation.stationName,
-  );
+  const baselineMinutes = predictionEnabled
+    ? baselineMinutesFor(
+        morningRoute?.departureStation.stationName,
+        morningRoute?.arrivalStation.stationName,
+      )
+    : null;
   // truncateMinutes (not raw): graph rideMinutes can carry a float tail (e.g.
   // 25.7) and every displayed minute in the app must be truncated — same SoT as
   // Home / WeeklyPrediction (memory project_truncate_minutes_display_sot).
@@ -427,13 +431,21 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
       ? baselineMinutes
       : heroRouteSummary.rideMinutes ?? HERO_ETA_PLACEHOLDER_MIN,
   );
-  const heroConfidenceMinutes = prediction
+  const heroConfidenceMinutes = predictionEnabled && prediction
     ? confidenceToMinutes(prediction.confidence)
     : HERO_ETA_CONFIDENCE_MIN;
   // "예측 준비 중" reflects ML readiness (no learned baseline yet), independent
   // of whether the graph estimate is available — same honesty as HomeScreen's
   // "데이터 수집중" shown alongside a real route number.
-  const heroIsPlaceholder = baselineMinutes === null;
+  // With the prediction switch off, readiness means "the route time resolved".
+  const heroIsPlaceholder = predictionEnabled
+    ? baselineMinutes === null
+    : heroRouteSummary.rideMinutes === undefined;
+  const heroReadyLabel = predictionEnabled ? '오늘 출근 예측' : ROUTE_BASED_ESTIMATE_LABEL;
+  // Arrival ETA on the morning RouteCard: hidden until the hero number is real.
+  const recordedEtaMinutes = baselineMinutes !== null ? Math.round(baselineMinutes) : null;
+  const routeEtaMinutes = heroIsPlaceholder ? null : heroEtaMinutes;
+  const morningEtaMinutes = predictionEnabled ? recordedEtaMinutes : routeEtaMinutes;
 
   // SSOT-derived transfer stations for each leg. selectCommuteRoute (path SSOT,
   // same seam Home/ML use) → routeToGuidanceSteps yields the transfer steps;
@@ -814,7 +826,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.heroEyebrow}>
             <TrainFront size={14} color={semantic.labelAlt} strokeWidth={2} />
             <Text style={styles.heroEyebrowText}>
-              {heroIsPlaceholder ? '예측 준비 중' : '오늘 출근 예측'}
+              {heroIsPlaceholder ? '예측 준비 중' : heroReadyLabel}
             </Text>
           </View>
           <View style={styles.heroEtaRow}>
@@ -863,7 +875,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
             semantic={semantic}
             route={morningRoute}
             onEdit={() => handleEditRoute('morning')}
-            arrivalEtaMinutes={baselineMinutes !== null ? Math.round(baselineMinutes) : null}
+            arrivalEtaMinutes={morningEtaMinutes}
             transferStationNames={morningTransferNames}
           />
           <View style={styles.routeDivider} />
@@ -953,7 +965,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
             iconTint={{ bg: semantic.violetBg, fg: semantic.violetText }}
             label="출퇴근 시간 예측"
             subtitle="최근 30일 출퇴근 기록 기준"
-            value={smartFeatures.mlPredictionEnabled}
+            value={predictionEnabled}
             onValueChange={(v) => handleToggleSmartFeature('mlPredictionEnabled', v)}
             disabled={saving}
           />
