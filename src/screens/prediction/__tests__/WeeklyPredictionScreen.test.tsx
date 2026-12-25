@@ -20,6 +20,7 @@ import { useCommuteRouteSteps } from '@/hooks/useCommuteRouteSteps';
 import { usePredictionFactors } from '@/hooks/usePredictionFactors';
 import { useIntegratedAlerts } from '@/hooks/useIntegratedAlerts';
 import { selectCommuteRoute } from '@services/route/selectCommuteRoute';
+import { routeToGuidanceSteps } from '@/services/guidance/guidanceSteps';
 import { trainService } from '@/services/train/trainService';
 import { useAuth } from '@/services/auth/AuthContext';
 
@@ -363,8 +364,13 @@ describe('WeeklyPredictionScreen', () => {
     // (B) Header = 도착 시각 (same field as HomeScreen's card), NOT the current
     // wall-clock time. arrival 09:15 → "오늘 오전 9:15 도착".
     expect(getByText('오늘 오전 9:15 도착')).toBeTruthy();
-    // CTA echoes the predicted arrival.
-    expect(getByText('출발 시간에 알려드릴게요 (09:15)')).toBeTruthy();
+    // CTA echoes the predicted departure — the time the alert is about.
+    expect(getByText('출발 시간에 알려드릴게요 (08:30 출발)')).toBeTruthy();
+  });
+
+  it('omits the CTA time when no departure time is known', () => {
+    const { getByText } = render(<WeeklyPredictionScreen />);
+    expect(getByText('출발 시간에 알려드릴게요')).toBeTruthy();
   });
 
   it('shows the honest "preparing" card instead of the hourly chart and skips the Firestore query', () => {
@@ -793,6 +799,24 @@ describe('WeeklyPredictionScreen', () => {
     // Endpoint flags + neutral preview status are wired correctly.
     expect(getByText('board|upcoming|first=true|last=false')).toBeTruthy();
     expect(getByText('alight|upcoming|first=false|last=true')).toBeTruthy();
+  });
+
+  it('shows 수인분당선, not the internal line id, in the route timeline', () => {
+    const guidance = jest.requireMock('@/components/guidance');
+    const stub = guidance.GuidanceStepRow;
+    guidance.GuidanceStepRow = jest.requireActual('@/components/guidance').GuidanceStepRow;
+    const route = jest
+      .requireActual('@services/route/selectCommuteRoute')
+      .selectCommuteRoute('3762', '0220');
+    (useCommuteRouteSteps as jest.Mock).mockReturnValue(routeToGuidanceSteps(route));
+
+    try {
+      const { getAllByText, queryByText } = render(<WeeklyPredictionScreen />);
+      expect(getAllByText(/수인분당선/).length).toBeGreaterThan(0);
+      expect(queryByText(/bundang/)).toBeNull();
+    } finally {
+      guidance.GuidanceStepRow = stub;
+    }
   });
 
   it('hides the route timeline when no commute route steps are available', () => {

@@ -212,6 +212,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
   const confidencePct =
     effectiveHero?.confidence != null ? Math.round(effectiveHero.confidence * 100) : 87;
   const arrivalTime = effectiveHero?.arrivalTime ?? '';
+  const departureTime = effectiveHero?.departureTime;
   // 헤더 = 도착 시각(현재 벽시계 시각 아님). 홈 카드("○ 출발 시 ○ 도착")와
   // 동일한 effectiveHero.arrivalTime을 써서 두 화면 시각이 일치한다. 미설정이면
   // null → 라벨 자체를 생략한다.
@@ -633,7 +634,7 @@ export const WeeklyPredictionScreen: React.FC = () => {
         >
           <Bell size={18} color={semantic.labelOnColor} strokeWidth={2.2} />
           <Text style={[styles.ctaText, { color: semantic.labelOnColor }]}>
-            출발 시간에 알려드릴게요{arrivalTime ? ` (${arrivalTime})` : ''}
+            출발 시간에 알려드릴게요{departureTime ? ` (${departureTime} 출발)` : ''}
           </Text>
         </Pressable>
       </View>
