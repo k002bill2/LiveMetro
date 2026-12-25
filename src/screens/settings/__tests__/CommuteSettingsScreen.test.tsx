@@ -5,18 +5,21 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { WANTED_TOKENS } from '@/styles/modernTheme';
-import { render, waitFor, fireEvent, within } from '@testing-library/react-native';
+import { render, renderHook, waitFor, fireEvent, within } from '@testing-library/react-native';
 import { CommuteSettingsScreen } from '../CommuteSettingsScreen';
 import { useAuth } from '@/services/auth/AuthContext';
 import {
   loadCommuteRoutes,
   saveCommuteRoutes,
   updateEveningEnabled,
+  subscribeCommuteRoutes,
 } from '@/services/commute/commuteService';
 import { useMLPrediction } from '@/hooks/useMLPrediction';
 import { useCommuteRouteSummary } from '@/hooks/useCommuteRouteSummary';
 import { selectCommuteRoute } from '@/services/route/selectCommuteRoute';
 import { commuteReminderService, notificationService } from '@/services/notification';
+import { useCommuteHeroEstimate } from '@/hooks/useCommuteHeroEstimate';
+import { truncateMinutes } from '@/utils/dateUtils';
 
 jest.mock('@/services/notification', () => ({
   commuteReminderService: {
@@ -81,6 +84,13 @@ jest.mock('@/services/commute/commuteService', () => ({
   loadCommuteRoutes: jest.fn(),
   saveCommuteRoutes: jest.fn(),
   updateEveningEnabled: jest.fn(),
+  subscribeCommuteRoutes: jest.fn(),
+}));
+
+jest.mock('@/services/train/trainService', () => ({
+  trainService: {
+    getStation: jest.fn(async (id: string) => ({ id, name: id, lineId: '2' })),
+  },
 }));
 
 // The RouteCard transfer summary now prefers the SSOT-derived route
@@ -1289,6 +1299,106 @@ describe('CommuteSettingsScreen', () => {
       expect(getAllByText('직행 · 환승 없음').length).toBeGreaterThan(0);
     });
     expect(queryByText('환승 1회 · 교대')).toBeNull();
+  });
+
+  describe('저장한 환승역 (실제 경로 계산)', () => {
+    const { useCommuteRouteSummary: actualSummary } = jest.requireActual(
+      '@/hooks/useCommuteRouteSummary',
+    );
+    const { selectCommuteRoute: actualSelect } = jest.requireActual(
+      '@/services/route/selectCommuteRoute',
+    );
+
+    const routesVia = (transferId?: string): any => {
+      const base = morningOnlyRoutes();
+      return {
+        ...base,
+        morningRoute: {
+          ...base.morningRoute,
+          departureStationId: 's_ec82b0ea',
+          departureStationName: '산곡',
+          departureLineId: '7',
+          arrivalStationId: 'seolleung',
+          arrivalStationName: '선릉',
+          arrivalLineId: '2',
+          transferStations: transferId
+            ? [{ stationId: transferId, stationName: '환승', lineId: '2', lineName: '', order: 1 }]
+            : [],
+        },
+      };
+    };
+
+    beforeEach(() => {
+      (useCommuteRouteSummary as jest.Mock).mockImplementation(actualSummary);
+      (selectCommuteRoute as jest.Mock).mockImplementation(actualSelect);
+      mockUseAuth.mockReturnValue({
+        user: {
+          id: 'user-1',
+          preferences: {
+            commuteSchedule: { smartFeatures: { mlPredictionEnabled: false } },
+          },
+        },
+        updateUserPreferences: jest.fn(),
+      } as any);
+    });
+
+    afterEach(() => {
+      (useCommuteRouteSummary as jest.Mock).mockReset();
+    });
+
+    const homeMinutes = async (routes: any): Promise<number> => {
+      (subscribeCommuteRoutes as jest.Mock).mockImplementation(
+        (_uid: string, cb: (value: unknown) => void) => {
+          cb(routes);
+          return jest.fn();
+        },
+      );
+      const { result, unmount } = renderHook(() => useCommuteHeroEstimate());
+      await waitFor(() => expect(result.current.effectiveHero).not.toBeNull());
+      // 홈이 화면에 표시할 때와 같은 절삭.
+      const minutes = truncateMinutes(result.current.effectiveHero!.predictedMinutes);
+      unmount();
+      return minutes;
+    };
+
+    it.each([
+      ['돌아가는 환승역', 'sindorim', 83],
+      ['최단 경로의 환승역', 'gangnam_gu_office', 75],
+      ['환승역 없음', undefined, 75],
+      ['해석할 수 없는 환승역 id', 'no-such-station', 75],
+    ])('%s: 설정 상단 카드와 도착 시각이 홈과 같다', async (_name, transferId, expected) => {
+      const routes = routesVia(transferId);
+      mockLoadCommuteRoutes.mockResolvedValue(routes);
+      const home = await homeMinutes(routes);
+      const view = render(<CommuteSettingsScreen {...createProps()} />);
+
+      expect(await view.findByText('경로 기준 예상')).toBeTruthy();
+      expect(home).toBe(expected);
+      expect(view.getByTestId('commute-hero-eta-minutes')).toHaveTextContent(String(home));
+      const arrival = 8 * 60 + home;
+      const hhmm = `0${Math.floor(arrival / 60)}:${String(arrival % 60).padStart(2, '0')}`;
+      expect(view.getByText(new RegExp(`도착 ~${hhmm}`))).toBeTruthy();
+    });
+  });
+
+  it('smartFeatures에 mlPredictionEnabled만 없으면 예측 스위치가 켜짐으로 보인다', async () => {
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: 'user-1',
+        preferences: {
+          commuteSchedule: {
+            smartFeatures: { autoAlternativeRoutes: false, autoDepartureDetection: 'never' },
+          },
+        },
+      },
+      updateUserPreferences: jest.fn(),
+    } as any);
+    mockLoadCommuteRoutes.mockResolvedValue(morningOnlyRoutes());
+    const view = render(<CommuteSettingsScreen {...createProps()} />);
+
+    let node: any = await view.findByText('출퇴근 시간 예측');
+    while (node && within(node).queryAllByRole('switch').length === 0) node = node.parent;
+    expect(within(node).getAllByRole('switch')[0]!.props.value).toBe(true);
   });
 
   describe('출퇴근 시간 예측 스위치', () => {

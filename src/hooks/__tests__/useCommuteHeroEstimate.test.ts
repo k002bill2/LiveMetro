@@ -816,6 +816,32 @@ describe('useCommuteHeroEstimate direction=auto (evening switch)', () => {
       expect(result.current.hasRealPrediction).toBe(false);
     });
 
+    it('마운트한 채 스위치 값만 바꾸면 결과가 갱신된다', async () => {
+      setup(true);
+      const { result, rerender } = renderHook(() => useCommuteHeroEstimate());
+      await waitFor(() => expect(result.current.effectiveHero?.predictedMinutes).toBe(48));
+
+      // 예측·경로·통근 mock은 그대로 두고 auth의 스위치 값만 바꾼다.
+      const authWith = (mlPredictionEnabled: boolean): void => {
+        mockUseAuth.mockReturnValue({
+          user: {
+            id: 'u1',
+            preferences: { commuteSchedule: { smartFeatures: { mlPredictionEnabled } } },
+          },
+        });
+      };
+      // baseline/prediction 참조를 고정해 memo가 스위치 외 이유로 갱신되지 않게 한다.
+      authWith(false);
+      rerender({});
+      expect(result.current.effectiveHero?.predictedMinutes).toBe(25);
+      expect(result.current.hasRealPrediction).toBe(false);
+
+      authWith(true);
+      rerender({});
+      expect(result.current.effectiveHero?.predictedMinutes).toBe(48);
+      expect(result.current.hasRealPrediction).toBe(true);
+    });
+
     it('켜짐이면 기록 기반 예측을 그대로 쓴다', async () => {
       setup(true);
       const { result } = renderHook(() => useCommuteHeroEstimate());
