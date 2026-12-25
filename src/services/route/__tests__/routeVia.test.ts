@@ -90,6 +90,26 @@ describe('routeVia', () => {
     expect(route!.totalMinutes).toBe(12); // no transfer time added
   });
 
+  it.each([
+    ['uses the automatic route when it transfers at V and is faster', 'C', 11],
+    ['ignores a faster automatic route that visits a station twice', 'A', 16],
+  ])('%s', (_label, passed, minutes) => {
+    const transferAtV = { ...ride('V', 'V', '2', 3), isTransfer: true };
+    const automatic = leg([
+      ride('A', 'V', '1', 3),
+      transferAtV,
+      ride('V', passed, '2', 2),
+      ride(passed, 'B', '2', 3),
+    ]);
+    mockDiverse.mockImplementation((from: string, to: string) => {
+      if (from === 'A' && to === 'V') return [leg([ride('A', 'V', '1', 5)])];
+      if (from === 'V' && to === 'B') return [leg([ride('V', 'B', '2', 7)])];
+      return [automatic];
+    });
+
+    expect(routeVia('A', 'V', 'B')!.totalMinutes).toBe(minutes);
+  });
+
   it('returns null when either leg has no path', () => {
     mockDiverse.mockImplementation((from: string, to: string) => {
       if (from === 'A' && to === 'V') return [leg([ride('A', 'V', '1', 5)])];

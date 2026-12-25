@@ -13,6 +13,10 @@
  *   2. Otherwise the legs overshoot V and double back, or ride straight through
  *      it → use the fastest pair that changes lines at V (`getLegsChangingLineAt`).
  *   3. No such pair (V is not a transfer station, …) → keep the stitched legs.
+ *   4. When the automatic route (`getFastestRoute(from, to)`) already transfers at
+ *      V without visiting a station twice, it meets the choice as is → return it if
+ *      it is faster. Legs searched one by one can miss it: each leg prefers ≤2
+ *      transfers on its own, and a change between lines is a flat average here.
  *
  * Totals are re-derived via `createRoute` so totalMinutes / transferCount /
  * lineIds stay consistent. The V transfer marker is inserted ONLY when the
@@ -39,14 +43,17 @@ const firstRideLine = (leg: Route): string | undefined =>
 const changesSubLine = (legA: Route, legB: Route): boolean =>
   lastRideSubLine(legA) !== firstRideSubLine(legB);
 
-/** Stitched at V, the legs visit some station twice. */
-const revisitsStation = (legA: Route, legB: Route): boolean => {
-  const arrivals = [...legA.segments, ...legB.segments]
-    .filter((s) => !s.isTransfer)
-    .map((s) => s.toStationId);
-  const visited = [legA.segments[0]!.fromStationId, ...arrivals];
+/** The ride visits some station twice. */
+const revisitsStation = (segments: readonly RouteSegment[]): boolean => {
+  const arrivals = segments.filter((s) => !s.isTransfer).map((s) => s.toStationId);
+  const visited = [segments[0]!.fromStationId, ...arrivals];
   return new Set(visited).size !== visited.length;
 };
+
+/** The automatic route already changes trains at V, so it honours the choice. */
+const meetsChoice = (automatic: Route, viaSlug: string): boolean =>
+  automatic.segments.some((s) => s.isTransfer && s.fromStationId === viaSlug) &&
+  !revisitsStation(automatic.segments);
 
 export function routeVia(
   fromSlug: string,
@@ -59,13 +66,27 @@ export function routeVia(
     return null;
   }
 
+  const chosen = joinLegsAtVia(fromSlug, viaSlug, toSlug);
+  if (!chosen) return null;
+
+  const automatic = getFastestRoute(fromSlug, toSlug);
+  return automatic &&
+    automatic.totalMinutes < chosen.totalMinutes &&
+    meetsChoice(automatic, viaSlug)
+    ? // Same shape as a joined route: no card label or fare.
+      createRoute(automatic.segments)
+    : chosen;
+}
+
+/** The two legs around V joined into one route; null when either leg has no path. */
+function joinLegsAtVia(fromSlug: string, viaSlug: string, toSlug: string): Route | null {
   const fastestA = getFastestRoute(fromSlug, viaSlug);
   const fastestB = getFastestRoute(viaSlug, toSlug);
   if (!fastestA || !fastestB) return null;
   if (fastestA.segments.length === 0 || fastestB.segments.length === 0) return null;
 
   const changes = changesSubLine(fastestA, fastestB);
-  const revisits = revisitsStation(fastestA, fastestB);
+  const revisits = revisitsStation([...fastestA.segments, ...fastestB.segments]);
   // A clean ride straight through a junction (뚝섬→성수→건대입구) is not traded
   // for a detour over that line's own branch.
   const allowBranchChange = changes || revisits;
