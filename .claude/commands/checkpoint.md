@@ -11,7 +11,8 @@ argument-hint: [save|restore] [설명]
 ## Save (저장)
 
 ```bash
-git add -A
+git status --short
+git add -- <이번 작업에서 바꾼 파일>   # git add -A 금지
 git commit -m "checkpoint: [설명 또는 자동 생성]"
 ```
 
@@ -24,10 +25,11 @@ git commit -m "checkpoint: [설명 또는 자동 생성]"
 git log --oneline --grep="checkpoint:" -5
 ```
 
-선택한 checkpoint로 복원:
+선택한 checkpoint의 파일 상태로 돌아가기 (`git status`가 깨끗할 때만):
 ```bash
-git reset --soft [checkpoint-hash]
+git switch -c restore/[이름] [checkpoint-hash]
 ```
+`git reset --soft`는 커밋만 풀고 파일은 되돌리지 않는다.
 
 ## 사용 시점
 

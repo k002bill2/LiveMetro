@@ -33,7 +33,8 @@ npm test
 
 ### 4. Build Verification
 ```bash
-npm run build:development
+npx expo-doctor
+npx expo export   # 로컬 번들 검증. EAS 빌드는 CI/배포에서 실행
 ```
 - App bundles correctly, no build-time errors
 - Fix: Check imports, dependencies, cache
@@ -59,7 +60,7 @@ npm audit
 1. **TypeScript**: No type errors
 2. **ESLint**: No linting issues
 3. **Tests**: All N tests passed
-4. **Build**: Development build successful
+4. **Build**: Local bundle export successful
 
 ## Failed Checks (N/6)
 5. **Test Coverage**: Below threshold
@@ -70,17 +71,10 @@ npm audit
    - Recommendation: Run `npm audit fix`
 
 ## Summary
-**Overall Health**: Excellent/Good/Fair/Poor
+**Overall**: PASS / FAIL / INCOMPLETE
 **Action Items**: (numbered list)
 ```
 
-## Health Score Calculation
+## 판정
 
-```
-Health Score = (Passed Checks / Total Checks) x 100
-
-- 100%: Excellent - Production ready
-- 80-99%: Good - Minor issues
-- 60-79%: Fair - Several issues need attention
-- <60%: Poor - Critical issues, do not deploy
-```
+하나라도 실패하면 전체 상태는 FAIL이다. 실행하지 못한 검사는 NOT RUN으로 적고 PASS로 세지 않는다. 실패 항목과 수정 방법을 적는다.

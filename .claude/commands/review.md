@@ -89,45 +89,35 @@ Group changed files by type:
 - Import cycle detection
 - Shared state management coherence
 
-### 5. 리뷰 점수 계산
+### 5. 판정
 
-| Category | Weight | Max Score |
-|----------|--------|-----------|
-| TypeScript Strict | 20% | 20 |
-| Security | 20% | 20 |
-| Performance | 15% | 15 |
-| Error Handling | 15% | 15 |
-| Subscription Cleanup | 10% | 10 |
-| Accessibility | 10% | 10 |
-| Code Quality | 10% | 10 |
-| **Total** | **100%** | **100** |
+판정은 가장 높은 심각도로 정한다. 점수로 환산하지 않는다.
 
-### Grade Scale
+| 가장 높은 심각도 | 판정 |
+|---|---|
+| CRITICAL 또는 HIGH | REQUEST CHANGES |
+| MEDIUM 이하 | COMMENT |
+| 지적 없음 | APPROVE |
 
-| Score | Grade | Action |
-|-------|-------|--------|
-| 90-100 | A | Approve |
-| 75-89 | B | Approve with suggestions |
-| 60-74 | C | Request changes (minor) |
-| < 60 | D | Request changes (major) |
+점검 항목: TypeScript Strict, Security, Performance, Error Handling, Subscription Cleanup, Accessibility, Code Quality. 확인하지 못한 항목은 NOT CHECKED로 적는다.
 
 ## 출력 형식
 
 ```
 CODE REVIEW REPORT
 
-Overall Score: {score}/100 (Grade: {grade})
+Verdict: {APPROVE | COMMENT | REQUEST CHANGES}
 Files Reviewed: {count}
 
-| Category            | Score  | Status |
-|---------------------|--------|--------|
-| TypeScript Strict   | {n}/20 | {icon} |
-| Security            | {n}/20 | {icon} |
-| Performance         | {n}/15 | {icon} |
-| Error Handling      | {n}/15 | {icon} |
-| Subscription Cleanup| {n}/10 | {icon} |
-| Accessibility       | {n}/10 | {icon} |
-| Code Quality        | {n}/10 | {icon} |
+| Category            | Highest severity | Status |
+|---------------------|------------------|--------|
+| TypeScript Strict   | {severity} | {icon} |
+| Security            | {severity} | {icon} |
+| Performance         | {severity} | {icon} |
+| Error Handling      | {severity} | {icon} |
+| Subscription Cleanup| {severity} | {icon} |
+| Accessibility       | {severity} | {icon} |
+| Code Quality        | {severity} | {icon} |
 
 Critical Issues ({count}):
 - {file}:{line} - {description}
