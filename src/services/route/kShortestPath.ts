@@ -927,6 +927,100 @@ function computeFastestRoute(fromStationId: string, toStationId: string): Route 
   return finishFastest(prefix);
 }
 
+/**
+ * The two legs of the fastest route that really changes lines at `viaStationId`:
+ * the line ridden into it differs from the line ridden out of it (trunk ids, so
+ * a branch of the same line does not count) and no station is visited twice.
+ * Returns null when no such pair is found.
+ *
+ * One plain Dijkstra per line at the via, pinned by its node key. When the two
+ * legs of a line pair collide, each side is searched again around the other.
+ * Memoized like getFastestRoute (static map data, FIFO-bounded).
+ */
+export function getLegsChangingLineAt(
+  fromStationId: string,
+  viaStationId: string,
+  toStationId: string,
+): LegPair | null {
+  const key = `${fromStationId}|${viaStationId}|${toStationId}`;
+  if (changingLegsMemo.has(key)) return changingLegsMemo.get(key) ?? null;
+  const legs = computeLegsChangingLineAt(fromStationId, viaStationId, toStationId);
+  if (changingLegsMemo.size >= FASTEST_MEMO_MAX) {
+    const oldest = changingLegsMemo.keys().next().value;
+    if (oldest !== undefined) changingLegsMemo.delete(oldest);
+  }
+  changingLegsMemo.set(key, legs);
+  return legs;
+}
+
+type LegPair = readonly [intoVia: Route, outOfVia: Route];
+const changingLegsMemo = new Map<string, LegPair | null>();
+
+function computeLegsChangingLineAt(
+  fromStationId: string,
+  viaStationId: string,
+  toStationId: string,
+): LegPair | null {
+  fastestBaseGraph ??= buildGraph();
+  const graph = fastestBaseGraph;
+  const viaKeys = getStationNodeKeys(viaStationId);
+  const fromKeys = getStationNodeKeys(fromStationId);
+  const toKeys = getStationNodeKeys(toStationId);
+
+  const search = (
+    startKeys: string[],
+    endKeys: string[],
+    viaKey: string,
+    avoidStationIds: readonly string[],
+  ): Route | null => {
+    const excluded = new Set([
+      ...viaKeys.filter((key) => key !== viaKey),
+      ...avoidStationIds.flatMap(getStationNodeKeys),
+    ]);
+    const path = dijkstra(graph, startKeys, endKeys, excluded);
+    return path ? convertToRoute(path) : null;
+  };
+  const legInto = (viaKey: string, avoid: readonly string[] = []): Route | null =>
+    search(fromKeys, [viaKey], viaKey, [toStationId, ...avoid]);
+  const legOutOf = (viaKey: string, avoid: readonly string[] = []): Route | null =>
+    search([viaKey], toKeys, viaKey, [fromStationId, ...avoid]);
+  const stationsBesidesVia = (leg: Route): string[] =>
+    leg.segments
+      .flatMap((s) => [s.fromStationId, s.toStationId])
+      .filter((id) => id !== viaStationId);
+
+  const outLegs = viaKeys.map((key) => ({ key, leg: legOutOf(key) }));
+  let best: LegPair | null = null;
+  let bestMinutes = Number.POSITIVE_INFINITY;
+  const consider = (into: Route | null, out: Route | null): void => {
+    if (!into || !out) return;
+    const minutes = into.totalMinutes + out.totalMinutes;
+    if (minutes >= bestMinutes) return;
+    best = [into, out];
+    bestMinutes = minutes;
+  };
+
+  for (const inKey of viaKeys) {
+    const into = legInto(inKey);
+    if (!into) continue;
+    const intoStations = stationsBesidesVia(into);
+    for (const { key: outKey, leg: out } of outLegs) {
+      if (!out || nodeTrunkLine(inKey) === nodeTrunkLine(outKey)) continue;
+      if (into.totalMinutes + out.totalMinutes >= bestMinutes) continue;
+      const outStations = stationsBesidesVia(out);
+      if (!outStations.some((id) => intoStations.includes(id))) {
+        consider(into, out);
+        continue;
+      }
+      consider(into, legOutOf(outKey, intoStations));
+      consider(legInto(inKey, outStations), out);
+    }
+  }
+  return best;
+}
+
+const nodeTrunkLine = (nodeKey: string): string => trunkLineId(nodeKey.split('#')[1] ?? '');
+
 function finishFastest(paths: readonly Route[]): Route | null {
   const fastest = rankRepresentatives(paths)[0];
   return fastest ? { ...labelFastest(fastest), fare: deriveFare(fastest) } : null;

@@ -14,6 +14,9 @@ jest.mock('../kShortestPath', () => {
     getDiverseRoutes,
     // Contract under test elsewhere (fastestRoute.integration): same route as [0].
     getFastestRoute: (from: string, to: string) => getDiverseRoutes(from, to)?.[0] ?? null,
+    // No line-changing alternative here; the real search is covered by
+    // routeViaTransfer.integration.
+    getLegsChangingLineAt: () => null,
   };
 });
 
