@@ -35,7 +35,7 @@ AI 에이전트의 성능을 체계적으로 평가하고 pass@k 지표를 계�
 `.claude/evals/tasks/` 디렉토리에서 YAML 파일을 읽습니다:
 
 ```bash
-cat .claude/evals/tasks/task_ui_001.yaml
+grep -rl "^id: task_ui_001$" .claude/evals/tasks/   # 파일명과 id 가 다르므로 id 로 찾은 뒤 Read
 grep -l "category: ui_component" .claude/evals/tasks/*.yaml
 ls .claude/evals/tasks/*.yaml | grep -v schema | grep -v _templates
 ```

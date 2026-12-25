@@ -1,6 +1,6 @@
 ---
 name: tdd-guide
-description: Test-Driven Development specialist enforcing write-tests-first methodology. Use PROACTIVELY when writing new features, fixing bugs, or refactoring code. Ensures 80%+ test coverage.
+description: Test-Driven Development specialist enforcing write-tests-first methodology. Use when a TDD task is delegated, for example through /tdd. Ensures 80%+ test coverage.
 tools: Edit, Write, Read, Grep, Glob, Bash
 model: opus
 ---

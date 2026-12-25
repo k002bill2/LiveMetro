@@ -1,6 +1,6 @@
 ---
 name: save-and-compact
-description: Save context to Dev Docs and run /compact in one command
+description: Dev Docs에 컨텍스트를 저장하고 /compact 실행을 안내
 ---
 
 # Save & Compact

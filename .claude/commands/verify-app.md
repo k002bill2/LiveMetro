@@ -1,13 +1,10 @@
 ---
 name: verify-app
-description: 앱 종합 검증 - 타입체크, 린트, 테스트, 빌드를 한번에 실행 (Boris Cherny 피드백 루프)
+description: 앱 종합 검증 - 타입체크, 린트, 테스트, 빌드를 한번에 실행
 allowed-tools: Bash(npm run*), Bash(npx tsc*), Bash(npx jest*)
 ---
 
 # 앱 종합 검증 워크플로우
-
-이 커맨드는 Boris Cherny가 강조하는 **검증 피드백 루프**를 구현합니다.
-모든 코드 변경 후 이 커맨드를 실행하여 품질을 보장하세요.
 
 ## 검증 단계
 
@@ -60,24 +57,13 @@ npx expo export   # 로컬 번들 검증. EAS 빌드는 CI/배포에서 실행
 
 ## 실패 시 조치
 
-### TypeScript 에러
-1. 에러 위치 확인
-2. 타입 정의 수정 또는 추가
-3. `any` 대신 `unknown` 사용
-
 ### ESLint 에러
-1. 자동 수정 시도: `npm run lint -- --fix`
-2. 수동 수정 필요 시 규칙 확인
-
-### 테스트 실패
-1. 실패한 테스트 확인
-2. 예상값 vs 실제값 비교
-3. 코드 또는 테스트 수정
+`npm run lint` 가 자동 수정까지 한다. 남은 것은 규칙을 확인해 직접 고친다
 
 ### 빌드 실패
 1. 빌드 로그 확인
 2. 의존성 문제 확인: `npm install`
-3. 캐시 정리: `npm run clean`
+3. Metro 캐시 정리: `/start-dev --clear`
 
 ## 자동 수정 루프 (2-Strike Rule)
 

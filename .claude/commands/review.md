@@ -1,7 +1,7 @@
 ---
 name: review
 description: 코드 리뷰 자동화 - 변경된 파일 분석, 보안/성능/타입 안전성 체크리스트 포함
-allowed-tools: Read, Grep, Glob, Bash(git diff*), Bash(git log*)
+allowed-tools: Read, Grep, Glob, Bash(git diff*), Bash(git log*), Bash(git ls-files*)
 ---
 
 # Code Review
@@ -22,6 +22,7 @@ Git diff 기반 체계적 코드 리뷰. 보안, 성능, 타입 안전성, LiveM
 # Staged + unstaged changes
 git diff --cached --name-only
 git diff --name-only
+git ls-files --others --exclude-standard   # 새 파일
 
 # Or compare with main branch
 git diff main...HEAD --name-only

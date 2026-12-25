@@ -6,7 +6,7 @@ description: 방금 작성한 코드를 보안+품질 검사합니다.
 
 커밋되지 않은 변경사항의 보안+품질 리뷰:
 
-1. 변경 파일 수집: `git diff --name-only HEAD`
+1. 변경 파일 수집: `git diff --name-only HEAD` + 새 파일 `git ls-files --others --exclude-standard`
 
 2. 각 파일 검사:
 

@@ -72,24 +72,11 @@ Claude Code 네이티브 이벤트(UserPromptSubmit / PreToolUse / PostToolUse /
 
 Claude Code 네이티브 Agent 툴로 서브에이전트를 스폰합니다. 커스텀 오케스트레이션 계층은 사용하지 않습니다.
 
-### Effort Scaling (복잡도별 에이전트 할당)
-
-| 복잡도 | 에이전트 수 | 기준 | 예상 토큰 |
-|--------|-----------|------|----------|
-| Trivial | 0 | 단일 파일, 명확한 수정 | ~1K |
-| Simple | 1 | 2-3 파일, 한 영역 | ~5K |
-| Moderate | 2-3 | UI+서비스 또는 크로스 영역 | ~50K |
-| Complex | 3+ | 풀스택, 아키텍처 변경 | ~150K |
+위임 기준은 `~/.claude/CLAUDE.md` "위임 판단" 이다. 파일 수로 에이전트 수를 정하지 않는다.
 
 ### 에이전트 구성
 
-| 에이전트 | 모델 | 역할 |
-|----------|------|------|
-| mobile-ui-specialist | Sonnet | React Native UI/UX, Firebase, Seoul API |
-| test-automation-specialist | Haiku | Jest, RNTL, 커버리지 분석 |
-| quality-validator | Haiku | 최종 품질 검증 (TypeScript, ESLint, 커버리지) |
-| eval-task-runner | Inherit | 평가 태스크 오케스트레이션, pass@k 계산 |
-| eval-grader | Inherit | 코드/LLM 기반 평가 채점 |
+목록·역할·모델의 정본은 `.claude/agents/*.md` 의 frontmatter 다. `model:` 이 없거나 `inherit` 이면 메인 모델을 쓴다.
 
 ### Parallel Execution Safety
 
@@ -112,11 +99,3 @@ Claude Code 네이티브 Agent 툴로 서브에이전트를 스폰합니다. 커
 **판단 기준**: Agent를 spawn하기 전에 "두 에이전트가 편집할 파일 목록이 겹치는가?" 체크. 겹치면 순차, 안 겹치면 병렬 + worktree.
 
 **Anti-pattern**: "작은 변경이니까 병렬로 충분" — 작은 변경도 같은 줄을 동시에 수정하면 last-write-wins로 데이터 손실 발생.
-
-## 모델 선택 가이드
-
-| 모델 | 용도 | 예시 |
-|------|------|------|
-| **Opus** | 복잡한 설계, 오케스트레이션, 아키텍처 결정 | 새 기능 설계, 대규모 리팩토링 |
-| **Sonnet** | UI/백엔드 구현, 일반 개발 작업 | 컴포넌트 구현, 서비스 작성 |
-| **Haiku** | 빠른 검증, 단순 작업, 코드 분석 | 테스트 작성, 린트 수정, 버그 수정 |

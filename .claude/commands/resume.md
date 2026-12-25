@@ -1,7 +1,7 @@
 ---
 name: resume
 description: dev/active에서 저장된 컨텍스트를 불러와 작업 재개
-allowed-tools: Read, Glob, Grep
+allowed-tools: Read, Glob, Grep, Bash(ls *)
 ---
 
 # Resume
@@ -15,7 +15,7 @@ allowed-tools: Read, Glob, Grep
 ### Step 1: 활성 프로젝트 스캔
 
 ```bash
-ls -la dev/active/*.md 2>/dev/null || echo "No active projects found"
+ls dev/active/*/*-context.md dev/active/*/*-tasks.md 2>/dev/null || echo "No active projects found"
 ```
 
 ### Step 2: 프로젝트 목록 표시
@@ -63,9 +63,9 @@ CONTEXT RESTORED: [프로젝트명]
 다음 작업을 시작하시겠습니까?
 ```
 
-### Step 6: TodoWrite로 할 일 복원
+### Step 6: 할 일 복원
 
-`*-tasks.md`에서 미완료 항목을 TodoWrite 도구로 등록합니다.
+`*-tasks.md`에서 미완료 항목을 이번 세션의 할 일로 이어갑니다.
 
 ## Error Handling
 

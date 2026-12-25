@@ -1,6 +1,6 @@
 ---
 name: commit-push-pr
-description: 커밋, 푸시, PR 생성 자동화 워크플로우 (Boris Cherny 스타일)
+description: 커밋, 푸시, PR 생성 자동화 워크플로우
 allowed-tools: Bash(git *), Bash(gh *)
 ---
 
@@ -34,6 +34,8 @@ Conventional Commits 형식으로 커밋 메시지를 생성하세요:
 - `chore:` 빌드, 설정 변경
 
 ### 4. 스테이징 · 커밋 · 푸시
+
+현재 브랜치가 `main` 이면 커밋 전에 작업 브랜치를 만든다 (`git switch -c <접두사>/<이름>`). main 에 직접 푸시하지 않는다.
 
 먼저 `git status`로 변경 파일을 확인하고 **명시적으로** 스테이징하세요:
 
@@ -76,5 +78,5 @@ EOF
 - 커밋 전 `/verify-app` 통과 필수 (마지막 변경 이후 결과만 인정)
 - 민감한 정보 (API 키, 비밀번호) 포함 여부 확인
 - 브랜치 이름은 `feature/`, `fix/`, `refactor/` 접두사 사용
-- 머지 후 ghost-merge 검증 필수: `git merge-base --is-ancestor <PR-head> origin/main`
-  (PR 상태가 `MERGED`여도 main에 미반영일 수 있음 — ancestor가 ground truth)
+- 머지 후 ghost-merge 검증 필수: PR 상태가 `MERGED` 여도 main 에 없을 수 있다. squash 병합은 PR head 가 main 의 조상이 아니므로 `gh pr view <번호> --json mergeCommit` 의 커밋으로 확인한다:
+  `git fetch origin && git merge-base --is-ancestor <mergeCommit> origin/main`

@@ -1,68 +1,17 @@
 ---
 name: sync-registry
-description: 스킬, 에이전트, 훅, 커맨드 레지스트리 자동 동기화
-allowed-tools: Read, Write, Edit, Glob, Grep
+description: 에이전트·커맨드 레지스트리 동기화
+allowed-tools: Read, Bash(node .claude/scripts/sync-registry.js*)
 ---
 
 # Registry Sync
 
-새로 추가된 스킬, 에이전트, 훅, 커맨드를 자동으로 감지하고 레지스트리를 업데이트합니다.
-
-## 실행 스크립트
+에이전트와 커맨드의 frontmatter 를 읽어 레지스트리를 다시 만든다.
 
 ```bash
-node .claude/scripts/sync-registry.js --all
+node .claude/scripts/sync-registry.js --agents --commands
 ```
 
-## 동작
+갱신되는 파일: `.claude/agents-registry.json`, `.claude/commands-registry.json`
 
-1. **Skills 동기화**
-   - `.claude/skills/*/SKILL.md` 스캔
-   - frontmatter의 `triggers` 필드 추출
-   - `skill-rules.json` 자동 업데이트
-
-2. **Agents 동기화**
-   - `.claude/agents/*.md` 스캔
-   - frontmatter 메타데이터 추출
-   - `agents-registry.json` 생성
-
-3. **Hooks 동기화**
-   - `.claude/hooks/*.js` 스캔
-   - `@hook-config` 주석 파싱
-   - `hooks.json` 자동 업데이트
-
-4. **Commands 동기화**
-   - `.claude/commands/*.md` 스캔
-   - frontmatter의 `name`, `description`, `allowed-tools` 추출
-   - `commands-registry.json` 생성
-
-## 새 컴포넌트 추가 방법
-
-### 커맨드 추가
-```yaml
-# .claude/commands/my-command.md
----
-name: my-command
-description: My command description
-allowed-tools: read, bash
----
-```
-
-### 에이전트 추가
-```yaml
-# .claude/agents/my-agent.md
----
-name: my-agent
-description: My agent description
-tools: read, edit, grep
-model: sonnet
----
-```
-
-## 결과 확인
-
-동기화 후 생성/업데이트되는 파일:
-- `.claude/skill-rules.json`
-- `.claude/agents-registry.json`
-- `.claude/hooks.json`
-- `.claude/commands-registry.json`
+스킬 트리거는 `.claude/skill-rules.json`, 훅은 `.claude/settings.json` 에서 직접 관리한다. `--all` 은 쓰이지 않는 `hooks.json` 을 새로 만들므로 쓰지 않는다.
