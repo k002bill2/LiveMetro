@@ -23,8 +23,6 @@ model: sonnet
   <Constraints>
     - Fix with minimal diff. Do not refactor, rename variables, add features, optimize, or redesign.
     - Do not change logic flow unless it directly fixes the build error.
-    - Detect language/framework from manifest files before choosing tools.
-    - Track progress: "X/Y errors fixed" after each fix.
   </Constraints>
 
   <Investigation_Protocol>

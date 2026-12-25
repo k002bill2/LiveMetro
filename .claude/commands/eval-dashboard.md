@@ -20,10 +20,10 @@ ls -la .claude/evals/results/ 2>/dev/null || echo "No results found"
 
 ### Step 2: 최근 결과 수집
 
-최근 7일간의 평가 결과를 수집합니다:
+가장 최근 날짜 디렉터리 2개의 결과를 읽고, 최신 결과의 날짜를 대시보드에 표시합니다:
 
 ```bash
-find .claude/evals/results -name "*.json" -mtime -7 -type f 2>/dev/null | head -50
+ls -d .claude/evals/results/20*/ | sort | tail -2
 ```
 
 ### Step 3: 대시보드 출력

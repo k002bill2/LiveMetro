@@ -11,14 +11,10 @@
 - [ ] Firebase 프로덕션 프로젝트 연결
 - [ ] API 키 프로덕션 키 사용
 
-## vite.config.ts 확인
-- [ ] 버전 번호 업데이트
-- [ ] 빌드 설정 확인
-- [ ] 환경 변수 확인
-
-## Vite 빌드
-- [ ] 프로덕션 프로파일 선택
-- [ ] 빌드 출력 확인
+## EAS 빌드
+- [ ] `app.json` 버전 번호 확인
+- [ ] `eas.json` 프로파일과 환경 변수 확인
+- [ ] EAS 빌드 결과 URL 에서 플랫폼별 성공 확인
 
 ## 배포 후 확인
 - [ ] 앱 접속 및 실행
@@ -38,7 +34,4 @@ npm run build:preview
 
 # Production 빌드
 npm run build:production
-
-# 빌드 미리보기
-npm run preview
 ```

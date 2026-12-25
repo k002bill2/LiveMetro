@@ -26,7 +26,7 @@ npm run lint
 
 ### 3. Test Suite
 ```bash
-npm test
+npm test -- --coverage
 ```
 - All unit tests pass, coverage thresholds met
 - Fix: Update expectations, add more tests for coverage
@@ -44,7 +44,7 @@ npx expo export   # 로컬 번들 검증. EAS 빌드는 CI/배포에서 실행
 npm audit
 ```
 - Security vulnerabilities in dependencies
-- Fix: `npm audit fix`
+- `npm audit fix` 는 lockfile 을 바꾸므로 점검 중에는 실행하지 않고 보고한다
 
 ### 6. Project Structure Validation
 - Required files exist (CLAUDE.md, etc.)
@@ -59,16 +59,14 @@ npm audit
 ## Passed Checks (N/6)
 1. **TypeScript**: No type errors
 2. **ESLint**: No linting issues
-3. **Tests**: All N tests passed
+3. **Tests**: All N tests passed, coverage thresholds met
 4. **Build**: Local bundle export successful
 
 ## Failed Checks (N/6)
-5. **Test Coverage**: Below threshold
-   - Current: X% statements (target: 75%)
-   - Recommendation: Run `/test-coverage` command
-
-6. **Dependencies**: N vulnerabilities
-   - Recommendation: Run `npm audit fix`
+5. **Dependencies**: N vulnerabilities
+   - Recommendation: (패키지와 영향)
+6. **Project Structure**: Missing file or uncommitted sensitive file
+   - Recommendation: (구체적 조치)
 
 ## Summary
 **Overall**: PASS / FAIL / INCOMPLETE

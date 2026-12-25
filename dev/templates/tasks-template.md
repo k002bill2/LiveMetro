@@ -1,3 +1,12 @@
+---
+phase: [task-name]
+status: in-progress
+parallelizable: false
+dependencies: []
+verification:
+  - npx tsc --noEmit
+---
+
 # [Task Name] - Detailed Tasks
 
 **Last Updated**: YYYY-MM-DD HH:MM

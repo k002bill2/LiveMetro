@@ -98,7 +98,7 @@ function detectReactNativePatterns(prompt) {
     reminders.push('useEffect cleanup 함수 필수');
   }
   if (detectedPatterns.includes('React Navigation')) {
-    reminders.push('React Navigation 6.x 패턴 사용');
+    reminders.push('React Navigation 7.x 패턴 사용');
   }
   if (detectedPatterns.includes('StyleSheet/NativeWind')) {
     reminders.push('StyleSheet.create() 사용, 인라인 스타일 지양');

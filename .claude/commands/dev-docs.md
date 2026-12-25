@@ -26,7 +26,7 @@ allowed-tools: Read, Write, Glob
 [작업 요약 - 1-2문장]
 
 ## Acceptance Criteria
-<!-- 스펙은 산문보다 깊은 자료로 (Claude 5 컨텍스트 신규칙 6):
+<!-- 스펙은 산문보다 깊은 자료로:
      - 가능하면 실패하는 테스트 파일 경로를 여기 적는다 — "이 테스트가 통과하게 만들어"가
        산문 요구사항보다 명확한 스펙이다. 테스트로 표현 불가한 기준만 체크리스트로.
      - UI/디자인 작업이면 마크다운 서술 대신 HTML 목업·레퍼런스 스크린샷을 1차 스펙으로
@@ -66,6 +66,15 @@ allowed-tools: Read, Write, Glob
 ## Tasks 문서 템플릿
 
 ```markdown
+---
+phase: [task-name]
+status: in-progress
+parallelizable: false
+dependencies: []
+verification:
+  - npx tsc --noEmit
+---
+
 # [Task Name] - Tasks
 
 ## Backend (0/N complete)

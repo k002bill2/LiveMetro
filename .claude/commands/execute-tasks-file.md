@@ -54,6 +54,5 @@ description: dev/active phase의 tasks.md를 frontmatter 기반으로 자동 실
 
 ## 주의
 
-- `gsd:execute-phase`는 건드리지 않음 — 둘은 병행 운영. 장기/복잡 phase는 GSD, 3-파일 시스템의 일상 phase는 이 커맨드.
 - 디스패치·재시도·체크박스 동기화는 전부 네이티브 절차 — 외부 러너/스크립트 없음.
 - `dev/active/`는 `.gitignore` 대상이라 직접 commit 되지 않음. phase archive 시에만 diff 생성됨.

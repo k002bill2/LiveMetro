@@ -35,9 +35,11 @@ git log --oneline -5
 | `src/screens/` | Screens | feat(screens) |
 | `src/services/` | Services | feat(services) |
 | `functions/` | Firebase Functions | feat(functions) |
-| `tests/` | Tests | test |
+| `src/{hooks,utils,models,navigation}/` | App Core | 변경 내용에 따라 결정 |
+| `plugins/`, `modules/` | Native | 변경 내용에 따라 결정 |
+| `**/__tests__/`, `e2e/` | Tests | test |
 | `docs/` | Documentation | docs |
-| `infra/` | Infrastructure | chore(infra) |
+| `.github/` | CI | ci |
 
 ### 3. Commit Type 결정
 

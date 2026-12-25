@@ -6,7 +6,7 @@ allowed-tools: Bash(npm *), Bash(npx *), Bash(eas *)
 
 # Deploy with Tests
 
-Firebase Functions와 RN 앱(TypeScript) 모두 검증 후 배포합니다.
+Firebase Functions 와 RN 앱을 모두 검증한 뒤 RN 앱을 EAS 로 빌드합니다. Functions 배포는 main 푸시 때 `firebase-deploy.yml` 이 수행합니다.
 **단계를 절대 건너뛰지 마세요. 어떤 단계든 실패하면 계속하기 전에 멈추고 수정하세요.**
 
 ## Checklists
@@ -19,7 +19,7 @@ Firebase Functions와 RN 앱(TypeScript) 모두 검증 후 배포합니다.
 ### 1. Firebase Functions 사전 검증
 
 ```bash
-cd functions && npx tsc --noEmit
+(cd functions && npx tsc --noEmit)
 ```
 
 ### 2. Frontend 사전 검증
@@ -58,7 +58,7 @@ npm run build:production
 
 ### 6. 빌드 상태 확인
 
-빌드 완료 후 dist/ 디렉토리 확인 및 배포 준비 상태 점검.
+EAS 클라우드 빌드이므로 명령이 출력한 URL 에서 플랫폼별 상태와 산출물을 확인한다.
 
 ## 실패 시
 
