@@ -411,7 +411,7 @@ export const CommuteSettingsScreen: React.FC<Props> = ({ navigation }) => {
   const heroRouteSummary = useCommuteRouteSummary(
     morningRoute?.departureStation.stationId,
     morningRoute?.arrivalStation.stationId,
-    undefined,
+    morningRoute?.transferStations[0]?.stationId,
     morningRoute?.routePreference,
   );
   // Scoped to the morning leg specifically: this number is labelled 출근 (hero
