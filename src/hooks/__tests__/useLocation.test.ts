@@ -858,6 +858,36 @@ describe('위치 권한 요청 공유', () => {
     expect(result.current.hasPermission).toBe(true);
     expect(explanations()).toHaveLength(1);
   });
+
+  describe('항상 허용 안내 창', () => {
+    const GUIDE = '항상 허용은 필요하지 않습니다';
+    const openGuide = async (): Promise<{ done: Promise<boolean> }> => {
+      Platform.OS = 'android';
+      Object.defineProperty(Platform, 'Version', { configurable: true, get: () => 34 });
+      status = 'granted';
+      const { result } = renderHook(() => useLocation());
+      await flush();
+      let done!: Promise<boolean>;
+      await act(async () => {
+        done = result.current.requestBackgroundPermission();
+      });
+      await flush();
+      return { done };
+    };
+
+    it.each(['취소', '뒤로 가기'])('%s로 닫으면 백그라운드 권한을 요청하지 않는다', async (how) => {
+      const { done } = await openGuide();
+      const guide = alerts.find(a => a.title === GUIDE);
+      expect(guide?.buttons.map(b => b.text)).toEqual(['취소', '설정으로 이동']);
+      await act(async () => {
+        if (how === '취소') guide?.buttons[0]?.onPress?.();
+        else guide?.options?.onDismiss?.();
+        await expect(done).resolves.toBe(false);
+      });
+      expect(mockLocationService.requestBackgroundPermission).not.toHaveBeenCalled();
+      expect(alerts).toHaveLength(1);
+    });
+  });
 });
 
 describe('useCurrentLocation', () => {

@@ -1,6 +1,6 @@
 // Jest mocks MUST come before imports (Jest hoisting requirement)
 import React from 'react';
-import { render, waitFor, fireEvent } from '@testing-library/react-native';
+import { act, render, waitFor, fireEvent } from '@testing-library/react-native';
 import { Alert, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { LocationPermissionScreen } from '../LocationPermissionScreen';
@@ -550,6 +550,31 @@ describe('LocationPermissionScreen', () => {
       expect(title).toBe('항상 허용은 필요하지 않습니다');
       expect(message).toContain('길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.');
       expect(message).not.toMatch(/알림을 받으려면/);
+    });
+
+    it.each(['취소', '뒤로 가기'])('안내 창을 %s로 닫으면 요청도 후속 창도 없이 토글이 돌아온다', async (how) => {
+      Platform.OS = 'android';
+      Object.defineProperty(Platform, 'Version', { configurable: true, get: () => 34 });
+      const { locationService } = require('@/services/location/locationService');
+      (locationService.requestBackgroundPermission as jest.Mock).mockClear();
+      const { getByText, getByTestId } = render(<LocationPermissionScreen {...defaultProps} />);
+      await waitFor(() => {
+        expect(getByText('위치 권한 활성화')).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId('toggle-백그라운드 새로고침'));
+
+      const [, , buttons, options] = (Alert.alert as jest.Mock).mock.calls[0];
+      expect(buttons.map((b: { text: string }) => b.text)).toEqual(['취소', '설정으로 이동']);
+      expect(options.cancelable).toBe(true);
+      await act(async () => {
+        if (how === '취소') buttons[0].onPress?.();
+        else options.onDismiss();
+      });
+
+      expect(locationService.requestBackgroundPermission).not.toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      expect(getByTestId('toggle-백그라운드 새로고침').props.accessibilityState?.disabled).toBeFalsy();
     });
 
     it('거부해도 「항상 허용」을 선택하라고 요구하지 않는다', async () => {
