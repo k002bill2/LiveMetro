@@ -36,7 +36,7 @@ describe('LoginHero', () => {
 
   it('renders the tagline', () => {
     const { getByText } = render(<LoginHero />);
-    expect(getByText(/실시간/)).toBeTruthy();
+    expect(getByText('실시간 · 출퇴근 예측 · 커뮤니티')).toBeTruthy();
   });
 
   it('respects an explicit testID for snapshot/QA hooks', () => {

@@ -78,6 +78,11 @@ describe('SignupStep2Screen', () => {
     expect(getByTestId('signup-step2-cta')).toBeTruthy();
   });
 
+  it('describes email signup benefits without claiming pattern learning', () => {
+    const { getByText } = render(<SignupStep2Screen />);
+    expect(getByText(/출퇴근 기록 저장과/)).toBeTruthy();
+  });
+
   it('pre-fills email and nickname from firebaseUser when present', () => {
     mockFirebaseUser = { email: 'jisoo@livemetro.app', displayName: '지수' };
     const { getByTestId } = render(<SignupStep2Screen />);

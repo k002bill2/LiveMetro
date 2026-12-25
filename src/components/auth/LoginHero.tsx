@@ -74,7 +74,7 @@ const LoginHeroImpl: React.FC<LoginHeroProps> = ({ testID }) => {
         <View>
           <Text style={[styles.wordmarkText, { color: semantic.labelStrong }]}>LiveMetro</Text>
           <Text style={[styles.taglineText, { color: semantic.labelAlt }]}>
-            실시간 · ML 예측 · 커뮤니티
+            실시간 · 출퇴근 예측 · 커뮤니티
           </Text>
         </View>
       </View>
