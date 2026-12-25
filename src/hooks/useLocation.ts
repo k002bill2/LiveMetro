@@ -100,7 +100,7 @@ export const useLocation = (options: UseLocationOptions = {}) => {
     return new Promise((resolve) => {
       Alert.alert(
         '위치 권한이 필요합니다',
-        '주변 역 찾기와 도착 알림을 위해 위치 정보가 필요합니다.\n\n• 현재 위치 기반 가까운 역 표시\n• 역 도착 시 자동 알림\n• 출퇴근 경로 추천',
+        '주변 역 찾기와 길안내를 위해 위치 정보가 필요합니다.\n\n• 현재 위치 기반 가까운 역 표시\n• 경로를 찾을 때 가까운 역 자동 입력\n• 승강장에서 기다리는 동안 길안내 유지',
         [
           { text: '허용 안함', onPress: () => resolve(false), style: 'cancel' },
           { text: '계속', onPress: () => resolve(true) },
@@ -116,8 +116,8 @@ export const useLocation = (options: UseLocationOptions = {}) => {
     return new Promise((resolve) => {
       if (Platform.OS === 'android' && Platform.Version >= 30) {
         Alert.alert(
-          '항상 허용 설정 필요',
-          '백그라운드 알림을 받으려면:\n\n1. "권한" 메뉴 선택\n2. "위치" 선택\n3. "항상 허용" 선택',
+          '항상 허용은 필요하지 않습니다',
+          '길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.\n\n그래도 "항상 허용"으로 바꾸려면:\n1. "권한" 메뉴 선택\n2. "위치" 선택\n3. "항상 허용" 선택',
           [{ text: '설정으로 이동', onPress: () => resolve() }]
         );
       } else {

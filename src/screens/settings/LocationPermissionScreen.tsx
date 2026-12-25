@@ -192,8 +192,8 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
       if (Platform.OS === 'android' && Platform.Version >= 30) {
         await new Promise<void>((resolve) => {
           Alert.alert(
-            '항상 허용 설정 필요',
-            '백그라운드에서 알림을 받으려면:\n\n1. "권한" 메뉴 선택\n2. "위치" 선택\n3. "항상 허용" 선택',
+            '항상 허용은 필요하지 않습니다',
+            '길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.\n\n그래도 "항상 허용"으로 바꾸려면:\n1. "권한" 메뉴 선택\n2. "위치" 선택\n3. "항상 허용" 선택',
             [{ text: '설정으로 이동', onPress: () => resolve() }]
           );
         });
@@ -209,8 +209,8 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
         Alert.alert('권한 허용됨', '백그라운드 위치 권한이 허용되었습니다.');
       } else {
         Alert.alert(
-          '권한 거부됨',
-          '백그라운드 위치 권한이 거부되었습니다. 설정에서 "항상 허용"을 선택해주세요.'
+          '항상 허용 꺼짐',
+          '길안내는 "앱 사용 중" 권한만으로 이용할 수 있습니다.'
         );
       }
     } catch (error) {
@@ -439,7 +439,7 @@ export const LocationPermissionScreen: React.FC<Props> = ({ navigation }) => {
             <SettingToggle
               icon={RotateCw}
               label="백그라운드 새로고침"
-              subtitle="배터리 사용량 증가"
+              subtitle="항상 허용 권한 · 길안내에는 필요하지 않음"
               value={backgroundGranted}
               onValueChange={handleBackgroundToggle}
               disabled={requestingBackground || isLoading}
