@@ -55,13 +55,13 @@ Systematically evaluate AI agent performance and compute pass@k metrics. Provide
 ```bash
 # 단일 태스크 — 파일명 ≠ 내부 id (예: id task_ui_001 → 파일 ui-component-creation.yaml)
 # 이므로 직접 cat 금지. 내부 id로 파일을 찾아 로드한다:
-cat "$(grep -rl "id: $TASK_ID" .claude/evals/tasks/*.yaml)"
+cat "$(grep -rl "id: $TASK_ID" .claude/evals/tasks --include='*.yaml')"
 
 # 카테고리별
-grep -l "category: ui_component" .claude/evals/tasks/*.yaml
+grep -rl "^category: ui_component" .claude/evals/tasks --include='*.yaml' --exclude-dir=_templates
 
 # 전체
-ls .claude/evals/tasks/*.yaml | grep -v schema | grep -v _templates
+find .claude/evals/tasks -name '*.yaml' ! -name schema.yaml ! -path '*/_templates/*'
 ```
 
 ### 3. Run Evaluation
@@ -86,9 +86,9 @@ eval 시스템 상세는 [references/eval-guide.md](references/eval-guide.md) �
 | Run 3 | 0.65 | FAIL | 15m 00s |
 
 ## 지표
-- **pass@1**: 1.00
+- **pass@1**: 0.67
 - **pass@k**: 1.00
-- **pass^k**: 0.67
+- **pass^k**: 0.30
 - **평균 점수**: 0.74
 - **성공률**: 66.7%
 ```

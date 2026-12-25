@@ -5,11 +5,6 @@ description: "테마(다크/라이트/고대비) 및 다국어(한/영) 시스�
 
 # Theme & i18n System
 
-## Resources
-
-- `assets/theme-tokens.json` - 라이트/다크/고대비 디자인 토큰, 노선 색상
-- `references/api_reference.md` - 테마/i18n API 상세 레퍼런스
-
 ## Overview
 
 LiveMetro의 테마(라이트/다크/시스템/고대비)와 다국어(한국어/영어) 시스템.
@@ -111,7 +106,7 @@ import { SPACING, TYPOGRAPHY, BORDER_RADIUS, SHADOWS } from '@/utils/themeUtils'
 // 사용 예시
 const styles = StyleSheet.create({
   container: { padding: SPACING.md },         // 16
-  title: { fontSize: TYPOGRAPHY.sizes.xl },    // 20
+  title: { fontSize: TYPOGRAPHY.sizes.xl },    // 22
   card: { borderRadius: BORDER_RADIUS.lg, ...SHADOWS.md },
 });
 ```

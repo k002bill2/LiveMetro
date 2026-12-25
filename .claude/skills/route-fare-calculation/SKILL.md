@@ -5,11 +5,6 @@ description: "지하철 경로 탐색 및 요금 계산 \"계산\" 레이어 (�
 
 # Route Fare Calculation
 
-## Resources
-
-- `scripts/fare-calculator.py` - 거리 기반 요금 계산 유틸리티
-- `assets/fare-table-2024.json` - 2024년 요금 체계, 환승 규칙, 특수 요금
-
 ## Overview
 
 서울 지하철 경로 탐색(Dijkstra, Yen's K-Shortest Path)과 거리 기반 요금 계산 시스템. 실시간 지연 반영, 대안 경로 제안, 요금 타입별(성인/청소년/어린이/경로) 계산을 제공한다.
@@ -49,7 +44,7 @@ sub-line 환승(셔틀 변경)이 transferCount에 반영된다.
 
 | Type | Weight | 설명 |
 |------|--------|------|
-| Adjacent | `AVG_STATION_TRAVEL_TIME` (2.5min) | 같은 노선·같은 subarray 인접역 |
+| Adjacent | `getEdgeMinutes`: 구간값 → 노선 평균 → 2.5분 | 같은 노선·같은 subarray 인접역 |
 | Cross-line Transfer | `AVG_TRANSFER_TIME` (4min) | 같은 역 다른 노선 |
 | Branch Shuttle Transfer | `AVG_BRANCH_SHUTTLE_WAIT` (3min) | 같은 노선 본선↔지선 (셔틀 대기) |
 | Circular | 2.5min | 2호선 본선 마지막역 ↔ 첫역 (trunk `2::0` only) |
@@ -81,7 +76,7 @@ const route = routeService.calculateRoute('gangnam', 'jongno3ga');
 // → Route { segments, totalMinutes, transferCount, lineIds }
 
 // 대안 경로
-const alts = routeService.findAlternativeRoutes('gangnam', 'jongno3ga');
+const alts = routeService.findAlternativeRoutes('gangnam', 'jongno3ga', ['2'], 'DELAY');
 ```
 
 ### 실시간 지연/대기 반영
@@ -89,7 +84,7 @@ const alts = routeService.findAlternativeRoutes('gangnam', 'jongno3ga');
 두 메커니즘을 구분한다 (혼동 주의):
 
 - **`congestionMultipliers`** (그래프 가중치 조정): 엣지 weight에 노선 혼잡 배수를 곱한다. `calculateRoute`와 `getDiverseRoutes` **양쪽에 배선**돼 있다.
-- **`realtimeWeightOverride.ts`의 `getNextTrainWaitMinutes`** (다음 열차 대기): 그래프 가중치가 아니라 path 확정 **후** 첫 segment의 `estimatedMinutes`에 대기 분 수를 더하는 후처리 bump다. 라이브 경로는 `applyRealtimeBoardingWait`(`useRouteSearch.ts:164`, PR #254)로 배선돼 있다. 단 `calculateRoute`의 5번째 `realtimeArrivals` 파라미터(`routeService.ts:416-428`)는 미사용이고, 메인 UI 엔진 `getDiverseRoutes`엔 파라미터조차 없다.
+- **`realtimeWeightOverride.ts`의 `getNextTrainWaitMinutes`** (다음 열차 대기): 그래프 가중치가 아니라 path 확정 **후** 첫 segment의 `estimatedMinutes`에 대기 분 수를 더하는 후처리 bump다. 라이브 경로는 `applyRealtimeBoardingWait`(`useRouteSearch.ts`, PR #254)로 배선돼 있다. 단 `calculateRoute`의 5번째 `realtimeArrivals` 파라미터(`routeService.ts`)는 미사용이고, 메인 UI 엔진 `getDiverseRoutes`엔 파라미터조차 없다.
 
 → 두 엔진의 격리·미배선과 OD 회귀 디버깅은 [references/routing-debugging.md](references/routing-debugging.md) 참조 (수정 전 필독).
 
@@ -245,13 +240,6 @@ interface Route {
   lineIds: readonly string[];
 }
 
-// 강화된 경로 (요금 포함)
-interface EnhancedRoute extends Route {
-  fare: FareResult;
-  stationCount: number;
-  estimatedArrivalTime?: string;
-}
-
 // 대안 경로
 interface AlternativeRoute {
   id: string;
@@ -293,7 +281,7 @@ interface AlternativeRouteOptions {
 ```tsx
 <AlternativeRouteCard
   alternative={alt}
-  onPress={() => navigate('RouteDetail', { route: alt })}
+  onPress={handleSelect}
   showComparison={true}
   isRecommended={index === 0}
 />

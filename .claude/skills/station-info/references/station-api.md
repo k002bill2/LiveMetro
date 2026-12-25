@@ -61,7 +61,7 @@ interface SeoulTimetableRow {
 
 | 함수 | 인자 | 반환 | 설명 |
 |------|------|------|------|
-| `getStation` | `stationId: string` | `Station \| null` | Firebase → Local 폴백 |
+| `getStation` | `stationId: string` | `Station \| null` | 로컬 우선 → Firebase |
 | `searchStations` | `searchTerm: string` | `Station[]` | Firebase → Local 검색 |
 | `getStationsByLine` | `lineId: string` | `Station[]` | 노선별 역 |
 | `getSubwayLines` | - | `SubwayLine[]` | 모든 노선 |
@@ -117,7 +117,7 @@ locationService.getDistanceCategory(2000); // 'far' (1000m+)
 ### lines.json
 ```json
 {
-  "colors": { "1": "#0052CC", "2": "#2DB400" },
+  "colors": { "1": "#0052A4", "2": "#00A84D" },
   "stations": { "1": ["0150", "0151"], "2": ["0201", "0202"] }
 }
 ```

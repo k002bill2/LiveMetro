@@ -17,7 +17,7 @@ description: Seoul Open Data API 호출(call) 레이어 — 외부 Seoul Metro �
 
 - 원시 API 응답을 앱 모델로 정규화/변환(`convertToAppTrain`, `barvlDt` 파싱, `updnLine` 방향 매핑 등): `subway-data-processor`
 - 역 조회/검색/상세/주변역/실시간 도착정보 "소비"(UI에 표시할 역 데이터 가져오기, 역명 해석): `station-info`
-- 경로 탐색(A*/K-shortest), 환승 처리, 요금 타입별 계산: `route-fare-calculation`
+- 경로 탐색(Dijkstra/K-shortest), 환승 처리, 요금 타입별 계산: `route-fare-calculation`
 
 이 스킬은 위 작업을 직접 다루지 않습니다 — 외부 HTTP 호출의 경계(fetch 발신, rate-limit 가드, timeout, 키 매니저, fallback 트리거)까지만 책임집니다.
 
@@ -28,6 +28,7 @@ description: Seoul Open Data API 호출(call) 레이어 — 외부 Seoul Metro �
 | 실시간 도착 | `swopenapi.seoul.go.kr` | `EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY` | `createSeoulApiKeyManager()` |
 | 시간표 | `openapi.seoul.go.kr:8088` | `EXPO_PUBLIC_DATA_PORTAL_API_KEY` | `createPublicDataApiKeyManager()` |
 | 역정보 | `swopenapi.seoul.go.kr` | `EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY` | `createSeoulApiKeyManager()` |
+| 시간표 (1~9호선 외) | KRIC 레일포털 | `EXPO_PUBLIC_KRIC_API_KEY` | `src/services/api/kricTimetableApi.ts` |
 
 **주의**: 실시간 API와 시간표 API는 **서로 다른 키**를 사용합니다. 혼용하면 인증 실패합니다.
 
@@ -56,22 +57,15 @@ Parameters:
 
 아래 3종은 코드(`seoulSubwayApi.ts`)가 흡수한 실측 교훈이다. 가드를 빠뜨리면 정상 동작처럼 보이는 거짓 빈 화면(false empty state)이 생기고, 그 원인이 INFO-200 한 줄에 묻혀 디버깅이 길어진다. 스킬만 보고 구현해도 재현되지 않도록 본문에 승격한다.
 
-### (a) 시간표 커버리지 — 1~9호선 whitelist로 호출 전 차단
+### (a) 시간표 커버리지 — 노선별 제공자를 호출 전에 판정
 
-`SearchSTNTimeTableByID`(8088 포털)는 **서울교통공사 숫자 1~9호선만** 보유한다. Korail/사철이 운영하는 광역·경전철 노선(경의중앙선·수인분당선·공항철도·신분당선·경춘선·GTX·인천1/2호선·신림선·우이신설·용인/의정부경전철 등)은 **역코드를 어떻게 넣어도 INFO-200("해당 데이터 없음")**을 반환한다. 라이브 probe로 커버리지 경계가 운영사가 아니라 "노선 번호 브랜딩"과 일치함을 확인했다(예: Korail 운영 평택지제도 `01호선`으로 브랜딩돼 시간표를 반환).
+`SearchSTNTimeTableByID`(8088 포털)는 1~9호선만 보유하고, 다른 노선은 역코드를 어떻게 넣어도 INFO-200 을 준다. 수인분당선·신분당선·공항철도 등 다른 지원 노선은 KRIC 시간표를 쓴다.
 
-```typescript
-import { isSeoulMetroTimetableLine } from '@/utils/timetableCoverage';
+`getTimetableProvider(line)`(`@/utils/timetableCoverage`)이 `'seoul-metro' | 'kric' | 'none'` 을 돌려준다.
 
-// 호출 전에 차단 — INFO-200 빈 배열을 빈 화면으로 오인하지 않도록 정직한 '미제공' 안내
-if (!isSeoulMetroTimetableLine(lineNumber)) {
-  return; // UI는 "이 노선은 시간표 미제공" 안내, API 호출 자체를 하지 않음
-}
-const rows = await seoulSubwayApi.getStationTimetable(stationCode, weekTag, inoutTag);
-```
-
-- whitelist(`/^0?[1-9](호선)?$/`)다 — blacklist 금지. 미래에 새 광역 노선이 추가돼도 자동 false → 버그 오인 없음.
-- 호출 *후* 빈 배열로 거르면 사용자는 "경의선 시간표 빈 화면"을 본다. 반드시 호출 *전* 게이트.
+- `getStationTimetable` 은 `'seoul-metro'` 일 때만 호출한다.
+- `'none'` 이면 호출하지 않고 "미제공"을 안내한다. 빈 배열을 받은 뒤에 거르면 사용자는 이유 없는 빈 화면을 본다.
+- 화면에서는 두 제공자를 모두 처리하는 `useTrainSchedule` 을 쓴다.
 
 ### (b) 두 응답 구조 트랩 — `extractSeoulApiErrorCode`로 정규화
 
@@ -84,7 +78,7 @@ Seoul API는 **성공도 실패도 HTTP 200**으로 오며, 같은 200 안에 **
 | Top-level RESULT: `{ RESULT: { CODE, MESSAGE } }` (service wrapper 없음) | **8088 시간표** 포털 게이트웨이 실패 | 위와 동일 카테고리, 다른 봉투 |
 
 ```typescript
-// 세 구조를 단일 헬퍼로 정규화. null = 에러코드 없음(=성공 후보).
+// wrapped·top-level 두 구조를 정규화한다. RESULT 봉투는 getStationTimetable 이 따로 처리한다.
 const apiError = extractSeoulApiErrorCode(data); // seoulSubwayApi.ts 내부 헬퍼(module-private) — 새 파일에선 seoulSubwayApi 메서드 경유. { code, message } | null
 if (apiError && apiError.code !== 'INFO-000') {
   // INFO-200은 '운행 종료/조회 결과 없음'(no-data)으로 별도 분류, 그 외는 에러로 throw
@@ -115,28 +109,9 @@ if (lineName === null) {
 
 ## Core Patterns
 
-### Error Handling with Retry
-```typescript
-async function fetchWithRetry<T>(
-  fetchFn: () => Promise<T>,
-  maxRetries = 3,
-  delay = 1000
-): Promise<T> {
-  let lastError: Error;
+### 재시도
 
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      return await fetchFn();
-    } catch (error) {
-      lastError = error as Error;
-      if (i < maxRetries - 1) {
-        await new Promise(resolve => setTimeout(resolve, delay * (i + 1)));
-      }
-    }
-  }
-  throw lastError!;
-}
-```
+`seoulSubwayApi` 안의 `withRetry` 가 유일한 재시도 층이다. 호출부에서 다시 감싸면 호출이 몇 배로 늘어 일일 한도를 쓴다.
 
 ### Service Disruption Detection
 ```typescript
@@ -147,27 +122,19 @@ const detectServiceDisruptions = (messages: string[]): boolean => {
 };
 ```
 
-### Multi-tier Fallback
-```
-Priority Order:
-1. Seoul API (Primary) → 2. Firebase (Fallback) → 3. AsyncStorage (Cache)
-```
+### 폴백 순서
+
+실시간 도착: 서버가 수집한 Firestore 캐시 → Seoul API 직접 호출 → AsyncStorage. 정본은 `src/services/arrival/arrivalSource.ts`, 되돌리는 스위치는 `EXPO_PUBLIC_ARRIVAL_SOURCE=direct`.
 
 ## Rate Limiting
 
 | Setting | Value | Notes |
 |---------|-------|-------|
-| Polling Interval | 30s minimum | No official rate limit, be conservative |
+| Polling Interval | 30s minimum | 키당 일 1,000회 한도 (초과 시 `ERROR-337`) |
 | Timeout | 10000ms (10s) | AbortController per request |
-| Max Retries | 3 | With exponential backoff |
+| Max Retries | 3 | `withRetry` 안에서만 |
 
 ## Best Practices
-
-1. **Environment Variables**
-   ```typescript
-   const API_KEY = process.env.EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY;
-   if (!API_KEY) throw new Error('EXPO_PUBLIC_SEOUL_SUBWAY_API_KEY is not set');
-   ```
 
 2. **Response Validation**
    - 실시간/역검색 성공은 `errorMessage.code === 'INFO-000'`으로 판정 (캐비엇 b) — `RESULT.CODE`는 8088 시간표 게이트웨이 봉투 전용
@@ -182,7 +149,7 @@ Priority Order:
 stationId로부터 역명을 해석할 때 반드시 다단계 fallback을 사용:
 
 ```
-stationNameProp → trainService.getStation() (Firebase) → getLocalStation() (로컬 JSON) → stationId
+stationNameProp → trainService.getStation() (로컬 JSON 우선, 없으면 Firebase)
 ```
 
 **절대 stationId(코드)를 그대로 Seoul API에 역명으로 전달하지 않을 것** - "0222" 같은 코드는 검색 결과 없음.
@@ -191,7 +158,7 @@ stationNameProp → trainService.getStation() (Firebase) → getLocalStation() (
 
 | 데이터 타입 | TTL | 저장소 | 비고 |
 |------------|-----|--------|------|
-| 실시간 도착 | 60초 | 메모리 | 폴링 주기와 동일 |
+| 실시간 도착 | 60초 | AsyncStorage (`@livemetro_arrival_*`) | 폴링은 30초 |
 | 시간표 | 24시간 | AsyncStorage | 일 단위 변경, `timetable:{code}:{lineNumber}:{weekTag}:{dir}` |
 | 역정보 | 영구 | 로컬 JSON | `stationsDataService` |
 
@@ -202,7 +169,7 @@ stationNameProp → trainService.getStation() (Firebase) → getLocalStation() (
 - [ ] 에러와 빈 데이터 미구분 (사용자에게 동일하게 "데이터 없음" 표시)
 - [ ] 시간표 API를 HTTPS 페이지에서 호출 (mixed content 차단)
 - [ ] rate limit 없이 연속 API 호출 (키 비활성화)
-- [ ] 광역·경전철에 시간표 호출 (1~9호선만 커버 — `isSeoulMetroTimetableLine` 미사용, 캐비엇 a)
+- [ ] 1~9호선 밖의 노선에 8088 시간표 호출 (`getTimetableProvider` 미사용, 캐비엇 a)
 - [ ] top-level/RESULT 응답 구조 미정규화 (`errorMessage`만 봐 silent `[]`, 캐비엇 b)
 - [ ] realtimePosition에 `lineId` 직접 전달 (`toSeoulApiLineName` 미사용, 캐비엇 c)
 
@@ -216,12 +183,11 @@ Seoul API 연동 시 아래 패턴은 장애를 유발합니다. 예외 없음.
 | 30초 미만 폴링 | `RateLimiter(30000)` | API 키 차단 위험 |
 | API 키 하드코딩 | `process.env.EXPO_PUBLIC_*` | 키 노출 → 보안 사고 |
 | `fetch()` without timeout | `AbortController` + 10초 제한 | 무한 대기 |
-| `fetch()` without retry | `withRetry(fn, { maxAttempts: 3 })` | 일시 장애 미복구 |
 | 에러 시 throw → UI 크래시 | `return null` 또는 `return []` | 빈 화면 방지 |
-| `barvlDt` 무시 → `arvlMsg2`만 파싱 | `barvlDt` 우선, 텍스트는 fallback | 초 단위 정확도 손실 |
+| `barvlDt` 무시 → `arvlMsg2`만 파싱 | 양수 `barvlDt` 우선. `"0"` 은 잔여 시간 불명이므로 `arvlMsg2`/`arvlCd` 로 판정 | 초 단위 정확도 손실, 거짓 "0분" |
 | stationId("0222")를 역명으로 전달 | stationName("강남") 사용 | 검색 결과 없음 |
-| 실시간 키로 시간표 API 호출 | 별도 `DATA_PORTAL_API_KEY` 사용 | 인증 실패 |
-| 광역·경전철에 시간표 API 호출 | `isSeoulMetroTimetableLine()`로 호출 *전* 차단 | 1~9호선만 커버, 그 외 INFO-200 빈 화면 (캐비엇 a) |
+| 실시간 키로 시간표 API 호출 | 별도 `EXPO_PUBLIC_DATA_PORTAL_API_KEY` 사용 | 인증 실패 |
+| 1~9호선 밖의 노선에 8088 시간표 호출 | `getTimetableProvider()` 로 호출 *전* 판정 | KRIC 지원 노선까지 빈 화면이 된다 (캐비엇 a) |
 | `lineId`를 realtimePosition에 그대로 전달 | `toSeoulApiLineName(lineId)`, `null`이면 스킵 | 노선명 도메인 미스매치 → INFO-200/숫자 누출 (캐비엇 c) |
 | position·도착 rate-limit 키 공유 | `position:{lineName}` vs `realtime:{station}` 분리 | 한쪽 호출이 다른 쪽 굶김 (캐비엇 c) |
 
@@ -239,21 +205,17 @@ Seoul API 연동 시 아래 패턴은 장애를 유발합니다. 예외 없음.
 | BANNED | REQUIRED |
 |--------|----------|
 | response.json() 직접 사용 | `errorMessage.code === 'INFO-000'` 확인 후 사용 |
-| `errorMessage.code`만 체크 | `seoulSubwayApi` 메서드 경유 호출 (내부 `extractSeoulApiErrorCode`가 wrapped/top-level/RESULT 3구조 정규화 — module-private, 직접 import 불가) |
+| `errorMessage.code`만 체크 | `seoulSubwayApi` 메서드 경유 호출 (응답 구조 3종을 메서드 안에서 처리한다) |
 | `realtimeArrivalList` 그대로 반환 | `convertToAppTrain()`으로 정규화 후 반환 |
 | HTTP 상태코드만 확인 | API 자체 에러코드 (`ERROR-500`, `ERROR-501`) 분기 처리 |
 
 ## Important Notes
 
-- Always implement fallback to Firebase/cache
+- 도착 데이터는 `arrivalService` 를 거친다. 폴백은 그 안에 있다
 - Handle Korean encoding properly
 - Monitor API health and switch sources if needed
 - Export service as singleton: `export const seoulSubwayApi = new SeoulSubwayApiService()`
 
-## Reference Documentation
+## 실제 구현
 
-For complete code examples, see [references/api-examples.md](references/api-examples.md):
-- Full SeoulSubwayApiService class implementation
-- DataManager with multi-tier fallback
-- PollingManager pattern
-- Jest mock examples
+`src/services/api/seoulSubwayApi.ts`, `src/services/arrival/arrivalService.ts`

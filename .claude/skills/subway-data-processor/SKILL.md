@@ -22,13 +22,13 @@ Handle Seoul subway data transformations, API response parsing, and data normali
 
 - **외부 Seoul Open API를 직접 호출**(fetch, rate-limit, timeout, 재시도, 캐시 폴백 트리거) → `api-integration`. 이 스킬은 이미 받아온 페이로드만 변환한다.
 - **정규화된 역 데이터를 조회/검색/소비**(역 검색, 역 상세, 주변역, 실시간 도착정보 사용, 시간표 조회) → `station-info`.
-- **경로 탐색·환승·요금 계산**(A*/K-shortest, 최단경로, 환승 시간, 요금 타입별 계산) → `route-fare-calculation`.
+- **경로 탐색·환승·요금 계산**(Dijkstra/K-shortest, 최단경로, 환승 시간, 요금 타입별 계산) → `route-fare-calculation`.
 - **UI 컴포넌트/화면 렌더링**(도착 카드, 리스트, 네비게이션) → `react-native-development`.
 
 ## Data Types
 
 ### TrainArrival
-실제 시그니처는 `src/services/arrival/arrivalService.ts:18` (이걸 import — 아래는 illustrative 아님, 정본 복제):
+실제 시그니처는 `src/services/arrival/arrivalService.ts` 의 `TrainArrival` 이다 (이걸 import):
 ```typescript
 export interface TrainArrival {
   readonly trainId: string;
@@ -75,13 +75,12 @@ interface Station {
 ## Key Parsing Rules
 
 ### Arrival Time
-**Primary**: `barvlDt`(잔여 초) 우선 사용 — `parseInt(barvlDt, 10)`. `arvlMsg2` 텍스트만으로 도착 시간을 파싱하는 것은 BANNED(`.claude/rules/seoul-api-limits.md`). 아래 텍스트 파싱은 `barvlDt` 부재 시 **fallback**이며, `전역`(이전역) 메시지는 `arvlCd`로 판별해 건너뛴다.
+**Primary**: `barvlDt`(잔여 초)가 양수면 우선 사용 — `parseInt(barvlDt, 10)`. `"0"` 은 도착이 아니라 "잔여 시간 불명"이므로 `arvlCd`·`arvlMsg2` 로 판정한다. `arvlMsg2` 텍스트만으로 도착 시간을 파싱하는 것은 BANNED(`.claude/rules/seoul-api-limits.md`). 아래 텍스트 파싱은 `barvlDt` 부재 시 **fallback**이며, `전역`(이전역) 메시지는 `arvlCd`로 판별해 건너뛴다.
 
 | Message (fallback) | Seconds |
 |---------|---------|
 | `2분후[1번째전]` | 120 |
 | `곧 도착` | 30 |
-| `전역 도착` | 60 |
 | `[0]분후[...]` | 0 |
 
 ### Direction Normalization
@@ -107,7 +106,6 @@ interface Station {
 |----------|----------|
 | **SEVERE** | 운행중단, 전면중단, 운행불가 |
 | **MAJOR** | 장애, 고장, 사고, 탈선, 화재 |
-| **MODERATE** | 지연, 혼잡, 서행 |
 
 > 탈선·화재는 위 표에서 **MAJOR**(사고/장애 계열)다 — SEVERE(전면 운행 중단)로 올려 적지 마라. SEVERE는 "노선이 멈췄다", MAJOR는 "사고는 났지만 운행은 한다"로 구분한다.
 
@@ -123,7 +121,7 @@ interface Station {
 | `api-integration` SKILL `detectServiceDisruptions` | flat 키워드 → `boolean` | severity 없이 "장애 있음/없음"만 |
 
 매핑 주의:
-- 키워드 표는 3행(SEVERE/MAJOR/MODERATE)뿐 — `DelaySeverity.MINOR`는 키워드로 안 잡히는 **경미한 지연(1~5분)** 전용이다. 키워드 매칭은 MODERATE 이상만 산출한다.
+- 키워드 매칭은 SEVERE 와 MAJOR 만 산출한다. MODERATE·MINOR 는 지연 분으로 판정한다.
 - **혼잡도(congestion)는 severity가 아니다.** `CongestionLevel`(`src/models/publicData.ts:96` = `low`/`moderate`/`high`/`crowded`)은 "얼마나 붐비나"라는 **별개 축**이다. 장애 severity 표(`minor`/`moderate`/`major`/`severe`)와 값이 겹쳐 보여도 절대 같은 enum으로 합치지 마라.
 
 ## BANNED (예외 없음)
@@ -163,7 +161,7 @@ interface Station {
 
 ### 노선명 도메인 — 호출 입력은 정규화 책임 밖이지만 주의
 
-`getRealtimePosition`은 앱 `lineId`(`'경의선'`, `'인천2'`)가 아니라 **API 공식 노선명**을 받는다. 호출 전 `toSeoulApiLineName(lineId)`(`src/utils/formatUtils.ts:84`)로 변환하고 `null`이면 스킵하라(**API 입력 노선명 변환 SoT는 `api-integration` 참조** — 변환 규칙·미지원 노선 목록·함정은 거기서 관리). `'인천2'`를 그대로 넣으면 숫자가 새어 `'2호선'` 데이터를 끌어온다.
+`getRealtimePosition`은 앱 `lineId`(`'경의선'`, `'인천2'`)가 아니라 **API 공식 노선명**을 받는다. 호출 전 `toSeoulApiLineName(lineId)`(`src/utils/formatUtils.ts`)로 변환하고 `null`이면 스킵하라(**API 입력 노선명 변환 SoT는 `api-integration` 참조** — 변환 규칙·미지원 노선 목록·함정은 거기서 관리). `'인천2'`를 그대로 넣으면 숫자가 새어 `'2호선'` 데이터를 끌어온다.
 
 ### schedule-vs-actual 지연 계산
 
@@ -185,34 +183,16 @@ Seoul API는 **schedule deviation(지연 분)을 직접 주지 않는다.** 그�
 **Problem**: Line 2 has "inner/outer" not "up/down"
 **Solution**: Map "내선" → "up", "외선" → "down"
 
-### Issue 3: Arrival Time "0분후"
-**Problem**: `[0]분후` should be "곧 도착"
-**Solution**: Treat 0 minutes as 30 seconds
-
 ### Issue 4: Multiple Stations Same Name
 **Problem**: Same name on multiple lines
 **Solution**: Always include `lineId` in queries
-
-## Data Fetching Priority
-
-> fetch 우선순위·캐시 TTL의 SoT는 api-integration — 아래는 정규화 레이어 입력 맥락 참고용.
-
-```
-1. AsyncStorage Cache (TTL: 30s)
-   ↓ (cache miss or expired)
-2. Seoul API (Primary)
-   ↓ (API error)
-3. Firebase (Fallback)
-   ↓ (all failed)
-4. Return empty array []
-```
 
 ## Best Practices
 
 1. **Always Normalize Data** - Convert Korean to English enums
 2. **Handle Missing Data** - Use optional chaining and defaults
-3. **Cache Aggressively** - Seoul API has implicit rate limits
-4. **Validate Responses** - Check `RESULT.CODE === 'INFO-000'`
+3. **Cache Aggressively** - Seoul API 는 키당 일 1,000회 한도
+4. **Validate Responses** - 실시간은 `errorMessage.code`, `RESULT.CODE` 는 시간표 전용
 5. **Log Data Issues** - Track parsing failures for debugging
 6. **Use Fuzzy Matching** - Station names vary across APIs
 
@@ -222,15 +202,3 @@ Seoul API는 **schedule deviation(지연 분)을 직접 주지 않는다.** 그�
 - `src/services/data/dataManager.ts` - Multi-tier data fetching
 - `src/models/train.ts` - TypeScript interfaces
 - `src/utils/subwayMapData.ts` - Station metadata
-
-## Reference Documentation
-
-For complete implementations, see [references/parsing-examples.md](references/parsing-examples.md):
-- Arrival time parsing functions
-- Direction normalization
-- Station name fuzzy matching
-- Line ID extraction
-- Data caching with TTL
-- Multi-tier data fetching
-- Timetable processing
-- API error handling

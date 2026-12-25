@@ -14,7 +14,7 @@ describe('StationCard', () => {
 
   it('renders station name correctly', () => {
     render(<StationCard station={mockStation} />);
-    expect(screen.getByText('강남')).toBeTruthy();
+    expect(screen.getByText('강남')).toBeVisible();
   });
 
   it('handles press event', () => {
@@ -26,7 +26,7 @@ describe('StationCard', () => {
 
   it('shows loading state', () => {
     render(<StationCard station={mockStation} loading={true} />);
-    expect(screen.getByTestId('loading-indicator')).toBeTruthy();
+    expect(screen.getByTestId('loading-indicator')).toBeVisible();
   });
 });
 ```
@@ -62,19 +62,19 @@ describe('useRealtimeTrains', () => {
   });
 
   it('subscribes on mount with stationName + interval', () => {
-    const { result } = renderHook(() => useRealtimeTrains('강남역', { enabled: true }));
+    const { result } = renderHook(() => useRealtimeTrains('강남', { enabled: true }));
     expect(result.current.loading).toBe(true);
     expect(mockDataManager.subscribeToRealtimeUpdates).toHaveBeenCalledWith(
-      '강남역', expect.any(Function), 30000
+      '강남', expect.any(Function), 30000
     );
   });
 
   it('updates trains when subscription delivers data', async () => {
-    const { result } = renderHook(() => useRealtimeTrains('강남역'));
+    const { result } = renderHook(() => useRealtimeTrains('강남'));
 
     await act(async () => {
       dataCallback?.({
-        stationId: '강남역',
+        stationId: '강남',
         trains: [{ id: 'train-1' }] as never,
         lastUpdated: new Date(),
       } as RealtimeTrainData);
@@ -85,61 +85,22 @@ describe('useRealtimeTrains', () => {
   });
 
   it('surfaces error after exhausting retries (null payloads)', async () => {
-    const { result } = renderHook(() => useRealtimeTrains('강남역', { retryAttempts: 1 }));
+    const { result } = renderHook(() => useRealtimeTrains('강남', { retryAttempts: 1 }));
 
     // null = 실패 → retryAttempts 도달 시 error 설정, trains는 빈 배열 유지
     await act(async () => {
       dataCallback?.(null);
     });
 
-    expect(result.current.error).toBeTruthy();
+    expect(result.current.error).not.toBeNull();
     expect(result.current.trains).toEqual([]);
   });
 });
 ```
 
-## Service Test 템플릿 (Multi-tier fallback)
+## Service Test
 
-```typescript
-import { dataManager } from '@/services/data/dataManager';
-import { seoulSubwayApi } from '@/services/api/seoulSubwayApi';
-
-const mockSeoulApi = seoulSubwayApi as jest.Mocked<typeof seoulSubwayApi>;
-
-describe('dataManager.getRealtimeTrains', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('fetches from Seoul API when cache is empty', async () => {
-    mockSeoulApi.getRealtimeArrival.mockResolvedValue([{ statnNm: '강남역' }] as never);
-
-    const result = await dataManager.getRealtimeTrains('강남역');
-
-    expect(mockSeoulApi.getRealtimeArrival).toHaveBeenCalledWith('강남역');
-    expect(result).not.toBeNull();
-  });
-
-  it('returns null when Seoul API fails (no fresh cache)', async () => {
-    mockSeoulApi.getRealtimeArrival.mockRejectedValue(new Error('API Error'));
-
-    const result = await dataManager.getRealtimeTrains('강남역');
-
-    // 에러 시 빈 배열이 아닌 null 반환 → 호출부는 retry로 구분 (error-handling 규칙)
-    expect(result).toBeNull();
-    expect(mockSeoulApi.getRealtimeArrival).toHaveBeenCalled();
-  });
-
-  it('serves cached data immediately on a warm cache (stale-while-revalidate)', async () => {
-    mockSeoulApi.getRealtimeArrival.mockResolvedValue([{ statnNm: '강남역' }] as never);
-    await dataManager.getRealtimeTrains('강남역'); // 1차 호출로 캐시 워밍
-    mockSeoulApi.getRealtimeArrival.mockClear();
-
-    const result = await dataManager.getRealtimeTrains('강남역');
-
-    // 캐시 히트는 즉시 반환하고 백그라운드에서만 갱신한다
-    expect(result).not.toBeNull();
-  });
-});
-```
+`src/services/arrival/__tests__/arrivalService.test.ts` 를 본보기로 쓴다. `dataManager` 는 `arrivalService.getArrivals` 를 거치므로 `seoulSubwayApi` 가 아니라 `arrivalService` 를 모킹한다.
 
 ## 자주 쓰는 비동기/네비게이션/cleanup 패턴
 
@@ -149,7 +110,7 @@ describe('dataManager.getRealtimeTrains', () => {
 it('fetches data asynchronously', async () => {
   render(<Component />);
   await waitFor(() => {
-    expect(screen.getByText('Loaded Data')).toBeTruthy();
+    expect(screen.getByText('Loaded Data')).toBeVisible();
   });
 });
 ```
@@ -179,28 +140,4 @@ it('subscribes to Firestore and cleans up on unmount', () => {
   unmount();
   expect(unsubscribe).toHaveBeenCalled();
 });
-```
-
-## jest.config.js 표준 형태
-
-```javascript
-module.exports = {
-  preset: 'jest-expo',
-  setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
-  coverageThreshold: {
-    global: {
-      statements: 75,
-      lines: 75,
-      functions: 70,
-      branches: 60,
-    },
-  },
-  moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
-    '^@components/(.*)$': '<rootDir>/src/components/$1',
-    '^@services/(.*)$': '<rootDir>/src/services/$1',
-    '^@utils/(.*)$': '<rootDir>/src/utils/$1',
-    '^@hooks/(.*)$': '<rootDir>/src/hooks/$1',
-  },
-};
 ```

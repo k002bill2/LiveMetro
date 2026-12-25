@@ -11,29 +11,6 @@ description: Expo Location 기반 위치/GPS 작업. 위치 권한 요청, 현�
 - Finding nearby subway stations
 - Calculating distances between coordinates
 
-## Setup
-
-### Installation
-```bash
-npx expo install expo-location
-```
-
-### Configuration (app.json)
-```json
-{
-  "expo": {
-    "ios": {
-      "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "LiveMetro needs your location to find nearby subway stations."
-      }
-    },
-    "android": {
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
-    }
-  }
-}
-```
-
 ## Core Patterns
 
 ### Permission Request
@@ -50,7 +27,7 @@ const requestPermission = async (): Promise<boolean> => {
 A bare `getCurrentPositionAsync({ Balanced })` is **wrong** for this app — on a cold
 GPS / indoors / simulator it throws `kCLErrorLocationUnknown` and the UI renders
 "현재 위치를 가져올 수 없습니다". Use the service, which encodes a degradation chain
-(`locationService.getCurrentLocation`, locationService.ts:207):
+(`locationService.getCurrentLocation`, locationService.ts):
 
 ```typescript
 import { locationService } from '@services/location/locationService';
@@ -60,7 +37,7 @@ import { locationService } from '@services/location/locationService';
 const location = await locationService.getCurrentLocation(highAccuracy);
 ```
 
-Chain (code order, `getCurrentLocation:207`): recent **last-known** fix first
+Chain (code order, `getCurrentLocation`): recent **last-known** fix first
 (maxAge 60s · requiredAccuracy 100m gate) → on miss, **primary fix** (High or
 Balanced) → on miss, retry once at **Balanced** (resolves via wifi/cell where GPS
 could not) → on miss, **coarse last-resort** fix (`acceptCoarse`, ≤3km via
@@ -72,7 +49,7 @@ A `null` result means *all* links failed — surface it, don't crash.
 Do **not** reach for `geolib` — the app already ships a Haversine implementation on
 the service. Reusing it keeps every distance (nearby search, geofence, vicinity)
 on one formula. Note the signature is **four scalars, not coordinate objects**
-(`locationService.calculateDistance`, locationService.ts:485):
+(`locationService.calculateDistance`, locationService.ts):
 
 ```typescript
 import { locationService } from '@services/location/locationService';
@@ -89,7 +66,7 @@ const distance = locationService.calculateDistance(
 Do **not** hand-roll a formatter — the service already exposes the same
 m/km rounding (`<1000 → round+'m'`, else `(m/1000).toFixed(1)+'km'`).
 Reuse it so every label stays on one formula
-(`locationService.formatDistance`, locationService.ts:802):
+(`locationService.formatDistance`, locationService.ts):
 
 ```typescript
 import { locationService } from '@services/location/locationService';
@@ -148,14 +125,14 @@ const handleLocationError = (error: unknown): string => {
      quality, so a fresh-but-coarse cell-tower fix would slip through and place
      the user at the wrong station. The service gates on **both**:
      `getLastKnownPositionAsync({ maxAge: 60s, requiredAccuracy: 100m })`
-     (locationService.ts:341-343, constants `LAST_KNOWN_MAX_AGE_MS` /
+     (locationService.ts, constants `LAST_KNOWN_MAX_AGE_MS` /
      `LAST_KNOWN_REQUIRED_ACCURACY_M`). `requiredAccuracy` makes expo-location
      return `null` for coarse cached fixes, so the chain advances to a live retry.
    - Never hand a coarse last-known fix to nearby-station logic as if it were live.
 
 5. **Be honest about a low-confidence fix (A4)**
    - A live fix is only *accepted* when `accuracy <= MAX_ACCEPTABLE_ACCURACY_M`
-     (=500m, locationService.ts:40). So an accepted fix can still be 100–500m
+     (=500m, locationService.ts). So an accepted fix can still be 100–500m
      coarse — the last-known path requires ≤100m, but a live `tryGetPosition` does
      not. When a fix is **>100m or its accuracy is null/unknown**, label derived
      UI as 추정 (estimated) with a neutral tone.
@@ -167,7 +144,7 @@ const handleLocationError = (error: unknown): string => {
 
 | 금지 | 대체 | 이유 |
 |------|------|------|
-| `coords.accuracy \|\| undefined` | `coords.accuracy ?? undefined` | accuracy `0`(정밀 fix)이 falsy라 `\|\|`는 undefined로 뭉갬 → 다운스트림 게이트가 "정밀 0"과 "unknown"을 구분 못 함. 옳은 형태는 toCoordinates(locationService.ts:364, `accuracy ?? undefined`). |
+| `coords.accuracy \|\| undefined` | `coords.accuracy ?? undefined` | accuracy `0`(정밀 fix)이 falsy라 `\|\|`는 undefined로 뭉갬 → 다운스트림 게이트가 "정밀 0"과 "unknown"을 구분 못 함. 옳은 형태는 toCoordinates(locationService.ts, `accuracy ?? undefined`). |
 | `location.accuracy \|\| null` | `location.accuracy ?? null` | 동일한 0-falsy. accuracy `0`이 null로 보고됨 → 정밀도 표시·신뢰도 게이트 오작동. |
 | 좌표 생성을 역명 fuzzy 매칭으로 | BLDN_ID(=station_cd) 직접 매핑 | 옛 생성기의 name-only fuzzy fallback이 354역을 9–12km 오배정(PR #241로 재작성 해결) |
 
@@ -196,12 +173,3 @@ const handleLocationError = (error: unknown): string => {
   `locationService.getCurrentLocation`, not a hand-rolled single fix.
 - Test on both iOS and Android (permission flows differ)
 - Clean up background tracking when not needed
-
-## Reference Documentation
-
-For complete implementations, see [references/hooks-examples.md](references/hooks-examples.md):
-- useLocation hook
-- useNearbyStations hook
-- Background location tracking
-- Permission states handling
-- Testing mocks

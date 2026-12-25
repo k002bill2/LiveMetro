@@ -5,11 +5,6 @@ description: "사용자 신뢰도 및 평판 시스템. 신뢰도 점수 관리,
 
 # User Trust & Reputation System
 
-## Resources
-
-- `scripts/trust-score-calculator.py` - 신뢰도 점수 산출, 부정행위 탐지
-- `assets/badge-definitions.json` - 뱃지 정의, 신뢰도 레벨, 색상
-
 ## Overview
 
 사용자의 지연 제보 정확도를 기반으로 신뢰도 점수(0-100)를 관리하고, 뱃지를 수여하며, 부정행위를 탐지하는 시스템. 트러스트 프로필은 **AsyncStorage 전용**으로 저장된다 (`userTrustService`는 Firestore에 쓰지 않음).
@@ -60,7 +55,7 @@ export type TrustLevel =
 | 제보 거부됨 | -10 | `REPORT_REJECTED` |
 | 첫 제보 | +2 | `FIRST_REPORT` |
 | 연속 3회+ 검증 | +3 (보너스) | `CONSECUTIVE_VERIFIED` |
-| 도움됨 투표 | +1 | `HELPFUL_VOTE` |
+| 도움됨 투표 | +1 | `HELPFUL_VOTE` (상수만 있고 적용 코드 없음) |
 | 스팸 감지 | -20 | `SPAM_DETECTED` |
 | 허위 제보 감지 | -30 | `FRAUD_DETECTED` |
 | 계정 나이 보너스 | +0.5/월 (max 10) | `ACCOUNT_AGE_BONUS` |
@@ -117,7 +112,7 @@ interface TrustBadge {
 }
 ```
 
-뱃지 수여는 `processVerification()` 내부에서 `checkAndAwardBadges()`를 통해 자동 처리됨. `recordReportSubmission()`에서는 `first_report` 뱃지만 처리.
+뱃지 수여는 `processVerification()` 내부에서 `checkAndAwardBadges()`를 통해 자동 처리됨. 단 `early_reporter`·`consistent` 는 정의만 있고 수여하는 코드가 없다. `recordReportSubmission()`에서는 `first_report` 뱃지만 처리.
 
 ## 사기 탐지 (FraudDetectionService)
 
@@ -161,7 +156,9 @@ if (!allowed) {
 }
 ```
 
-**차단 조건:**
+실제로 작동하는 제한은 `firestore.rules` 의 `reportLimits/{uid}` 다 (1시간 5건). 위 `canSubmitReport` 는 미배선이다.
+
+**`canSubmitReport` 의 차단 조건:**
 1. `suspended` 레벨 → 완전 차단
 2. pending 제보 수 >= maxPending (레벨별 상이) → 대기 필요
 3. `new`/`basic` 레벨 쿨다운 미경과 → 시간 대기

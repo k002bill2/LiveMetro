@@ -11,33 +11,7 @@ description: Expo Notifications 기반 푸시 알림 시스템. Use when 도착 
 - Handling notification permissions
 - Managing notification preferences
 
-## Setup
-
-### Installation
-```bash
-npx expo install expo-notifications expo-device expo-constants
-```
-
-### Configuration (app.json)
-```json
-{
-  "expo": {
-    "notification": {
-      "icon": "./assets/notification-icon.png",
-      "color": "#0066CC",
-      "iosDisplayInForeground": true
-    },
-    "ios": {
-      "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
-      }
-    },
-    "android": {
-      "useNextNotificationsApi": true
-    }
-  }
-}
-```
+설정 정본은 `app.json` 의 `expo-notifications` 플러그인 항목, 구현 정본은 `src/services/notification/notificationService.ts` 다. `expo-device` 는 쓰지 않는다.
 
 ## Core Patterns
 
@@ -47,9 +21,10 @@ import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
-    shouldSetBadge: true,
+    shouldSetBadge: false,
   }),
 });
 ```
@@ -57,8 +32,6 @@ Notifications.setNotificationHandler({
 ### Request Permission
 ```typescript
 const requestPermission = async (): Promise<boolean> => {
-  if (!Device.isDevice) return false; // Only physical devices
-
   const { status } = await Notifications.requestPermissionsAsync();
   return status === 'granted';
 };
@@ -77,7 +50,9 @@ const scheduleArrivalNotification = async (
       data: { stationName, arrivalTime },
       sound: true,
     },
-    trigger: { seconds: (arrivalTime - 2) * 60 },
+    trigger: arrivalTime > 2
+      ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: (arrivalTime - 2) * 60 }
+      : null, // 2분 이하면 즉시
   });
 };
 ```
@@ -100,11 +75,9 @@ await Notifications.scheduleNotificationAsync({
 
 | Category | Android Importance | Use Case |
 |----------|-------------------|----------|
-| `arrivals` | HIGH | Train arrival alerts |
-| `disruptions` | MAX | Service disruptions |
-| `updates` | DEFAULT | General updates |
+| `delay_alerts`, `emergency_alerts`, `general_notifications` | `notificationService.ts` 의 채널 설정 참조 | 지연, 운행 중단·긴급, 일반 |
 
-> 왜 disruptions가 MAX인가: 장애(운행중단·중대지연)는 이 앱 사용자의 핵심 요구("장애 빠른 정보")다. arrivals(곧 도착)와 본문 규격·우선순위·묵음 정책이 다르다 — 아래 [Service Disruption Alerts](#service-disruption-alerts-정확성-규격) 참조. **happy-path 도착 알림만 만들고 끝내지 말 것.**
+> 왜 장애 알림을 따로 다루는가: 장애(운행중단·중대지연)는 이 앱 사용자의 핵심 요구("장애 빠른 정보")다. 도착 알림과 본문 규격·우선순위·묵음 정책이 다르다 — 아래 [Service Disruption Alerts](#service-disruption-alerts-정확성-규격) 참조. **happy-path 도착 알림만 만들고 끝내지 말 것.**
 
 ## Service Disruption Alerts (정확성 규격)
 
@@ -112,7 +85,7 @@ await Notifications.scheduleNotificationAsync({
 
 ### (a) quietHours vs 긴급 장애 — severity-gated override
 
-**문제(실코드에 존재):** `notificationService.shouldSendNotification()`(`src/services/notification/notificationService.ts` L411)는 quietHours 안이면 타입 분기보다 **먼저** `return false`(L437~446: quietHours return false. 타입 switch는 L473~481이라 그보다 먼저 차단) 한다. perEventSound 게이트(L463~470)도 quietHours와 switch 사이에서 추가로 묵음시킬 수 있다. 그래서 `EMERGENCY_ALERT`(=`alertTypes.suspensions`)조차 무음 시간대에 통째로 누락된다. references의 `DisruptionNotificationManager`(notification-examples.md L329)도 동일하게 `isQuietHours(prefs)`로 장애를 일괄 묵음한다.
+**문제(실코드에 존재):** `notificationService.shouldSendNotification()` 은 quietHours 안이면 알림 종류를 보기 전에 `false` 를 돌려준다. 그래서 `EMERGENCY_ALERT` 도 무음 시간대에는 발송되지 않는다. `perEventSound` 는 그 뒤에서 지연·도착 알림을 따로 막는다.
 
 **규칙:** quietHours gate에 **심각도 기준 carve-out**을 둔다. "장애는 무조건 override"가 아니다 — 그러면 2분 지연으로 새벽 3시에 깨운다.
 
@@ -136,7 +109,7 @@ if (settings.quietHours.enabled && !isMajorDisruption) {
 // isMajorDisruption이면 quietHours를 건너뛰고 (b)·(c) 게이트로 진행
 ```
 
-`delayResponseAlertService.ts`는 이미 `MIN_DELAY_THRESHOLD_MINUTES`(L98)와 `maxDelayMinutes`(L447)로 지연 심각도를 판정한다. 같은 어휘를 재사용하고, override 임계는 그보다 높게(주요 지연) 잡는다.
+`delayResponseAlertService.ts`는 이미 `MIN_DELAY_THRESHOLD_MINUTES`와 `maxDelayMinutes`로 지연 심각도를 판정한다. 같은 어휘를 재사용하고, override 임계는 그보다 높게(주요 지연) 잡는다.
 
 ### (b) 장애/지연 알림 본문 정확성 규격
 
@@ -155,28 +128,21 @@ body: `${affectedLines.join('·')} ${maxDelayMinutes}분 지연. 대체경로를
 data: { type: 'disruption', lineId, affectedLines, action: 'showAlternativeRoute' },
 ```
 
-탭 핸들러는 이미 `case 'disruption'`(notification-examples.md L469)에서 Alerts 화면으로 보낸다 — CTA는 이 경로를 재사용한다.
+탭하면 갈 화면은 `src/navigation/RootNavigator.tsx` 의 파라미터 타입을 확인하고 정한다. `Alerts` 는 파라미터를 받지 않는다.
 
 ### (c) 쿨다운/중복억제 — 실재 모듈로 강제
 
-**중요:** references의 `sentDisruptions` Set은 **예시 전용**이다(notification-examples.md L324, src에 미존재). 실제 출하 패턴은 아래 모듈들이다. override가 quietHours를 건너뛰더라도 dedup·쿨다운은 **여전히 적용된다** — 안 그러면 장애 진행 내내 매 폴링마다 스팸이 된다.
+override가 quietHours를 건너뛰더라도 dedup·쿨다운은 **여전히 적용된다**. 그러지 않으면 장애가 이어지는 동안 폴링할 때마다 알림이 간다. 새로 만들지 말고 아래 모듈의 패턴을 쓴다.
 
-| 모듈 (`src/services/notification/`) | 패턴 | 위치 |
-|------|------|------|
-| `trainArrivalAlertService.ts` | `alertsSent: Set<string>` 복합키 `${alertId}_${trainNumber}_${arrivalTime}` dedup | L64, L362~368 |
-| `currentStationAlertService.ts` | `notificationHistory: Map<string, number>` + `cooldownMinutes:30` | L57, L213~217 |
-| `delayResponseAlertService.ts` | `session.lastAlert` + `ALERT_COOLDOWN_MINUTES=30` 시간차 게이트 | L72, L434~440 |
+| 모듈 (`src/services/notification/`) | 패턴 |
+|------|------|
+| `delayAlertDedup.ts` | 노선 지연: 새로 지연되거나 상태가 심해질 때만 재알림, 해소되면 초기화 |
+| `lineDelayAlert.ts` | 노선 단위 지연·중단 문구 |
+| `trainArrivalAlertService.ts` | `alertsSent` 복합키 dedup |
+| `currentStationAlertService.ts` | `notificationHistory` + `cooldownMinutes: 30` |
+| `delayResponseAlertService.ts` | `session.lastAlert` + `ALERT_COOLDOWN_MINUTES = 30` |
 
 > `notificationOptimizer.ts`는 쿨다운이 **아니다** — lead-time/dismiss-rate **학습** 서비스다. 중복억제를 여기서 찾지 말 것.
-
-```typescript
-// 장애 dedup: 복합키 Set (trainArrivalAlertService.alertsSent 패턴)
-const key = `${lineId}_${disruptionType}_${startTime}`;
-if (this.sentKeys.has(key)) return;      // 이미 보냄 → skip
-// ... override·본문 작성 후 발송 ...
-this.sentKeys.add(key);
-setTimeout(() => this.sentKeys.delete(key), 30 * 60 * 1000); // 30분 쿨다운
-```
 
 **조합 순서:** severity override (a) → dedup/cooldown 통과 (c) → 정확한 본문 (b) → 발송. override는 quietHours만 우회하고, dedup·cooldown은 그대로 통과해야 한다.
 
@@ -190,8 +156,8 @@ interface NotificationPreferences {
   reminderMinutes: number;
   quietHours: {
     enabled: boolean;
-    start: string; // "22:00"
-    end: string;   // "07:00"
+    startTime: string; // "22:00"
+    endTime: string;   // "07:00"
   };
 }
 ```
@@ -221,37 +187,10 @@ interface NotificationPreferences {
    - Parse `data` from notification
    - Navigate to relevant screen
 
-## Error Handling
-
-```typescript
-const handleNotificationError = (error: unknown): string => {
-  if (error instanceof Error) {
-    if (error.message.includes('device')) {
-      return 'Notifications only work on physical devices';
-    }
-    if (error.message.includes('permission')) {
-      return 'Notification permission is required';
-    }
-  }
-  return 'Notification error occurred';
-};
-```
-
 ## Important Notes
 
-- Notifications only work on physical devices (not simulators)
+- 원격 푸시는 실기기에서 확인한다
 - Always clean up listeners in useEffect return
 - Use appropriate channels on Android
 - Test notification tap handling thoroughly
 - Monitor delivery rates in production
-
-## Reference Documentation
-
-For complete implementations, see [references/notification-examples.md](references/notification-examples.md):
-- useNotifications hook
-- Android notification channels
-- User preferences management
-- ArrivalNotificationManager class
-- DisruptionNotificationManager (예시 — `sentDisruptions` Set은 예시 전용, 실 모듈은 위 [(c)](#c-쿨다운중복억제--실재-모듈로-강제) 참조)
-- Badge management
-- Testing examples
