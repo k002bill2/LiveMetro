@@ -6,7 +6,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { TermsOfServiceScreen } from '../TermsOfServiceScreen';
-import { TERMS_SECTIONS } from '../legalContent';
+import { TERMS_OF_SERVICE_META, TERMS_SECTIONS } from '../legalContent';
 
 jest.mock('lucide-react-native', () => ({
   FileText: 'FileText',
@@ -33,12 +33,12 @@ describe('TermsOfServiceScreen', () => {
     jest.clearAllMocks();
   });
 
-  it('renders version 2.4 and the 2025-10-15 revision date', () => {
+  it('renders the version and the revision date from the shared source', () => {
     const { getByText } = render(<TermsOfServiceScreen />);
 
-    expect(getByText('버전 2.4')).toHaveTextContent('버전 2.4');
-    expect(getByText('최종 개정 2025년 10월 15일')).toHaveTextContent(
-      '최종 개정 2025년 10월 15일',
+    expect(getByText('버전 2.5')).toHaveTextContent('버전 2.5');
+    expect(getByText(`최종 개정 ${TERMS_OF_SERVICE_META.lastUpdated}`)).toHaveTextContent(
+      `최종 개정 ${TERMS_OF_SERVICE_META.lastUpdated}`,
     );
   });
 

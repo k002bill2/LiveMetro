@@ -109,14 +109,17 @@ describe('helpContent', () => {
       expect(SUPPORT_EMAIL).toBe('k002bill2@gmail.com');
     });
 
-    it('FAQ와 처리방침 본문에 안내된 이메일은 모두 SUPPORT_EMAIL이다', () => {
+    it('FAQ와 처리방침 본문에 안내된 이메일은 외부 업체 문의처를 빼면 모두 SUPPORT_EMAIL이다', () => {
       const texts = [
         ...FAQ_DATA.map((item) => item.answer),
         ...PRIVACY_SECTIONS.flatMap((section) => section.body),
       ];
       const emails = texts.flatMap((text) => text.match(/[\w.+-]+@[\w-]+(?:\.[a-z]+)+/g) ?? []);
 
-      expect(emails).toHaveLength(4);
-      expect(new Set(emails)).toEqual(new Set([SUPPORT_EMAIL]));
+      const vendorEmails = ['secure@expo.dev', 'info@open-meteo.com'];
+      const operatorEmails = emails.filter((email) => !vendorEmails.includes(email));
+
+      expect(operatorEmails).toHaveLength(6);
+      expect(new Set(operatorEmails)).toEqual(new Set([SUPPORT_EMAIL]));
     });  });
 });
