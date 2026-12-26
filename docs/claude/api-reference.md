@@ -85,7 +85,7 @@ See [postmortem: 신설동 빈 화면](../postmortems/2026-05-shinseoldong-empty
 
 ### Official Notice API (서울교통공사 공지, `B553766/ntce/getNtceList`)
 
-키는 `EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY` 다. 시간표용 `EXPO_PUBLIC_DATA_PORTAL_API_KEY` 로 부르면 HTTP 403 이 온다. 운행 중단·지연·종료 판정과 만료(지연 2시간, 중단 12시간)는 `src/services/api/serviceNotice.ts` 한 곳에 있다. `noftSeCd`·`nonstopYn` 은 중단 여부와 맞지 않아 쓰지 않는다. `noftOcrnDt` 는 시간대 표기가 없는 한국 시각이고 `xcseSitn*Dt` 는 UTC 다.
+키는 `EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY` 다. 시간표용 `EXPO_PUBLIC_DATA_PORTAL_API_KEY` 로 부르면 HTTP 403 이 온다. 운행 중단·지연·종료 판정과 만료(지연 2시간, 중단 12시간)는 `src/services/api/serviceNotice.ts` 한 곳에 있다. `noftSeCd`·`nonstopYn` 은 중단 여부와 맞지 않아 쓰지 않는다. 목록과 제목에 노선이 없으면 과천선·안산선은 4호선, 일산선은 3호선으로 본다. 경부선·경인선·경원선·장항선은 1호선이 아닌 열차도 다녀 연결하지 않는다. `noftOcrnDt` 는 시간대 표기가 없는 한국 시각이고 `xcseSitn*Dt` 는 UTC 다.
 
 ### Service Disruption Detection
 
