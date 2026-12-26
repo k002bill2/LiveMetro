@@ -452,7 +452,7 @@ describe('NotificationService', () => {
           title: '🚇 2호선 지연 알림',
           body: '강남역에서 10분 지연이 발생했습니다. 사유: 혼잡으로 인한 지연',
         }),
-        trigger: null,
+        trigger: { channelId: 'delay_alerts' },
       });
     });
 
@@ -465,7 +465,7 @@ describe('NotificationService', () => {
         content: expect.objectContaining({
           body: '강남역에서 5분 지연이 발생했습니다.',
         }),
-        trigger: null,
+        trigger: { channelId: 'delay_alerts' },
       });
     });
   });
@@ -506,7 +506,7 @@ describe('NotificationService', () => {
           title: '🚨 운행 중단',
           body: '2호선 전 구간 운행이 중단되었습니다.',
         }),
-        trigger: null,
+        trigger: { channelId: 'emergency_alerts' },
       });
     });
   });
@@ -544,7 +544,7 @@ describe('NotificationService', () => {
           title: '🚇 2호선 도착 안내',
           body: '강남역에 3분 후 도착합니다.',
         }),
-        trigger: null,
+        trigger: { channelId: 'general_notifications' },
       });
     });
 

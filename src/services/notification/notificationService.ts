@@ -78,22 +78,63 @@ class NotificationService {
   private expoPushToken: string | null = null;
   private isInitialized: boolean = false;
   private permissionStatus: Notifications.PermissionResponse | null = null;
+  private initializing: Promise<boolean> | null = null;
+  private permissionRequest: Promise<Notifications.PermissionResponse> | null = null;
+  private pushTokenRequest: Promise<string | null> | null = null;
 
   /**
-   * Initialize notification service
+   * Initialize notification service, asking for permission when it is missing.
+   * Overlapping calls share one run; a failed run can be retried by calling again.
+   * Resolves without waiting for the push token — see {@link waitForPushToken}.
    */
-  async initialize(): Promise<boolean> {
+  initialize(): Promise<boolean> {
+    return this.runInitialization(() => this.requestPermissions());
+  }
+
+  /**
+   * Re-read the OS permission without ever asking the user, and finish
+   * initialization if it was granted meanwhile (e.g. in system settings).
+   */
+  async refreshPermission(): Promise<boolean> {
     try {
-      // Request permissions
-      const permission = await this.requestPermissions();
+      await this.initializing;
+      const { status } = await Notifications.getPermissionsAsync();
+      const permission = this.storePermission(status);
+      if (!permission.granted || this.isInitialized) return permission.granted;
+      return await this.runInitialization(async () => permission);
+    } catch (error) {
+      console.error('Error refreshing notification permission:', error);
+      return this.permissionStatus?.granted ?? false;
+    }
+  }
+
+  private runInitialization(
+    resolvePermission: () => Promise<Notifications.PermissionResponse>
+  ): Promise<boolean> {
+    if (!this.initializing) {
+      this.initializing = this.performInitialization(resolvePermission).finally(() => {
+        this.initializing = null;
+      });
+    }
+    return this.initializing;
+  }
+
+  private async performInitialization(
+    resolvePermission: () => Promise<Notifications.PermissionResponse>
+  ): Promise<boolean> {
+    try {
+      const permission = await resolvePermission();
       if (!permission.granted) {
         console.warn('Notification permissions not granted');
         return false;
       }
 
-      // Get Expo push token
-      this.expoPushToken = await this.getExpoPushToken();
-      
+      // Needs the network, and local notifications work without it.
+      this.pushTokenRequest = this.getExpoPushToken().then((token) => {
+        this.expoPushToken = token;
+        return token;
+      });
+
       // Set up notification channels (Android)
       if (Platform.OS === 'android') {
         await this.setupAndroidChannels();
@@ -108,9 +149,31 @@ class NotificationService {
   }
 
   /**
-   * Request notification permissions
+   * Request notification permissions. Overlapping calls share one request, so
+   * the system dialog is shown at most once.
    */
-  async requestPermissions(): Promise<Notifications.PermissionResponse> {
+  requestPermissions(): Promise<Notifications.PermissionResponse> {
+    if (!this.permissionRequest) {
+      this.permissionRequest = this.performPermissionRequest().finally(() => {
+        this.permissionRequest = null;
+      });
+    }
+    return this.permissionRequest;
+  }
+
+  private storePermission(
+    status: Notifications.PermissionResponse['status']
+  ): Notifications.PermissionResponse {
+    this.permissionStatus = {
+      status,
+      granted: status === 'granted',
+      canAskAgain: status !== 'denied',
+      expires: 'never'
+    } as Notifications.PermissionResponse;
+    return this.permissionStatus;
+  }
+
+  private async performPermissionRequest(): Promise<Notifications.PermissionResponse> {
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
@@ -129,14 +192,7 @@ class NotificationService {
         finalStatus = status;
       }
 
-      this.permissionStatus = {
-        status: finalStatus,
-        granted: finalStatus === 'granted',
-        canAskAgain: finalStatus !== 'denied',
-        expires: 'never'
-      } as Notifications.PermissionResponse;
-
-      return this.permissionStatus;
+      return this.storePermission(finalStatus);
     } catch (error) {
       console.error('Error requesting notification permissions:', error);
       throw error;
@@ -228,7 +284,11 @@ class NotificationService {
           sound: 'default',
           badge: 0,
         },
-        trigger: null, // Send immediately
+        // Both forms send immediately; only Android has channels.
+        trigger:
+          Platform.OS === 'android' && payload.channelId
+            ? { channelId: payload.channelId }
+            : null,
       });
 
       return identifier;
@@ -575,7 +635,15 @@ class NotificationService {
   }
 
   /**
-   * Get current push token
+   * Resolves with the push token once the request started by the latest
+   * initialization settles, or null when there is none.
+   */
+  async waitForPushToken(): Promise<string | null> {
+    return this.pushTokenRequest;
+  }
+
+  /**
+   * Get current push token. Null until the token request has settled.
    */
   getPushToken(): string | null {
     return this.expoPushToken;

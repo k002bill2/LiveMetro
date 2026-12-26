@@ -18,6 +18,7 @@ import { I18nProvider } from './src/services/i18n';
 import { ThemeProvider, useTheme } from './src/services/theme';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { useCommuteReminderSync } from './src/hooks/useCommuteReminderSync';
+import { useNotificationInit } from './src/hooks/useNotificationInit';
 import { usePushRegistration } from './src/hooks/usePushRegistration';
 import { useWatchedLineIds } from './src/hooks/useWatchedLineIds';
 import { useCommuteDelayAlerts } from './src/hooks/useCommuteDelayAlerts';
@@ -52,6 +53,8 @@ const AppContent: React.FC = () => {
   // App-wide reconcile so already-enabled users get commute reminders scheduled
   // on launch (not only on toggle), and edits never leave stale reminders.
   useCommuteReminderSync();
+  // Local notifications are dropped until the service is initialized.
+  useNotificationInit();
   // Persist the Expo push token + subscribed lines so the server can target
   // real-time push (delay alerts) while the app is closed.
   usePushRegistration();

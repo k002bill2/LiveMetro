@@ -68,6 +68,7 @@ await Notifications.cancelAllScheduledNotificationsAsync();
 await Notifications.scheduleNotificationAsync({
   content: { title, body, data },
   trigger: null, // Send immediately
+  // Android 채널 지정 + 즉시 발송: trigger: { channelId: 'delay_alerts' }
 });
 ```
 
@@ -85,7 +86,7 @@ await Notifications.scheduleNotificationAsync({
 
 ### (a) quietHours vs 긴급 장애 — severity-gated override
 
-**문제(실코드에 존재):** `notificationService.shouldSendNotification()` 은 quietHours 안이면 알림 종류를 보기 전에 `false` 를 돌려준다. 그래서 `EMERGENCY_ALERT` 도 무음 시간대에는 발송되지 않는다. `perEventSound` 는 그 뒤에서 지연·도착 알림을 따로 막는다.
+**현재 동작:** `notificationService.shouldSendNotification()` 은 `EMERGENCY_ALERT` 만 quietHours 와 `weekdaysOnly` 를 건너뛴다. 전체 끔(`enabled`), 권한 없음, `alertTypes.suspensions` 끔은 그대로 막는다. 중대지연 예외는 **구현하지 않았다** — 설정 화면이 "방해 금지 시간과 무음 주말에는 지연 알림을 보내지 않아요"라고 안내하므로, 넣으려면 문구와 함께 사용자 결정이 필요하다. `perEventSound` 는 그 뒤에서 지연·도착 알림을 따로 막는다. 노선 상태 → 알림 종류는 `lineAlertType.ts` 한 곳에서 정한다.
 
 **규칙:** quietHours gate에 **심각도 기준 carve-out**을 둔다. "장애는 무조건 override"가 아니다 — 그러면 2분 지연으로 새벽 3시에 깨운다.
 
