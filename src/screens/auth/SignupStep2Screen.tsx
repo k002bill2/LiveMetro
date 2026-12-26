@@ -518,7 +518,7 @@ interface CheckBoxProps {
   mark: string;
 }
 
-const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
+export const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
   <View
     style={[
       checkBoxStyles.box,
