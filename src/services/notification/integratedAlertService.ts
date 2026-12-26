@@ -316,12 +316,11 @@ class IntegratedAlertService {
       ]);
 
       // Check if there are service alerts for the route
-      const hasServiceAlert = serviceAlerts.some(
+      const disruptions = serviceAlerts.filter(
         (alert) => alert.isActive && ['delay', 'accident'].includes(alert.alertType)
       );
-      const alertReason = serviceAlerts.find(
-        (alert) => alert.isActive && ['delay', 'accident'].includes(alert.alertType)
-      )?.content;
+      const hasServiceAlert = disruptions.length > 0;
+      const alertReason = disruptions[0]?.content;
 
       // No delays from either source
       if (!routeStatus.hasDelays && !hasServiceAlert) {
@@ -330,7 +329,9 @@ class IntegratedAlertService {
 
       return {
         hasDelay: true,
-        affectedLines: routeStatus.affectedLines,
+        affectedLines: routeStatus.hasDelays
+          ? routeStatus.affectedLines
+          : disruptions.map((alert) => alert.lineName),
         maxDelayMinutes: routeStatus.maxDelayMinutes,
         reason: alertReason || routeStatus.delayDetails[0]?.reason,
         adjustedDepartureTime: routeStatus.adjustedDepartureTime,
@@ -398,7 +399,12 @@ class IntegratedAlertService {
     switch (type) {
       case 'delay_warning':
         if (delayStatus?.hasDelay) {
-          const delayLead = `${delayStatus.affectedLines.join(', ')} 노선 ${delayStatus.maxDelayMinutes}분 지연 중.`;
+          const lines = delayStatus.affectedLines.join(', ');
+          // 공식 공지만 있으면 지연 시간을 모른다. "0분 지연"이라고 말하지 않는다.
+          const delayLead =
+            delayStatus.maxDelayMinutes > 0
+              ? `${lines} 노선 ${delayStatus.maxDelayMinutes}분 지연 중.`
+              : `${lines} 운행에 차질이 있습니다.`;
           // 지연 서비스가 신뢰 불가 예측으로 출발 시각을 ''로 돌려주면 시각 없이 안내한다.
           return {
             title: '🚇 지연 알림',

@@ -8,7 +8,6 @@
 
 import {
   OfficialDelayService,
-  classifyAlertStatus,
   lineNameToLineId,
   mergeWithBaseline,
   type OfficialDelay,
@@ -37,6 +36,7 @@ function makeAlert(partial: Partial<SubwayAlert> = {}): SubwayAlert {
     content: '내용',
     lineName: '2호선',
     alertType: 'delay',
+    serviceStatus: 'delayed',
     startTime: new Date('2026-06-25T08:00:00+09:00'),
     endTime: null,
     isActive: true,
@@ -63,32 +63,6 @@ function makeService(): OfficialDelayService {
 beforeEach(() => {
   mockGetActiveAlerts.mockReset();
   mockGetActiveAlerts.mockResolvedValue([]);
-});
-
-describe('classifyAlertStatus', () => {
-  it('maps delay alert to delayed status', () => {
-    expect(classifyAlertStatus('delay')).toBe('delayed');
-  });
-
-  it('maps accident alert to delayed (not suspended — accident=MAJOR, service continues)', () => {
-    expect(classifyAlertStatus('accident')).toBe('delayed');
-  });
-
-  it('returns null for maintenance (planned, not a live disruption)', () => {
-    expect(classifyAlertStatus('maintenance')).toBeNull();
-  });
-
-  it('returns null for crowded (congestion is a separate axis, not a delay)', () => {
-    expect(classifyAlertStatus('crowded')).toBeNull();
-  });
-
-  it('returns null for weather', () => {
-    expect(classifyAlertStatus('weather')).toBeNull();
-  });
-
-  it('returns null for other', () => {
-    expect(classifyAlertStatus('other')).toBeNull();
-  });
 });
 
 describe('lineNameToLineId', () => {
@@ -150,14 +124,33 @@ describe('fetchOfficialDelays via getActiveAlerts (integration)', () => {
     expect(delays[0]?.status).toBe('delayed');
   });
 
-  it('surfaces an accident alert as delayed (not suspended)', async () => {
+  it('surfaces a suspension notice as suspended', async () => {
     mockGetActiveAlerts.mockResolvedValue([
-      makeAlert({ lineName: '5호선', alertType: 'accident' }),
+      makeAlert({ lineName: '5호선', alertType: 'accident', serviceStatus: 'suspended' }),
     ]);
     const delays = await makeService().getActiveDelays();
     expect(delays).toHaveLength(1);
     expect(delays[0]?.lineId).toBe('5');
-    expect(delays[0]?.status).toBe('delayed');
+    expect(delays[0]?.status).toBe('suspended');
+  });
+
+  it('drops an expired disruption from the cache while the source keeps failing', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date('2026-06-25T08:00:00+09:00'));
+      const service = makeService();
+      mockGetActiveAlerts.mockResolvedValue([
+        makeAlert({ expiresAt: new Date('2026-06-25T10:00:00+09:00') }),
+      ]);
+      expect(await service.getActiveDelays()).toHaveLength(1);
+      mockGetActiveAlerts.mockRejectedValue(new Error('network'));
+      jest.setSystemTime(new Date('2026-06-25T09:59:59+09:00'));
+      expect(await service.getActiveDelays()).toHaveLength(1);
+      jest.setSystemTime(new Date('2026-06-25T10:00:00+09:00'));
+      expect(await service.getActiveDelays()).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('never fabricates delayMinutes from free-text (stays undefined)', async () => {
@@ -168,9 +161,9 @@ describe('fetchOfficialDelays via getActiveAlerts (integration)', () => {
     expect(delays[0]?.delayMinutes).toBeUndefined();
   });
 
-  it('ignores maintenance alerts (no delay surfaced)', async () => {
+  it('ignores alerts without a service status', async () => {
     mockGetActiveAlerts.mockResolvedValue([
-      makeAlert({ lineName: '3호선', alertType: 'maintenance' }),
+      makeAlert({ lineName: '3호선', alertType: 'maintenance', serviceStatus: undefined }),
     ]);
     const delays = await makeService().getActiveDelays();
     expect(delays).toHaveLength(0);

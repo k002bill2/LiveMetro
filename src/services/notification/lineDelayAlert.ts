@@ -23,7 +23,7 @@ export function buildLineStatusPayload(delay: OfficialDelay): NotificationPayloa
   let body: string;
   if (status === 'suspended') {
     title = `🚇 ${lineName} 운행 중단`;
-    body = `${lineName} 운행이 중단되었습니다.${reasonSuffix}`;
+    body = `${lineName} 일부 또는 전체 구간의 운행이 중단되었습니다.${reasonSuffix}`;
   } else if (status === 'modified') {
     title = `🚇 ${lineName} 운행 변경`;
     body = `${lineName} 운행에 변경이 있습니다.${reasonSuffix}`;

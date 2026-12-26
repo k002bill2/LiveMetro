@@ -24,8 +24,10 @@ import {
   DayTypeCode,
   DirectionCode,
   // getCongestionLevel,
-  parseAlertType,
 } from '@/models/publicData';
+import { normalizeSeoulLineId } from '@/utils/formatUtils';
+import { normalizeServiceKey } from './seoulMetroCongestionApi';
+import { resolveLineAlerts } from './serviceNotice';
 import { getStaticExitLandmarks } from './staticExitLandmarks';
 
 // ============================================================================
@@ -40,7 +42,7 @@ const API_TIMEOUT = 10000;
 const ENDPOINTS = {
   // CONGESTION: 'https://api.odcloud.kr/api/15071311/v1/uddi:f5381f71-5c8a-4a78-9773-1327922dc657',
   ACCESSIBILITY: 'https://apis.data.go.kr/B553766/wksn/stnInfoList',
-  ALERTS: 'https://apis.data.go.kr/B553766/ntce/ntceList',
+  ALERTS: 'https://apis.data.go.kr/B553766/ntce/getNtceList',
   // EXIT_LANDMARKS removed (Issue #173): odcloud REST 출구 API 는 존재하지 않았다.
   // 출구 데이터는 staticExitLandmarks(파일 기반 정적 JSON)로 제공한다.
   // SCHEDULE endpoint removed - use seoulSubwayApi.getStationTimetable instead
@@ -108,6 +110,45 @@ async function withRetry<T>(
   }
 
   throw lastError;
+}
+
+// ============================================================================
+// 공지(ntce) 응답 해석
+// ============================================================================
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+/** 공지 API 는 data.go.kr 서비스 키만 받는다. 시간표용 키로는 403 이 온다. */
+function readNoticeServiceKey(): string {
+  const key = process.env.EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY?.trim();
+  if (!key) throw new Error('Notice API service key is not set');
+  return normalizeServiceKey(key);
+}
+
+/**
+ * getNtceList 응답에서 공지 행을 꺼낸다. 오류 코드는 HTTP 200 으로도 오므로 throw 한다.
+ * item 은 배열, 객체 하나, 빈 값 중 하나다.
+ */
+function parseNoticeRows(payload: unknown): AlertRawData[] {
+  const response = isRecord(payload) ? payload.response : null;
+  const header = isRecord(response) ? response.header : null;
+  if (!isRecord(response) || !isRecord(header) || header.resultCode !== '00') {
+    throw new Error('Notice API returned an error response');
+  }
+  const items = isRecord(response.body) ? response.body.items : null;
+  const item = isRecord(items) ? items.item : null;
+  const rows: readonly unknown[] = Array.isArray(item) ? item : [item];
+  return rows.filter(isRecord).map((row) => ({
+    noftTtl: textOrNull(row.noftTtl),
+    noftCn: textOrNull(row.noftCn),
+    noftOcrnDt: textOrNull(row.noftOcrnDt),
+    lineNmLst: textOrNull(row.lineNmLst),
+    xcseSitnBgngDt: textOrNull(row.xcseSitnBgngDt),
+    xcseSitnEndDt: textOrNull(row.xcseSitnEndDt),
+  }));
 }
 
 // ============================================================================
@@ -252,7 +293,8 @@ class PublicDataApiService {
   // ==========================================================================
 
   /**
-   * 전체 알림 목록 조회
+   * 공식 공지 기준으로 지금 지연·중단인 노선의 알림 조회 (노선당 최대 1건)
+   * 키가 없거나 응답이 오류이면 throw 한다 — "공지 없음"과 구분하기 위해서다.
    * NOTE: apis.data.go.kr doesn't support CORS - returns empty array on web platform
    */
   async getAlerts(): Promise<SubwayAlert[]> {
@@ -261,6 +303,8 @@ class PublicDataApiService {
       return [];
     }
 
+    const serviceKey = readNoticeServiceKey();
+
     return withRetry(async () => {
       await this.rateLimiter.throttle('alerts');
 
@@ -268,23 +312,26 @@ class PublicDataApiService {
       const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT);
 
       try {
-        const url = new URL(ENDPOINTS.ALERTS);
-        url.searchParams.append('serviceKey', decodeURIComponent(API_KEY));
-        url.searchParams.append('numOfRows', '50');
-        url.searchParams.append('pageNo', '1');
-        url.searchParams.append('type', 'json');
-
-        const response = await fetch(url.toString(), {
+        const query = [
+          `serviceKey=${encodeURIComponent(serviceKey)}`,
+          'numOfRows=50',
+          'pageNo=1',
+          'dataType=JSON',
+        ].join('&');
+        const response = await fetch(`${ENDPOINTS.ALERTS}?${query}`, {
           signal: controller.signal,
           headers: { 'Accept': 'application/json' },
+        }).catch((error: unknown) => {
+          // fetch 오류 메시지에는 키가 든 URL 이 섞일 수 있어 종류만 남긴다.
+          const timedOut = error instanceof Error && error.name === 'AbortError';
+          throw new Error(`Notice API request failed (${timedOut ? 'timeout' : 'network'})`);
         });
 
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          throw new Error(`Notice API HTTP ${response.status}`);
         }
 
-        const data: DataGoKrResponse<AlertRawData> = await response.json();
-        return this.convertAlertData(data.response.body.items);
+        return resolveLineAlerts(parseNoticeRows(await response.json()), new Date());
       } finally {
         clearTimeout(timeoutId);
       }
@@ -300,11 +347,12 @@ class PublicDataApiService {
   }
 
   /**
-   * 특정 노선 알림 조회
+   * 특정 노선 알림 조회. 이름이 같은 노선만 준다("1호선" ≠ "인천1호선").
    */
   async getAlertsByLine(lineName: string): Promise<SubwayAlert[]> {
-    const alerts = await this.getAlerts();
-    return alerts.filter((alert) => alert.lineName.includes(lineName));
+    const lineId = normalizeSeoulLineId(lineName);
+    const alerts = await this.getActiveAlerts();
+    return alerts.filter((alert) => normalizeSeoulLineId(alert.lineName) === lineId);
   }
 
   // ==========================================================================
@@ -446,28 +494,6 @@ class PublicDataApiService {
       tactilePaving: raw.tctlPvmtYn === 'Y',
       accessibleRestroom: raw.bndFreeYn === 'Y',
     };
-  }
-
-  private convertAlertData(rawData: readonly AlertRawData[]): SubwayAlert[] {
-    const now = new Date();
-
-    return rawData.map((raw) => {
-      const startTime = new Date(raw.ntceSdt);
-      const endTime = raw.ntceEdt ? new Date(raw.ntceEdt) : null;
-      const isActive = startTime <= now && (!endTime || endTime >= now);
-
-      return {
-        alertId: raw.ntceId,
-        title: raw.ntceTtl,
-        content: raw.ntceCn,
-        lineName: raw.routNm,
-        alertType: parseAlertType(raw.ntceTp),
-        startTime,
-        endTime,
-        isActive,
-        affectedStations: [],
-      };
-    });
   }
 
   // private parseDayType(dayStr: string): 'weekday' | 'saturday' | 'holiday' {

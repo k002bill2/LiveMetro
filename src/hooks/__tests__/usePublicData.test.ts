@@ -40,6 +40,26 @@ describe('usePublicDataForStation', () => {
     expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
   });
 
+  it('화면을 켜 둔 채 만료된 공지는 다시 조회하지 않고 사라진다', async () => {
+    jest.useFakeTimers();
+    try {
+      const alert = { alertId: 'a', expiresAt: new Date(Date.now() + 60_000) };
+      (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([alert]);
+      const { result } = renderHook(() => usePublicDataForStation('강남', { lineName: '2호선' }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(59_000);
+      });
+      expect(result.current.alerts).toEqual([alert]);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000);
+      });
+      expect(result.current.alerts).toEqual([]);
+      expect(publicDataApi.getAlertsByLine).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('should not fetch when disabled', async () => {
     const { result } = renderHook(() =>
       usePublicDataForStation('강남', { enabled: false })

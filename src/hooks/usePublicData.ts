@@ -3,7 +3,7 @@
  * Custom hook for fetching public data portal API data for station details
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { publicDataApi } from '@/services/api';
 import type {
   AccessibilityInfo,
@@ -26,6 +26,35 @@ interface UsePublicDataState {
 interface UsePublicDataOptions {
   enabled?: boolean;
   lineName?: string;
+}
+
+// ============================================================================
+// Alert expiry
+// ============================================================================
+
+/** setTimeout 이 받을 수 있는 가장 긴 지연. 넘기면 즉시 실행된다. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+/**
+ * 화면을 켜 둔 채 만료된 공지를 빼고 돌려준다. 다시 조회하지는 않는다.
+ */
+function useUnexpiredAlerts(alerts: SubwayAlert[]): SubwayAlert[] {
+  const [checkedAt, setCheckedAt] = useState(0);
+
+  useEffect(() => {
+    const pending = alerts.flatMap(({ expiresAt }) =>
+      expiresAt && expiresAt.getTime() > Date.now() ? [expiresAt.getTime()] : []
+    );
+    if (pending.length === 0) return;
+    const delay = Math.min(Math.min(...pending) - Date.now(), MAX_TIMEOUT_MS);
+    const timer = setTimeout(() => setCheckedAt(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [alerts, checkedAt]);
+
+  return useMemo(() => {
+    const now = Math.max(checkedAt, Date.now());
+    return alerts.filter(({ expiresAt }) => !expiresAt || expiresAt.getTime() > now);
+  }, [alerts, checkedAt]);
 }
 
 // ============================================================================
@@ -159,8 +188,11 @@ export function usePublicDataForStation(
     };
   }, []);
 
+  const alerts = useUnexpiredAlerts(state.alerts);
+
   return {
     ...state,
+    alerts,
     refetch: fetchData,
   };
 }
@@ -309,7 +341,7 @@ export function useSubwayAlerts(lineName?: string, enabled = true) {
     };
   }, [lineName, enabled]);
 
-  return { alerts, loading, error };
+  return { alerts: useUnexpiredAlerts(alerts), loading, error };
 }
 
 export default usePublicDataForStation;

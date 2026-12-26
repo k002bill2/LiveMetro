@@ -183,6 +183,20 @@ describe('usePredictionFactors', () => {
     });
   });
 
+  it('운행 중단을 "1건 지연"으로 표시하지 않는다', async () => {
+    (officialDelayService.getActiveDelays as jest.Mock).mockResolvedValueOnce([
+      { lineId: '2', lineName: '2호선', status: 'suspended', updatedAt: new Date(), source: 'seoul_metro' },
+    ]);
+    const { result } = renderHook(() =>
+      usePredictionFactors({ lineId: '2', direction: 'up', dayOfWeek: WEDNESDAY })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.factors.find(f => f.id === 'delay')).toMatchObject({
+      label: '일부 또는 전체 구간 운행 중단',
+      impact: 'negative',
+    });
+  });
+
   it('falls back to neutral weather when service throws but keeps 4 factors', async () => {
     (weatherService.getCurrentWeather as jest.Mock).mockRejectedValue(
       new Error('network')

@@ -216,7 +216,9 @@ function buildDelayFactor(
   return {
     id: 'delay',
     icon: AlertTriangle,
-    label: `${lineDelays.length}건 지연`,
+    label: lineDelays.some(d => d.status === 'suspended')
+      ? '일부 또는 전체 구간 운행 중단'
+      : `${lineDelays.length}건 지연`,
     value: '확인 필요',
     impact: 'negative',
   };
