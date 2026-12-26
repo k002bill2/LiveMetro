@@ -5,14 +5,12 @@
 import { SUPPORT_EMAIL } from '@/utils/helpContent';
 import {
   LEGAL_EFFECTIVE_DATE,
-  PRIVACY_CONTACT_PHONE,
   PRIVACY_POLICY_META,
   PRIVACY_SECTIONS,
   TERMS_OF_SERVICE_META,
   TERMS_SECTIONS,
 } from '../legalContent';
 
-const PENDING = '[공개 전 입력 필요]';
 const policyText = [
   PRIVACY_POLICY_META.intro,
   ...PRIVACY_SECTIONS.flatMap(({ title, body }) => [title, ...body]),
@@ -60,13 +58,12 @@ describe('개인정보처리방침 원본', () => {
     expect(policyText).not.toMatch(pattern);
   });
 
-  it('보호책임자 연락처를 안내하고, 아직 없는 값은 빈칸 표시로 드러낸다', () => {
+  it('보호책임자 연락처는 이메일만 안내한다', () => {
     const contact = bodyOf('보호책임자와 방침 변경');
 
     expect(contact).toContain('강영환');
     expect(contact).toContain(SUPPORT_EMAIL);
-    expect(contact).toContain(`전화: ${PRIVACY_CONTACT_PHONE || PENDING}`);
-    expect(PRIVACY_POLICY_META.lastUpdated).toBe(LEGAL_EFFECTIVE_DATE || PENDING);
+    expect(contact).not.toContain('전화:');
   });
 
   it('탈퇴하면 작성물과 내 제보의 다른 이용자 댓글까지 삭제한다고 알린다', () => {
@@ -199,11 +196,13 @@ describe('개인정보처리방침 원본', () => {
     );
   });
 
-  it('운영자가 정하지 않은 값은 확인 필요로 남긴다', () => {
-    expect(policyText.match(/\[확인 필요: [^\]]+\]/g)).toEqual([
-      '[확인 필요: 웹 삭제 요청 페이지 주소]',
-      '[확인 필요: 제3자 제공 해당 여부와 인증 화면의 동의 절차]',
-    ]);
+  it('웹 삭제 요청과 휴대전화 인증의 사실 설명은 그대로 둔다', () => {
+    expect(bodyOf('탈퇴와 파기 방법').split('\n')).toContain(
+      `앱을 쓸 수 없으면 ${SUPPORT_EMAIL}으로 삭제를 요청할 수 있습니다.`,
+    );
+    expect(bodyOf('제3자 제공과 외부 조회').split('\n')).toContain(
+      '휴대전화 인증을 이용하면 전화번호가 Google에 전송됩니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
+    );
   });
 
   it('Kakao 로그인의 필수 국외 이전 동의와 화면에 표시되는 법인을 알린다', () => {
@@ -244,6 +243,36 @@ describe('이용약관 원본', () => {
     expect(TERMS_OF_SERVICE_META.intro).not.toContain('간주');
     expect(TERMS_OF_SERVICE_META.intro).toMatch(/이메일, 휴대전화, Kakao로 가입할 때[^.]*직접 체크/);
     expect(TERMS_OF_SERVICE_META.intro).toMatch(/Google이나 Apple로 로그인하거나 둘러보기[^.]*계속 진행하면/);
+  });
+});
+
+describe('개정일·시행일과 빈칸', () => {
+  const documentText = (
+    meta: typeof PRIVACY_POLICY_META,
+    sections: typeof PRIVACY_SECTIONS,
+  ): string =>
+    [meta.intro, meta.lastUpdated, ...sections.flatMap(({ title, body }) => [title, ...body])].join(
+      '\n',
+    );
+
+  it.each([
+    ['방침', documentText(PRIVACY_POLICY_META, PRIVACY_SECTIONS)],
+    ['약관', documentText(TERMS_OF_SERVICE_META, TERMS_SECTIONS)],
+  ])('%s에 빈칸 표시가 남아 있지 않다', (_label, text) => {
+    expect(text).not.toContain('[공개 전');
+    expect(text).not.toContain('[확인 필요');
+  });
+
+  it('최종 개정일과 시행일을 나눠 적는다', () => {
+    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 26일');
+    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 26일');
+    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 2일');
+  });
+
+  it('방침 제1조와 약관 제3조에 시행일이 보인다', () => {
+    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 2일');
+    expect(TERMS_SECTIONS[2]?.num).toBe('제 3 조');
+    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 2일');
   });
 });
 

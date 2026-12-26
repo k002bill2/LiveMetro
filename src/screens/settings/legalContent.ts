@@ -20,18 +20,15 @@ export interface LegalDocumentMeta {
 /** 앱 운영자(개인). 방침과 약관이 함께 쓴다. */
 const OPERATOR_NAME = '강영환';
 
-/** 공개용 전화번호. 번호가 정해지면 이 값만 채우고 PRIVACY_POLICY.md를 다시 생성한다. */
-export const PRIVACY_CONTACT_PHONE: string = '';
+/** 방침과 약관의 최종 개정일. 문장을 고치면 이 값도 고치고 PRIVACY_POLICY.md를 다시 생성한다. */
+const LEGAL_LAST_UPDATED = '2026년 12월 26일';
 
-/** 문서 시행일(예: '2027년 1월 1일'). 공개일이 정해지면 이 값만 채우고 PRIVACY_POLICY.md를 다시 생성한다. */
-export const LEGAL_EFFECTIVE_DATE: string = '';
-
-/** 아직 정해지지 않은 값을 문서에서 숨기지 않고 드러낸다. */
-const orPending = (value: string): string => value || '[공개 전 입력 필요]';
+/** 방침과 약관의 시행일. 고치면 PRIVACY_POLICY.md를 다시 생성한다. */
+export const LEGAL_EFFECTIVE_DATE = '2027년 1월 2일';
 
 export const PRIVACY_POLICY_META: LegalDocumentMeta = {
   version: '4.0',
-  lastUpdated: orPending(LEGAL_EFFECTIVE_DATE),
+  lastUpdated: LEGAL_LAST_UPDATED,
   intro:
     'LiveMetro가 어떤 개인정보를 왜 다루는지, 어디에 보관하고 언제 지우는지 설명합니다. 이용자가 자신의 정보를 확인하고 지우는 방법도 함께 안내합니다.',
 } as const;
@@ -43,7 +40,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       `LiveMetro는 개인인 ${OPERATOR_NAME}(이하 "운영자")이 운영합니다.`,
       '이 방침은 LiveMetro 앱에 적용합니다.',
-      `시행일: ${orPending(LEGAL_EFFECTIVE_DATE)}`,
+      `시행일: ${LEGAL_EFFECTIVE_DATE}`,
     ],
   },
   {
@@ -113,7 +110,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '탈퇴한 뒤에는 계정과 기록을 되살릴 수 없습니다.',
       'Google과 Kakao 로그인 연결은 탈퇴할 때 앱이 해제를 요청합니다.',
       'Apple 로그인 연결은 자동으로 해제되지 않습니다. 기기의 Apple 계정 설정에서 직접 해제해 주세요.',
-      `앱을 쓸 수 없으면 ${SUPPORT_EMAIL}으로 삭제를 요청할 수 있습니다. [확인 필요: 웹 삭제 요청 페이지 주소]`,
+      `앱을 쓸 수 없으면 ${SUPPORT_EMAIL}으로 삭제를 요청할 수 있습니다.`,
       '탈퇴한 이용자의 정보를 다른 법령에 따라 따로 보관하는 항목은 현재 없습니다.',
     ],
   },
@@ -153,7 +150,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       '운영자는 개인정보를 팔지 않습니다.',
       '법령에 근거가 있고 수사기관 등이 정해진 절차에 따라 요구하는 경우에는 개인정보를 제공할 수 있습니다.',
-      '휴대전화 인증을 이용하면 전화번호가 Google에 전송됩니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다. [확인 필요: 제3자 제공 해당 여부와 인증 화면의 동의 절차]',
+      '휴대전화 인증을 이용하면 전화번호가 Google에 전송됩니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
       '도착 정보, 혼잡도, 시간표를 조회할 때 역과 호선 같은 조회 조건을 서울시, 공공데이터포털, 철도산업정보센터(KRIC)에 보냅니다. 서울시 조회는 암호화되지 않은 통신을 이용합니다.',
       '날씨는 Open-Meteo에서 조회합니다. 스위스 업체 OpenMeteo GmbH(info@open-meteo.com)가 운영하고, 요청은 유럽과 북미의 서버로 전달됩니다. 서버가 있는 구체적인 국가는 운영자가 확인하지 못했습니다. 이용자의 위치 대신 항상 서울시청 위치를 보내지만 접속 IP 주소는 전달됩니다. 이 업체는 서버 관리와 오용 방지를 위해 IP 주소를 수집할 수 있고 로그 파일을 90일 뒤 삭제한다고 밝히고 있습니다.',
       '위 조회 서비스에는 이름, 이메일 주소, 이용자 번호, GPS 좌표를 보내지 않습니다. 다만 인터넷 통신의 특성상 접속 IP 주소는 전달됩니다.',
@@ -210,7 +207,6 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       `개인정보 보호책임자: ${OPERATOR_NAME}(운영자)`,
       `이메일: ${SUPPORT_EMAIL}`,
-      `전화: ${orPending(PRIVACY_CONTACT_PHONE)}`,
       '개인정보 침해 신고: 개인정보침해신고센터(국번 없이 118).',
       '개인정보 분쟁 조정: 개인정보분쟁조정위원회(1833-6972).',
       '중요한 변경은 시행 전에 이 화면에 새 버전과 시행일을 올려 알립니다. 동의가 필요한 변경은 별도로 동의를 받습니다.',
@@ -223,7 +219,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
 
 export const TERMS_OF_SERVICE_META: LegalDocumentMeta = {
   version: '2.5',
-  lastUpdated: orPending(LEGAL_EFFECTIVE_DATE),
+  lastUpdated: LEGAL_LAST_UPDATED,
   intro:
     '본 약관은 LiveMetro 서비스를 이용하시는 모든 분께 적용됩니다. 이메일, 휴대전화, Kakao로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. Google이나 Apple로 로그인하거나 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다. 변경 사항은 이 화면에 새 버전과 시행일을 올려 알립니다.',
 } as const;
@@ -249,6 +245,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     num: '제 3 조',
     title: '약관의 효력 및 변경',
     body: [
+      `이 약관의 시행일: ${LEGAL_EFFECTIVE_DATE}`,
       '이 약관은 서비스를 이용하고자 하는 모든 이용자에게 그 효력이 발생합니다.',
       '운영자는 합리적인 사유가 발생할 경우 약관을 변경할 수 있으며, 변경 시 시행일 7일 이전부터 공지합니다.',
       '이용자에게 불리한 변경은 시행일 30일 이전부터 이 화면에 공지합니다. 법령에 따라 개별 통지가 필요한 변경은 법령이 정한 방법으로 따로 알립니다.',
