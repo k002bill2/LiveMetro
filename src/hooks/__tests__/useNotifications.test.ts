@@ -212,6 +212,29 @@ describe('useNotifications', () => {
       expect(result.current.hasPermission).toBe(true);
     });
 
+    it('should set a pushToken that arrives after initialization', async () => {
+      let resolveToken: (token: string) => void = () => undefined;
+      mockNotificationService.getPushToken.mockReturnValue(null);
+      mockNotificationService.waitForPushToken.mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveToken = resolve;
+        })
+      );
+      const { result } = renderHook(() => useNotifications());
+
+      await waitFor(() => {
+        expect(result.current.hasPermission).toBe(true);
+      });
+      expect(result.current.loading).toBe(false);
+      expect(result.current.pushToken).toBeNull();
+
+      mockNotificationService.getPushToken.mockReturnValue('late-token');
+      await act(async () => resolveToken('late-token'));
+
+      expect(result.current.pushToken).toBe('late-token');
+      expect(result.current.error).toBeNull();
+    });
+
     it('should set pushToken after initialization', async () => {
       const { result } = renderHook(() => useNotifications());
 

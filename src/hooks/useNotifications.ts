@@ -79,6 +79,13 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
     setState(prevState => ({ ...prevState, ...updates }));
   }, []);
 
+  /** The push token can arrive after initialization. */
+  const syncLatePushToken = useCallback(async (knownToken: string | null) => {
+    await notificationService.waitForPushToken();
+    const pushToken = notificationService.getPushToken();
+    if (pushToken !== knownToken) updateState({ pushToken });
+  }, [updateState]);
+
   /**
    * Initialize notification service
    */
@@ -98,6 +105,8 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
           loading: false,
         });
 
+        void syncLatePushToken(pushToken);
+
         return true;
       } else {
         updateState({
@@ -115,7 +124,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
       });
       return false;
     }
-  }, [updateState]);
+  }, [updateState, syncLatePushToken]);
 
   /**
    * Send a test notification
