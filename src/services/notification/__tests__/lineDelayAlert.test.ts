@@ -27,6 +27,7 @@ describe('buildLineStatusPayload', () => {
     const p = buildLineStatusPayload({ ...base, status: 'suspended', reason: '사고' });
     expect(p.title).toContain('운행 중단');
     expect(p.body).not.toContain('분 지연');
+    expect(p.body).toContain('2호선 일부 또는 전체 구간의 운행이 중단되었습니다.');
     expect(p.body).toContain('사고');
   });
 

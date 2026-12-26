@@ -148,15 +148,14 @@ export type FacilityType = 'elevator' | 'escalator' | 'wheelchairLift' | 'tactil
 // 3. 지하철 알림 정보
 // ============================================================================
 
-/** 알림 원시 데이터 (API 응답) */
+/** 알림 원시 데이터 (getNtceList 응답의 item) */
 export interface AlertRawData {
-  readonly ntceId: string;        // 알림 ID
-  readonly ntceTtl: string;       // 제목
-  readonly ntceCn: string;        // 내용
-  readonly routNm: string;        // 노선명
-  readonly ntceSdt: string;       // 시작일시
-  readonly ntceEdt: string;       // 종료일시
-  readonly ntceTp: string;        // 알림 타입
+  readonly noftTtl: string | null;        // 제목
+  readonly noftCn: string | null;         // 내용
+  readonly noftOcrnDt: string | null;     // 발생일시 (시간대 표기 없는 한국 시각)
+  readonly lineNmLst: string | null;      // 노선명 목록 ("1호선, 2호선")
+  readonly xcseSitnBgngDt: string | null; // 상황 시작일시 (UTC)
+  readonly xcseSitnEndDt: string | null;  // 상황 종료일시 (UTC)
 }
 
 /** 지하철 알림 정보 (앱 사용) */
@@ -166,8 +165,14 @@ export interface SubwayAlert {
   readonly content: string;
   readonly lineName: string;
   readonly alertType: AlertType;
+  /** 공식 공지로 판정한 노선 운행 상태. 날씨 등 다른 출처의 알림에는 없다. */
+  readonly serviceStatus?: 'delayed' | 'suspended';
   readonly startTime: Date;
   readonly endTime: Date | null;
+  /** 이 시각부터는 지난 알림이다. */
+  readonly expiresAt?: Date;
+  /** 이번 장애의 첫 공지 시각. 후속 공지가 와도 바뀌지 않는다. */
+  readonly incidentStartedAt?: Date;
   readonly isActive: boolean;
   readonly affectedStations: readonly string[];
 }
@@ -283,20 +288,6 @@ export function getCongestionLevel(percentage: number): CongestionLevel {
   if (percentage < 60) return 'moderate';
   if (percentage < 80) return 'high';
   return 'crowded';
-}
-
-/**
- * 알림 타입 문자열 변환
- */
-export function parseAlertType(typeStr: string): AlertType {
-  const typeMap: Record<string, AlertType> = {
-    '지연': 'delay',
-    '사고': 'accident',
-    '공사': 'maintenance',
-    '혼잡': 'crowded',
-    '기상': 'weather',
-  };
-  return typeMap[typeStr] || 'other';
 }
 
 /**

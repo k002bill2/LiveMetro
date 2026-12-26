@@ -5,6 +5,7 @@
  * Runs the real gate (notificationService), payload builder and dedup; only the
  * delay source, auth and expo-notifications are mocked.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { renderHook, act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -79,6 +80,7 @@ const sentTitles = (): string[] =>
 describe('useCommuteDelayAlerts delivery', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     jest.useFakeTimers();
     jest.setSystemTime(DAYTIME);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);

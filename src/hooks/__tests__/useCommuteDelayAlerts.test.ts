@@ -5,6 +5,7 @@
  * useAuth, AppState). Fake timers drive the 90s poll; a microtask flush helper
  * drains the async check() chain.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { renderHook, act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { officialDelayService } from '@services/delay/officialDelayService';
@@ -51,8 +52,9 @@ const setAppState = (s: string): void => {
 };
 
 describe('useCommuteDelayAlerts', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     jest.useFakeTimers();
     setAppState('active');
     jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);

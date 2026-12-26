@@ -7,6 +7,7 @@ import {
   integratedAlertService,
   IntegratedAlertConfig,
 } from '../integratedAlertService';
+import { publicDataApi } from '@/services/api';
 import { IntegratedAlert, AlertPriority } from '@/models/ml';
 import { AppState, type AppStateStatus } from 'react-native';
 import { IDLE_PAUSE_MS, __resetUserActivityForTests } from '@/services/activity/userActivity';
@@ -313,6 +314,35 @@ describe('IntegratedAlertService', () => {
       expect(alert?.type).toBe('delay_warning');
       expect(alert?.delayStatus?.hasDelay).toBe(true);
       expect(alert?.body).toContain('08:20까지 출발하세요');
+    });
+
+    it('공식 공지만 있으면 노선을 밝히고 "0분 지연"이라고 말하지 않는다', async () => {
+      mockCommuteLogService.getRecentLogsForAnalysis.mockResolvedValue([
+        { departureTime: '08:30', dayOfWeek: 1 },
+      ]);
+      mockPatternAnalysisService.getPatternForDay.mockResolvedValue({
+        frequentRoute: { startStation: '강남', endStation: '신도림', lineIds: ['2'] },
+      });
+      mockModelService.predict.mockResolvedValue({
+        predictedDepartureTime: '08:30',
+        predictedArrivalTime: '09:00',
+        confidence: 0.85,
+        delayProbability: 0.6,
+      });
+      mockDelayResponseAlertService.checkRouteDelays.mockResolvedValue({
+        hasDelays: false,
+        affectedLines: [],
+        maxDelayMinutes: 0,
+        delayDetails: [],
+        adjustedDepartureTime: '',
+      });
+      (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValueOnce([
+        { lineName: '2호선', alertType: 'accident', isActive: true, content: '중단' },
+      ]);
+
+      const alert = await integratedAlertService.generateIntegratedAlert('user-123');
+
+      expect(alert?.body).toBe('2호선 운행에 차질이 있습니다. 여유 있게 출발하세요.');
     });
 
     // Codex r2 P2: 통합 서비스의 예측(0.5)은 게이트를 통과했지만 지연 서비스가

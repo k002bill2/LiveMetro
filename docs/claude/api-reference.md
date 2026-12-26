@@ -83,6 +83,10 @@ See [postmortem: 신설동 빈 화면](../postmortems/2026-05-shinseoldong-empty
 
 `EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY` — 공공데이터포털(data.go.kr) **일반 인증키(Decoding)**. 서울교통공사 실시간 혼잡도(`B553766/congestion`) 전용이며 시간표용 `EXPO_PUBLIC_DATA_PORTAL_API_KEY`(data.seoul.go.kr)와 별개 키다. 키가 없으면 기능이 꺼진다: `isRealtimeCongestionAvailable()`가 false → StationDetail 첫 도착 카드·TrainSelection 선택 카드의 칸별 막대·빈 행·출처 캡션이 모두 숨겨지고 구독도 하지 않는다. 지원 노선은 2·4·5·7호선뿐이며, 그 밖의 노선도 같은 방식으로 숨긴다. 폴링은 31초(`REALTIME_CONGESTION_POLL_MS`), 관측 시각이 5분(`REALTIME_CONGESTION_MAX_AGE_MS`)을 넘은 데이터는 버린다. 혼잡률 0% 칸은 미측정으로 보고 "정보 없음"으로 표시하며 추천 후보에서 뺀다.
 
+### Official Notice API (서울교통공사 공지, `B553766/ntce/getNtceList`)
+
+키는 `EXPO_PUBLIC_DATA_GO_KR_SERVICE_KEY` 다. 시간표용 `EXPO_PUBLIC_DATA_PORTAL_API_KEY` 로 부르면 HTTP 403 이 온다. 운행 중단·지연·종료 판정과 만료(지연 2시간, 중단 12시간)는 `src/services/api/serviceNotice.ts` 한 곳에 있다. `noftSeCd`·`nonstopYn` 은 중단 여부와 맞지 않아 쓰지 않는다. 목록과 제목에 노선이 없으면 과천선·안산선은 4호선, 일산선은 3호선으로 본다. 경부선·경인선·경원선·장항선은 1호선이 아닌 열차도 다녀 연결하지 않는다. `noftOcrnDt` 는 시간대 표기가 없는 한국 시각이고 `xcseSitn*Dt` 는 UTC 다.
+
 ### Service Disruption Detection
 
 The `dataManager.detectServiceDisruptions()` method scans arrival messages for keywords:

@@ -1,13 +1,12 @@
 /**
  * Official Delay Service
  * 공식 지연 정보를 data.go.kr 서울교통공사 지하철알림(ntce)에서 받아 OfficialDelay로
- * 정규화한다. 분류/매핑은 아래 순수 헬퍼(classifyAlertStatus / lineNameToLineId /
+ * 정규화한다. 중단·지연 판정은 serviceNotice가, 매핑은 아래 순수 헬퍼(lineNameToLineId /
  * mergeWithBaseline)가 담당하고, fetch·rate-limit·timeout은 publicDataApi가 소유한다.
  */
 
 import { Platform } from 'react-native';
 import { publicDataApi } from '@/services/api';
-import type { AlertType } from '@/models/publicData';
 
 // ============================================================================
 // Types
@@ -25,6 +24,10 @@ export interface OfficialDelay {
   readonly affectedStations?: readonly string[];
   readonly startTime?: Date;
   readonly estimatedEndTime?: Date;
+  /** 이 시각부터는 지난 상태다. 새 응답을 못 받아 캐시를 쓸 때 거른다. */
+  readonly expiresAt?: Date;
+  /** 이번 장애의 첫 공지 시각. 이미 알린 장애인지 가릴 때 쓴다. */
+  readonly incidentStartedAt?: Date;
   readonly updatedAt: Date;
   readonly source: 'seoul_metro' | 'korail' | 'internal';
 }
@@ -85,31 +88,13 @@ const LINE_NAME_TO_ID: Record<string, string> = Object.fromEntries(
 // Pure mapping helpers (data.go.kr 알림 → OfficialDelay)
 // ============================================================================
 
-/**
- * 알림 타입을 지연 상태로 분류한다.
- * `delay`/`accident`만 장애로 본다(`integratedAlertService`의 `['delay','accident']`
- * SoT와 정합). accident는 MAJOR(운행 지속)이라 `suspended`(운행 중단=SEVERE)로 올리지
- * 않는다 — free-text 미파싱 상태에서 정지는 과단정이므로 `delayed`로 보수 분류한다.
- * maintenance(계획 공사)·crowded(별개 축)·weather·other는 장애 아님(`null`).
- */
-export function classifyAlertStatus(alertType: AlertType): DelayStatus | null {
-  switch (alertType) {
-    case 'delay':
-    case 'accident':
-      return 'delayed';
-    default:
-      return null;
-  }
-}
-
 /** 알림 노선명을 lineId로 역매핑. 1~9호선만 매핑, 그 외(경의중앙선 등)는 `null`. */
 export function lineNameToLineId(lineName: string): string | null {
   return LINE_NAME_TO_ID[lineName] ?? null;
 }
 
 /**
- * 1~9호선 all-normal 기준선에 장애를 오버레이한다. 동일 노선 다중 장애는 첫 항목 유지
- * (현재 status는 `delayed` 단일이라 동일). 비-1~9 lineId는 무시된다.
+ * 1~9호선 all-normal 기준선에 장애를 오버레이한다. 동일 노선 다중 장애는 첫 항목 유지. 비-1~9 lineId는 무시된다.
  */
 export function mergeWithBaseline(
   disruptions: readonly OfficialDelay[]
@@ -172,8 +157,12 @@ export class OfficialDelayService {
     } catch {
       // Return cached data or default
       if (this.cache.data) {
+        const now = new Date();
         return {
           ...this.cache.data,
+          lines: mergeWithBaseline(
+            this.cache.data.lines.filter(l => !l.expiresAt || l.expiresAt > now)
+          ),
           isRealtime: false,
         };
       }
@@ -341,10 +330,10 @@ export class OfficialDelayService {
     const alerts = await publicDataApi.getActiveAlerts();
     const disruptions: OfficialDelay[] = [];
     for (const alert of alerts) {
-      const status = classifyAlertStatus(alert.alertType);
+      const status = alert.serviceStatus;
       const lineId = lineNameToLineId(alert.lineName);
-      if (status === null || lineId === null) {
-        continue; // 장애 아님(maintenance 등) 또는 1~9호선 밖 → drop
+      if (!status || lineId === null) {
+        continue; // 운행 상태 공지가 아니거나 1~9호선 밖 → drop
       }
       disruptions.push({
         lineId,
@@ -356,6 +345,8 @@ export class OfficialDelayService {
         affectedStations: alert.affectedStations,
         startTime: alert.startTime,
         estimatedEndTime: alert.endTime ?? undefined,
+        expiresAt: alert.expiresAt,
+        incidentStartedAt: alert.incidentStartedAt ?? alert.startTime,
         updatedAt: new Date(),
         source: 'seoul_metro',
       });

@@ -8,7 +8,6 @@ import type { ExitLandmark } from '@/models/publicData';
 
 jest.mock('@/models/publicData', () => ({
   getCongestionLevel: jest.fn().mockReturnValue('moderate'),
-  parseAlertType: jest.fn().mockReturnValue('delay'),
   parseLandmarkCategory: jest.fn().mockReturnValue('convenience'),
 }));
 
@@ -229,63 +228,5 @@ describe('PublicDataApiService', () => {
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('deprecated'));
       warnSpy.mockRestore();
     });
-  });
-
-  describe('getActiveAlerts', () => {
-    it('should filter only active alerts', async () => {
-      // In jsdom, isWebPlatform() may be true, but getAlerts uses withRetry
-      // Provide a valid mock response for the alerts endpoint
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          response: {
-            body: {
-              items: [
-                {
-                  ntceId: 'a1',
-                  ntceTtl: 'Test',
-                  ntceCn: 'Content',
-                  routNm: '2호선',
-                  ntceTp: 'delay',
-                  ntceSdt: '2020-01-01',
-                  ntceEdt: '2030-01-01',
-                },
-              ],
-            },
-          },
-        }),
-      });
-
-      const result = await publicDataApi.getActiveAlerts();
-      expect(Array.isArray(result)).toBe(true);
-    }, 15000);
-  });
-
-  describe('getAlertsByLine', () => {
-    it('should return alerts for specific line', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          response: {
-            body: {
-              items: [
-                {
-                  ntceId: 'a1',
-                  ntceTtl: 'Test',
-                  ntceCn: 'Content',
-                  routNm: '2호선',
-                  ntceTp: 'delay',
-                  ntceSdt: '2020-01-01',
-                  ntceEdt: '2030-01-01',
-                },
-              ],
-            },
-          },
-        }),
-      });
-
-      const result = await publicDataApi.getAlertsByLine('2호선');
-      expect(Array.isArray(result)).toBe(true);
-    }, 15000);
   });
 });
