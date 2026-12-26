@@ -108,10 +108,8 @@ afterEach(() => setOS(originalOS));
 const enterOtpPhase = async (utils: ReturnType<typeof render>): Promise<void> => {
   mockRequestPhoneVerification.mockResolvedValue('vid-1');
   const { getByTestId } = utils;
-  fireEvent.press(getByTestId('carrier-skt'));
-  fireEvent.changeText(getByTestId('name-input'), '홍길동');
   fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-  fireEvent.changeText(getByTestId('birth-input'), '900101');
+  fireEvent.press(getByTestId('phone-consent-checkbox'));
   await act(async () => {
     fireEvent.press(getByTestId('request-otp-button'));
   });
@@ -123,10 +121,8 @@ const cellValues = (utils: ReturnType<typeof render>): string =>
 
 describe('SignupStep1Screen SMS User Consent (#378)', () => {
   const prepareRequest = (utils: ReturnType<typeof render>): void => {
-    fireEvent.press(utils.getByTestId('carrier-skt'));
-    fireEvent.changeText(utils.getByTestId('name-input'), '홍길동');
     fireEvent.changeText(utils.getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(utils.getByTestId('birth-input'), '900101');
+    fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
   };
 
   const deferred = <T,>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (error: Error) => void } => {

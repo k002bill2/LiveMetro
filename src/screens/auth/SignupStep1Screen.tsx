@@ -2,11 +2,12 @@
  * SignupStep1Screen — 회원가입 1/3 (휴대전화 인증).
  *
  * Two internal phases driven by `phase` state:
- *   - 'input': carrier (3×2 grid) + name + phone + birth → "인증 요청" CTA
- *   - 'otp':   6-digit OTP entry with countdown + resend → "인증" → SignUp
+ *   - 'input': phone + 번호 제공·이용 동의(필수) → "인증 요청" CTA
+ *   - 'otp':   6-digit OTP entry with countdown + resend → "인증" → SignupStep2 (RootNavigator 가 전환)
  *
  * 인증은 Firebase 전화 인증(AuthContext 의 signInWithPhoneNumber)이 처리한다.
- * 통신사·이름·생년월일은 화면 안에서만 쓰고 저장하지 않는다.
+ * 번호가 Google 로 넘어가므로 동의 전에는 인증을 요청하지 않는다.
+ * 동의 여부는 이 화면의 상태로만 두며, 동의 시각을 서버에 남기지 않는다.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
@@ -30,14 +31,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RecaptchaVerifierHandle, RecaptchaVerifierModal } from '@/components/auth/recaptcha/RecaptchaVerifierModal';
-import { ArrowRight, Calendar, ShieldCheck, Smartphone, User } from 'lucide-react-native';
+import { ArrowRight, Smartphone } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
 import { WANTED_TOKENS, typeStyle, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
-import { useTheme } from '@/services/theme/themeContext';
 import { useShouldReduceMotion } from '@/contexts/AccessibilityContext';
 import { SignupHeader } from '@/components/auth/SignupHeader';
+import { CheckBox } from '@/screens/auth/SignupStep2Screen';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAuth } from '@/services/auth/AuthContext';
 import { firebaseConfig } from '@/services/firebase/config';
@@ -49,19 +50,14 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 type Phase = 'input' | 'otp';
 
-interface Carrier {
-  id: string;
-  label: string;
-  isMvno: boolean;
-}
-
-const CARRIERS: readonly Carrier[] = [
-  { id: 'skt', label: 'SKT', isMvno: false },
-  { id: 'kt', label: 'KT', isMvno: false },
-  { id: 'lgu', label: 'LG U+', isMvno: false },
-  { id: 'mvno-skt', label: 'SKT 알뜰폰', isMvno: true },
-  { id: 'mvno-kt', label: 'KT 알뜰폰', isMvno: true },
-  { id: 'mvno-lgu', label: 'LG 알뜰폰', isMvno: true },
+const CONSENT_ROWS: readonly { label: string; value: string }[] = [
+  { label: '받는 곳', value: 'Google' },
+  { label: '항목', value: '휴대전화번호' },
+  { label: '목적', value: '인증 문자 발송과 로그인, Google 서비스 전반의 스팸·악용 방지' },
+  {
+    label: '보관',
+    value: '로그인 계정의 번호는 탈퇴할 때 삭제해요. Google이 스팸 방지용으로 보관하는 기간은 확인되지 않았어요.',
+  },
 ];
 
 const OTP_LENGTH = 6;
@@ -84,8 +80,71 @@ const formatTimer = (seconds: number): string => {
   return `${mm}:${ss}`;
 };
 
+interface PhoneConsentBoxProps {
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onOpenPolicy: () => void;
+}
+
+const PhoneConsentBox: React.FC<PhoneConsentBoxProps> = ({ checked, disabled, onToggle, onOpenPolicy }) => {
+  const semantic = useSemanticTokens();
+  return (
+    <View
+      style={[styles.consentBox, { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle }]}
+      testID="phone-consent-box"
+    >
+      <Pressable
+        onPress={onToggle}
+        disabled={disabled}
+        accessibilityRole="checkbox"
+        accessibilityLabel="필수 휴대전화번호 제공·이용 동의"
+        accessibilityState={{ checked, disabled }}
+        style={[styles.consentHeader, { backgroundColor: semantic.bgSubtle }]}
+        testID="phone-consent-checkbox"
+      >
+        <CheckBox
+          checked={checked}
+          primary={semantic.primaryNormal}
+          subtle={semantic.lineNormal}
+          base={semantic.bgBase}
+          mark={semantic.labelOnColor}
+        />
+        <Text style={[styles.consentHeaderLabel, { color: semantic.labelStrong }]}>
+          <Text style={{ color: semantic.primaryNormal }}>(필수)</Text> 휴대전화번호 제공·이용 동의
+        </Text>
+      </Pressable>
+      <View style={styles.consentBody}>
+        {CONSENT_ROWS.map((row) => (
+          <View key={row.label} style={styles.consentRow} accessible>
+            <Text style={[styles.consentText, styles.consentRowLabel, { color: semantic.labelAlt }]}>
+              {row.label}
+            </Text>
+            <Text style={[styles.consentText, styles.consentRowValue, { color: semantic.labelNormal }]}>
+              {row.value}
+            </Text>
+          </View>
+        ))}
+        <Text style={[styles.consentText, { color: semantic.labelAlt }]}>
+          동의하지 않아도 되지만, 휴대전화로는 가입할 수 없어요. 간편 로그인은 이용할 수 있어요.
+        </Text>
+        <Pressable
+          onPress={onOpenPolicy}
+          accessibilityRole="link"
+          accessibilityLabel="개인정보처리방침 보기"
+          style={styles.consentLink}
+          testID="phone-consent-policy-link"
+        >
+          <Text style={[styles.consentLinkLabel, { color: semantic.primaryNormal }]}>
+            개인정보처리방침 보기
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+};
+
 export const SignupStep1Screen: React.FC = () => {
-  const { isDark } = useTheme();
   const semantic = useSemanticTokens();
   const navigation = useNavigation<Nav>();
   const { requestPhoneVerification, confirmPhoneCode } = useAuth();
@@ -94,10 +153,8 @@ export const SignupStep1Screen: React.FC = () => {
   const [requesting, setRequesting] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
-  const [carrierId, setCarrierId] = useState<string | null>(null);
-  const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [birth, setBirth] = useState('');
+  const [phoneConsented, setPhoneConsented] = useState(false);
   const [verificationId, setVerificationId] = useState<string | null>(null);
   // #378: 인증번호 요청·재전송마다 증가 → SMS User Consent 수신 대기를 다시 시작한다.
   const [otpSession, setOtpSession] = useState(0);
@@ -157,10 +214,7 @@ export const SignupStep1Screen: React.FC = () => {
     return () => clearInterval(id);
   }, [phase]);
 
-  const isInputComplete = useMemo(
-    () => Boolean(carrierId) && name.trim().length > 0 && phone.length === 11 && birth.length === 6,
-    [carrierId, name, phone, birth],
-  );
+  const isInputComplete = phone.length === 11 && phoneConsented;
 
   const isOtpComplete = useMemo(() => otpDigits.every((d) => d.length === 1), [otpDigits]);
 
@@ -176,13 +230,13 @@ export const SignupStep1Screen: React.FC = () => {
   }, [phone]);
 
   const handleRequestOtp = useCallback((): void => {
-    if (!isInputComplete || requesting) return;
+    if (!phoneConsented || !isInputComplete || requesting) return;
     if (!recaptchaRef.current) {
       Alert.alert('오류', '인증 모듈을 초기화하지 못했습니다. 잠시 후 다시 시도해주세요.');
       return;
     }
     beginOtpRequest('initial');
-  }, [isInputComplete, requesting, beginOtpRequest]);
+  }, [phoneConsented, isInputComplete, requesting, beginOtpRequest]);
 
   const handleResend = useCallback((): void => {
     if (!recaptchaRef.current || requesting || verifying) return;
@@ -345,6 +399,9 @@ export const SignupStep1Screen: React.FC = () => {
     if (navigation.canGoBack()) navigation.goBack();
   }, [phase, navigation]);
 
+  const togglePhoneConsent = useCallback(() => setPhoneConsented((prev) => !prev), []);
+  const openPrivacyPolicy = useCallback(() => navigation.navigate('PrivacyPolicy'), [navigation]);
+
   const primaryStyle = useCallback(
     (enabled: boolean): ViewStyle => ({
       height: 56,
@@ -377,80 +434,11 @@ export const SignupStep1Screen: React.FC = () => {
                 style={[styles.title, { color: semantic.labelStrong }]}
                 testID="signup-step1-title"
               >
-                본인 인증
+                휴대전화 인증
               </Text>
               <Text style={[styles.subtitle, { color: semantic.labelAlt }]}>
                 휴대폰 번호로 인증을 진행해요.{'\n'}입력하신 번호는 가입과 로그인에 사용해요.
               </Text>
-
-              <Text
-                style={[styles.sectionLabel, { color: semantic.labelNeutral }]}
-              >
-                통신사
-              </Text>
-              <View style={styles.carrierGrid} testID="carrier-grid">
-                {CARRIERS.map((c) => {
-                  const selected = carrierId === c.id;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      testID={`carrier-${c.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${c.label} 선택`}
-                      onPress={() => setCarrierId(c.id)}
-                      style={styles.carrierColumn}
-                    >
-                      <View
-                        style={[
-                          styles.carrierBox,
-                          {
-                            borderColor: selected ? semantic.primaryNormal : semantic.lineNormal,
-                            backgroundColor: selected
-                              ? (isDark ? 'rgba(51,133,255,0.14)' : 'rgba(0,102,255,0.06)')
-                              : semantic.bgBase,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.carrierLabel,
-                            {
-                              color: selected ? semantic.primaryNormal : semantic.labelNormal,
-                              fontFamily: weightToFontFamily(selected ? '700' : '600'),
-                            },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {c.label}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <View style={styles.field}>
-                <Text style={[styles.inputLabel, { color: semantic.labelNeutral }]}>
-                  이름
-                </Text>
-                <View
-                  style={[
-                    styles.inputRow,
-                    { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
-                  ]}
-                >
-                  <User size={18} color={semantic.labelAlt} strokeWidth={2} />
-                  <TextInput
-                    testID="name-input"
-                    value={name}
-                    onChangeText={setName}
-                    placeholder="이지수"
-                    placeholderTextColor={semantic.labelAlt}
-                    style={[styles.inputInside, { color: semantic.labelNormal }]}
-                    autoCapitalize="words"
-                  />
-                </View>
-              </View>
 
               <View style={styles.field}>
                 <View style={styles.fieldHeader}>
@@ -464,7 +452,6 @@ export const SignupStep1Screen: React.FC = () => {
                 <View
                   style={[
                     styles.inputRow,
-                    styles.inputRowWithAction,
                     { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
                   ]}
                 >
@@ -478,76 +465,17 @@ export const SignupStep1Screen: React.FC = () => {
                     keyboardType="number-pad"
                     style={[styles.inputInside, { color: semantic.labelNormal }]}
                   />
-                  <TouchableOpacity
-                    testID="phone-inline-request"
-                    onPress={handleRequestOtp}
-                    disabled={!isInputComplete || requesting}
-                    accessibilityRole="button"
-                    accessibilityLabel="인증 요청 (인라인)"
-                    style={[
-                      styles.inlineButton,
-                      {
-                        backgroundColor: isInputComplete && !requesting
-                          ? semantic.primaryNormal
-                          : semantic.lineSubtle,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.inlineButtonLabel,
-                        {
-                          color: isInputComplete && !requesting ? semantic.labelOnColor : semantic.labelAlt,
-                          fontFamily: weightToFontFamily('700'),
-                        },
-                      ]}
-                    >
-                      인증 요청
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               </View>
 
-              <View style={styles.field}>
-                <Text style={[styles.inputLabel, { color: semantic.labelNeutral }]}>
-                  생년월일
-                </Text>
-                <View
-                  style={[
-                    styles.inputRow,
-                    { borderColor: semantic.lineNormal, backgroundColor: semantic.bgBase },
-                  ]}
-                >
-                  <Calendar size={18} color={semantic.labelAlt} strokeWidth={2} />
-                  <TextInput
-                    testID="birth-input"
-                    value={birth}
-                    onChangeText={(v) => setBirth(v.replace(/[^0-9]/g, '').slice(0, 6))}
-                    placeholder="950813"
-                    placeholderTextColor={semantic.labelAlt}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    style={[styles.inputInside, { color: semantic.labelNormal }]}
-                  />
-                </View>
-              </View>
+              <PhoneConsentBox
+                checked={phoneConsented}
+                disabled={requesting}
+                onToggle={togglePhoneConsent}
+                onOpenPolicy={openPrivacyPolicy}
+              />
 
               <View style={styles.spacer} />
-              <View
-                style={[
-                  styles.infoCard,
-                  { backgroundColor: semantic.bgSubtle },
-                ]}
-                testID="signup-step1-info-card"
-              >
-                <ShieldCheck size={18} color={semantic.labelAlt} strokeWidth={2} />
-                <Text
-                  style={[styles.infoText, { color: semantic.labelAlt, fontFamily: weightToFontFamily('500') }]}
-                >
-                  휴대전화 인증은 Google(Firebase)이 처리하며, 전화번호는 로그인 계정에 저장돼요.{'\n'}통신사, 이름, 생년월일은 저장하지 않아요.
-                </Text>
-              </View>
-
               <TouchableOpacity
                 testID="request-otp-button"
                 style={[styles.primaryRow, primaryStyle(isInputComplete && !requesting), styles.ctaLg]}
@@ -733,45 +661,67 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s2,
   },
-  inputRowWithAction: {
-    paddingRight: WANTED_TOKENS.spacing.s2,
-  },
   inputInside: {
     flex: 1,
     fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
     paddingVertical: 0,
   },
-  inlineButton: {
-    height: 32,
-    paddingHorizontal: WANTED_TOKENS.spacing.s3,
-    borderRadius: WANTED_TOKENS.radius.r4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inlineButtonLabel: {
-    fontSize: MIN_FONT_SIZE,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
-  },
   spacer: {
     flex: 1,
     minHeight: WANTED_TOKENS.spacing.s4,
   },
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: WANTED_TOKENS.spacing.s2,
-    paddingVertical: WANTED_TOKENS.spacing.s3,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-    borderRadius: WANTED_TOKENS.radius.r6,
+  consentBox: {
+    marginTop: WANTED_TOKENS.spacing.s6,
+    borderRadius: WANTED_TOKENS.radius.r8,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  infoText: {
+  consentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: WANTED_TOKENS.spacing.s3,
+    minHeight: 56,
+    paddingVertical: 14,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+  },
+  consentHeaderLabel: {
     flex: 1,
     fontSize: MIN_FONT_SIZE,
-    lineHeight: 20,
-    fontWeight: '500',
+    lineHeight: 22,
+    fontFamily: weightToFontFamily('700'),
+  },
+  consentBody: {
+    paddingTop: WANTED_TOKENS.spacing.s4,
+    paddingBottom: WANTED_TOKENS.spacing.s1,
+    paddingHorizontal: WANTED_TOKENS.spacing.s4,
+    gap: WANTED_TOKENS.spacing.s2,
+  },
+  consentRow: {
+    flexDirection: 'row',
+    gap: WANTED_TOKENS.spacing.s2,
+  },
+  consentText: {
+    fontSize: MIN_FONT_SIZE,
+    lineHeight: 21,
     fontFamily: weightToFontFamily('500'),
+  },
+  consentRowLabel: {
+    width: 56,
+  },
+  consentRowValue: {
+    flex: 1,
+  },
+  consentLink: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  consentLinkLabel: {
+    fontSize: MIN_FONT_SIZE,
+    lineHeight: 21,
+    fontFamily: weightToFontFamily('700'),
+    textDecorationLine: 'underline',
   },
   primaryRow: {
     flexDirection: 'row',
@@ -781,36 +731,6 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: WANTED_TOKENS.radius.r6,
     marginTop: WANTED_TOKENS.spacing.s4,
-  },
-  sectionLabel: {
-    marginTop: WANTED_TOKENS.spacing.s4,
-    marginBottom: WANTED_TOKENS.spacing.s2,
-    fontSize: MIN_FONT_SIZE,
-    lineHeight: 20,
-    fontWeight: '700',
-    fontFamily: weightToFontFamily('700'),
-  },
-  carrierGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -WANTED_TOKENS.spacing.s1,
-    marginVertical: -WANTED_TOKENS.spacing.s1,
-  },
-  carrierColumn: {
-    width: '33.33%',
-    padding: WANTED_TOKENS.spacing.s1,
-  },
-  carrierBox: {
-    height: 44,
-    borderRadius: WANTED_TOKENS.radius.r6,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  carrierLabel: {
-    fontSize: MIN_FONT_SIZE,
-    fontWeight: '600',
-    fontFamily: weightToFontFamily('600'),
   },
   field: {
     marginTop: WANTED_TOKENS.spacing.s5,

@@ -91,13 +91,114 @@ beforeEach(() => {
   mockConfirmPhoneCode.mockReset();
 });
 
+describe('SignupStep1Screen phone number consent', () => {
+  // Calls the button's own handler, bypassing `disabled`, so the handler guard is what is tested.
+  const callRequestHandler = (utils: ReturnType<typeof render>): void => {
+    const [button] = utils.UNSAFE_getAllByProps({ testID: 'request-otp-button' });
+    act(() => { button?.props.onPress(); });
+  };
+  const isRequestDisabled = (utils: ReturnType<typeof render>): boolean =>
+    utils.getByTestId('request-otp-button').props.accessibilityState?.disabled;
+  const consentState = (utils: ReturnType<typeof render>): unknown =>
+    utils.getByTestId('phone-consent-checkbox').props.accessibilityState;
+  const fillPhoneAndConsent = (utils: ReturnType<typeof render>, phone = '01012345678'): void => {
+    fireEvent.changeText(utils.getByTestId('phone-input'), phone);
+    fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
+  };
+
+  it('never requests an OTP without consent, by press or by handler', async () => {
+    mockRequestPhoneVerification.mockResolvedValue('vid-123');
+    const utils = render(<SignupStep1Screen />);
+    fireEvent.changeText(utils.getByTestId('phone-input'), '01012345678');
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    expect(mockRequestPhoneVerification).not.toHaveBeenCalled();
+    expect(isRequestDisabled(utils)).toBe(true);
+    callRequestHandler(utils);
+    expect(mockRequestPhoneVerification).not.toHaveBeenCalled();
+  });
+
+  it('starts unchecked and requests once with an 11-digit number and consent', async () => {
+    mockRequestPhoneVerification.mockResolvedValue('vid-123');
+    const utils = render(<SignupStep1Screen />);
+    expect(consentState(utils)).toEqual({ checked: false, disabled: false });
+    fillPhoneAndConsent(utils);
+    expect(consentState(utils)).toEqual({ checked: true, disabled: false });
+    expect(isRequestDisabled(utils)).toBe(false);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    expect(mockRequestPhoneVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the request again when consent is withdrawn', () => {
+    const utils = render(<SignupStep1Screen />);
+    fillPhoneAndConsent(utils);
+    fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
+    expect(isRequestDisabled(utils)).toBe(true);
+    callRequestHandler(utils);
+    expect(mockRequestPhoneVerification).not.toHaveBeenCalled();
+  });
+
+  it('keeps the request disabled for a 10-digit number with consent', () => {
+    const utils = render(<SignupStep1Screen />);
+    fillPhoneAndConsent(utils, '0101234567');
+    expect(isRequestDisabled(utils)).toBe(true);
+  });
+
+  it('locks consent while the request is pending', async () => {
+    mockRequestPhoneVerification.mockReturnValue(new Promise<string>(() => undefined));
+    const utils = render(<SignupStep1Screen />);
+    fillPhoneAndConsent(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
+    expect(consentState(utils)).toEqual({ checked: true, disabled: true });
+  });
+
+  it('keeps the number and consent when coming back from the OTP phase', async () => {
+    mockRequestPhoneVerification.mockResolvedValue('vid-123');
+    const utils = render(<SignupStep1Screen />);
+    fillPhoneAndConsent(utils);
+    await act(async () => { fireEvent.press(utils.getByTestId('request-otp-button')); });
+    expect(utils.getByTestId('otp-title')).toBeTruthy();
+    fireEvent.press(utils.getByTestId('signup-header-back'));
+    expect(utils.getByTestId('phone-input').props.value).toBe('01012345678');
+    expect(consentState(utils)).toEqual({ checked: true, disabled: false });
+    expect(isRequestDisabled(utils)).toBe(false);
+  });
+
+  it('shows the approved consent copy with checkbox and link semantics', () => {
+    const { getByTestId, getByText } = render(<SignupStep1Screen />);
+    expect(getByTestId('phone-consent-box')).toBeTruthy();
+    const checkbox = getByTestId('phone-consent-checkbox');
+    expect(checkbox).toHaveTextContent('(필수) 휴대전화번호 제공·이용 동의');
+    expect(checkbox.props.accessibilityRole).toBe('checkbox');
+    expect(checkbox.props.accessibilityLabel).toBe('필수 휴대전화번호 제공·이용 동의');
+    expect(getByTestId('phone-consent-policy-link').props.accessibilityRole).toBe('link');
+    [
+      '받는 곳', 'Google', '항목', '휴대전화번호',
+      '목적', '인증 문자 발송과 로그인, Google 서비스 전반의 스팸·악용 방지',
+      '보관', '로그인 계정의 번호는 탈퇴할 때 삭제해요. Google이 스팸 방지용으로 보관하는 기간은 확인되지 않았어요.',
+      '동의하지 않아도 되지만, 휴대전화로는 가입할 수 없어요. 간편 로그인은 이용할 수 있어요.',
+      '개인정보처리방침 보기',
+    ].forEach((copy) => expect(getByText(copy)).toBeTruthy());
+  });
+
+  it('opens the privacy policy from the consent box', () => {
+    const { getByTestId } = render(<SignupStep1Screen />);
+    fireEvent.press(getByTestId('phone-consent-policy-link'));
+    expect(mockNavigate.mock.calls).toEqual([['PrivacyPolicy']]);
+  });
+
+  it('drops the unused inputs, inline request button and info card', () => {
+    const { queryByTestId, queryByText } = render(<SignupStep1Screen />);
+    ['carrier-grid', 'carrier-skt', 'name-input', 'birth-input', 'phone-inline-request', 'signup-step1-info-card']
+      .forEach((id) => expect(queryByTestId(id)).toBeNull());
+    ['본인 인증', '통신사', '이름', '생년월일'].forEach((copy) => expect(queryByText(copy)).toBeNull());
+  });
+});
+
 describe('SignupStep1Screen', () => {
-  it('states the actual Firebase phone auth and storage behaviour, without NICE copy', () => {
+  it('states how the number is used, without NICE copy', () => {
     const { getByText, queryByText } = render(<SignupStep1Screen />);
     expect(getByText(/입력하신 번호는 가입과 로그인에 사용해요\./)).toBeTruthy();
-    expect(
-      getByText(/휴대전화 인증은 Google\(Firebase\)이 처리하며, 전화번호는 로그인 계정에 저장돼요\.\s통신사, 이름, 생년월일은 저장하지 않아요\./),
-    ).toBeTruthy();
     expect(queryByText(/NICE/)).toBeNull();
     expect(queryByText(/본인 확인 외/)).toBeNull();
   });
@@ -105,7 +206,7 @@ describe('SignupStep1Screen', () => {
   it('renders input phase with disabled "인증 요청" button when fields incomplete', () => {
     const { getByTestId, getByText } = render(<SignupStep1Screen />);
     expect(getByTestId('signup-step1-title')).toBeTruthy();
-    expect(getByText('본인 인증')).toBeTruthy();
+    expect(getByText('휴대전화 인증')).toBeTruthy();
     const button = getByTestId('request-otp-button');
     expect(button.props.accessibilityState?.disabled).toBe(true);
   });
@@ -114,10 +215,8 @@ describe('SignupStep1Screen', () => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const { getByTestId, queryByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     const button = getByTestId('request-otp-button');
     expect(button.props.accessibilityState?.disabled).toBe(false);
@@ -142,10 +241,8 @@ describe('SignupStep1Screen', () => {
     mockConfirmPhoneCode.mockResolvedValue(undefined);
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -173,10 +270,8 @@ describe('SignupStep1Screen', () => {
     mockConfirmPhoneCode.mockResolvedValue(undefined);
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -207,10 +302,8 @@ describe('SignupStep1Screen', () => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -258,10 +351,8 @@ describe('SignupStep1Screen', () => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -290,10 +381,8 @@ describe('SignupStep1Screen', () => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -322,10 +411,8 @@ describe('SignupStep1Screen', () => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const { getByTestId } = render(<SignupStep1Screen />);
 
-    fireEvent.press(getByTestId('carrier-skt'));
-    fireEvent.changeText(getByTestId('name-input'), '홍길동');
     fireEvent.changeText(getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(getByTestId('birth-input'), '900101');
+    fireEvent.press(getByTestId('phone-consent-checkbox'));
 
     await act(async () => {
       fireEvent.press(getByTestId('request-otp-button'));
@@ -349,10 +436,8 @@ describe('SignupStep1Screen', () => {
   const enterOtpWith123456 = async (): Promise<ReturnType<typeof render>> => {
     mockRequestPhoneVerification.mockResolvedValue('vid-123');
     const utils = render(<SignupStep1Screen />);
-    fireEvent.press(utils.getByTestId('carrier-skt'));
-    fireEvent.changeText(utils.getByTestId('name-input'), '홍길동');
     fireEvent.changeText(utils.getByTestId('phone-input'), '01012345678');
-    fireEvent.changeText(utils.getByTestId('birth-input'), '900101');
+    fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
     await act(async () => {
       fireEvent.press(utils.getByTestId('request-otp-button'));
     });
@@ -580,10 +665,8 @@ describe('SignupStep1Screen', () => {
       mockRequestPhoneVerification.mockResolvedValue('vid-123');
       mockConfirmPhoneCode.mockResolvedValue(undefined);
       const utils = render(<SignupStep1Screen />);
-      fireEvent.press(utils.getByTestId('carrier-skt'));
-      fireEvent.changeText(utils.getByTestId('name-input'), '홍길동');
       fireEvent.changeText(utils.getByTestId('phone-input'), '01012345678');
-      fireEvent.changeText(utils.getByTestId('birth-input'), '900101');
+      fireEvent.press(utils.getByTestId('phone-consent-checkbox'));
       await act(async () => {
         fireEvent.press(utils.getByTestId('request-otp-button'));
       });
