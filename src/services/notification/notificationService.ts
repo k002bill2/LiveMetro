@@ -505,8 +505,12 @@ class NotificationService {
       return false;
     }
 
+    // A suspension has to reach the rider at any time, so it skips the silent
+    // times below. The on/off settings still apply to it.
+    const ignoresSilentTimes = type === NotificationType.EMERGENCY_ALERT;
+
     // Check quiet hours
-    if (settings.quietHours.enabled) {
+    if (settings.quietHours.enabled && !ignoresSilentTimes) {
       const currentHour = currentTime.getHours();
       const currentMinute = currentTime.getMinutes();
       const currentTimeMinutes = currentHour * 60 + currentMinute;
@@ -533,7 +537,7 @@ class NotificationService {
     }
 
     // Check weekdays only setting
-    if (settings.weekdaysOnly) {
+    if (settings.weekdaysOnly && !ignoresSilentTimes) {
       const dayOfWeek = currentTime.getDay();
       if (dayOfWeek === 0 || dayOfWeek === 6) { // Sunday or Saturday
         return false;

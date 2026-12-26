@@ -239,6 +239,53 @@ describe('NotificationService', () => {
       });
     });
 
+    describe('emergency alerts during silent times', () => {
+      const silent: NotificationSettings = {
+        ...defaultNotificationSettings,
+        quietHours: { enabled: true, startTime: '22:00', endTime: '07:00' },
+        weekdaysOnly: true,
+      };
+      const cases: [string, NotificationSettings, Date][] = [
+        [
+          'same-day quiet hours',
+          { ...silent, quietHours: { enabled: true, startTime: '12:00', endTime: '14:00' } },
+          new Date('2024-01-15T13:00:00'),
+        ],
+        ['overnight quiet hours (before midnight)', silent, new Date('2024-01-15T23:30:00')],
+        ['overnight quiet hours (after midnight)', silent, new Date('2024-01-15T03:00:00')],
+        ['a silent weekend', silent, new Date('2024-01-13T12:00:00')],
+      ];
+
+      it.each(cases)('should send EMERGENCY_ALERT but no other type during %s', (_name, settings, at) => {
+        const allowed = Object.values(NotificationType).filter((type) =>
+          notificationService.shouldSendNotification(settings, type, at)
+        );
+        expect(allowed).toEqual([NotificationType.EMERGENCY_ALERT]);
+      });
+
+      it.each(cases)('should still block EMERGENCY_ALERT when turned off during %s', (_name, settings, at) => {
+        const allOff = { ...settings, enabled: false };
+        const suspensionsOff = {
+          ...settings,
+          alertTypes: { ...settings.alertTypes, suspensions: false },
+        };
+        expect(notificationService.shouldSendNotification(allOff, NotificationType.EMERGENCY_ALERT, at)).toBe(false);
+        expect(
+          notificationService.shouldSendNotification(suspensionsOff, NotificationType.EMERGENCY_ALERT, at)
+        ).toBe(false);
+      });
+
+      it('should block EMERGENCY_ALERT without device permission', async () => {
+        const denied = { status: 'denied' } as Notifications.PermissionResponse;
+        mockNotifications.getPermissionsAsync.mockResolvedValue(denied);
+        mockNotifications.requestPermissionsAsync.mockResolvedValue(denied);
+        await notificationService.requestPermissions();
+        expect(
+          notificationService.shouldSendNotification(defaultNotificationSettings, NotificationType.EMERGENCY_ALERT)
+        ).toBe(false);
+      });
+    });
+
     describe('alert types', () => {
       it('should respect delay alert setting', () => {
         const settingsEnabled = { ...defaultNotificationSettings, alertTypes: { ...defaultNotificationSettings.alertTypes, delays: true } };

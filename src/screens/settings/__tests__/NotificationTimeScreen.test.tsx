@@ -284,7 +284,11 @@ describe('NotificationTimeScreen', () => {
 
     it('renders the footer disclosure', () => {
       const { getByText } = renderScreen();
-      expect(getByText(/긴급 지연 알림도 무음으로 와요/)).toBeTruthy();
+      expect(
+        getByText(
+          '방해 금지 시간과 무음 주말에는 지연 알림을 보내지 않아요. 운행 중단 알림은 시간과 관계없이 보내요.',
+        ),
+      ).toBeTruthy();
     });
 
     it('shows quiet time fields only when quiet hours enabled', () => {

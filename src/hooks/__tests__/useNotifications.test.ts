@@ -408,6 +408,143 @@ describe('useNotifications', () => {
     });
   });
 
+  describe('Only delivered alerts count as reported', () => {
+    beforeEach(() => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      (console.error as jest.Mock).mockRestore();
+    });
+
+    // Every monitorStationDelays call runs one check against the same records.
+    const startChecks = async (): Promise<() => Promise<void>> => {
+      const { result } = renderHook(() => useNotifications());
+      await waitFor(() => expect(result.current.hasPermission).toBe(true));
+      return async () => {
+        await act(async () => {
+          await result.current.monitorStationDelays('강남역');
+        });
+      };
+    };
+
+    const snapshot = (time: number, overrides?: Partial<ServiceDisruption>): ServiceDisruption =>
+      createMockDisruption({
+        id: `2_강남역_${overrides?.status ?? TrainStatus.SUSPENDED}_${time}`,
+        reportedAt: new Date(time),
+        ...overrides,
+      });
+
+    it('sends the same disruption once even though each snapshot has a new id', async () => {
+      const check = await startChecks();
+      for (const time of [1000, 2000, 3000]) {
+        // Two trains carry the same suspension message in one snapshot.
+        mockDataManager.detectServiceDisruptions.mockResolvedValue([snapshot(time), snapshot(time)]);
+        await check();
+      }
+      expect(mockNotificationService.sendEmergencyAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends again when the disruption status changes or recurs after clearing', async () => {
+      const check = await startChecks();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([
+        snapshot(1000, { status: TrainStatus.EMERGENCY }),
+      ]);
+      await check();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([snapshot(2000)]);
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert).toHaveBeenCalledTimes(2);
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([]);
+      await check();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([snapshot(3000)]);
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert).toHaveBeenCalledTimes(3);
+    });
+
+    it('sends a blocked disruption once it is allowed', async () => {
+      const check = await startChecks();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([snapshot(1000)]);
+      mockNotificationService.shouldSendNotification.mockReturnValue(false);
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert).not.toHaveBeenCalled();
+      mockNotificationService.shouldSendNotification.mockReturnValue(true);
+      await check();
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the earlier record when a worsened disruption fails to send', async () => {
+      const check = await startChecks();
+      const incident = snapshot(1000, { status: TrainStatus.EMERGENCY });
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([incident]);
+      await check();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([snapshot(2000)]);
+      mockNotificationService.sendEmergencyAlert.mockResolvedValueOnce(null);
+      await check();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([incident]);
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['returns null', (): Promise<null> => Promise.resolve(null)],
+      ['throws', (): Promise<null> => Promise.reject(new Error('send failed'))],
+    ])('retries only the failed disruption when a send %s', async (_name, fail) => {
+      const check = await startChecks();
+      mockDataManager.detectServiceDisruptions.mockResolvedValue([
+        snapshot(1000),
+        snapshot(1000, { lineId: '4', lineName: '4호선' }),
+      ]);
+      mockNotificationService.sendEmergencyAlert.mockImplementationOnce(fail);
+      await check();
+      await check();
+      await check();
+      expect(mockNotificationService.sendEmergencyAlert.mock.calls.map(([, , lines]) => lines)).toEqual([
+        ['2호선'],
+        ['4호선'],
+        ['2호선'],
+      ]);
+    });
+
+    it.each([
+      ['returns null', (): Promise<null> => Promise.resolve(null)],
+      ['throws', (): Promise<null> => Promise.reject(new Error('send failed'))],
+    ])('retries only the failed delay when a send %s, and still checks disruptions', async (_name, fail) => {
+      const check = await startChecks();
+      mockDataManager.detectDelays.mockResolvedValue([
+        createMockDelay(),
+        createMockDelay({ trainId: 'train-2', lineId: '4' }),
+      ]);
+      mockNotificationService.sendDelayAlert.mockImplementationOnce(fail);
+      await check();
+      expect(mockDataManager.detectServiceDisruptions).toHaveBeenCalledTimes(1);
+      await check();
+      await check();
+      expect(mockNotificationService.sendDelayAlert.mock.calls.map(([, line]) => line)).toEqual(['2', '4', '2']);
+    });
+
+    it('sends a blocked delay once it is allowed, and a blocked worsening keeps the earlier record', async () => {
+      const check = await startChecks();
+      mockDataManager.detectDelays.mockResolvedValue([createMockDelay({ delayMinutes: 10 })]);
+      mockNotificationService.shouldSendNotification.mockReturnValue(false);
+      await check();
+      mockNotificationService.shouldSendNotification.mockReturnValue(true);
+      await check();
+      expect(mockNotificationService.sendDelayAlert).toHaveBeenCalledTimes(1);
+
+      mockNotificationService.shouldSendNotification.mockReturnValue(false);
+      mockDataManager.detectDelays.mockResolvedValue([createMockDelay({ delayMinutes: 20 })]);
+      await check();
+      mockNotificationService.shouldSendNotification.mockReturnValue(true);
+      mockDataManager.detectDelays.mockResolvedValue([createMockDelay({ delayMinutes: 10 })]);
+      await check();
+      expect(mockNotificationService.sendDelayAlert).toHaveBeenCalledTimes(1);
+      mockDataManager.detectDelays.mockResolvedValue([createMockDelay({ delayMinutes: 20 })]);
+      await check();
+      expect(mockNotificationService.sendDelayAlert).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('60s tick guard (shouldSkipBackgroundPoll)', () => {
     const originalAppState = AppState.currentState;
     const setAppState = (state: AppStateStatus): void => {

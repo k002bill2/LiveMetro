@@ -29,6 +29,13 @@ interface UseNotificationsOptions {
   onNotificationTapped?: (response: Notifications.NotificationResponse) => void;
 }
 
+const isSamePlace = (a: ServiceDisruption, b: ServiceDisruption): boolean =>
+  a.lineId === b.lineId && a.stationName === b.stationName;
+
+/** `ServiceDisruption.id` contains the snapshot time, so it cannot identify a disruption. */
+const disruptionKey = ({ lineId, stationName, status }: ServiceDisruption): string =>
+  [lineId, stationName, status].join('|');
+
 /**
  * Hook for managing notifications and delay monitoring
  */
@@ -136,6 +143,24 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
   }, [state.hasPermission]);
 
   /**
+   * Send an alert if the latest user settings allow it.
+   * Resolves true only when the notification was actually sent.
+   */
+  const deliverAlert = useCallback(async (
+    type: NotificationType,
+    send: () => Promise<string | null>
+  ): Promise<boolean> => {
+    try {
+      const settings = userRef.current?.preferences?.notificationSettings;
+      const allowed = settings ? notificationService.shouldSendNotification(settings, type) : true;
+      return allowed && (await send()) !== null;
+    } catch (error) {
+      console.error(`Error sending ${type}:`, error);
+      return false;
+    }
+  }, []);
+
+  /**
    * Monitor station for delays
    */
   const monitorStationDelays = useCallback(async (stationName: string) => {
@@ -153,78 +178,62 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
         const previousDelays = lastDelaysRef.current.get(stationName) || [];
 
         // Check for new or worsened delays
+        const reportedDelays: TrainDelay[] = [];
         for (const delay of delays) {
-          if (delay.delayMinutes >= delayThresholdRef.current) {
-            const wasAlreadyReported = previousDelays.some(
-              prevDelay => 
-                prevDelay.trainId === delay.trainId && 
-                prevDelay.delayMinutes >= delay.delayMinutes
-            );
-
-            if (!wasAlreadyReported) {
-              // Should send notification based on user settings (latest via ref)
-              const currentUser = userRef.current;
-              const shouldSend = currentUser?.preferences?.notificationSettings
-                ? notificationService.shouldSendNotification(
-                    currentUser.preferences.notificationSettings,
-                    NotificationType.DELAY_ALERT
-                  )
-                : true;
-
-              if (shouldSend) {
-                await notificationService.sendDelayAlert(
+          const previous = previousDelays.filter(prev => prev.trainId === delay.trainId);
+          const wasAlreadyReported = previous.some(prev => prev.delayMinutes >= delay.delayMinutes);
+          const isReported =
+            wasAlreadyReported ||
+            (delay.delayMinutes >= delayThresholdRef.current &&
+              (await deliverAlert(NotificationType.DELAY_ALERT, () =>
+                notificationService.sendDelayAlert(
                   stationName,
                   delay.lineId,
                   delay.delayMinutes,
                   delay.reason
-                );
-              }
-            }
-          }
+                )
+              )));
+
+          reportedDelays.push(...(isReported ? [delay] : previous));
         }
 
-        lastDelaysRef.current.set(stationName, delays);
+        lastDelaysRef.current.set(stationName, reportedDelays);
 
         if (enableEmergencyRef.current && state.hasPermission) {
           try {
             const disruptions = await dataManager.detectServiceDisruptions(stationName);
             const previousDisruptions = lastDisruptionsRef.current.get(stationName) || [];
 
-            for (const disruption of disruptions) {
-              const alreadyReported = previousDisruptions.some(prev => prev.id === disruption.id);
-              if (alreadyReported) {
-                continue;
-              }
+            // Several trains can carry the same disruption in one snapshot.
+            const currentDisruptions = new Map(disruptions.map(item => [disruptionKey(item), item]));
+            const reportedDisruptions = new Map<string, ServiceDisruption>();
 
-              const currentUser = userRef.current;
-              const shouldSendEmergency = currentUser?.preferences?.notificationSettings
-                ? notificationService.shouldSendNotification(
-                    currentUser.preferences.notificationSettings,
-                    NotificationType.EMERGENCY_ALERT
-                  )
-                : true;
-
-              if (!shouldSendEmergency) {
-                continue;
-              }
-
+            for (const [key, disruption] of currentDisruptions) {
               const affectedLine = disruption.lineName || disruption.lineId;
               const title = disruption.status === TrainStatus.SUSPENDED
                 ? `${affectedLine || stationName} 운행 중단`
                 : `${affectedLine || stationName} 긴급 장애`;
 
-              try {
-                await notificationService.sendEmergencyAlert(
-                  title,
-                  `${disruption.stationName}역 ${disruption.message}`,
-                  affectedLine ? [affectedLine] : []
-                );
-              } catch (notificationError) {
-                console.error('Error sending emergency alert:', notificationError);
+              const isReported =
+                previousDisruptions.some(prev => disruptionKey(prev) === key) ||
+                (await deliverAlert(NotificationType.EMERGENCY_ALERT, () =>
+                  notificationService.sendEmergencyAlert(
+                    title,
+                    `${disruption.stationName}역 ${disruption.message}`,
+                    affectedLine ? [affectedLine] : []
+                  )
+                ));
+
+              if (isReported) {
+                reportedDisruptions.set(key, disruption);
+                continue;
               }
+              previousDisruptions
+                .filter(prev => isSamePlace(prev, disruption))
+                .forEach(prev => reportedDisruptions.set(disruptionKey(prev), prev));
             }
 
-            lastDisruptionsRef.current.set(stationName, disruptions);
+            lastDisruptionsRef.current.set(stationName, [...reportedDisruptions.values()]);
           } catch (disruptionError) {
             console.error(`Error detecting service disruptions for ${stationName}:`, disruptionError);
           }
@@ -252,7 +261,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
     // Deps intentionally exclude user / delayThresholdMinutes / enableEmergencyAlerts
     // — they are read via refs above so the monitoring effect is not re-subscribed
     // on every render. Only enableDelayAlerts / hasPermission gate (re)subscription.
-  }, [enableDelayAlerts, state.hasPermission]);
+  }, [enableDelayAlerts, state.hasPermission, deliverAlert]);
 
   /**
    * Stop monitoring a station

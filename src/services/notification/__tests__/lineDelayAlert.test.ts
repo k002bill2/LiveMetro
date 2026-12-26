@@ -30,9 +30,17 @@ describe('buildLineStatusPayload', () => {
     expect(p.body).toContain('사고');
   });
 
+  it('suspended -> emergency type on the emergency_alerts channel', () => {
+    const p = buildLineStatusPayload({ ...base, status: 'suspended' });
+    expect(p.type).toBe(NotificationType.EMERGENCY_ALERT);
+    expect(p.channelId).toBe('emergency_alerts');
+  });
+
   it('modified -> 운행 변경 copy', () => {
     const p = buildLineStatusPayload({ ...base, status: 'modified' });
     expect(p.title).toContain('운행 변경');
+    expect(p.type).toBe(NotificationType.DELAY_ALERT);
+    expect(p.channelId).toBe('delay_alerts');
   });
 
   it('delayed without delayMinutes omits the minutes phrase (no "undefined")', () => {

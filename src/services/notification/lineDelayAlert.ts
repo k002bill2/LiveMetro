@@ -12,6 +12,7 @@ import {
   NotificationType,
   type NotificationPayload,
 } from './notificationService';
+import { lineAlertType } from './lineAlertType';
 import type { OfficialDelay } from '@services/delay/officialDelayService';
 
 export function buildLineStatusPayload(delay: OfficialDelay): NotificationPayload {
@@ -32,12 +33,14 @@ export function buildLineStatusPayload(delay: OfficialDelay): NotificationPayloa
     body = `${lineName}에 ${minutesPhrase}지연이 발생했습니다.${reasonSuffix}`;
   }
 
+  const type = lineAlertType(status);
+
   return {
-    type: NotificationType.DELAY_ALERT,
+    type,
     title,
     body,
     priority: 'high',
-    channelId: 'delay_alerts',
+    channelId: type === NotificationType.EMERGENCY_ALERT ? 'emergency_alerts' : 'delay_alerts',
     data: {
       lineId,
       lineName,

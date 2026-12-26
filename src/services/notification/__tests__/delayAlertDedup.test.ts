@@ -49,5 +49,18 @@ describe('delayAlertDedup', () => {
       const next = nextDedupState([d('4', 'suspended')]);
       expect(next.has('2')).toBe(false);
     });
+
+    it('keeps the last alerted status for an undelivered line and omits a never-alerted one', () => {
+      const prev = nextDedupState([d('2', 'delayed')]);
+      const next = nextDedupState(
+        [d('2', 'suspended'), d('4', 'delayed'), d('5', 'delayed')],
+        prev,
+        new Set(['2', '4']),
+      );
+      expect([...next]).toEqual([
+        ['2', { status: 'delayed' }],
+        ['5', { status: 'delayed' }],
+      ]);
+    });
   });
 });
