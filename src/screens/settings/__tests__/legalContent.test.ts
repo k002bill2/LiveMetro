@@ -277,6 +277,12 @@ describe('개정일·시행일과 빈칸', () => {
 });
 
 describe('가입 수단별 동의 방식', () => {
+  it('방침은 휴대전화번호를 동의받고 Google에 보낸다고 안내하고, 받지 않는 가입 항목을 적지 않는다', () => {
+    expect(bodyOf('처리 목적과 항목')).toMatch(/휴대전화번호\(가입 화면에서 동의를 받습니다\)/);
+    expect(bodyOf('제3자 제공과 외부 조회')).toMatch(/동의한 경우에만 인증 문자를 요청합니다/);
+    expect(policyText).not.toMatch(/통신사|생년월일/);
+  });
+
   // RootNavigator는 이메일이 없는 계정(휴대전화·Kakao)을 체크 화면(SignupStep2)으로 보낸다.
   it('방침은 Kakao 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
     const body = PRIVACY_SECTIONS.flatMap((section) => section.body).join('\n');
