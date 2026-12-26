@@ -5,7 +5,8 @@
  * the same alert every 90s. Rule: alert when a watched line is newly delayed or
  * when its status *escalates* (e.g. delayed → suspended). When a line clears
  * (drops out of the active set), its dedup entry is pruned so a later
- * recurrence alerts again.
+ * recurrence alerts again. Only delivered alerts count: a blocked or failed one
+ * leaves the line's previous entry as it was, so the next poll tries again.
  */
 import type { OfficialDelay, DelayStatus } from '@services/delay/officialDelayService';
 
@@ -32,8 +33,18 @@ export function shouldAlert(
 
 /**
  * Rebuild dedup state from the current active set. Lines absent from `active`
- * are pruned (cleared), so a future recurrence re-alerts.
+ * are pruned (cleared), so a future recurrence re-alerts. Lines in `undelivered`
+ * needed an alert that was not sent: they keep their `prev` entry, if any.
  */
-export function nextDedupState(active: readonly OfficialDelay[]): Map<string, AlertedState> {
-  return new Map(active.map((delay) => [delay.lineId, { status: delay.status }]));
+export function nextDedupState(
+  active: readonly OfficialDelay[],
+  prev: ReadonlyMap<string, AlertedState> = new Map(),
+  undelivered: ReadonlySet<string> = new Set(),
+): Map<string, AlertedState> {
+  const next = new Map<string, AlertedState>();
+  for (const { lineId, status } of active) {
+    const entry = undelivered.has(lineId) ? prev.get(lineId) : { status };
+    if (entry) next.set(lineId, entry);
+  }
+  return next;
 }

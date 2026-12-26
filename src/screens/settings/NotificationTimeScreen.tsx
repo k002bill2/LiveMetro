@@ -413,7 +413,7 @@ export const NotificationTimeScreen: React.FC<Props> = ({ navigation }) => {
           />
           {/* 시안 29: 방해 금지 카드 하단 회색 푸터(.ft) */}
           <Text style={styles.footerText}>
-            방해 금지 시간에는 긴급 지연 알림도 무음으로 와요.
+            방해 금지 시간과 무음 주말에는 지연 알림을 보내지 않아요. 운행 중단 알림은 시간과 관계없이 보내요.
           </Text>
         </SettingSection>
 
