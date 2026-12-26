@@ -193,6 +193,31 @@ describe('resolveLineAlerts', () => {
     ]);
   });
 
+  describe('이번 장애가 시작된 시각', () => {
+    const at = (local: string, kind: 'delay' | 'stop' | 'end' | 'passing'): AlertRawData => ({
+      ...rowAt('2026-12-10T08:53:24'),
+      noftOcrnDt: `2026-12-11T${local}:00`,
+      noftTtl: '5호선 안내',
+      noftCn: {
+        delay: '5호선 열차가 지연되고 있습니다.',
+        stop: '5호선 열차 운행이 중단되었습니다.',
+        end: '5호선 전구간 정상운행 중입니다.',
+        passing: '조치 완료되었으나 광나루역은 무정차 통과 중입니다.',
+      }[kind],
+    });
+    it.each<[string, AlertRawData[], string]>([
+      ['후속 공지와 상태 변화에도 첫 공지', [at('08:20', 'stop'), at('08:10', 'delay'), at('08:00', 'delay')], '08:00'],
+      ['종료 뒤 첫 공지', [at('08:30', 'delay'), at('08:20', 'delay'), at('08:10', 'end'), at('08:00', 'delay')], '08:20'],
+      ['만료 뒤 첫 공지', [at('08:30', 'delay'), at('06:30', 'delay')], '08:30'],
+      ['만료 1분 전에 이어진 공지', [at('08:29', 'delay'), at('06:30', 'delay')], '06:30'],
+      ['무정차 통과로 끝난 중단 뒤 첫 공지', [at('08:30', 'stop'), at('08:20', 'passing'), at('08:00', 'stop')], '08:30'],
+      ['무정차 통과 공지로 끝나지 않는 지연', [at('08:30', 'delay'), at('08:20', 'passing'), at('08:00', 'delay')], '08:00'],
+    ])('%s의 시각이다', (_, published, expected) => {
+      const [alert] = resolveLineAlerts(published, kst('2026-12-11T08:40:00'));
+      expect(alert?.incidentStartedAt).toEqual(kst(`2026-12-11T${expected}:00`));
+    });
+  });
+
   it('응답 순서와 무관하게 최신 공지가 이긴다', () => {
     const now = kst('2026-12-10T09:05:00');
     expect(

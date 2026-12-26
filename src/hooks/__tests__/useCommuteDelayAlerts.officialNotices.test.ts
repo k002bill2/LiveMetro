@@ -2,11 +2,14 @@
  * 공지 응답 → 판정 → 지연 서비스 → 훅 → 로컬 알림까지 실제 코드로 연결한다.
  * fetch, 로그인, expo-notifications 만 mock 한다.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import notices from '@services/api/__tests__/__fixtures__/officialNotices.json';
+import { officialDelayService } from '@services/delay/officialDelayService';
 import { notificationService } from '@services/notification/notificationService';
+import { DELAY_ALERTS_SENT_KEY } from '@services/notification/delayAlertStore';
 import { useAuth } from '@services/auth/AuthContext';
 import { useCommuteDelayAlerts } from '../useCommuteDelayAlerts';
 
@@ -56,6 +59,7 @@ const sent = (): { title: string; body: string }[] =>
 describe('공식 공지 → 알림', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    await AsyncStorage.clear();
     jest.useFakeTimers();
     mockSchedule.mockResolvedValue('id');
     mockFetch.mockReset();
@@ -139,5 +143,140 @@ describe('공식 공지 → 알림', () => {
     publish(noticeAt('2026-12-10T08:53:24'));
     await flush(POLL_MS);
     expect(sent()).toHaveLength(1);
+  });
+
+  describe('앱을 다시 켰을 때', () => {
+    const stoppedAt = (local: string): Notice => ({
+      ...noticeAt('2026-12-10T08:53:24'),
+      noftOcrnDt: local,
+    });
+    const endedAt = (local: string): Notice => ({
+      ...noticeAt('2026-12-10T09:04:44'),
+      noftOcrnDt: local,
+    });
+    const delayedAt = (local: string): Notice => ({
+      ...noticeAt('2026-12-10T08:53:24'),
+      noftTtl: '5호선 열차 지연',
+      noftCn: '5호선 열차가 지연 운행 중입니다.',
+      noftOcrnDt: local,
+    });
+    /** 앱을 켜서 첫 확인을 마치고 끈다. */
+    const openAndClose = async (local: string): Promise<void> => {
+      setNow(local);
+      const { unmount } = renderHook(() => useCommuteDelayAlerts(['5']));
+      await flush(1000);
+      unmount();
+    };
+    const titles = (): string[] => sent().map((n) => n.title);
+    const STOPPED = '🚇 5호선 운행 중단';
+    const DELAYED = '🚇 5호선 지연';
+
+    it('같은 중단은 후속 공지가 와도 다시 알리지 않는다', async () => {
+      publish(stoppedAt('2026-12-11T08:00:00'));
+      await openAndClose('2026-12-11T08:01:00');
+      publish(stoppedAt('2026-12-11T08:05:00'), stoppedAt('2026-12-11T08:00:00'));
+      await openAndClose('2026-12-11T08:06:00');
+      expect(titles()).toEqual([STOPPED]);
+    });
+
+    it('꺼진 사이 끝났다가 새로 생긴 중단은 한 번 알린다', async () => {
+      publish(stoppedAt('2026-12-12T08:00:00'));
+      await openAndClose('2026-12-12T08:01:00');
+      publish(
+        stoppedAt('2026-12-12T09:00:00'),
+        endedAt('2026-12-12T08:30:00'),
+        stoppedAt('2026-12-12T08:00:00')
+      );
+      await openAndClose('2026-12-12T09:01:00');
+      await openAndClose('2026-12-12T09:03:00');
+      expect(titles()).toEqual([STOPPED, STOPPED]);
+    });
+
+    it('지연이 중단으로 심해졌으면 한 번 알린다', async () => {
+      publish(delayedAt('2026-12-13T08:00:00'));
+      await openAndClose('2026-12-13T08:01:00');
+      publish(stoppedAt('2026-12-13T08:10:00'), delayedAt('2026-12-13T08:00:00'));
+      await openAndClose('2026-12-13T08:11:00');
+      await openAndClose('2026-12-13T08:13:00');
+      expect(titles()).toEqual([DELAYED, STOPPED]);
+    });
+
+    it('첫 조회가 실패해도 발송 기록을 잃지 않는다', async () => {
+      publish(stoppedAt('2026-12-14T08:00:00'));
+      await openAndClose('2026-12-14T08:01:00');
+      // 새로 켠 앱에는 지연 서비스 캐시가 없다. 조회 실패는 "지연 없음"으로 온다.
+      const failed = jest.spyOn(officialDelayService, 'getActiveDelays').mockResolvedValueOnce([]);
+      await openAndClose('2026-12-14T08:03:00');
+      expect(failed).toHaveBeenCalledTimes(1);
+      await openAndClose('2026-12-14T08:05:00');
+      expect(titles()).toEqual([STOPPED]);
+    });
+
+    it('방해 금지로 보류된 지연은 허용 시간에 켜면 한 번 알린다', async () => {
+      publish(delayedAt('2026-12-14T22:50:00'));
+      await openAndClose('2026-12-14T22:58:00');
+      expect(sent()).toEqual([]);
+      expect(await AsyncStorage.getItem(DELAY_ALERTS_SENT_KEY)).toBeNull();
+      await openAndClose('2026-12-14T23:01:00');
+      await openAndClose('2026-12-14T23:03:00');
+      expect(titles()).toEqual([DELAYED]);
+    });
+
+    it('발송에 실패한 알림은 저장하지 않아 다시 켜면 보낸다', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockSchedule.mockRejectedValueOnce(new Error('OS error'));
+      publish(stoppedAt('2026-12-15T08:00:00'));
+      await openAndClose('2026-12-15T08:01:00');
+      expect(await AsyncStorage.getItem(DELAY_ALERTS_SENT_KEY)).toBeNull();
+      await openAndClose('2026-12-15T08:03:00');
+      expect(sent()).toHaveLength(2);
+    });
+
+    it.each([
+      ['읽기 실패', '2026-12-16', () => (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('io'))],
+      ['쓰기 실패', '2026-12-17', () => (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('io'))],
+      ['깨진 값', '2026-12-18', () => AsyncStorage.setItem(DELAY_ALERTS_SENT_KEY, '{"5":')],
+    ])('%s에도 켜 둔 동안 한 번만 알린다', async (_, day, breakStorage) => {
+      await breakStorage();
+      publish(stoppedAt(`${day}T08:00:00`));
+      setNow(`${day}T08:01:00`);
+      renderHook(() => useCommuteDelayAlerts(['5']));
+      await flush(1000);
+      await flush(POLL_MS);
+      expect(titles()).toEqual([STOPPED]);
+    });
+
+    it('쓰기에 실패하면 다음 확인에서 다시 저장한다', async () => {
+      (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('io'));
+      publish(stoppedAt('2026-12-19T08:00:00'));
+      setNow('2026-12-19T08:01:00');
+      const { unmount } = renderHook(() => useCommuteDelayAlerts(['5']));
+      await flush(1000);
+      await flush(POLL_MS);
+      unmount();
+      await openAndClose('2026-12-19T08:05:00');
+      expect(titles()).toEqual([STOPPED]);
+    });
+
+    it('읽는 동안 백그라운드에 다녀와도 한 번만 알리고 조회를 늘리지 않는다', async () => {
+      let finishRead: (value: string | null) => void = () => undefined;
+      (AsyncStorage.getItem as jest.Mock).mockReturnValueOnce(
+        new Promise<string | null>((resolve) => {
+          finishRead = resolve;
+        })
+      );
+      publish(stoppedAt('2026-12-20T08:00:00'));
+      setNow('2026-12-20T08:01:00');
+      renderHook(() => useCommuteDelayAlerts(['5']));
+      const onAppState = (AppState.addEventListener as jest.Mock).mock.calls[0][1];
+      await flush(0);
+      onAppState('background');
+      onAppState('active');
+      finishRead(null);
+      await flush(1000);
+      await flush(POLL_MS);
+      expect(titles()).toEqual([STOPPED]);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -171,6 +171,8 @@ export interface SubwayAlert {
   readonly endTime: Date | null;
   /** 이 시각부터는 지난 알림이다. */
   readonly expiresAt?: Date;
+  /** 이번 장애의 첫 공지 시각. 후속 공지가 와도 바뀌지 않는다. */
+  readonly incidentStartedAt?: Date;
   readonly isActive: boolean;
   readonly affectedStations: readonly string[];
 }

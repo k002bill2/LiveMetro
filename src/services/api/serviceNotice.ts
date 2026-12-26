@@ -213,7 +213,19 @@ function expiryOf(notice: Disruption): Date {
   return notice.endTime ?? new Date(notice.occurredAt.getTime() + ttl);
 }
 
-function toAlert(notice: Disruption, lineName: string, now: Date): SubwayAlert | null {
+interface LineIncident {
+  readonly notice: Disruption;
+  readonly startedAt: Date;
+}
+
+/** 진행 중인 장애에 이어진 공지면 시작 시각을 물려받고, 만료 뒤에 온 공지면 새 장애로 본다. */
+function continueIncident(previous: LineIncident | undefined, notice: Disruption): LineIncident {
+  const ongoing = previous && expiryOf(previous.notice) > notice.occurredAt;
+  return { notice, startedAt: ongoing ? previous.startedAt : notice.occurredAt };
+}
+
+function toAlert(incident: LineIncident, lineName: string, now: Date): SubwayAlert | null {
+  const { notice, startedAt } = incident;
   const expiresAt = expiryOf(notice);
   if (expiresAt <= now) return null;
   return {
@@ -226,6 +238,7 @@ function toAlert(notice: Disruption, lineName: string, now: Date): SubwayAlert |
     startTime: notice.occurredAt,
     endTime: notice.endTime,
     expiresAt,
+    incidentStartedAt: startedAt,
     isActive: true,
     affectedStations: [],
   };
@@ -241,14 +254,15 @@ export function resolveLineAlerts(rows: readonly AlertRawData[], now: Date): Sub
     .flatMap((row) => toStatusNotice(row, now) ?? [])
     .reverse()
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
-  const current = new Map<string, Disruption>();
+  const current = new Map<string, LineIncident>();
   for (const notice of oldestFirst) {
     for (const line of notice.lines) {
-      if (isDisruption(notice)) current.set(line, notice);
-      else if (notice.status === 'ended' || current.get(line)?.status === 'suspended') {
+      const previous = current.get(line);
+      if (isDisruption(notice)) current.set(line, continueIncident(previous, notice));
+      else if (notice.status === 'ended' || previous?.notice.status === 'suspended') {
         current.delete(line);
       }
     }
   }
-  return [...current].flatMap(([line, notice]) => toAlert(notice, line, now) ?? []);
+  return [...current].flatMap(([line, incident]) => toAlert(incident, line, now) ?? []);
 }

@@ -26,6 +26,8 @@ export interface OfficialDelay {
   readonly estimatedEndTime?: Date;
   /** 이 시각부터는 지난 상태다. 새 응답을 못 받아 캐시를 쓸 때 거른다. */
   readonly expiresAt?: Date;
+  /** 이번 장애의 첫 공지 시각. 이미 알린 장애인지 가릴 때 쓴다. */
+  readonly incidentStartedAt?: Date;
   readonly updatedAt: Date;
   readonly source: 'seoul_metro' | 'korail' | 'internal';
 }
@@ -344,6 +346,7 @@ export class OfficialDelayService {
         startTime: alert.startTime,
         estimatedEndTime: alert.endTime ?? undefined,
         expiresAt: alert.expiresAt,
+        incidentStartedAt: alert.incidentStartedAt ?? alert.startTime,
         updatedAt: new Date(),
         source: 'seoul_metro',
       });
