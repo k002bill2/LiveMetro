@@ -62,8 +62,8 @@ Key Features:
 
 Keywords: 지하철,전철,서울,실시간,알림,출퇴근,교통,subway,metro,seoul,notification,commute,transport
 
-Privacy Policy URL: https://livemetro.app/privacy-policy
-Support URL: https://livemetro.app/support
+Privacy Policy URL: https://livemetro.kr/privacy-policy
+Support URL: https://livemetro.kr/support
 ```
 
 #### Google Play Console (Android)
@@ -96,8 +96,8 @@ Full Description (Korean):
 2. 출퇴근 시간대 알림 설정
 3. 실시간 알림으로 스마트하게 이동!
 
-개인정보 처리방침: https://livemetro.app/privacy-policy
-고객 지원: https://livemetro.app/support
+개인정보 처리방침: https://livemetro.kr/privacy-policy
+고객 지원: https://livemetro.kr/support
 
 Full Description (English):
 Smart Seoul subway alerts with LiveMetro!
@@ -121,8 +121,8 @@ Save commute time and reduce delay stress.
 2. Set commute time notification preferences
 3. Travel smart with real-time alerts!
 
-Privacy Policy: https://livemetro.app/privacy-policy
-Support: https://livemetro.app/support
+Privacy Policy: https://livemetro.kr/privacy-policy
+Support: https://livemetro.kr/support
 ```
 
 ## 🔧 Build Commands
@@ -165,7 +165,7 @@ eas submit:list
 ### iOS App Store Review Information
 ```
 Demo Account (if required):
-Username: demo@livemetro.app
+Username: demo@livemetro.kr
 Password: DemoUser2024!
 
 Review Notes:
@@ -269,7 +269,7 @@ Major Update: 1.1.0 (New features)
 - **EAS Build Guide**: https://docs.expo.dev/build/introduction/
 - **App Store Guidelines**: https://developer.apple.com/app-store/review/guidelines/
 - **Play Store Policies**: https://developer.android.com/distribute/google-play/policies
-- **LiveMetro Support**: support@livemetro.app
+- **LiveMetro Support**: support@livemetro.kr
 
 ---
 

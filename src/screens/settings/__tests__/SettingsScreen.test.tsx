@@ -336,7 +336,7 @@ describe('SettingsScreen', () => {
 
     const { getByText } = render(<SettingsScreen {...defaultProps} />);
     expect(getByText('익명 사용자')).toBeTruthy();
-    expect(getByText('anonymous@livemetro.app')).toBeTruthy();
+    expect(getByText('anonymous@livemetro.kr')).toBeTruthy();
   });
 
   it('renders all settings sections', () => {

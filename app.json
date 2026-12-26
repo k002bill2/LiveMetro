@@ -145,10 +145,10 @@
         "projectId": "5a336447-64fc-48bd-a025-f2be8b0c7176"
       },
       "storybookEnabled": false,
-      "privacyPolicyUrl": "https://livemetro.app/privacy-policy",
-      "termsOfServiceUrl": "https://livemetro.app/terms-of-service",
-      "supportUrl": "https://livemetro.app/support",
-      "websiteUrl": "https://livemetro.app"
+      "privacyPolicyUrl": "https://livemetro.kr/privacy-policy",
+      "termsOfServiceUrl": "https://livemetro.kr/terms-of-service",
+      "supportUrl": "https://livemetro.kr/support",
+      "websiteUrl": "https://livemetro.kr"
     },
     "scheme": "livemetro",
     "platforms": [

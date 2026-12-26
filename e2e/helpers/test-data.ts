@@ -8,7 +8,7 @@
  */
 export const testUsers = {
   validUser: {
-    email: 'test@livemetro.app',
+    email: 'test@livemetro.kr',
     password: 'TestPassword123!',
     displayName: 'Test User',
   },
@@ -17,7 +17,7 @@ export const testUsers = {
     password: 'wrongpassword',
   },
   newUser: {
-    email: `test-${Date.now()}@livemetro.app`,
+    email: `test-${Date.now()}@livemetro.kr`,
     password: 'NewPassword123!',
     displayName: 'New Test User',
   },
@@ -167,7 +167,7 @@ export const mockArrivals = {
  * Generate unique test email
  */
 export function generateTestEmail(): string {
-  return `test-${Date.now()}-${Math.random().toString(36).substr(2, 5)}@livemetro.app`;
+  return `test-${Date.now()}-${Math.random().toString(36).substr(2, 5)}@livemetro.kr`;
 }
 
 /**
