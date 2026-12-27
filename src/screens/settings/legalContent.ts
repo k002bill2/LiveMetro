@@ -21,13 +21,13 @@ export interface LegalDocumentMeta {
 const OPERATOR_NAME = '강영환';
 
 /** 방침과 약관의 최종 개정일. 문장을 고치면 이 값도 고치고 PRIVACY_POLICY.md를 다시 생성한다. */
-const LEGAL_LAST_UPDATED = '2026년 12월 26일';
+const LEGAL_LAST_UPDATED = '2026년 12월 27일';
 
 /** 방침과 약관의 시행일. 고치면 PRIVACY_POLICY.md를 다시 생성한다. */
-export const LEGAL_EFFECTIVE_DATE = '2027년 1월 2일';
+export const LEGAL_EFFECTIVE_DATE = '2027년 1월 3일';
 
 export const PRIVACY_POLICY_META: LegalDocumentMeta = {
-  version: '4.0',
+  version: '4.1',
   lastUpdated: LEGAL_LAST_UPDATED,
   intro:
     'LiveMetro가 어떤 개인정보를 왜 다루는지, 어디에 보관하고 언제 지우는지 설명합니다. 이용자가 자신의 정보를 확인하고 지우는 방법도 함께 안내합니다.',
@@ -49,7 +49,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       '아래 정보는 이용자가 요청한 서비스를 제공하는 데 필요합니다. 그래서 계약 이행을 근거로 별도 동의 없이 처리합니다. 허용, 동의, 선택이 필요한 항목은 그렇게 표시했습니다.',
       '이메일 가입과 로그인: 이메일 주소, 비밀번호, 닉네임.',
-      '휴대전화 가입과 로그인: 휴대전화번호(가입 화면에서 동의를 받습니다), 문자로 받은 인증번호.',
+      '휴대전화번호: 새로 받지 않습니다. 이전 버전에서 휴대전화로 가입한 계정에는 번호가 남아 있으며, 탈퇴하면 계정과 함께 삭제합니다.',
       '로그인 없이 둘러보기: 앱이 자동으로 만든 이용자 번호. 이때도 이용자 번호와 앱 설정은 서버에 저장합니다. 둘러보기 이용자가 즐겨찾기, 출퇴근 경로, 제보 같은 기능을 쓰면 아래 항목도 서버에 저장합니다.',
       '계정 관리: 이용자 번호, 이메일 주소, 이름(닉네임), 프로필 사진 주소, 가입 시각, 마지막 접속 시각, 앱 설정.',
       '서비스 접속: 접속 IP 주소, 정상 앱인지 확인하는 정보.',
@@ -117,7 +117,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     num: '제 6 조',
     title: '처리 위탁',
     body: [
-      'Google(Firebase): 로그인 처리, 정보 저장, 서버 기능 실행, 휴대전화 인증 문자 발송, 정상 앱인지 확인하는 일을 맡깁니다. 계약 법인은 Google Cloud Korea LLC(Google Asia Pacific Pte. Ltd. 및 그 계열사 포함)입니다.',
+      'Google(Firebase): 로그인 처리, 정보 저장, 서버 기능 실행, 정상 앱인지 확인하는 일을 맡깁니다. 계약 법인은 Google Cloud Korea LLC(Google Asia Pacific Pte. Ltd. 및 그 계열사 포함)입니다.',
       '650 Industries, Inc.(Expo): 푸시 알림 전달과 앱 업데이트 배포를 맡깁니다.',
       '푸시 알림은 Apple 또는 Google의 알림 서비스를 거쳐 기기에 도착합니다.',
       '맡기는 업체나 업무가 바뀌면 이 방침을 고쳐 알립니다.',
@@ -131,7 +131,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       'Google이 받는 정보: 제2조와 제3조에서 서버에 저장한다고 설명한 정보, 로그인에 필요한 정보, 접속 IP 주소.',
       'Google의 이전 국가: 미국. 일부 서버 기능은 서울에 있는 Google 서버에서 실행합니다. 서버 실행 기록의 저장 위치는 특정 국가로 한정되지 않습니다.',
       'Google로 보내는 시기와 방법: 가입하거나 앱을 이용할 때마다 암호화된 통신으로 보냅니다.',
-      'Google의 이용 목적과 보유 기간: 로그인과 정보 저장에 이용하며, 기간은 제4조와 같습니다. 휴대전화 인증에 쓴 전화번호는 제8조에서 따로 설명합니다.',
+      'Google의 이용 목적과 보유 기간: 로그인과 정보 저장에 이용하며, 기간은 제4조와 같습니다. 이전 버전에서 휴대전화 인증에 쓴 전화번호는 제8조에서 따로 설명합니다.',
       'Google 연락처: https://support.google.com/cloud/contact/dpo (문의 양식)',
       'Expo가 받는 정보: 푸시 토큰, 기기 알림 토큰, 앱을 설치할 때 만들어지는 식별값, 알림 내용, 앱 업데이트를 확인할 때의 접속 정보.',
       'Expo의 이전 국가: 미국.',
@@ -149,8 +149,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       '운영자는 개인정보를 팔지 않습니다.',
       '법령에 근거가 있고 수사기관 등이 정해진 절차에 따라 요구하는 경우에는 개인정보를 제공할 수 있습니다.',
-      '휴대전화 인증을 이용하면 전화번호가 Google에 전송됩니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
-      '휴대전화번호 제공은 휴대전화 가입 화면에서 안내하며, 동의한 경우에만 인증 문자를 요청합니다.',
+      '이전 버전에서 휴대전화 인증을 이용했다면 전화번호가 Google에 전송되었습니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
       '도착 정보, 혼잡도, 시간표를 조회할 때 역과 호선 같은 조회 조건을 서울시, 공공데이터포털, 철도산업정보센터(KRIC)에 보냅니다. 서울시 조회는 암호화되지 않은 통신을 이용합니다.',
       '날씨는 Open-Meteo에서 조회합니다. 스위스 업체 OpenMeteo GmbH(info@open-meteo.com)가 운영하고, 요청은 유럽과 북미의 서버로 전달됩니다. 서버가 있는 구체적인 국가는 운영자가 확인하지 못했습니다. 이용자의 위치 대신 항상 서울시청 위치를 보내지만 접속 IP 주소는 전달됩니다. 이 업체는 서버 관리와 오용 방지를 위해 IP 주소를 수집할 수 있고 로그 파일을 90일 뒤 삭제한다고 밝히고 있습니다.',
       '위 조회 서비스에는 이름, 이메일 주소, 이용자 번호, GPS 좌표를 보내지 않습니다. 다만 인터넷 통신의 특성상 접속 IP 주소는 전달됩니다.',
@@ -188,7 +187,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '이름은 프로필 편집 화면에서 고칠 수 있습니다. 즐겨찾기와 출퇴근 경로도 앱에서 직접 바꿀 수 있습니다.',
       '위치 권한과 알림 권한은 기기 설정에서 끌 수 있습니다.',
       `이동 기록이나 제보, 댓글을 따로 지우고 싶거나 그 밖의 요청이 있으면 ${SUPPORT_EMAIL}으로 보내 주세요. 본인인지 확인한 뒤 지체 없이 처리합니다.`,
-      'LiveMetro는 만 14세 이상을 대상으로 합니다. 이메일, 휴대전화, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다.',
+      'LiveMetro는 만 14세 이상을 대상으로 합니다. 이메일, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다.',
     ],
   },
   {
@@ -197,8 +196,6 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     body: [
       '앱에는 광고나 이용 행태 분석을 위한 도구가 없습니다.',
       '앱의 오류 기록을 외부 분석 업체로 보내지 않습니다.',
-      '휴대전화 인증 화면에서는 자동 가입을 막기 위해 Google reCAPTCHA를 이용합니다. 이 과정에서 IP 주소, 기기 정보, 이용 행동 정보를 처리하고 필수 쿠키(_GRECAPTCHA)를 사용합니다. Google의 다른 쿠키도 함께 쓰일 수 있습니다. Google은 이 정보를 맞춤 광고에 쓰지 않는다고 밝히고 있습니다.',
-      'reCAPTCHA를 원하지 않으면 이메일이나 간편 로그인을 이용할 수 있습니다.',
     ],
   },
   {
@@ -210,7 +207,9 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '개인정보 침해 신고: 개인정보침해신고센터(국번 없이 118).',
       '개인정보 분쟁 조정: 개인정보분쟁조정위원회(1833-6972).',
       '중요한 변경은 시행 전에 이 화면에 새 버전과 시행일을 올려 알립니다. 동의가 필요한 변경은 별도로 동의를 받습니다.',
+      '4.1 버전에서 바뀐 내용: 휴대전화 가입을 없애고 관련 설명을 고쳤습니다.',
       '4.0 버전에서 바뀐 내용: 운영자 표기, 수집 항목, 보유 기간, 국외 이전, 위치 정보 설명을 앱의 실제 동작에 맞게 고쳤습니다.',
+      '이전 버전(문서): 4.0(2026년 12월 26일). https://github.com/k002bill2/LiveMetro/blob/6f285a43da6bc05bd7cbb467e2ed1d3ce858fa1d/PRIVACY_POLICY.md',
       '이전 버전(앱): 3.2(2025년 11월 1일). 앱 소스 파일의 앞부분에 있습니다. https://github.com/k002bill2/LiveMetro/blob/8ba583e879d65e5468bdbe1a92906486e0f11858/src/screens/settings/legalContent.ts',
       '이전 버전(문서): 2024년 1월 1일. https://github.com/k002bill2/LiveMetro/blob/8ba583e879d65e5468bdbe1a92906486e0f11858/PRIVACY_POLICY.md',
     ],
@@ -218,10 +217,10 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
 ] as const;
 
 export const TERMS_OF_SERVICE_META: LegalDocumentMeta = {
-  version: '2.5',
+  version: '2.6',
   lastUpdated: LEGAL_LAST_UPDATED,
   intro:
-    '본 약관은 LiveMetro 서비스를 이용하시는 모든 분께 적용됩니다. 이메일, 휴대전화, Kakao로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. Google이나 Apple로 로그인하거나 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다. 변경 사항은 이 화면에 새 버전과 시행일을 올려 알립니다.',
+    '본 약관은 LiveMetro 서비스를 이용하시는 모든 분께 적용됩니다. 이메일, Kakao로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. Google이나 Apple로 로그인하거나 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다. 변경 사항은 이 화면에 새 버전과 시행일을 올려 알립니다.',
 } as const;
 
 export const TERMS_SECTIONS: readonly LegalSection[] = [
@@ -248,7 +247,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       `이 약관의 시행일: ${LEGAL_EFFECTIVE_DATE}`,
       '이 약관은 서비스를 이용하고자 하는 모든 이용자에게 그 효력이 발생합니다.',
       '운영자는 합리적인 사유가 발생할 경우 약관을 변경할 수 있으며, 변경 시 시행일 7일 이전부터 공지합니다.',
-      '이용자에게 불리한 변경은 시행일 30일 이전부터 이 화면에 공지합니다. 법령에 따라 개별 통지가 필요한 변경은 법령이 정한 방법으로 따로 알립니다.',
+      '이용자에게 불리한 변경은 시행일 30일 이전부터 이 화면에 공지하고, 이메일 주소가 등록된 회원에게는 이메일로도 개별 통지합니다. 법령에 따라 개별 통지가 필요한 변경은 법령이 정한 방법으로 따로 알립니다.',
     ],
   },
   {

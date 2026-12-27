@@ -36,7 +36,7 @@ describe('PrivacyPolicyScreen', () => {
   it('renders the version and the revision date from the shared source', () => {
     const { getByText } = render(<PrivacyPolicyScreen />);
 
-    expect(getByText('버전 4.0')).toHaveTextContent('버전 4.0');
+    expect(getByText('버전 4.1')).toHaveTextContent('버전 4.1');
     expect(getByText(`최종 개정 ${PRIVACY_POLICY_META.lastUpdated}`)).toHaveTextContent(
       `최종 개정 ${PRIVACY_POLICY_META.lastUpdated}`,
     );
