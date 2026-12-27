@@ -23,9 +23,9 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { useSemanticTokens } from '@/services/theme';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowRight, Check, ChevronRight, Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react-native';
+import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
@@ -33,6 +33,7 @@ import { WANTED_TOKENS, typeStyle, weightToFontFamily, type WantedSemanticTheme,
 
 import { useAuth } from '@/services/auth/AuthContext';
 import { useOnboarding } from '@/contexts/OnboardingContext';
+import { AGREEMENT_ROWS, AgreementList, useAgreements, type LegalDocument } from '@/components/auth/AgreementList';
 import { SignupHeader } from '@/components/auth/SignupHeader';
 import { RootStackParamList } from '@/navigation/RootNavigator';
 
@@ -72,37 +73,11 @@ const strengthColor = (score: number, semantic: WantedSemanticTheme): string => 
   }
 };
 
-interface Agreements {
-  terms: boolean;
-  privacy: boolean;
-  age: boolean;
-  marketing: boolean;
-}
-
-const AGREEMENT_INITIAL: Agreements = {
-  terms: false, privacy: false, age: false, marketing: false,
-};
-
-interface AgreementRow {
-  id: keyof Agreements;
-  label: string;
-  required: boolean;
-  /** Legal document opened by the row's detail button. */
-  document?: 'TermsOfService' | 'PrivacyPolicy';
-}
-
-const AGREEMENT_ROWS: readonly AgreementRow[] = [
-  { id: 'terms', label: '이용약관', required: true, document: 'TermsOfService' },
-  { id: 'privacy', label: '개인정보 처리방침', required: true, document: 'PrivacyPolicy' },
-  { id: 'age', label: '만 14세 이상입니다', required: true },
-  { id: 'marketing', label: '마케팅 정보 수신', required: false },
-];
-
 export const SignupStep2Screen: React.FC = () => {
   const semantic = useSemanticTokens();
   const navigation = useNavigation<Nav>();
   const { firebaseUser, linkEmailToCurrentUser } = useAuth();
-  const { markTermsAgreed } = useOnboarding();
+  const { markTermsAgreed, hasCompletedOnboarding } = useOnboarding();
 
   // Pre-fill from Firebase user only — never from a stash, never from
   // password storage. Users with a previously linked email
@@ -112,14 +87,12 @@ export const SignupStep2Screen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [agreements, setAgreements] = useState<Agreements>(AGREEMENT_INITIAL);
+  const agreements = useAgreements(AGREEMENT_ROWS);
+  const { requiredAgreed } = agreements;
   const [submitting, setSubmitting] = useState(false);
 
   const strength = useMemo(() => evalPasswordStrength(password), [password]);
   const passwordsMatch = password.length > 0 && password === passwordConfirm;
-  const requiredAgreed = agreements.terms && agreements.privacy && agreements.age;
-  const allAgreed =
-    agreements.terms && agreements.privacy && agreements.age && agreements.marketing;
 
   // Mode detection: if user typed ANY email/password char they're opting
   // into the email-link mode and must complete the form fully. Otherwise
@@ -135,19 +108,7 @@ export const SignupStep2Screen: React.FC = () => {
   const canSubmit =
     requiredAgreed && !submitting && (!wantsEmailLink || emailFormValid);
 
-  const toggleAll = useCallback(() => {
-    setAgreements((prev) => {
-      const next = !(prev.terms && prev.privacy && prev.age && prev.marketing);
-      return { terms: next, privacy: next, age: next, marketing: next };
-    });
-  }, []);
-
-  const toggleOne = useCallback((id: keyof Agreements) => {
-    setAgreements((prev) => ({ ...prev, [id]: !prev[id] }));
-  }, []);
-
-  const openDocument = useCallback((document: AgreementRow['document']) => {
-    if (!document) return;
+  const openDocument = useCallback((document: LegalDocument) => {
     navigation.navigate(document);
   }, [navigation]);
 
@@ -170,8 +131,13 @@ export const SignupStep2Screen: React.FC = () => {
       if (wantsEmailLink) {
         await linkEmailToCurrentUser(email.trim(), password, nickname.trim());
       }
-      await markTermsAgreed();
-      navigation.navigate('SignupStep3');
+      const saved = await markTermsAgreed();
+      if (!hasCompletedOnboarding) {
+        navigation.navigate('SignupStep3');
+      } else if (!saved) {
+        // After onboarding only the saved agreement makes RootNavigator open main.
+        Alert.alert('오류', '동의 내용을 저장하지 못했습니다. 다시 시도해 주세요.');
+      }
     } catch (err) {
       console.error('SignupStep2 submit error:', err);
       const message = err instanceof Error ? err.message : '진행 중 오류가 발생했습니다.';
@@ -189,6 +155,7 @@ export const SignupStep2Screen: React.FC = () => {
     password,
     linkEmailToCurrentUser,
     markTermsAgreed,
+    hasCompletedOnboarding,
     navigation,
   ]);
 
@@ -398,90 +365,12 @@ export const SignupStep2Screen: React.FC = () => {
           </View>
 
           {/* Agreements */}
-          <View
-            style={[
-              styles.agreementBox,
-              { backgroundColor: semantic.bgBase, borderColor: semantic.lineSubtle },
-            ]}
-            testID="agreements-box"
-          >
-            <Pressable
-              onPress={toggleAll}
-              accessibilityRole="checkbox"
-              accessibilityLabel="전체 동의"
-              accessibilityState={{ checked: allAgreed }}
-              style={[styles.agreementHeaderRow, { backgroundColor: semantic.bgSubtle }]}
-              testID="agreement-all"
-            >
-              <CheckBox
-                checked={allAgreed}
-                primary={semantic.primaryNormal}
-                subtle={semantic.lineNormal}
-                base={semantic.bgBase}
-                mark={semantic.labelOnColor}
-              />
-              <Text
-                style={[
-                  styles.agreementHeaderLabel,
-                  { color: semantic.labelStrong, fontFamily: weightToFontFamily('700') },
-                ]}
-              >
-                전체 동의
-              </Text>
-            </Pressable>
-            {AGREEMENT_ROWS.map((row) => {
-              const checked = agreements[row.id];
-              return (
-                <View key={row.id} style={styles.agreementRow}>
-                  <Pressable
-                    onPress={() => toggleOne(row.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={`${row.required ? '필수' : '선택'} ${row.label}`}
-                    accessibilityState={{ checked }}
-                    style={styles.agreementCheckArea}
-                    testID={`agreement-${row.id}`}
-                  >
-                    <CheckBox
-                      checked={checked}
-                      primary={semantic.primaryNormal}
-                      subtle={semantic.lineNormal}
-                      base={semantic.bgBase}
-                      mark={semantic.labelOnColor}
-                    />
-                    <Text
-                      style={[
-                        styles.agreementLabel,
-                        {
-                          color: semantic.labelNeutral,
-                          fontFamily: weightToFontFamily('500'),
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: row.required ? semantic.primaryNormal : semantic.labelAlt,
-                          fontFamily: weightToFontFamily('700'),
-                        }}
-                      >
-                        ({row.required ? '필수' : '선택'}){' '}
-                      </Text>
-                      {row.label}
-                    </Text>
-                  </Pressable>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`${row.label} 자세히 보기`}
-                    hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                    onPress={() => openDocument(row.document)}
-                    style={styles.agreementDetail}
-                    testID={`agreement-${row.id}-detail`}
-                  >
-                    <ChevronRight size={16} color={semantic.labelAlt} strokeWidth={2} />
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </View>
+          <AgreementList
+            rows={AGREEMENT_ROWS}
+            agreements={agreements}
+            showEmptyDetails
+            onOpenDocument={openDocument}
+          />
 
           {/* Submit — pinned to the bottom via flexGrow body + marginTop:auto */}
           <View style={styles.footer}>
@@ -517,39 +406,6 @@ export const SignupStep2Screen: React.FC = () => {
     </SafeAreaView>
   );
 };
-
-interface CheckBoxProps {
-  checked: boolean;
-  primary: string;
-  subtle: string;
-  base: string;
-  mark: string;
-}
-
-const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
-  <View
-    style={[
-      checkBoxStyles.box,
-      {
-        backgroundColor: checked ? primary : base,
-        borderColor: checked ? primary : subtle,
-      },
-    ]}
-  >
-    {checked ? <Check size={14} color={mark} strokeWidth={3} /> : null}
-  </View>
-);
-
-const checkBoxStyles = StyleSheet.create({
-  box: {
-    width: 22,
-    height: 22,
-    borderRadius: WANTED_TOKENS.radius.pill,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
@@ -619,52 +475,6 @@ const styles = StyleSheet.create({
   matchCaption: {
     marginTop: WANTED_TOKENS.spacing.s2,
     ...typeStyle('caption2'),
-  },
-  agreementBox: {
-    marginTop: WANTED_TOKENS.spacing.s6,
-    borderRadius: WANTED_TOKENS.radius.r8,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  agreementHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: WANTED_TOKENS.spacing.s3,
-    minHeight: 56,
-    paddingVertical: 14,
-    paddingHorizontal: WANTED_TOKENS.spacing.s4,
-  },
-  agreementHeaderLabel: {
-    fontSize: MIN_FONT_SIZE,
-    lineHeight: 22,
-    fontFamily: weightToFontFamily('700'),
-  },
-  agreementRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    paddingVertical: 2,
-    paddingLeft: WANTED_TOKENS.spacing.s4,
-    paddingRight: WANTED_TOKENS.spacing.s1,
-  },
-  agreementCheckArea: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    gap: WANTED_TOKENS.spacing.s3,
-  },
-  agreementLabel: {
-    flexShrink: 1,
-    fontSize: MIN_FONT_SIZE,
-    lineHeight: 20,
-    fontFamily: weightToFontFamily('500'),
-  },
-  agreementDetail: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   footer: {
     marginTop: 'auto',

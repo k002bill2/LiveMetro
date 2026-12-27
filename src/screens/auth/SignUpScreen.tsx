@@ -174,7 +174,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
       if (isLinkMode) {
         await linkEmailToCurrentUser(email.trim(), password, trimmedNickname);
       } else {
-        await signUpWithEmail(email.trim(), password, trimmedNickname);
+        await signUpWithEmail(email.trim(), password, trimmedNickname, { agreedToTerms: requiredAgreed });
       }
       // Auth state transition + SignupStep3 celebration handle the rest.
     } catch (err) {

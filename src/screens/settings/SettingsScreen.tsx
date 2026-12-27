@@ -212,13 +212,12 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   }, [biometricTypeName]);
 
   /**
-   * 계정 삭제 실행 — 서버 전수 파기(deleteAccount) → 로컬 파기 → 온보딩
-   * 상태 리셋 → 로그아웃.
+   * 계정 삭제 실행 — 서버 전수 파기(deleteAccount) → 로컬 파기 → 로그아웃
+   * → 온보딩 상태 리셋.
    *
-   * `resetSignupFlow()`는 반드시 `signOut()` **전에** 호출한다:
-   * OnboardingContext의 userId가 사라지면 early-return 하므로(그 함수는
-   * in-memory 플래그도 함께 되돌린다) 순서가 뒤집히면 다음 로그인에서
-   * 온보딩이 완료된 것처럼 보인다.
+   * `resetSignupFlow()`는 `signOut()` **뒤에** 호출한다: 먼저 부르면
+   * 로그아웃이 끝날 때까지 약관 화면이 보인다. 이 콜백이 잡고 있는 함수는
+   * 삭제한 계정의 userId에 묶여 있어 로그아웃 뒤에도 그 계정의 기록을 지운다.
    *
    * 서버가 Auth 레코드까지 지우므로 여기서 deleteCurrentUser()는 호출하지
    * 않는다. 실패는 친화 메시지만 노출하고 로그아웃하지 않는다 — 계정이
@@ -243,14 +242,14 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       }
 
       try {
-        await resetSignupFlow();
-      } catch {
-        // 비치명: 다음 실행에서 온보딩이 한 번 더 뜰 뿐이다.
-      }
-      try {
         await signOut();
       } catch {
         // 계정은 이미 서버에서 삭제됐다 — 로컬 세션 해제 실패는 비치명.
+      }
+      try {
+        await resetSignupFlow();
+      } catch {
+        // 비치명: 다음 실행에서 온보딩이 한 번 더 뜰 뿐이다.
       }
       Alert.alert(
         '삭제 완료',

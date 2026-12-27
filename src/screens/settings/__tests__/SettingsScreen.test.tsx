@@ -1355,11 +1355,12 @@ describe('SettingsScreen', () => {
       });
     });
 
-    // OnboardingContext의 resetSignupFlow는 userId가 없으면 early-return 한다.
-    // signOut 이후에 호출하면 온보딩 플래그가 남아 다음 계정이 온보딩을
-    // 건너뛴다 — 순서를 못 박는다.
-    it('온보딩 리셋을 로그아웃보다 먼저 수행한다', async () => {
-      const mockSignOut = jest.fn().mockResolvedValue(undefined);
+    // 로그인된 채로 기록을 지우면 로그아웃이 끝날 때까지 약관 화면이 보인다.
+    it.each([
+      ['성공하면', () => Promise.resolve()],
+      ['실패해도', () => Promise.reject(new Error('offline'))],
+    ])('로그아웃이 %s 그 뒤에 가입 기록을 지우고 완료를 안내한다', async (_name, signOutResult) => {
+      const mockSignOut = jest.fn(signOutResult);
       const mockResetSignupFlow = jest.fn().mockResolvedValue(undefined);
       (useAuth as jest.Mock).mockReturnValue(
         authWithDeletion({ signOut: mockSignOut }),
@@ -1384,7 +1385,10 @@ describe('SettingsScreen', () => {
 
       const resetOrder = mockResetSignupFlow.mock.invocationCallOrder[0]!;
       const signOutOrder = mockSignOut.mock.invocationCallOrder[0]!;
-      expect(resetOrder).toBeLessThan(signOutOrder);
+      expect(resetOrder).toBeGreaterThan(signOutOrder);
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenLastCalledWith('삭제 완료', expect.any(String)),
+      );
     });
 
     it('삭제 실패 시 로그아웃하지 않고 친화 메시지를 보여준다', async () => {

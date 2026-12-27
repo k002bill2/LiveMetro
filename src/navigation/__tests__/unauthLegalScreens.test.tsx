@@ -34,6 +34,7 @@ jest.mock('@/services/auth/biometricService', () => ({
 }));
 jest.mock('@/screens/auth/EmailLoginScreen', () => ({ __esModule: true, default: () => null, EmailLoginScreen: () => null }));
 jest.mock('@/screens/auth/SignUpScreen', () => ({ __esModule: true, default: () => null, SignUpScreen: () => null }));
+jest.mock('@/screens/auth/TermsConsentScreen', () => ({ TermsConsentScreen: () => 'TERMS' }));
 jest.mock('@/screens/auth/SignupStep2Screen', () => ({ __esModule: true, default: () => null, SignupStep2Screen: () => 'STEP2' }));
 jest.mock('@/screens/auth/SignupStep3Screen', () => ({ __esModule: true, default: () => null, SignupStep3Screen: () => 'STEP3' }));
 jest.mock('@/screens/home/HomeScreen', () => ({ __esModule: true, default: () => null, HomeScreen: () => null }));
@@ -105,7 +106,7 @@ describe('logged-out stack legal documents', () => {
 describe('first signup screen after sign-in', () => {
   it.each([
     ['Kakao account without an email', '', 'STEP2'],
-    ['email account', 'a@test.com', 'STEP3'],
+    ['email account', 'a@test.com', 'TERMS'],
   ])('%s starts at the right screen', async (_label, email, marker) => {
     (useAuth as jest.Mock).mockReturnValue({ user: { id: 'u1', isAnonymous: false, email }, loading: false });
     (useOnboarding as jest.Mock).mockReturnValue({

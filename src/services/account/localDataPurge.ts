@@ -43,7 +43,7 @@ const PRESERVED_KEYS: readonly string[] = [
 
 /**
  * uid를 뒤에 붙여 만드는 계정별 키의 접두(정의: OnboardingContext.tsx,
- * commuteReminderService.ts).
+ * termsConsent.ts, commuteReminderService.ts).
  *
  * 같은 기기의 **다른 계정**은 탈퇴하지 않았으므로 그 계정의 키는 남긴다 —
  * 지우면 그 계정으로 재로그인할 때 온보딩이 다시 뜨고 출퇴근 리마인더가
@@ -53,6 +53,7 @@ const ACCOUNT_SCOPED_KEY_PREFIXES: readonly string[] = [
   '@livemetro/onboarding_complete_',
   '@livemetro/signup_celebration_seen_',
   '@livemetro/signup_terms_agreed_',
+  '@livemetro/started_browsing_',
   '@livemetro_commute_reminders:',
 ];
 

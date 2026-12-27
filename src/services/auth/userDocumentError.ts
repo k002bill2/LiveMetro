@@ -9,3 +9,12 @@ export class UserDocumentError extends Error {
     Object.setPrototypeOf(this, UserDocumentError.prototype);
   }
 }
+
+/** The sign-in worked, but its user document could not be loaded. Signing in again retries. */
+export class UserLoadError extends Error {
+  constructor() {
+    super('계정 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+    this.name = 'UserLoadError';
+    Object.setPrototypeOf(this, UserLoadError.prototype);
+  }
+}

@@ -127,16 +127,17 @@ describe('selectPurgeableKeys — 계정별 키', () => {
     `@livemetro/onboarding_complete_${uid}`,
     `@livemetro/signup_celebration_seen_${uid}`,
     `@livemetro/signup_terms_agreed_${uid}`,
+    `@livemetro/started_browsing_${uid}`,
     `@livemetro_commute_reminders:${uid}`,
   ];
 
-  it('삭제한 계정의 계정별 키 4종을 전부 파기한다', () => {
+  it('삭제한 계정의 계정별 키 5종을 전부 파기한다', () => {
     expect(selectPurgeableKeys(scoped(DELETED), DELETED)).toEqual(scoped(DELETED));
   });
 
   // 같은 기기의 다른 계정은 탈퇴하지 않았다 — 그 계정의 온보딩 완료·리마인더를
   // 지우면 재로그인 시 온보딩이 다시 뜬다(2026-10-05 실기기 실측).
-  it('다른 계정의 계정별 키 4종은 보존한다', () => {
+  it('다른 계정의 계정별 키 5종은 보존한다', () => {
     expect(selectPurgeableKeys(scoped(SURVIVOR), DELETED)).toEqual([]);
   });
 

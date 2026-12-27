@@ -248,7 +248,7 @@ describe('OnboardingContext', () => {
       ),
     });
     await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(false));
-    let saving: Promise<void> = Promise.resolve();
+    let saving: Promise<unknown> = Promise.resolve();
     act(() => { saving = result.current.markTermsAgreed(); });
 
     userId = 'B';
@@ -261,6 +261,30 @@ describe('OnboardingContext', () => {
     });
 
     expect(result.current.hasAgreedToTerms).toBe(false);
+  });
+
+  it('never shows the record of the previous user, not even for one render', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key: string) =>
+      key.endsWith('_A') ? 'true' : null);
+    let userId = 'A';
+    const renders: [string, boolean | null, boolean][] = [];
+    const { result, rerender } = renderHook(() => {
+      const state = useOnboarding();
+      renders.push([userId, state.hasAgreedToTerms, state.isCheckingStatus]);
+      return state;
+    }, {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <OnboardingProvider userId={userId}>{children}</OnboardingProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(true));
+
+    userId = 'B';
+    rerender({});
+    await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(false));
+    const rendersOfB = renders.filter(([id]) => id === 'B');
+    expect(rendersOfB[0]).toEqual(['B', null, true]);
+    expect(rendersOfB.map(([, agreed]) => agreed)).not.toContain(true);
   });
 
   it('should handle storage error on complete', async () => {
