@@ -23,6 +23,6 @@ Preconditions:
 ## Gotchas
 
 - 「로그인 없이 둘러보기」는 `signInAnonymously` 로 운영 Firebase 에 Auth 사용자를 만들고 `users/{uid}` 를 쓴다(`AuthContext.tsx`). 이어서 푸시 토큰(`pushTokens/{uid}`)도 쓸 수 있다 — 사람 승인 없이는 실행하지 않는다.
-- 이메일 로그인 제출·비밀번호 재설정·회원가입 OTP 요청은 운영 Firebase Auth/SMS 를 호출한다.
+- 이메일 로그인 제출·비밀번호 재설정·회원가입 제출은 운영 Firebase Auth 를 호출한다.
 - iOS 에서 Apple 버튼은 늦게 마운트된다(`login.spec.ts` 는 10초 대기).
 - 로그인 세션은 앱 데이터 컨테이너에 남는다. `simctl install` 덮어쓰기는 세션을 유지하고, `simctl uninstall`·`erase` 는 지운다.
