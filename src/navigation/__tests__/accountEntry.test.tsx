@@ -453,6 +453,26 @@ describe('a browsing user who finished onboarding and then links an account', ()
     expect(seen()).toEqual(['terms-consent-header']);
   });
 
+  it('saves the mark at the first sight of the anonymous user, before the document is read', async () => {
+    store.set(`${DONE_KEY}A`, 'true');
+    const documentRead = hold('getDoc');
+    await start(fakeUser('A', null, true));
+    expect(store.get(`${BROWSING_KEY}A`)).toBe('true');
+
+    await documentRead.fail();
+    expect(route()).toBe('Auth');
+    expect(store.get(`${BROWSING_KEY}A`)).toBe('true');
+  });
+
+  it('asks after a restart when only the save at linking failed', async () => {
+    await startBrowsingOffline();
+    writeError = new Error('disk full');
+    await signIn('social-google', linked);
+    writeError = null;
+    await restart(linked);
+    expect(seen()).toEqual(['terms-consent-header']);
+  });
+
   it('asks when the mark is still being saved', async () => {
     heldWrite = { key: `${BROWSING_KEY}A`, open: () => undefined };
     await startBrowsingOffline();
