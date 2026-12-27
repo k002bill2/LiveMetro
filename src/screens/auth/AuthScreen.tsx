@@ -42,9 +42,15 @@ import { OrDivider } from '@/components/auth/OrDivider';
 import { TermsFooter } from '@/components/auth/TermsFooter';
 import { AppStackParamList } from '@/navigation/types';
 import { useAppleAuthAvailability } from '@/hooks/useAppleAuthAvailability';
+import { UserLoadError } from '@/services/auth/userDocumentError';
 import { isSocialAuthError, type SocialSignInResult } from '@/services/auth/social/types';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
+
+const loginErrorMessage = (err: unknown, fallback: string): string => {
+  if (err instanceof UserLoadError) return err.message;
+  return isSocialAuthError(err) ? err.userMessage : fallback;
+};
 
 export const AuthScreen: React.FC = () => {
   const semantic = useSemanticTokens();
@@ -121,7 +127,7 @@ export const AuthScreen: React.FC = () => {
       }
     } catch (err) {
       console.error('Biometric login error:', err);
-      Alert.alert('오류', '생체인증 로그인에 실패했습니다.');
+      Alert.alert('오류', loginErrorMessage(err, '생체인증 로그인에 실패했습니다.'));
     } finally {
       setLoading(false);
     }
@@ -145,9 +151,7 @@ export const AuthScreen: React.FC = () => {
         console.error('Social login error:', err);
         Alert.alert(
           '로그인 실패',
-          isSocialAuthError(err)
-            ? err.userMessage
-            : '로그인 중 문제가 발생했습니다. 다시 시도해주세요.',
+          loginErrorMessage(err, '로그인 중 문제가 발생했습니다. 다시 시도해주세요.'),
         );
       } finally {
         setSocialLoading(null);
@@ -177,7 +181,7 @@ export const AuthScreen: React.FC = () => {
       await signInAnonymously();
     } catch (err) {
       console.error('Anonymous sign in error:', err);
-      Alert.alert('오류', '둘러보기 모드 진입에 실패했습니다.');
+      Alert.alert('오류', loginErrorMessage(err, '둘러보기 모드 진입에 실패했습니다.'));
     } finally {
       setLoading(false);
     }

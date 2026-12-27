@@ -124,7 +124,8 @@ const permutations = (steps: readonly Step[]): Step[][] =>
   steps.length === 0
     ? [[]]
     : steps.flatMap((step) => permutations(steps.filter((s) => s !== step)).map((rest) => [step, ...rest]));
-const ORDERS = permutations([...FLAGS, 'server']).map((order) => [order.join(' > '), order] as const);
+// 'server' (the last-active save) stays pending in these: nothing waits for it.
+const ORDERS = permutations(FLAGS).map((order) => [order.join(' > '), order] as const);
 
 beforeEach(async () => {
   mockSeen.length = 0;

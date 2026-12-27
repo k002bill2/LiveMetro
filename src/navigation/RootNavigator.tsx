@@ -301,10 +301,14 @@ const RootNavigatorContent: React.FC = () => {
     return <LoadingScreen message="앱을 로딩중입니다..." />;
   }
 
+  // Each stack has its own key: without it React reuses the previous stack and
+  // `initialRouteName` is ignored.
+
   // Not authenticated - show welcome/auth flow
   if (!user) {
     return (
       <Stack.Navigator
+        key="auth"
         screenOptions={(props) => ({
           ...buildStackScreenOptions(semantic)(props),
           headerShown: false,
@@ -345,6 +349,7 @@ const RootNavigatorContent: React.FC = () => {
         : 'Onboarding';
     return (
       <Stack.Navigator
+        key="signup"
         screenOptions={(props) => ({
           ...buildStackScreenOptions(semantic)(props),
           headerShown: false,
@@ -373,6 +378,7 @@ const RootNavigatorContent: React.FC = () => {
   // Authenticated and completed onboarding - show main app
   return (
     <Stack.Navigator
+      key="main"
       id={ROOT_STACK_ID}
       // Pushed screens that show the native header (04·24·32 …) share the
       // Settings stack look: page-colour bar, no hairline, 600 title,

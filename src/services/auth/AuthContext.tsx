@@ -32,7 +32,7 @@ import {
   getSocialRevocationTargets,
 } from '@/services/auth/social/socialSdkSessions';
 import { purgeLegacyPlaintextCredentials } from '@/services/auth/legacyCredentialPurge';
-import { UserDocumentError } from '@/services/auth/userDocumentError';
+import { UserDocumentError, UserLoadError } from '@/services/auth/userDocumentError';
 import { saveTermsConsent } from '@/services/auth/termsConsent';
 import { dropPendingBiometricCredentialsUnlessFor } from '@/services/auth/pendingBiometricSetup';
 
@@ -54,6 +54,8 @@ interface AuthContextType {
   // Social sign-in. On failure these reject with a SocialAuthError (Korean
   // userMessage); user cancellation resolves to { status: 'cancelled' } instead
   // of throwing so callers can no-op silently.
+  // Every signIn* method rejects with UserLoadError when the sign-in worked but the
+  // user document could not be read; calling it again retries.
   signInWithGoogle: () => Promise<SocialSignInResult>;
   signInWithApple: () => Promise<SocialSignInResult>;
   signInWithKakao: () => Promise<SocialSignInResult>;
@@ -86,6 +88,13 @@ interface AuthContextType {
   // Throws a Korean user-facing message — including a "최근 로그인 필요"
   // hint when Firebase rejects with `auth/requires-recent-login`.
   deleteCurrentUser: () => Promise<void>;
+}
+
+interface UserDocumentLoad {
+  uid: string;
+  ready: Promise<User>;
+  /** The user was not shown because of an error; the session is still there. */
+  failed: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -171,8 +180,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // Nickname entered at signup. The auth listener builds the user from
   // firebaseUser.displayName, which is still empty while updateProfile runs.
   const signupNameRef = useRef<{ uid: string; displayName: string } | null>(null);
-  // The listener's current user-document read/creation.
-  const userDocReadyRef = useRef<{ uid: string; ready: Promise<User> } | null>(null);
+  // The current user-document read/creation.
+  const userDocReadyRef = useRef<UserDocumentLoad | null>(null);
 
   // The latest email signup that collected the agreements. `recorded` settles once
   // they are saved for the new account, or at once if the signup failed.
@@ -252,6 +261,79 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     void purgeLegacyPlaintextCredentials();
   }, []);
 
+  // Loads the signed-in user. On failure the app shows the login screen but the
+  // session stays: signing out would lose the data of a browsing (anonymous) user.
+  const loadUser = useCallback(async (firebaseUser: FirebaseUser): Promise<void> => {
+    setLoading(true);
+    const load: UserDocumentLoad = {
+      uid: firebaseUser.uid,
+      ready: createOrGetUserDocument(firebaseUser),
+      failed: false,
+    };
+    userDocReadyRef.current = load;
+    // After a wait another account may be signed in, or a newer load running;
+    // that one owns the state then.
+    const isStale = (): boolean =>
+      userDocReadyRef.current !== load || auth.currentUser?.uid !== firebaseUser.uid;
+    try {
+      const userData = await load.ready;
+      // The first screen depends on the agreement record. Other accounts
+      // must not wait for this signup.
+      const consent = signupConsentRef.current;
+      if (consent !== null && consent.email === firebaseUser.email?.toLowerCase()) {
+        await consent.recorded;
+      }
+      if (isStale()) return;
+      // The signup name may have arrived after the document was built.
+      setUser({
+        ...userData,
+        displayName: getSignupName(firebaseUser.uid) || userData.displayName,
+      });
+      setFirebaseUser(firebaseUser);
+
+      // Subscribe to the user document so server-side writes that bypass
+      // this context (e.g. FavoritesContext mutating favoriteStations)
+      // keep the in-memory user fresh instead of going stale until the
+      // next app launch.
+      const userRef = doc(firestore, 'users', firebaseUser.uid);
+      userDocUnsubscribeRef.current = onSnapshot(
+        userRef,
+        (snapshot) => {
+          if (!snapshot.exists()) {
+            return;
+          }
+          const data = snapshot.data();
+          setUser(prev =>
+            prev
+              ? {
+                  ...prev,
+                  preferences: (data.preferences as UserPreferences) || prev.preferences,
+                  subscription: data.subscription || prev.subscription,
+                }
+              : prev,
+          );
+        },
+        (error) => {
+          console.error('Error subscribing to user document:', error);
+        },
+      );
+
+      // Not awaited: Firestore writes stay pending while offline.
+      void updateLastActive(firebaseUser.uid);
+    } catch (error) {
+      console.error('Error creating/getting user document:', error);
+      if (isStale()) return;
+      load.failed = true;
+      dropPendingBiometricCredentialsUnlessFor(null);
+      setUser(null);
+      setFirebaseUser(null);
+    }
+    setLoading(false);
+    // createOrGetUserDocument is recreated every render but only uses refs and
+    // constants; listing it would re-attach the auth listener each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Auth state listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -266,98 +348,57 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       if (firebaseUser) {
-        // After a wait another account may be signed in; its own listener run
-        // owns the state then.
-        const isStale = (): boolean => auth.currentUser?.uid !== firebaseUser.uid;
-        try {
-          const ready = createOrGetUserDocument(firebaseUser);
-          userDocReadyRef.current = { uid: firebaseUser.uid, ready };
-          const userData = await ready;
-          // The first screen depends on the agreement record. Other accounts
-          // must not wait for this signup.
-          const consent = signupConsentRef.current;
-          if (consent !== null && consent.email === firebaseUser.email?.toLowerCase()) {
-            await consent.recorded;
-          }
-          if (isStale()) return;
-          // The signup name may have arrived after the document was built.
-          setUser({
-            ...userData,
-            displayName: getSignupName(firebaseUser.uid) || userData.displayName,
-          });
-          setFirebaseUser(firebaseUser);
-
-          // Subscribe to the user document so server-side writes that bypass
-          // this context (e.g. FavoritesContext mutating favoriteStations)
-          // keep the in-memory user fresh instead of going stale until the
-          // next app launch.
-          const userRef = doc(firestore, 'users', firebaseUser.uid);
-          userDocUnsubscribeRef.current = onSnapshot(
-            userRef,
-            (snapshot) => {
-              if (!snapshot.exists()) {
-                return;
-              }
-              const data = snapshot.data();
-              setUser(prev =>
-                prev
-                  ? {
-                      ...prev,
-                      preferences: (data.preferences as UserPreferences) || prev.preferences,
-                      subscription: data.subscription || prev.subscription,
-                    }
-                  : prev,
-              );
-            },
-            (error) => {
-              console.error('Error subscribing to user document:', error);
-            },
-          );
-
-          // Update last active time
-          await updateLastActive(firebaseUser.uid);
-          if (isStale()) return;
-        } catch (error) {
-          console.error('Error creating/getting user document:', error);
-          if (isStale()) return;
-          dropPendingBiometricCredentialsUnlessFor(null);
-          setUser(null);
-          setFirebaseUser(null);
-        }
+        await loadUser(firebaseUser);
       } else {
+        userDocReadyRef.current = null;
         setUser(null);
         setFirebaseUser(null);
+        setLoading(false);
       }
-
-      setLoading(false);
     });
 
     return () => {
       unsubscribe();
       detachUserDocListener();
     };
-    // Subscribe once per mount: createOrGetUserDocument is recreated every render,
-    // so listing it would tear down and re-attach the auth listener each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detachUserDocListener]);
+  }, [detachUserDocListener, loadUser]);
+
+  // Call after a successful sign-in with the load seen before it. Waits until the
+  // user is loaded; rejects with UserLoadError otherwise. Firebase does not notify
+  // the auth listener when the same uid signs in again, so a load that had already
+  // failed is started again here.
+  const requireLoadedUser = useCallback(async (before: UserDocumentLoad | null): Promise<void> => {
+    const account = auth.currentUser;
+    if (!account || userDocReadyRef.current?.uid !== account.uid) return;
+    if (before?.failed && userDocReadyRef.current === before) void loadUser(account);
+    try {
+      await userDocReadyRef.current.ready;
+    } catch {
+      if (auth.currentUser?.uid === account.uid) throw new UserLoadError();
+    }
+  }, [loadUser]);
 
   const handleSignInAnonymously = useCallback(async (): Promise<void> => {
+    const before = userDocReadyRef.current;
     try {
       await signInAnonymously(auth);
     } catch (error) {
       console.error('Anonymous sign in error:', error);
       throw new Error('익명 로그인에 실패했습니다.');
     }
-  }, []);
+    await requireLoadedUser(before);
+  }, [requireLoadedUser]);
 
   const handleSignInWithEmail = useCallback(async (email: string, password: string): Promise<void> => {
+    const before = userDocReadyRef.current;
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (error) {
       console.error('Email sign in error:', error);
       throw new Error('이메일 로그인에 실패했습니다.');
     }
-  }, []);
+    await requireLoadedUser(before);
+  }, [requireLoadedUser]);
 
   // Saves a signup nickname to local state, the Auth profile and the user
   // document, whichever of this and the auth listener finishes first. Never
@@ -441,19 +482,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // Thin delegates to the social sign-in services. Error/cancel semantics are
   // owned by the services (SocialAuthError / { status: 'cancelled' }); no local
   // try/catch so those semantics reach the screen unchanged.
+  const signInWithSocial = useCallback(async (
+    service: () => Promise<SocialSignInResult>,
+  ): Promise<SocialSignInResult> => {
+    const before = userDocReadyRef.current;
+    const result = await service();
+    if (result.status === 'success') await requireLoadedUser(before);
+    return result;
+  }, [requireLoadedUser]);
+
   const handleSignInWithGoogle = useCallback(
-    (): Promise<SocialSignInResult> => googleSignInService(),
-    [],
+    (): Promise<SocialSignInResult> => signInWithSocial(googleSignInService),
+    [signInWithSocial],
   );
 
   const handleSignInWithApple = useCallback(
-    (): Promise<SocialSignInResult> => appleSignInService(),
-    [],
+    (): Promise<SocialSignInResult> => signInWithSocial(appleSignInService),
+    [signInWithSocial],
   );
 
   const handleSignInWithKakao = useCallback(
-    (): Promise<SocialSignInResult> => kakaoSignInService(),
-    [],
+    (): Promise<SocialSignInResult> => signInWithSocial(kakaoSignInService),
+    [signInWithSocial],
   );
 
   const handleSignOut = useCallback(async (): Promise<void> => {
@@ -502,7 +552,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       await setDoc(userRef, { ...updates, lastActiveAt: new Date() }, { merge: true });
 
       // Update local user state
-      setUser(prev => prev ? { ...prev, ...updates } : null);
+      setUser(prev => prev?.id === firebaseUser.uid ? { ...prev, ...updates } : prev);
 
       // Update Firebase Auth profile if needed
       if (updates.displayName !== undefined) {
@@ -532,7 +582,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         );
 
         setUser(prev =>
-          prev
+          prev?.id === firebaseUser.uid
             ? { ...prev, preferences: { ...prev.preferences, ...updates } }
             : prev,
         );

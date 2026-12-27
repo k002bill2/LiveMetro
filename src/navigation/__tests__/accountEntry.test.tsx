@@ -8,8 +8,9 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { useOnboarding } from '@/contexts/OnboardingContext';
 import { RootNavigator, type RootStackParamList } from '@/navigation/RootNavigator';
-import { AuthProvider } from '@/services/auth/AuthContext';
+import { AuthProvider, useAuth } from '@/services/auth/AuthContext';
 
 interface FakeUser {
   uid: string;
@@ -23,6 +24,7 @@ type Step = 'createUser' | 'getDoc' | 'lastActive' | 'saveDoc';
 
 /** Every signup screen that was rendered, even for one frame. */
 const mockSeen: string[] = [];
+const mockOnboarding: { current: ReturnType<typeof useOnboarding> | null } = { current: null };
 const mockGates: Partial<Record<Step, Promise<void>>> = {};
 const mockFb: {
   listener: (user: FakeUser | null) => unknown;
@@ -146,7 +148,13 @@ jest.mock('@/services/i18n', () => ({
 jest.mock('@/components/common/LoadingScreen', () => ({ LoadingScreen: () => 'LOADING' }));
 jest.mock('@/screens/auth/SignupStep3Screen', () => ({ SignupStep3Screen: () => { mockSeen.push('celebration'); return null; } }));
 jest.mock('@/navigation/OnboardingNavigator', () => ({ OnboardingNavigator: () => { mockSeen.push('onboarding'); return null; } }));
-jest.mock('@/screens/home/HomeScreen', () => ({ HomeScreen: () => { mockSeen.push('main'); return null; } }));
+jest.mock('@/screens/home/HomeScreen', () => ({
+  HomeScreen: () => {
+    mockSeen.push('main');
+    mockOnboarding.current = jest.requireActual('@/contexts/OnboardingContext').useOnboarding();
+    return null;
+  },
+}));
 jest.mock('@/screens/map/SubwayMapScreen', () => ({ __esModule: true, default: () => null, SubwayMapScreen: () => null }));
 jest.mock('@/screens/map/CurrentLocationMapScreen', () => ({ __esModule: true, default: () => null, CurrentLocationMapScreen: () => null }));
 jest.mock('@/screens/favorites/FavoritesScreen', () => ({ __esModule: true, default: () => null, FavoritesScreen: () => null }));
@@ -172,6 +180,7 @@ const typed = `Aa1!${Date.now()}`;
 const store = new Map<string, string>();
 let heldWrite: { key: string; open: () => void } | null = null;
 let writeError: Error | null = null;
+let auth: ReturnType<typeof useAuth>;
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const fakeUser = (uid: string, email: string | null, isAnonymous = false): FakeUser => ({
@@ -190,6 +199,11 @@ const hold = (step: Step): { open: () => Promise<void>; fail: () => Promise<void
     fail: async () => act(async () => { release(); reject(new Error(`${step} failed`)); }),
   };
 };
+const failDocuments = (): void => {
+  const gate = Promise.reject(new Error('document unavailable'));
+  gate.catch(() => undefined);
+  mockGates.getDoc = gate;
+};
 const switchTo = async (user: FakeUser | null): Promise<void> =>
   act(async () => mockFb.setSession(user));
 const press = async (testID: string): Promise<void> =>
@@ -199,10 +213,15 @@ const isLoading = (): boolean => JSON.stringify(screen.toJSON()).includes('LOADI
 const seen = (): string[] => [...new Set(mockSeen)];
 const checked = (id: string): unknown => screen.getByTestId(id).props.accessibilityState.checked;
 
+const Probe = (): null => {
+  auth = useAuth();
+  return null;
+};
 const start = async (session: FakeUser | null = null): Promise<void> => {
   mockFb.current = session;
   render(
     <AuthProvider>
+      <Probe />
       <NavigationContainer ref={navigationRef}>
         <RootNavigator />
       </NavigationContainer>
@@ -426,5 +445,128 @@ describe('email signup already collected the agreement', () => {
     expect(route()).toBe('TermsConsent');
     expect(recordOf('B')).toBeUndefined();
     expect(recordOf('A')).toBe('true');
+  });
+});
+
+describe('user document failure at sign-in', () => {
+  const MESSAGE = '계정 정보를 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+  const alerts = (): unknown[] => (Alert.alert as jest.Mock).mock.calls.map(([, message]) => message);
+  const emailLogin = async (): Promise<void> => {
+    await press('email-cta');
+    fireEvent.changeText(screen.getByTestId('email-input'), 'a@test.com');
+    fireEvent.changeText(screen.getByTestId('password-input'), typed);
+    await press('submit-button');
+  };
+  const METHODS: [string, () => Promise<void>, FakeUser, string][] = [
+    ['Google', () => press('social-google'), fakeUser('A', 'a@test.com'), 'TermsConsent'],
+    ['Apple', () => press('social-apple'), fakeUser('A', 'a@test.com'), 'TermsConsent'],
+    ['Kakao', () => press('social-kakao'), fakeUser('A', null), 'SignupStep2'],
+    ['email', emailLogin, fakeUser('A', 'a@test.com'), 'TermsConsent'],
+    ['browsing', () => press('browse-cta'), fakeUser('A', null, true), 'SignupStep3'],
+  ];
+
+  it.each(METHODS)('%s: tells the user each time and the same account can retry', async (_name, login, user, expected) => {
+    await start();
+    mockFb.next = user;
+    failDocuments();
+    await login();
+    expect(route()).toBe('Auth');
+    expect(alerts()).toEqual([MESSAGE]);
+    await login();
+    expect(alerts()).toEqual([MESSAGE, MESSAGE]);
+
+    delete mockGates.getDoc;
+    await login();
+    expect(route()).toBe(expected);
+    expect(alerts()).toHaveLength(2);
+    expect(mockFb.signOuts).toBe(0);
+  });
+
+  it.each(METHODS)('%s: a session that failed to restore is kept and can be entered', async (_name, login, user, expected) => {
+    failDocuments();
+    await start(user);
+    expect(route()).toBe('Auth');
+    expect(mockFb.current?.uid).toBe('A');
+    expect(mockFb.signOuts).toBe(0);
+
+    delete mockGates.getDoc;
+    mockFb.next = user;
+    await login();
+    expect(route()).toBe(expected);
+    expect(mockFb.signOuts).toBe(0);
+  });
+
+  it('a kept browsing session that is linked to Google keeps its uid and signs in', async () => {
+    failDocuments();
+    await start(fakeUser('A', null, true));
+    delete mockGates.getDoc;
+    await signIn('social-google', fakeUser('A', 'a@test.com'));
+    expect(route()).toBe('TermsConsent');
+    expect(auth.user?.id).toBe('A');
+  });
+
+  it('a late failure of A is not reported to B', async () => {
+    await start();
+    const documentOfA = hold('getDoc');
+    await signIn('social-google', fakeUser('A', 'a@test.com'));
+    delete mockGates.getDoc;
+    await switchTo(fakeUser('B', 'b@test.com'));
+    await documentOfA.fail();
+    expect(auth.user?.id).toBe('B');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('a failure from before a sign-out does not end the new session of the same account', async () => {
+    const first = hold('getDoc');
+    await start(fakeUser('A', 'a@test.com'));
+    delete mockGates.getDoc;
+    await switchTo(null);
+    await switchTo(fakeUser('A', 'a@test.com'));
+    expect(auth.user?.id).toBe('A');
+    await first.fail();
+    expect(auth.user?.id).toBe('A');
+  });
+});
+
+it('enters the app while the last-active save is still pending', async () => {
+  hold('lastActive');
+  await start(fakeUser('A', 'a@test.com'));
+  expect(auth.loading).toBe(false);
+  expect(route()).toBe('TermsConsent');
+});
+
+describe('a save of A that finishes after B signed in', () => {
+  it.each([
+    ['profile', () => auth.updateUserProfile({ displayName: 'A의 이름' })],
+    ['preferences', () => auth.updateUserPreferences({ language: 'en' })],
+  ])('%s does not change B', async (_name, save) => {
+    await start(fakeUser('A', 'a@test.com'));
+    const pending = hold('saveDoc');
+    await act(async () => { void save(); });
+    await switchTo(fakeUser('B', 'b@test.com'));
+    const before = auth.user;
+    await pending.open();
+    expect(auth.user?.id).toBe('B');
+    expect(auth.user).toEqual(before);
+  });
+});
+
+describe('resetting the signup records from the main screen', () => {
+  beforeEach(() => {
+    for (const flag of ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed']) {
+      store.set(`@livemetro/${flag}_A`, 'true');
+    }
+  });
+
+  it.each([
+    ['resetSignupFlow', 'a@test.com', 'TermsConsent'],
+    ['resetSignupFlow', null, 'SignupStep2'],
+    ['resetOnboarding', 'a@test.com', 'Onboarding'],
+  ] as const)('%s with email %s shows %s', async (reset, email, expected) => {
+    await start(fakeUser('A', email));
+    expect(route()).toBe('Home');
+    await act(async () => mockOnboarding.current?.[reset]());
+    expect(route()).toBe(expected);
+    expect(navigationRef.getRootState()?.routes).toHaveLength(1);
   });
 });
