@@ -70,7 +70,8 @@ Seoul API(`getAllStations`) 순 폴백.
 `Profile`(→ `SettingsNavigator` 중첩 스택).
 
 **인증 조건부 루트 스택:**
-- 미인증: `Auth` · `EmailLogin` · `SignupStep1~3` · `SignUp` · `EmailLink` · `Onboarding`
+- 미인증: `Auth` · `EmailLogin` · `SignUp` · `TermsOfService` · `PrivacyPolicy`
+- 가입·온보딩 전: `SignupStep2`(이메일 없는 계정의 약관 동의) · `SignupStep3`(가입 완료) · `EmailLink` · `Onboarding`
 - 인증: `Main`(탭) + 푸시 화면들 — `StationNavigator` · `StationDetail` · `TrainSelection` ·
   `TrainPosition` · `DelayCertificate` · `DelayFeed` · `ReportDetail` · `ReportFeedback` ·
   `AlternativeRoutes` · `RouteGuidance`
