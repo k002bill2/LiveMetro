@@ -593,6 +593,34 @@ describe('accountDeletionService', () => {
       });
     });
 
+    it.each([UID, KAKAO_UID])('약관 변경 이메일 발송 기록을 삭제하고 타인 것은 남긴다 (%s)', async (uid) => {
+      const h = makeHarness();
+      h.db.seed(`legalNoticeDeliveries/terms-3-0_${uid}`, { uid, noticeId: 'terms-3-0', status: 'sent' });
+      h.db.seed(`legalNoticeDeliveries/privacy-5-0_${uid}`, { uid, noticeId: 'privacy-5-0', status: 'failed' });
+      const other = { uid: OTHER_UID, noticeId: 'terms-3-0', status: 'sent' };
+      h.db.seed(`legalNoticeDeliveries/terms-3-0_${OTHER_UID}`, other);
+
+      await deleteAccountAndData(h.deps, uid);
+
+      expect([...h.db.docs.entries()]).toEqual([
+        [`legalNoticeDeliveries/terms-3-0_${OTHER_UID}`, other],
+      ]);
+      expect(h.deletedUsers).toEqual([uid]);
+    });
+
+    it('발송 기록 삭제가 실패하면 그 단계로 보고하고 프로필과 Auth를 남긴다', async () => {
+      const h = makeHarness();
+      seedFullDataset(h.db);
+      h.db.seed(`legalNoticeDeliveries/terms-3-0_${UID}`, { uid: UID, noticeId: 'terms-3-0' });
+      h.db.failingPaths.add(`legalNoticeDeliveries/terms-3-0_${UID}`);
+
+      await expect(deleteAccountAndData(h.deps, UID)).rejects.toMatchObject({
+        failedSteps: ['legalNoticeDeliveries'],
+      });
+      expect(h.db.docs.has(`users/${UID}`)).toBe(true);
+      expect(h.deletedUsers).toEqual([]);
+    });
+
     it('다른 사용자의 문서는 건드리지 않는다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);

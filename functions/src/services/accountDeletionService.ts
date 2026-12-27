@@ -155,6 +155,7 @@ export type PurgeStep =
   | 'smartNotificationSettings'
   | 'pushTokens'
   | 'fcmTokens'
+  | 'legalNoticeDeliveries'
   | 'favorites'
   | 'delayReports'
   | 'delayReportComments'
@@ -451,6 +452,12 @@ const deleteLegacyFavorites = deleteQueriedDocuments('favorites', 'userId');
  */
 const deleteFcmTokens = deleteQueriedDocuments('fcm_tokens', 'userId');
 
+/**
+ * 약관 변경 이메일의 발송 기록. 문서 ID는 `{noticeId}_{uid}`이고 소유는 `uid`
+ * 필드로 표현한다(`legalNotices/deliveryStore.ts`).
+ */
+const deleteLegalNoticeDeliveries = deleteQueriedDocuments('legalNoticeDeliveries', 'uid');
+
 interface PurgeStepRunner {
   readonly step: PurgeStep;
   readonly run: (deps: AccountPurgeDeps, uid: string) => Promise<unknown>;
@@ -483,6 +490,7 @@ const PURGE_STEPS: readonly PurgeStepRunner[] = [
   { step: 'feedback', run: deleteFeedback },
   { step: 'favorites', run: deleteLegacyFavorites },
   { step: 'fcmTokens', run: deleteFcmTokens },
+  { step: 'legalNoticeDeliveries', run: deleteLegalNoticeDeliveries },
   { step: 'pushTokens', run: recursiveDeleteOwnedTree('pushTokens') },
   {
     step: 'smartNotificationSettings',
