@@ -89,6 +89,9 @@ export {
 // Server-side Seoul realtime arrival collector (docs/realtime-arrival-contract.md)
 export { collectRealtimeArrivals } from './triggers/realtimeArrivalCollector';
 
+// Daily e-mail about upcoming changes to the terms (docs/claude/legal-notice-email.md)
+export { sendLegalNotices } from './triggers/legalNoticeSender';
+
 /**
  * Callable function to send email notifications
  *
