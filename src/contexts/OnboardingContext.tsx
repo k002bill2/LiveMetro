@@ -5,7 +5,12 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { saveTermsConsent, termsConsentKey } from '@/services/auth/termsConsent';
+import {
+  clearBrowsingStart,
+  hasBrowsingStart,
+  saveTermsConsent,
+  termsConsentKey,
+} from '@/services/auth/termsConsent';
 
 const ONBOARDING_COMPLETE_KEY = '@livemetro/onboarding_complete';
 const SIGNUP_CELEBRATION_SEEN_KEY = '@livemetro/signup_celebration_seen';
@@ -22,6 +27,11 @@ interface OnboardingContextType {
    * after `markTermsAgreed`.
    */
   hasAgreedToTerms: boolean | null;
+  /**
+   * The current user started without an account (anonymous) on this device. If the
+   * account is linked later, the terms are asked even after onboarding.
+   */
+  hasStartedBrowsing: boolean | null;
   /** True until the records of the current user have been read. */
   isCheckingStatus: boolean;
   completeOnboarding: () => Promise<void>;
@@ -29,7 +39,7 @@ interface OnboardingContextType {
   resetOnboarding: () => Promise<void>;
   /**
    * Resets ALL signup-related flags (onboarding completion, celebration
-   * seen, terms agreed) for the current userId. Used by the dev-only
+   * seen, terms agreed, browsing start) for the current userId. Used by the dev-only
    * "Reset Onboarding" / "Delete Account" shortcuts so the next sign-in
    * re-runs the full SignupStep2 → SignupStep3 → Onboarding flow.
    * Distinct from `resetOnboarding` which only clears the completion flag.
@@ -48,6 +58,7 @@ interface OnboardingRecord {
   hasCompletedOnboarding: boolean;
   hasSeenSignupCelebration: boolean;
   hasAgreedToTerms: boolean;
+  hasStartedBrowsing: boolean;
 }
 
 interface OnboardingProviderProps {
@@ -71,16 +82,18 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
     let cancelled = false;
     const readRecord = async (): Promise<OnboardingRecord> => {
       try {
-        const [onboardingValue, celebrationValue, termsValue] = await Promise.all([
+        const [onboardingValue, celebrationValue, termsValue, hasStartedBrowsing] = await Promise.all([
           AsyncStorage.getItem(`${ONBOARDING_COMPLETE_KEY}_${userId}`),
           AsyncStorage.getItem(`${SIGNUP_CELEBRATION_SEEN_KEY}_${userId}`),
           AsyncStorage.getItem(termsConsentKey(userId)),
+          hasBrowsingStart(userId),
         ]);
         return {
           userId,
           hasCompletedOnboarding: onboardingValue === 'true',
           hasSeenSignupCelebration: celebrationValue === 'true',
           hasAgreedToTerms: termsValue === 'true',
+          hasStartedBrowsing,
         };
       } catch (error) {
         console.error('Error checking onboarding status:', error);
@@ -89,6 +102,7 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
           hasCompletedOnboarding: false,
           hasSeenSignupCelebration: false,
           hasAgreedToTerms: false,
+          hasStartedBrowsing: false,
         };
       }
     };
@@ -148,11 +162,13 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
         AsyncStorage.removeItem(onboardingKey),
         AsyncStorage.removeItem(celebrationKey),
         AsyncStorage.removeItem(termsConsentKey(userId)),
+        clearBrowsingStart(userId),
       ]);
       updateRecord({
         hasCompletedOnboarding: false,
         hasSeenSignupCelebration: false,
         hasAgreedToTerms: false,
+        hasStartedBrowsing: false,
       });
     } catch (error) {
       console.error('Error resetting signup flow:', error);
@@ -183,6 +199,7 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
         hasCompletedOnboarding: current?.hasCompletedOnboarding ?? null,
         hasSeenSignupCelebration: current?.hasSeenSignupCelebration ?? null,
         hasAgreedToTerms: current?.hasAgreedToTerms ?? null,
+        hasStartedBrowsing: current?.hasStartedBrowsing ?? null,
         isCheckingStatus,
         completeOnboarding,
         skipOnboarding,

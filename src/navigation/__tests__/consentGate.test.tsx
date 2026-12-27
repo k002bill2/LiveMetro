@@ -95,9 +95,9 @@ jest.mock('@/screens/route/RoutesTabScreen', () => ({ __esModule: true, default:
 jest.mock('@/screens/prediction', () => ({ __esModule: true, default: () => null, WeeklyPredictionScreen: () => null }));
 jest.mock('@/navigation/SettingsNavigator', () => ({ SettingsNavigator: () => null }));
 
-type Flag = 'onboarding_complete' | 'signup_celebration_seen' | 'signup_terms_agreed';
+type Flag = 'onboarding_complete' | 'signup_celebration_seen' | 'signup_terms_agreed' | 'started_browsing';
 type Step = Flag | 'server';
-const FLAGS: readonly Flag[] = ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed'];
+const FLAGS: readonly Flag[] = ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed', 'started_browsing'];
 
 const reads: Record<string, { resolve: (value: string | null) => void; reject: (error: Error) => void }> = {};
 let openServer: () => void = () => undefined;

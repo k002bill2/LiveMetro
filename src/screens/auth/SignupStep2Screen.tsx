@@ -77,7 +77,7 @@ export const SignupStep2Screen: React.FC = () => {
   const semantic = useSemanticTokens();
   const navigation = useNavigation<Nav>();
   const { firebaseUser, linkEmailToCurrentUser } = useAuth();
-  const { markTermsAgreed } = useOnboarding();
+  const { markTermsAgreed, hasCompletedOnboarding } = useOnboarding();
 
   // Pre-fill from Firebase user only — never from a stash, never from
   // password storage. Users with a previously linked email
@@ -131,8 +131,13 @@ export const SignupStep2Screen: React.FC = () => {
       if (wantsEmailLink) {
         await linkEmailToCurrentUser(email.trim(), password, nickname.trim());
       }
-      await markTermsAgreed();
-      navigation.navigate('SignupStep3');
+      const saved = await markTermsAgreed();
+      if (!hasCompletedOnboarding) {
+        navigation.navigate('SignupStep3');
+      } else if (!saved) {
+        // After onboarding only the saved agreement makes RootNavigator open main.
+        Alert.alert('오류', '동의 내용을 저장하지 못했습니다. 다시 시도해 주세요.');
+      }
     } catch (err) {
       console.error('SignupStep2 submit error:', err);
       const message = err instanceof Error ? err.message : '진행 중 오류가 발생했습니다.';
@@ -150,6 +155,7 @@ export const SignupStep2Screen: React.FC = () => {
     password,
     linkEmailToCurrentUser,
     markTermsAgreed,
+    hasCompletedOnboarding,
     navigation,
   ]);
 

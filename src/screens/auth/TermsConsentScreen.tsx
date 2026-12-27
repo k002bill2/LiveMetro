@@ -31,7 +31,7 @@ export const TermsConsentScreen: React.FC = () => {
   const semantic = useSemanticTokens();
   const navigation = useNavigation<Nav>();
   const { user, signOut } = useAuth();
-  const { markTermsAgreed } = useOnboarding();
+  const { markTermsAgreed, hasCompletedOnboarding } = useOnboarding();
   const agreements = useAgreements(REQUIRED_AGREEMENT_ROWS);
   const [pending, setPending] = useState<'agree' | 'signOut' | null>(null);
 
@@ -50,8 +50,9 @@ export const TermsConsentScreen: React.FC = () => {
       Alert.alert('오류', '동의 내용을 저장하지 못했습니다. 다시 시도해 주세요.');
       return;
     }
-    navigation.navigate('SignupStep3');
-  }, [markTermsAgreed, navigation]);
+    // After onboarding the saved agreement alone makes RootNavigator open main.
+    if (!hasCompletedOnboarding) navigation.navigate('SignupStep3');
+  }, [markTermsAgreed, hasCompletedOnboarding, navigation]);
 
   const handleSwitchAccount = useCallback(async () => {
     setPending('signOut');
@@ -83,7 +84,9 @@ export const TermsConsentScreen: React.FC = () => {
           accessible
           accessibilityLabel={`로그인한 계정 ${email}`}
         >
-          <Mail size={18} color={semantic.labelAlt} strokeWidth={2} />
+          <View style={styles.accountIcon} testID="terms-consent-account-icon">
+            <Mail size={18} color={semantic.labelAlt} strokeWidth={2} />
+          </View>
           <Text style={[styles.accountEmail, { color: semantic.labelNormal }]}>{email}</Text>
         </View>
 
@@ -165,9 +168,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: WANTED_TOKENS.spacing.s2,
   },
-  // flex: 1 makes a long address wrap inside the box.
+  accountIcon: { flexShrink: 0 },
+  // A long address wraps inside the box; the web needs minWidth for that.
   accountEmail: {
     flex: 1,
+    minWidth: 0,
     fontSize: MIN_FONT_SIZE,
     fontFamily: weightToFontFamily('500'),
   },

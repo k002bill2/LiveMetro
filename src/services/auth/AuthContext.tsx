@@ -33,7 +33,7 @@ import {
 } from '@/services/auth/social/socialSdkSessions';
 import { purgeLegacyPlaintextCredentials } from '@/services/auth/legacyCredentialPurge';
 import { UserDocumentError, UserLoadError } from '@/services/auth/userDocumentError';
-import { saveTermsConsent } from '@/services/auth/termsConsent';
+import { markBrowsingStart, saveTermsConsent } from '@/services/auth/termsConsent';
 import { dropPendingBiometricCredentialsUnlessFor } from '@/services/auth/pendingBiometricSetup';
 
 interface AuthContextType {
@@ -348,6 +348,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       if (firebaseUser) {
+        // Before the document read: the account can be linked even if that fails.
+        if (firebaseUser.isAnonymous) void markBrowsingStart(firebaseUser.uid);
         await loadUser(firebaseUser);
       } else {
         userDocReadyRef.current = null;
@@ -486,6 +488,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     service: () => Promise<SocialSignInResult>,
   ): Promise<SocialSignInResult> => {
     const before = userDocReadyRef.current;
+    // The service may link this account; save the mark again in case the first save failed.
+    if (auth.currentUser?.isAnonymous) void markBrowsingStart(auth.currentUser.uid);
     const result = await service();
     if (result.status === 'success') await requireLoadedUser(before);
     return result;

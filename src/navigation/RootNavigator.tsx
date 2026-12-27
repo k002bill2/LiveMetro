@@ -292,6 +292,7 @@ const RootNavigatorContent: React.FC = () => {
     hasCompletedOnboarding,
     hasSeenSignupCelebration,
     hasAgreedToTerms,
+    hasStartedBrowsing,
     isCheckingStatus,
     completeOnboarding,
     skipOnboarding,
@@ -322,7 +323,14 @@ const RootNavigatorContent: React.FC = () => {
     );
   }
 
-  // Authenticated but hasn't completed onboarding (or DEBUG mode).
+  // A linked browsing account keeps its onboarding record but was never asked for the
+  // terms. Other users who finished onboarding are not asked again.
+  const needsTerms =
+    !user.isAnonymous &&
+    hasAgreedToTerms === false &&
+    (!hasCompletedOnboarding || hasStartedBrowsing === true);
+
+  // Authenticated but still needs the terms or onboarding (or DEBUG mode).
   //
   // Possible first screens, in priority order:
   //   1. Terms — signed-in user without an agreement record on this device.
@@ -338,8 +346,7 @@ const RootNavigatorContent: React.FC = () => {
   // We use `initialRouteName` rather than `navigation.navigate` from the
   // unauth stack to avoid the race where the unauth stack unmounts before
   // a navigate call lands.
-  if (!hasCompletedOnboarding || DEBUG_FORCE_ONBOARDING) {
-    const needsTerms = !user.isAnonymous && hasAgreedToTerms === false;
+  if (!hasCompletedOnboarding || needsTerms || DEBUG_FORCE_ONBOARDING) {
     const termsScreen = user.email ? 'TermsConsent' : 'SignupStep2';
     const showCelebration = hasSeenSignupCelebration === false;
     const initial: 'SignupStep2' | 'TermsConsent' | 'SignupStep3' | 'Onboarding' = needsTerms

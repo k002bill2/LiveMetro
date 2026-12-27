@@ -11,6 +11,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { useOnboarding } from '@/contexts/OnboardingContext';
 import { RootNavigator, type RootStackParamList } from '@/navigation/RootNavigator';
 import { AuthProvider, useAuth } from '@/services/auth/AuthContext';
+import { clearBrowsingStart } from '@/services/auth/termsConsent';
 
 interface FakeUser {
   uid: string;
@@ -174,6 +175,8 @@ jest.mock('@/screens/prediction', () => ({ __esModule: true, default: () => null
 jest.mock('@/navigation/SettingsNavigator', () => ({ SettingsNavigator: () => null }));
 
 const TERMS_KEY = '@livemetro/signup_terms_agreed_';
+const DONE_KEY = '@livemetro/onboarding_complete_';
+const BROWSING_KEY = '@livemetro/started_browsing_';
 const LONG_EMAIL = `${'very.long.address.'.repeat(6)}@example.com`;
 const typed = `Aa1!${Date.now()}`;
 
@@ -249,8 +252,20 @@ const submitSignUp = async (account: FakeUser): Promise<void> => {
   await press('submit-button');
 };
 
-beforeEach(() => {
+/** Closes the app and opens it again: only what was stored survives. */
+const restart = async (session: FakeUser): Promise<void> => {
+  screen.unmount();
+  const stored = [...store];
+  await clearBrowsingStart(session.uid);
+  stored.forEach(([key, value]) => store.set(key, value));
   mockSeen.length = 0;
+  mockFb.notifiedUid = null;
+  await start(session);
+};
+
+beforeEach(async () => {
+  mockSeen.length = 0;
+  await clearBrowsingStart('A');
   store.clear();
   heldWrite = null;
   writeError = null;
@@ -302,7 +317,8 @@ describe('terms screen for a new account with an email', () => {
     for (const id of ['email-input', 'nickname-input', 'password-input', 'agreement-marketing', 'agreement-age-detail']) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
-    expect(screen.getByText(LONG_EMAIL)).toHaveStyle({ flex: 1 });
+    expect(screen.getByText(LONG_EMAIL)).toHaveStyle({ flex: 1, minWidth: 0 });
+    expect(screen.getByTestId('terms-consent-account-icon')).toHaveStyle({ flexShrink: 0 });
   });
 
   it.each([
@@ -399,6 +415,102 @@ describe('who is asked', () => {
     await press('signup-step2-cta');
     expect(route()).toBe('SignupStep3');
     expect(seen()).toEqual(['signup-step2-header', 'celebration']);
+  });
+});
+
+describe('a browsing user who finished onboarding and then links an account', () => {
+  const linked = fakeUser('A', 'a@test.com');
+  /** The user document cannot be read at first, so the login screen appears with the session kept. */
+  const startBrowsingOffline = async (): Promise<void> => {
+    store.set(`${DONE_KEY}A`, 'true');
+    failDocuments();
+    await start(fakeUser('A', null, true));
+    expect(route()).toBe('Auth');
+    delete mockGates.getDoc;
+    mockSeen.length = 0;
+  };
+
+  it.each(['social-google', 'social-apple'])('%s: asks for the terms, then opens main without onboarding', async (button) => {
+    await startBrowsingOffline();
+    await signIn(button, linked);
+    expect(route()).toBe('TermsConsent');
+    expect(auth.user?.id).toBe('A');
+
+    await press('agreement-all');
+    await press('terms-consent-cta');
+    expect(route()).toBe('Home');
+    expect(seen()).toEqual(['terms-consent-header', 'main']);
+    expect(console.error).toHaveBeenCalledTimes(1); // the failed document read
+
+    await restart(linked);
+    expect(seen()).toEqual(['main']);
+  });
+
+  it('asks again after a restart before agreeing', async () => {
+    await startBrowsingOffline();
+    await signIn('social-google', linked);
+    await restart(linked);
+    expect(seen()).toEqual(['terms-consent-header']);
+  });
+
+  it('asks when the mark is still being saved', async () => {
+    heldWrite = { key: `${BROWSING_KEY}A`, open: () => undefined };
+    await startBrowsingOffline();
+    await signIn('social-google', linked);
+    expect(route()).toBe('TermsConsent');
+  });
+
+  it('asks when the mark cannot be saved', async () => {
+    writeError = new Error('disk full');
+    await startBrowsingOffline();
+    await signIn('social-google', linked);
+    expect(route()).toBe('TermsConsent');
+  });
+
+  it('saves the mark at linking if the first save failed', async () => {
+    writeError = new Error('disk full');
+    await startBrowsingOffline();
+    writeError = null;
+    await signIn('social-google', linked);
+    await restart(linked);
+    expect(route()).toBe('TermsConsent');
+  });
+
+  it('never asks while still browsing', async () => {
+    store.set(`${DONE_KEY}A`, 'true');
+    await start(fakeUser('A', null, true));
+    expect(seen()).toEqual(['main']);
+    await restart(fakeUser('A', null, true));
+    expect(seen()).toEqual(['main']);
+  });
+
+  it('without an email uses the Kakao screen, reports a failed save and opens main', async () => {
+    await startBrowsingOffline();
+    await signIn('social-google', fakeUser('A', null));
+    expect(route()).toBe('SignupStep2');
+    await press('agreement-all');
+    writeError = new Error('disk full');
+    await press('signup-step2-cta');
+    expect(route()).toBe('SignupStep2');
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+
+    writeError = null;
+    await press('signup-step2-cta');
+    expect(route()).toBe('Home');
+    expect(seen()).toEqual(['signup-step2-header', 'main']);
+  });
+
+  it('without an email can add one and opens main', async () => {
+    await startBrowsingOffline();
+    await signIn('social-google', fakeUser('A', null));
+    fireEvent.changeText(screen.getByTestId('email-input'), 'link@test.com');
+    fireEvent.changeText(screen.getByTestId('nickname-input'), '지수');
+    fireEvent.changeText(screen.getByTestId('password-input'), typed);
+    fireEvent.changeText(screen.getByTestId('password-confirm-input'), typed);
+    await press('agreement-all');
+    await press('signup-step2-cta');
+    expect(route()).toBe('Home');
+    expect(seen()).toEqual(['signup-step2-header', 'main']);
   });
 });
 
@@ -553,7 +665,7 @@ describe('a save of A that finishes after B signed in', () => {
 
 describe('resetting the signup records from the main screen', () => {
   beforeEach(() => {
-    for (const flag of ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed']) {
+    for (const flag of ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed', 'started_browsing']) {
       store.set(`@livemetro/${flag}_A`, 'true');
     }
   });
@@ -568,5 +680,16 @@ describe('resetting the signup records from the main screen', () => {
     await act(async () => mockOnboarding.current?.[reset]());
     expect(route()).toBe(expected);
     expect(navigationRef.getRootState()?.routes).toHaveLength(1);
+  });
+
+  it('after a sign-out clears the records of the previous user without showing the terms', async () => {
+    await start(fakeUser('A', 'a@test.com'));
+    mockSeen.length = 0;
+    const reset = mockOnboarding.current?.resetSignupFlow;
+    await act(async () => auth.signOut());
+    await act(async () => reset?.());
+    expect(store.size).toBe(0);
+    expect(route()).toBe('Auth');
+    expect(seen()).toEqual([]);
   });
 });
