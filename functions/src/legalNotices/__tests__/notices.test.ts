@@ -80,10 +80,11 @@ describe('notice period (KST)', () => {
 });
 
 describe('findTermsNoticeProblems', () => {
-  it('knows 2.5 and 2.6 as not adverse', () => {
+  it('knows 2.5, 2.6 and 2.7 as not adverse', () => {
     expect(TERMS_VERSIONS.map(({ version, isAdverse }) => [version, isAdverse])).toEqual([
       ['2.5', false],
       ['2.6', false],
+      ['2.7', false],
     ]);
   });
 

@@ -189,7 +189,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '이름은 프로필 편집 화면에서 고칠 수 있습니다. 즐겨찾기와 출퇴근 경로도 앱에서 직접 바꿀 수 있습니다.',
       '위치 권한과 알림 권한은 기기 설정에서 끌 수 있습니다.',
       `이동 기록이나 제보, 댓글을 따로 지우고 싶거나 그 밖의 요청이 있으면 ${SUPPORT_EMAIL}으로 보내 주세요. 본인인지 확인한 뒤 지체 없이 처리합니다.`,
-      'LiveMetro는 만 14세 이상을 대상으로 합니다. 이메일, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다.',
+      'LiveMetro는 만 14세 이상을 대상으로 합니다. 이메일, Kakao, Google, Apple로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다.',
     ],
   },
   {
@@ -209,7 +209,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '개인정보 침해 신고: 개인정보침해신고센터(국번 없이 118).',
       '개인정보 분쟁 조정: 개인정보분쟁조정위원회(1833-6972).',
       '중요한 변경은 시행 전에 이 화면에 새 버전과 시행일을 올려 알립니다. 동의가 필요한 변경은 별도로 동의를 받습니다.',
-      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인을 설명했습니다.',
+      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인과 Google, Apple 가입의 연령 확인을 설명했습니다.',
       '4.1 버전에서 바뀐 내용: 휴대전화 가입을 없애고 관련 설명을 고쳤습니다.',
       '4.0 버전에서 바뀐 내용: 운영자 표기, 수집 항목, 보유 기간, 국외 이전, 위치 정보 설명을 앱의 실제 동작에 맞게 고쳤습니다.',
       '이전 버전(문서): 4.1(2026년 12월 27일). https://github.com/k002bill2/LiveMetro/blob/a9a12cae9e96ac1f38a037e4322332149ea32976/PRIVACY_POLICY.md',
@@ -235,10 +235,10 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
 ] as const;
 
 export const TERMS_OF_SERVICE_META: LegalDocumentMeta = {
-  version: '2.6',
+  version: '2.7',
   lastUpdated: LEGAL_LAST_UPDATED,
   intro:
-    '본 약관은 LiveMetro 서비스를 이용하시는 모든 분께 적용됩니다. 이메일, Kakao로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. Google이나 Apple로 로그인하거나 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다. 변경 사항은 이 화면에 새 버전과 시행일을 올려 알립니다.',
+    '본 약관은 LiveMetro 서비스를 이용하시는 모든 분께 적용됩니다. 이메일, Kakao, Google, Apple로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다. 변경 사항은 이 화면에 새 버전과 시행일을 올려 알립니다.',
 } as const;
 
 export const TERMS_SECTIONS: readonly LegalSection[] = [

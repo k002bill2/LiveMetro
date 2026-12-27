@@ -29,6 +29,12 @@ export const TERMS_VERSIONS: readonly TermsVersionRecord[] = [
     reason:
       '휴대전화 가입 삭제와 이메일 개별 통지 약속 추가. 아직 출시 전이라 회원 대상 통지가 필요 없다는 운영자 판단.',
   },
+  {
+    version: '2.7',
+    isAdverse: false,
+    reason:
+      '소개문의 Google·Apple 가입 동의 설명을 실제 화면(직접 체크)에 맞게 고침. 이용자의 권리와 의무는 바뀌지 않음.',
+  },
 ];
 
 /** 현재 약관 버전의 판단이나 통지가 빠졌으면 설명한다. 비어 있으면 정상이다. */

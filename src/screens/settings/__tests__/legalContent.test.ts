@@ -292,8 +292,11 @@ describe('이용약관 원본', () => {
 
   it('동의한 것으로 간주한다고 쓰지 않고 가입 방법별 동의 방식을 안내한다', () => {
     expect(TERMS_OF_SERVICE_META.intro).not.toContain('간주');
-    expect(TERMS_OF_SERVICE_META.intro).toMatch(/이메일, Kakao로 가입할 때[^.]*직접 체크/);
-    expect(TERMS_OF_SERVICE_META.intro).toMatch(/Google이나 Apple로 로그인하거나 둘러보기[^.]*계속 진행하면/);
+    expect(TERMS_OF_SERVICE_META.intro).toContain(
+      '이메일, Kakao, Google, Apple로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다.',
+    );
+    expect(TERMS_OF_SERVICE_META.intro).not.toContain('이메일, Kakao로 가입할 때');
+    expect(TERMS_OF_SERVICE_META.intro).not.toContain('Google이나 Apple로 로그인하거나');
   });
 });
 
@@ -336,8 +339,19 @@ describe('가입 수단별 동의 방식', () => {
   });
 
   // RootNavigator는 이메일이 없는 계정(Kakao)을 체크 화면(SignupStep2)으로 보낸다.
-  it('방침은 Kakao 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
+  it('방침은 Kakao·Google·Apple 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
     const body = PRIVACY_SECTIONS.flatMap((section) => section.body).join('\n');
-    expect(body).toContain('이메일, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
+    expect(body).toContain('이메일, Kakao, Google, Apple로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
+    expect(body).not.toContain('이메일, Kakao로 가입할 때');
+  });
+
+  it('4.2 변경 설명에 Google, Apple 가입의 연령 확인을 담는다', () => {
+    const history = bodyOf('보호책임자와 방침 변경').split('\n');
+    expect(history).toContain(
+      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인과 Google, Apple 가입의 연령 확인을 설명했습니다.',
+    );
+    expect(history).not.toContain(
+      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인을 설명했습니다.',
+    );
   });
 });

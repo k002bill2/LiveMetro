@@ -36,7 +36,7 @@ describe('TermsOfServiceScreen', () => {
   it('renders the version and the revision date from the shared source', () => {
     const { getByText } = render(<TermsOfServiceScreen />);
 
-    expect(getByText('버전 2.6')).toHaveTextContent('버전 2.6');
+    expect(getByText('버전 2.7')).toHaveTextContent('버전 2.7');
     expect(getByText(`최종 개정 ${TERMS_OF_SERVICE_META.lastUpdated}`)).toHaveTextContent(
       `최종 개정 ${TERMS_OF_SERVICE_META.lastUpdated}`,
     );
