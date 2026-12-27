@@ -113,7 +113,11 @@ describe('AuthContext', () => {
 
     // Setup onAuthStateChanged to capture the callback
     mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
-      authStateCallback = callback;
+      // Like the SDK, currentUser is already updated when the listener fires.
+      authStateCallback = (user) => {
+        mockCurrentUser.value = user as typeof mockCurrentUser.value;
+        return callback(user);
+      };
       // Initial call with no user
       setTimeout(() => callback(null), 0);
       // Return unsubscribe function
