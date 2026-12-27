@@ -87,12 +87,12 @@ jobs:
             'KAKAO_APP_ID=1514990' \
             'SENDGRID_API_KEY=' \
             'SENDGRID_SENDER=' \
-            'LEGAL_NOTICE_MODE=off' \
-            'LEGAL_NOTICE_TEST_RECIPIENT=' \
+            'LEGAL_NOTICE_MODE=test' \
+            'LEGAL_NOTICE_TEST_RECIPIENT=k002bill2@gmail.com' \
             'LEGAL_SMTP_HOST=smtp.gmail.com' \
             'LEGAL_SMTP_PORT=465' \
-            'LEGAL_SMTP_USER=' \
-            'LEGAL_SMTP_FROM=' \
+            'LEGAL_SMTP_USER=k002bill2@gmail.com' \
+            'LEGAL_SMTP_FROM=k002bill2@gmail.com' \
             > .env
 
       # 비밀은 run: 본문에 ${{ }} 로 직접 확장하지 않고 env: 로 넘긴다(F-06) — 직접 확장은

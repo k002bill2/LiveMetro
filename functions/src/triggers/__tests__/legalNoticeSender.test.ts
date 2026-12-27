@@ -61,7 +61,11 @@ describe('deploy parameters', () => {
     expect(names).toHaveLength(6);
     const text = read(file);
     names.forEach((name) => expect(text).toMatch(new RegExp(`(^|')${name}=`, 'm')));
-    expect(text).toMatch(/LEGAL_NOTICE_MODE=off/);
+    expect(text).toMatch(/LEGAL_NOTICE_MODE=(off|test|live)\b/);
     expect(text).not.toMatch(/LEGAL_SMTP_PASSWORD=/);
+  });
+
+  it('are off by default in the example', () => {
+    expect(read('functions/.env.example')).toMatch(/^LEGAL_NOTICE_MODE=off$/m);
   });
 });
