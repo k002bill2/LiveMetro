@@ -96,7 +96,7 @@ export interface ShareResult {
 
 const APP_STORE_URL = 'https://apps.apple.com/app/livemetro/id000000000';
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.livemetro';
-const WEB_URL = 'https://livemetro.app';
+const WEB_URL = 'https://livemetro.kr';
 
 // ============================================================================
 // Service

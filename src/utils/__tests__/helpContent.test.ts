@@ -87,6 +87,7 @@ describe('helpContent', () => {
 
     it('앱에서 삭제할 수 없을 때의 문의처로 이메일을 남긴다', () => {
       expect(answer).toMatch(new RegExp(`앱에서 삭제할 수 없.*${SUPPORT_EMAIL}`));
+      expect(answer).toMatch(/문의해주세요\. 본인인지 확인한 뒤 처리합니다\.$/);
     });
   });
 
@@ -116,7 +117,7 @@ describe('helpContent', () => {
       ];
       const emails = texts.flatMap((text) => text.match(/[\w.+-]+@[\w-]+(?:\.[a-z]+)+/g) ?? []);
 
-      const vendorEmails = ['secure@expo.dev', 'info@open-meteo.com'];
+      const vendorEmails = ['secure@expo.dev', 'info@open-meteo.com', 'privacy@vercel.com'];
       const operatorEmails = emails.filter((email) => !vendorEmails.includes(email));
 
       expect(operatorEmails).toHaveLength(6);

@@ -1,6 +1,6 @@
 /**
  * PrivacyPolicyScreen Test Suite
- * Wanted handoff legal layout fed with PRIVACY_SECTIONS (제 1~13 조).
+ * Wanted handoff legal layout fed with PRIVACY_SECTIONS (제 1~14 조).
  */
 
 import React from 'react';
@@ -36,7 +36,7 @@ describe('PrivacyPolicyScreen', () => {
   it('renders the version and the revision date from the shared source', () => {
     const { getByText } = render(<PrivacyPolicyScreen />);
 
-    expect(getByText('버전 4.1')).toHaveTextContent('버전 4.1');
+    expect(getByText('버전 4.2')).toHaveTextContent('버전 4.2');
     expect(getByText(`최종 개정 ${PRIVACY_POLICY_META.lastUpdated}`)).toHaveTextContent(
       `최종 개정 ${PRIVACY_POLICY_META.lastUpdated}`,
     );
@@ -50,16 +50,16 @@ describe('PrivacyPolicyScreen', () => {
     });
   });
 
-  it('renders exactly thirteen sections (제 1 조 ~ 제 13 조)', () => {
+  it('renders exactly fourteen sections (제 1 조 ~ 제 14 조)', () => {
     const { getByTestId, queryByTestId, getByText } = render(
       <PrivacyPolicyScreen />,
     );
 
-    expect(PRIVACY_SECTIONS).toHaveLength(13);
-    expect(getByTestId('legal-section-12')).toBeTruthy();
-    expect(queryByTestId('legal-section-13')).toBeNull();
-    expect(getByText('제 13 조')).toHaveTextContent('제 13 조');
-    expect(getByText('13개 항목')).toHaveTextContent('13개 항목');
+    expect(PRIVACY_SECTIONS).toHaveLength(14);
+    expect(getByTestId('legal-section-13')).toBeTruthy();
+    expect(queryByTestId('legal-section-14')).toBeNull();
+    expect(getByText('제 14 조')).toHaveTextContent('제 14 조');
+    expect(getByText('14개 항목')).toHaveTextContent('14개 항목');
   });
 
   it('renders the retention-period bullet from 제 4 조', () => {

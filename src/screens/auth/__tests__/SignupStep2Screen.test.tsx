@@ -91,10 +91,10 @@ describe('SignupStep2Screen', () => {
   });
 
   it('pre-fills email and nickname from firebaseUser when present', () => {
-    mockFirebaseUser = { email: 'jisoo@livemetro.app', displayName: '지수' };
+    mockFirebaseUser = { email: 'jisoo@livemetro.kr', displayName: '지수' };
     const { getByTestId } = render(<SignupStep2Screen />);
 
-    expect(getByTestId('email-input').props.value).toBe('jisoo@livemetro.app');
+    expect(getByTestId('email-input').props.value).toBe('jisoo@livemetro.kr');
     expect(getByTestId('nickname-input').props.value).toBe('지수');
     // Password fields must NEVER be pre-filled, regardless of firebaseUser.
     expect(getByTestId('password-input').props.value).toBe('');
@@ -136,7 +136,7 @@ describe('SignupStep2Screen', () => {
   it('calls linkEmailToCurrentUser when form is fully filled + agreements met', async () => {
     const { getByTestId } = render(<SignupStep2Screen />);
 
-    fireEvent.changeText(getByTestId('email-input'), 'jisoo@livemetro.app');
+    fireEvent.changeText(getByTestId('email-input'), 'jisoo@livemetro.kr');
     fireEvent.changeText(getByTestId('nickname-input'), '지수');
     fireEvent.changeText(getByTestId('password-input'), 'Pass1234!');
     fireEvent.changeText(getByTestId('password-confirm-input'), 'Pass1234!');
@@ -148,7 +148,7 @@ describe('SignupStep2Screen', () => {
 
     await waitFor(() => {
       expect(mockLinkEmailToCurrentUser).toHaveBeenCalledWith(
-        'jisoo@livemetro.app',
+        'jisoo@livemetro.kr',
         'Pass1234!',
         '지수',
       );
@@ -160,7 +160,7 @@ describe('SignupStep2Screen', () => {
   it('blocks submit when only email is filled but password is empty (incomplete email-link form)', async () => {
     const { getByTestId } = render(<SignupStep2Screen />);
 
-    fireEvent.changeText(getByTestId('email-input'), 'jisoo@livemetro.app');
+    fireEvent.changeText(getByTestId('email-input'), 'jisoo@livemetro.kr');
     fireEvent.press(getByTestId('agreement-terms'));
     fireEvent.press(getByTestId('agreement-privacy'));
     fireEvent.press(getByTestId('agreement-age'));

@@ -20,7 +20,7 @@ const bodyOf = (title: string): string =>
   PRIVACY_SECTIONS.find((section) => section.title === title)?.body.join('\n') ?? '';
 
 describe('개인정보처리방침 원본', () => {
-  it('작성지침 13개 항목을 순서대로 담는다', () => {
+  it('작성지침 13개 항목과 웹사이트 조항을 순서대로 담는다', () => {
     expect(PRIVACY_SECTIONS.map(({ title }) => title)).toEqual([
       '운영자와 적용 범위',
       '처리 목적과 항목',
@@ -35,6 +35,7 @@ describe('개인정보처리방침 원본', () => {
       '이용자의 권리와 연령',
       '자동 수집 장치',
       '보호책임자와 방침 변경',
+      '웹사이트 이용',
     ]);
     expect(PRIVACY_SECTIONS.map(({ num }) => num)).toEqual(
       PRIVACY_SECTIONS.map((_, index) => `제 ${index + 1} 조`),
@@ -170,7 +171,7 @@ describe('개인정보처리방침 원본', () => {
     expect(bodyOf(title)).toMatch(pattern);
   });
 
-  it('이전 방침 세 가지를 실제 본문이 있는 주소로 연결한다', () => {
+  it('이전 방침 네 가지를 실제 본문이 있는 주소로 연결한다', () => {
     const history = bodyOf('보호책임자와 방침 변경');
     const base = 'https://github.com/k002bill2/LiveMetro/blob/8ba583e879d65e5468bdbe1a92906486e0f11858';
 
@@ -178,14 +179,59 @@ describe('개인정보처리방침 원본', () => {
     expect(history).toContain(`${base}/src/screens/settings/legalContent.ts`);
     expect(history).toContain(`${base}/PRIVACY_POLICY.md`);
     expect(history).toMatch(
+      /4\.1\(2026년 12월 27일\)\. https:\/\/github\.com\/k002bill2\/LiveMetro\/blob\/a9a12cae9e96ac1f38a037e4322332149ea32976\/PRIVACY_POLICY\.md/,
+    );
+    expect(history).toMatch(
       /4\.0\(2026년 12월 26일\)\. https:\/\/github\.com\/k002bill2\/LiveMetro\/blob\/6f285a43da6bc05bd7cbb467e2ed1d3ce858fa1d\/PRIVACY_POLICY\.md/,
     );
   });
 
   it('없앤 휴대전화 가입, 인증번호, reCAPTCHA를 안내하지 않는다', () => {
-    expect(policyText).not.toMatch(/reCAPTCHA|_GRECAPTCHA|쿠키|인증번호|인증 문자|휴대전화 가입과 로그인|휴대전화 가입 화면|이메일, 휴대전화/);
+    expect(policyText).not.toMatch(/reCAPTCHA|_GRECAPTCHA|인증번호|인증 문자|휴대전화 가입과 로그인|휴대전화 가입 화면|이메일, 휴대전화/);
     expect(bodyOf('보호책임자와 방침 변경').split('\n')).toContain(
       '4.1 버전에서 바뀐 내용: 휴대전화 가입을 없애고 관련 설명을 고쳤습니다.',
+    );
+  });
+
+  it('4.2 버전으로 앱과 웹사이트에 함께 적용한다고 알린다', () => {
+    expect(PRIVACY_POLICY_META.version).toBe('4.2');
+    expect(bodyOf('운영자와 적용 범위').split('\n')).toContain(
+      '이 방침은 LiveMetro 앱과 livemetro.kr 웹사이트에 적용합니다. 웹사이트에서 처리하는 정보는 제14조에서 설명합니다.',
+    );
+    expect(bodyOf('국외 이전').split('\n').at(-1)).toBe(
+      '웹사이트에 접속할 때의 국외 처리는 제14조에서 설명합니다.',
+    );
+    expect(bodyOf('보호책임자와 방침 변경')).toMatch(/4\.2 버전에서 바뀐 내용: [^\n]*\n4\.1 버전에서 바뀐 내용: /);
+  });
+
+  it('제14조에서 웹사이트 접속 정보의 처리 업체, 항목, 국가, 보유 기간, 연락처를 알린다', () => {
+    const website = PRIVACY_SECTIONS.at(-1);
+    const text = website?.body.join('\n') ?? '';
+
+    expect(website?.num).toBe('제 14 조');
+    expect(website?.title).toBe('웹사이트 이용');
+    expect(website?.body).toHaveLength(8);
+    expect(text).toMatch(/Vercel Inc\.\(미국\)가 접속 IP 주소/);
+    expect(text).toMatch(/처리 국가: 서울을 포함한[^\n]*미국에 있습니다/);
+    expect(text).toMatch(/보유 기간: [^\n]*1시간에서 30일[^\n]*확인하지 못했습니다/);
+    expect(text).toContain('privacy@vercel.com');
+  });
+
+  it('쿠키는 웹사이트에 없다는 설명에서만 언급한다', () => {
+    const cookieLines = policyText.split('\n').filter((line) => line.includes('쿠키'));
+
+    expect(cookieLines).toEqual([
+      'livemetro.kr 웹사이트에는 로그인, 입력란, 쿠키, 이용 행태 분석 도구가 없습니다.',
+    ]);
+  });
+
+  it('이메일 삭제 요청 바로 다음에 본인 확인과 둘러보기·이메일 없는 Kakao 계정의 삭제 방법을 알린다', () => {
+    const deletion = bodyOf('탈퇴와 파기 방법').split('\n');
+    const request = deletion.indexOf(`앱을 쓸 수 없으면 ${SUPPORT_EMAIL}으로 삭제를 요청할 수 있습니다.`);
+
+    expect(request).toBeGreaterThan(-1);
+    expect(deletion[request + 1]).toBe(
+      '이메일로 삭제를 요청하면 본인인지 확인한 뒤 처리합니다. 둘러보기 계정과 이메일 주소를 등록하지 않은 Kakao 계정은 이메일로 본인인지 확인하기 어려우므로 앱에서 직접 삭제해 주세요.',
     );
   });
 
@@ -246,8 +292,11 @@ describe('이용약관 원본', () => {
 
   it('동의한 것으로 간주한다고 쓰지 않고 가입 방법별 동의 방식을 안내한다', () => {
     expect(TERMS_OF_SERVICE_META.intro).not.toContain('간주');
-    expect(TERMS_OF_SERVICE_META.intro).toMatch(/이메일, Kakao로 가입할 때[^.]*직접 체크/);
-    expect(TERMS_OF_SERVICE_META.intro).toMatch(/Google이나 Apple로 로그인하거나 둘러보기[^.]*계속 진행하면/);
+    expect(TERMS_OF_SERVICE_META.intro).toContain(
+      '이메일, Kakao, Google, Apple로 가입할 때는 이용약관 항목에 직접 체크해 동의합니다. 둘러보기를 이용할 때는 로그인 화면의 안내를 확인하고 계속 진행하면 본 약관에 동의하게 됩니다.',
+    );
+    expect(TERMS_OF_SERVICE_META.intro).not.toContain('이메일, Kakao로 가입할 때');
+    expect(TERMS_OF_SERVICE_META.intro).not.toContain('Google이나 Apple로 로그인하거나');
   });
 });
 
@@ -269,15 +318,15 @@ describe('개정일·시행일과 빈칸', () => {
   });
 
   it('최종 개정일과 시행일을 나눠 적는다', () => {
-    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 27일');
-    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 27일');
-    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 3일');
+    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 28일');
+    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 28일');
+    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 4일');
   });
 
   it('방침 제1조와 약관 제3조에 시행일이 보인다', () => {
-    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 3일');
+    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 4일');
     expect(TERMS_SECTIONS[2]?.num).toBe('제 3 조');
-    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 3일');
+    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 4일');
   });
 });
 
@@ -290,8 +339,19 @@ describe('가입 수단별 동의 방식', () => {
   });
 
   // RootNavigator는 이메일이 없는 계정(Kakao)을 체크 화면(SignupStep2)으로 보낸다.
-  it('방침은 Kakao 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
+  it('방침은 Kakao·Google·Apple 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
     const body = PRIVACY_SECTIONS.flatMap((section) => section.body).join('\n');
-    expect(body).toContain('이메일, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
+    expect(body).toContain('이메일, Kakao, Google, Apple로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
+    expect(body).not.toContain('이메일, Kakao로 가입할 때');
+  });
+
+  it('4.2 변경 설명에 Google, Apple 가입의 연령 확인을 담는다', () => {
+    const history = bodyOf('보호책임자와 방침 변경').split('\n');
+    expect(history).toContain(
+      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인과 Google, Apple 가입의 연령 확인을 설명했습니다.',
+    );
+    expect(history).not.toContain(
+      '4.2 버전에서 바뀐 내용: 웹사이트를 적용 범위에 넣고, 이메일로 삭제를 요청할 때의 본인 확인을 설명했습니다.',
+    );
   });
 });

@@ -59,7 +59,7 @@ beforeEach(() => {
 type RenderAPI = ReturnType<typeof render>;
 
 const fillValid = (api: RenderAPI): void => {
-  fireEvent.changeText(api.getByTestId('email-input'), 'jisoo@livemetro.app');
+  fireEvent.changeText(api.getByTestId('email-input'), 'jisoo@livemetro.kr');
   fireEvent.changeText(api.getByTestId('nickname-input'), '지수');
   // 8+ chars · letter · number · symbol → all 4 strength criteria met
   fireEvent.changeText(api.getByTestId('password-input'), 'Pass1234!');
@@ -146,7 +146,7 @@ describe('SignUpScreen', () => {
     fireEvent.press(getByTestId('submit-button'));
 
     await waitFor(() => {
-      expect(mockSignUp).toHaveBeenCalledWith('jisoo@livemetro.app', 'Pass1234!', '지수', { agreedToTerms: true });
+      expect(mockSignUp).toHaveBeenCalledWith('jisoo@livemetro.kr', 'Pass1234!', '지수', { agreedToTerms: true });
     });
     expect(mockLink).not.toHaveBeenCalled();
   });
@@ -161,7 +161,7 @@ describe('SignUpScreen', () => {
     fireEvent.press(getByTestId('submit-button'));
 
     await waitFor(() => {
-      expect(mockLink).toHaveBeenCalledWith('jisoo@livemetro.app', 'Pass1234!', '지수');
+      expect(mockLink).toHaveBeenCalledWith('jisoo@livemetro.kr', 'Pass1234!', '지수');
     });
     expect(mockSignUp).not.toHaveBeenCalled();
   });
