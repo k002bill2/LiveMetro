@@ -1,15 +1,15 @@
 /**
- * SignUpScreen — 회원가입 2/3 (계정 만들기).
+ * SignUpScreen — 회원가입 1/2 (계정 만들기).
  *
  * Wanted v6 hand-off (auth.jsx:324) — full signup form: email + nickname
  * (2~10자) + password (8자 이상 · 영문/숫자/기호) + password confirm + terms
- * box (전체 동의 + 4행). Mirrors SignupStep1's prefix-icon input row pattern.
+ * box (전체 동의 + 4행).
  *
  * Two modes:
  * - 'create' (default): plain signup via createUserWithEmailAndPassword.
- * - 'link': legacy mode for attaching email + password to a phone-only
- *   Firebase user via linkWithCredential. As of the v6 flow, phone-only
- *   users skip this screen and go straight to SignupStep3 celebration.
+ * - 'link': legacy mode for attaching email + password to a signed-in
+ *   Firebase user without an email via linkWithCredential. Those users
+ *   (Kakao) currently go through SignupStep2 instead of this mode.
  *   The `EmailLink` route stays registered in RootNavigator so future
  *   "add email" entry points (e.g., Settings) can navigate here.
  */
@@ -79,11 +79,13 @@ interface AgreementRow {
   id: keyof Agreements;
   label: string;
   required: boolean;
+  /** Legal document opened by the row's detail button. */
+  document?: 'TermsOfService' | 'PrivacyPolicy';
 }
 
 const AGREEMENT_ROWS: readonly AgreementRow[] = [
-  { id: 'terms', label: '이용약관', required: true },
-  { id: 'privacy', label: '개인정보 처리방침', required: true },
+  { id: 'terms', label: '이용약관', required: true, document: 'TermsOfService' },
+  { id: 'privacy', label: '개인정보 처리방침', required: true, document: 'PrivacyPolicy' },
   { id: 'age', label: '만 14세 이상입니다', required: true },
   { id: 'marketing', label: '마케팅 정보 수신', required: false },
 ];
@@ -126,6 +128,12 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
   const toggleOne = useCallback((id: keyof Agreements) => {
     setAgreements((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
+
+  const openDocument = useCallback((document: AgreementRow['document']) => {
+    // The EmailLink stack (link mode) registers no legal document routes.
+    if (!document || isLinkMode) return;
+    navigation.navigate(document);
+  }, [isLinkMode, navigation]);
 
   const handleSubmit = useCallback(async () => {
     if (!email.trim()) {
@@ -237,7 +245,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
         style={styles.flex}
       >
         <SignupHeader
-          currentStep={2}
+          currentStep={1}
           onBack={
             isLinkMode
               ? undefined
@@ -476,8 +484,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
                     accessibilityRole="button"
                     accessibilityLabel={`${row.label} 자세히 보기`}
                     hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                    // TODO: route to terms detail screen — placeholder noop
-                    onPress={() => undefined}
+                    onPress={() => openDocument(row.document)}
                     style={styles.agreementDetail}
                     testID={`agreement-${row.id}-detail`}
                   >

@@ -1,11 +1,13 @@
 /**
- * Logged-out stack → legal documents, against the REAL RootNavigator and
- * native-stack. Only the unrelated screens are stubbed.
+ * Logged-out stack → legal documents, and the first signup screen after
+ * sign-in, against the REAL RootNavigator and native-stack. Only the unrelated screens are stubbed.
  */
 import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { NavigationContainer } from '@react-navigation/native';import { RootNavigator } from '@/navigation/RootNavigator';
+import { NavigationContainer } from '@react-navigation/native';import { useOnboarding } from '@/contexts/OnboardingContext';
+import { RootNavigator } from '@/navigation/RootNavigator';
+import { useAuth } from '@/services/auth/AuthContext';
 
 jest.mock('@/services/auth/AuthContext', () => ({
   useAuth: jest.fn(() => ({ user: null, loading: false })),
@@ -32,9 +34,8 @@ jest.mock('@/services/auth/biometricService', () => ({
 }));
 jest.mock('@/screens/auth/EmailLoginScreen', () => ({ __esModule: true, default: () => null, EmailLoginScreen: () => null }));
 jest.mock('@/screens/auth/SignUpScreen', () => ({ __esModule: true, default: () => null, SignUpScreen: () => null }));
-jest.mock('@/screens/auth/SignupStep1Screen', () => ({ __esModule: true, default: () => null, SignupStep1Screen: () => null }));
-jest.mock('@/screens/auth/SignupStep2Screen', () => ({ __esModule: true, default: () => null, SignupStep2Screen: () => null }));
-jest.mock('@/screens/auth/SignupStep3Screen', () => ({ __esModule: true, default: () => null, SignupStep3Screen: () => null }));
+jest.mock('@/screens/auth/SignupStep2Screen', () => ({ __esModule: true, default: () => null, SignupStep2Screen: () => 'STEP2' }));
+jest.mock('@/screens/auth/SignupStep3Screen', () => ({ __esModule: true, default: () => null, SignupStep3Screen: () => 'STEP3' }));
 jest.mock('@/screens/home/HomeScreen', () => ({ __esModule: true, default: () => null, HomeScreen: () => null }));
 jest.mock('@/screens/map/SubwayMapScreen', () => ({ __esModule: true, default: () => null, SubwayMapScreen: () => null }));
 jest.mock('@/screens/map/CurrentLocationMapScreen', () => ({ __esModule: true, default: () => null, CurrentLocationMapScreen: () => null }));
@@ -98,5 +99,29 @@ describe('logged-out stack legal documents', () => {
 
     expect(openURL.mock.calls).toEqual([['mailto:k002bill2@gmail.com']]);
     openURL.mockRestore();
+  });
+});
+
+describe('first signup screen after sign-in', () => {
+  it.each([
+    ['Kakao account without an email', '', 'STEP2'],
+    ['email account', 'a@test.com', 'STEP3'],
+  ])('%s starts at the right screen', async (_label, email, marker) => {
+    (useAuth as jest.Mock).mockReturnValue({ user: { id: 'u1', isAnonymous: false, email }, loading: false });
+    (useOnboarding as jest.Mock).mockReturnValue({
+      hasCompletedOnboarding: false,
+      hasSeenSignupCelebration: false,
+      hasAgreedToTerms: false,
+      isCheckingStatus: false,
+    });
+
+    render(
+      <NavigationContainer>
+        <RootNavigator />
+      </NavigationContainer>,
+    );
+    await act(async () => undefined);
+
+    expect(JSON.stringify(screen.toJSON())).toContain(marker);
   });
 });

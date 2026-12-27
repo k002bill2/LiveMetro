@@ -311,7 +311,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       [
         '다음 데이터를 영구 삭제합니다 (개발용):',
         '',
-        '• Firebase 계정 (휴대폰 인증 기록 포함)',
+        '• Firebase 계정 (로그인 정보 포함)',
         '• 출퇴근 경로 설정 (종점행 선호 포함)',
         '• 생체 인증 자격증명 (SecureStore)',
         '• 자동 로그인 정보',

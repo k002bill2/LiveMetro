@@ -15,8 +15,8 @@ interface OnboardingContextType {
   hasSeenSignupCelebration: boolean | null;
   /**
    * Tracks whether the current user has accepted the legally required
-   * agreements (이용약관, 개인정보 처리방침, 만 14세 이상). Phone-only users
-   * land on SignupStep2 before SignupStep3 to collect these. `null` while
+   * agreements (이용약관, 개인정보 처리방침, 만 14세 이상). Users without an
+   * email (Kakao) land on SignupStep2 before SignupStep3 to collect these. `null` while
    * the AsyncStorage check is in flight; `false` for new users; `true`
    * after `markTermsAgreed`.
    */

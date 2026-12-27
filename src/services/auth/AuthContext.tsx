@@ -5,7 +5,6 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  ApplicationVerifier,
   User as FirebaseUser,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -17,10 +16,7 @@ import {
   updatePassword,
   reauthenticateWithCredential,
   EmailAuthProvider,
-  PhoneAuthProvider,
-  signInWithCredential,
   linkWithCredential,
-  signInWithPhoneNumber,
   deleteUser,
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
@@ -65,16 +61,8 @@ interface AuthContextType {
   ) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  // Phone auth — request OTP via SMS, returns a verificationId.
-  requestPhoneVerification: (
-    e164PhoneNumber: string,
-    recaptchaVerifier: ApplicationVerifier
-  ) => Promise<string>;
-  // Phone auth — confirm the OTP and sign the user in (creates phone-only user
-  // if no current session, or signs into existing phone-credential user).
-  confirmPhoneCode: (verificationId: string, code: string) => Promise<void>;
   // Link an email/password credential onto the currently signed-in user.
-  // Used after a phone-only sign-in to attach email + displayName, yielding
+  // Used after a sign-in without an email (Kakao) to attach email + displayName, yielding
   // a single Firebase user with both providers.
   linkEmailToCurrentUser: (
     email: string,
@@ -454,53 +442,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, []);
 
-  const handleRequestPhoneVerification = useCallback(async (
-    e164PhoneNumber: string,
-    recaptchaVerifier: ApplicationVerifier
-  ): Promise<string> => {
-    try {
-      const confirmation = await signInWithPhoneNumber(
-        auth,
-        e164PhoneNumber,
-        recaptchaVerifier
-      );
-      return confirmation.verificationId;
-    } catch (error: unknown) {
-      console.error('Phone verification request error:', error);
-      const firebaseError = error as { code?: string };
-      if (firebaseError.code === 'auth/invalid-phone-number') {
-        throw new Error('휴대폰 번호 형식이 올바르지 않습니다.');
-      }
-      if (firebaseError.code === 'auth/too-many-requests') {
-        throw new Error('요청이 너무 많습니다. 잠시 후 다시 시도해주세요.');
-      }
-      if (firebaseError.code === 'auth/quota-exceeded') {
-        throw new Error('SMS 인증 한도를 초과했습니다. 잠시 후 다시 시도해주세요.');
-      }
-      throw new Error('인증번호 요청에 실패했습니다.');
-    }
-  }, []);
-
-  const handleConfirmPhoneCode = useCallback(async (
-    verificationId: string,
-    code: string
-  ): Promise<void> => {
-    try {
-      const credential = PhoneAuthProvider.credential(verificationId, code);
-      await signInWithCredential(auth, credential);
-    } catch (error: unknown) {
-      console.error('Phone code confirmation error:', error);
-      const firebaseError = error as { code?: string };
-      if (firebaseError.code === 'auth/invalid-verification-code') {
-        throw new Error('인증번호가 올바르지 않습니다.');
-      }
-      if (firebaseError.code === 'auth/code-expired') {
-        throw new Error('인증번호가 만료되었습니다. 다시 요청해주세요.');
-      }
-      throw new Error('인증에 실패했습니다.');
-    }
-  }, []);
-
   const handleLinkEmailToCurrentUser = useCallback(async (
     email: string,
     password: string,
@@ -508,13 +449,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   ): Promise<void> => {
     const current = auth.currentUser;
     if (!current) {
-      throw new Error('로그인된 사용자가 없습니다. 본인 인증을 먼저 완료해주세요.');
+      throw new Error('로그인된 사용자가 없습니다. 다시 로그인해주세요.');
     }
 
     // CRITICAL: updateProfile()/linkWithCredential 은 onAuthStateChanged 를 발화하지
     // 않으므로, 갱신 후 AuthContext 의 React state 를 now-mutated currentUser 로 직접
-    // 보정한다. 그렇지 않으면 SignupStep3 축하 화면이 pre-link 스냅샷(phone-only 는
-    // 보통 displayName === '익명 사용자')을 보여준다.
+    // 보정한다. 그렇지 않으면 SignupStep3 축하 화면이 pre-link 스냅샷(이메일이 없는
+    // 계정은 displayName === '익명 사용자'일 수 있다)을 보여준다.
     const syncLocalUser = (): void => {
       setUser((prev) =>
         prev
@@ -527,8 +468,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       );
     };
 
-    // 멱등성: phone-only user 에 이미 email/password provider 가 연결돼 있으면
-    // (재시도·중복 제출·동일 전화번호 재가입) linkWithCredential 재호출이
+    // 멱등성: 이메일 없이 가입한 user 에 이미 email/password provider 가 연결돼 있으면
+    // (재시도·중복 제출) linkWithCredential 재호출이
     // auth/provider-already-linked 로 실패해 가입이 영영 막힌다. 이미 연결돼 있으면
     // link 단계를 건너뛰고 프로필·상태 갱신만 진행한다. (providerData 미보유 user 도
     // 빈 배열로 안전 처리.)
@@ -620,8 +561,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     updateUserPreferences: handleUpdateUserPreferences,
     resetPassword: handleResetPassword,
     changePassword: handleChangePassword,
-    requestPhoneVerification: handleRequestPhoneVerification,
-    confirmPhoneCode: handleConfirmPhoneCode,
     linkEmailToCurrentUser: handleLinkEmailToCurrentUser,
     deleteCurrentUser: handleDeleteCurrentUser,
   }), [
@@ -639,8 +578,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     handleUpdateUserPreferences,
     handleResetPassword,
     handleChangePassword,
-    handleRequestPhoneVerification,
-    handleConfirmPhoneCode,
     handleLinkEmailToCurrentUser,
     handleDeleteCurrentUser,
   ]);

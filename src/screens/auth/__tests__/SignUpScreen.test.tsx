@@ -85,6 +85,13 @@ describe('SignUpScreen', () => {
     expect(getByText(/로그인/)).toBeTruthy();
   });
 
+  it('is step 1 of the 2-step signup', () => {
+    const { getByTestId } = render(<SignUpScreen />);
+
+    expect(getByTestId('signup-step2-header-counter')).toHaveTextContent('1 / 2');
+    expect(getByTestId('signup-step2-header-gauge').props.accessibilityLabel).toBe('회원가입 1단계, 전체 2단계');
+  });
+
   it('describes email signup benefits without claiming pattern learning', () => {
     const { getByText } = render(<SignUpScreen />);
     expect(getByText(/출퇴근 기록 저장과/)).toBeTruthy();

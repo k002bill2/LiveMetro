@@ -21,7 +21,6 @@ import { OnboardingProvider, useOnboarding } from '../contexts/OnboardingContext
 import { AuthScreen } from '../screens/auth/AuthScreen';
 import { EmailLoginScreen } from '../screens/auth/EmailLoginScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
-import { SignupStep1Screen } from '../screens/auth/SignupStep1Screen';
 import { SignupStep2Screen } from '../screens/auth/SignupStep2Screen';
 import { SignupStep3Screen } from '../screens/auth/SignupStep3Screen';
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -64,7 +63,6 @@ const DEBUG_FORCE_ONBOARDING = __DEV__ && false;
 export type RootStackParamList = {
   Auth: undefined;
   EmailLogin: undefined;
-  SignupStep1: undefined;
   SignUp: undefined;
   SignupStep2: undefined;
   SignupStep3: undefined;
@@ -295,7 +293,6 @@ const RootNavigatorContent: React.FC = () => {
       >
         <Stack.Screen name="Auth" component={AuthScreen} />
         <Stack.Screen name="EmailLogin" component={EmailLoginScreen} />
-        <Stack.Screen name="SignupStep1" component={SignupStep1Screen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
         <Stack.Screen
           name="TermsOfService"
@@ -316,7 +313,7 @@ const RootNavigatorContent: React.FC = () => {
   // Authenticated but hasn't completed onboarding (or DEBUG mode).
   //
   // Three possible first screens, in priority order:
-  //   1. SignupStep2 — phone-only user who hasn't accepted terms yet.
+  //   1. SignupStep2 — user without an email (e.g. Kakao) who hasn't accepted terms yet.
   //      Required by 정보통신망법 (Terms of Service) + 개인정보보호법
   //      §22-2 (만 14세 이상 확인). Email signup users skip this because
   //      they collect agreements inline in SignUpScreen 'create' mode.
@@ -328,8 +325,8 @@ const RootNavigatorContent: React.FC = () => {
   // unauth stack to avoid the race where the unauth stack unmounts before
   // a navigate call lands.
   if (!hasCompletedOnboarding || DEBUG_FORCE_ONBOARDING) {
-    const phoneOnly = !user.isAnonymous && (user.email == null || user.email === '');
-    const needsTerms = phoneOnly && hasAgreedToTerms === false;
+    const hasNoEmail = !user.isAnonymous && (user.email == null || user.email === '');
+    const needsTerms = hasNoEmail && hasAgreedToTerms === false;
     const showCelebration = hasSeenSignupCelebration === false;
     const initial: 'SignupStep2' | 'SignupStep3' | 'Onboarding' = needsTerms
       ? 'SignupStep2'

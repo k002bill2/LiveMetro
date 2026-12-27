@@ -34,8 +34,6 @@ const methodKoreanName = (method: string): string | null => {
       return 'Google';
     case 'apple.com':
       return 'Apple';
-    case 'phone':
-      return '휴대폰 인증';
     default:
       return null;
   }

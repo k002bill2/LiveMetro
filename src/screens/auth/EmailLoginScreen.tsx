@@ -248,7 +248,7 @@ export const EmailLoginScreen: React.FC = () => {
           <TouchableOpacity
             testID="goto-signup"
             style={styles.linkRow}
-            onPress={() => navigation.navigate('SignupStep1')}
+            onPress={() => navigation.navigate('SignUp')}
           >
             <Text style={[styles.linkText, styles.linkTextStrong, { color: semantic.primaryNormal }]}>
               계정이 없으신가요? 가입하기

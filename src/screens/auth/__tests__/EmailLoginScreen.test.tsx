@@ -12,10 +12,11 @@ import { isBiometricAvailable } from '@/services/auth/biometricService';
 import { EmailLoginScreen } from '../EmailLoginScreen';
 
 const mockSignIn = jest.fn((..._args: unknown[]) => Promise.resolve());
+const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(() => ({
-    navigate: jest.fn(),
+    navigate: mockNavigate,
     canGoBack: jest.fn(() => true),
     goBack: jest.fn(),
   })),
@@ -109,5 +110,19 @@ describe('EmailLoginScreen session persistence', () => {
       '@livemetro_auto_login_enabled',
       expect.anything()
     );
+  });
+});
+
+describe('EmailLoginScreen signup entry', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('"가입하기" opens the email signup form', () => {
+    const { getByTestId } = render(<EmailLoginScreen />);
+
+    fireEvent.press(getByTestId('goto-signup'));
+
+    expect(mockNavigate.mock.calls).toEqual([['SignUp']]);
   });
 });

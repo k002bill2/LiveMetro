@@ -5,7 +5,7 @@
  * user can later sign in with Face ID / fingerprint. EmailLoginScreen has
  * password in scope when prompting; SignupStep3 (the celebration screen)
  * does NOT — password was entered on a different screen (SignUpScreen,
- * step 2/3) and must not flow through navigation params (visible in dev
+ * step 1/2) and must not flow through navigation params (visible in dev
  * tools / state persistence).
  *
  * This module is the minimal in-memory bridge: SignUpScreen.handleSubmit

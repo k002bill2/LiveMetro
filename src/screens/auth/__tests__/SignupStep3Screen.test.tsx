@@ -208,7 +208,7 @@ describe('SignupStep3Screen', () => {
   });
 
   it('substitutes "신규 사용자" when AuthContext leaves the legacy "익명 사용자" fallback', () => {
-    // Phone-only users who skip SignupStep2 nickname input get
+    // No-email users who skip SignupStep2 nickname input get
     // displayName === '익명 사용자' from AuthContext.createOrGetUser-
     // Document. The celebration screen treats that as "no name set" and
     // shows the friendlier '신규 사용자' instead.
@@ -228,32 +228,25 @@ describe('SignupStep3Screen', () => {
     expect(queryByText('환영해요, 익명 사용자님')).toBeNull();
   });
 
-  it('falls back to a masked phone number when the user has no email (phone-only)', () => {
+  it('renders no contact row and never shows a phone number when the account has no email', () => {
     const { useAuth } = require('@/services/auth/AuthContext');
     (useAuth as jest.Mock).mockReturnValueOnce({
       user: { id: 'u1', displayName: '신규 사용자', email: '' },
       firebaseUser: { email: null, phoneNumber: '+821098765432' },
     });
 
-    const { getByTestId, queryByText } = render(<SignupStep3Screen />);
+    const { queryByTestId, queryByText } = render(<SignupStep3Screen />);
 
-    // Email is absent → contact label should show masked phone (010-****-XXXX).
-    const contactRow = getByTestId('signup-step3-contact');
-    expect(contactRow.props.children).toBe('010-****-5432');
-    // No raw phone or full email leakage.
-    expect(queryByText('+821098765432')).toBeNull();
-    expect(queryByText('gildong@test.com')).toBeNull();
+    expect(queryByTestId('signup-step3-contact')).toBeNull();
+    expect(queryByText(/5432/)).toBeNull();
   });
 
-  it('renders no contact row at all when both email and phoneNumber are absent', () => {
-    const { useAuth } = require('@/services/auth/AuthContext');
-    (useAuth as jest.Mock).mockReturnValueOnce({
-      user: { id: 'u1', displayName: '신규 사용자', email: '' },
-      firebaseUser: { email: null, phoneNumber: null },
-    });
+  it('is step 2 of the 2-step signup and labels the badge "가입 완료"', () => {
+    const { getByTestId, queryByText } = render(<SignupStep3Screen />);
 
-    const { queryByTestId } = render(<SignupStep3Screen />);
-    expect(queryByTestId('signup-step3-contact')).toBeNull();
+    expect(getByTestId('signup-step3-header-counter')).toHaveTextContent('2 / 2');
+    expect(getByTestId('signup-step3-verify-badge')).toHaveTextContent('가입 완료');
+    expect(queryByText('인증 완료')).toBeNull();
   });
 
   it('ignores rapid double-taps on the CTA — markCelebrationSeen runs once', async () => {

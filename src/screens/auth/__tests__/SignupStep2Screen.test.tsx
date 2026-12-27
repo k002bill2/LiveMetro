@@ -4,12 +4,12 @@
  * Critical invariants under test:
  *   1. Required agreements ALWAYS gate the CTA (compliance with 정통망법 +
  *      개인정보보호법 §22-2).
- *   2. Empty form + agreed → phone-only path (markTermsAgreed only,
+ *   2. Empty form + agreed → no-email path (markTermsAgreed only,
  *      linkEmailToCurrentUser NOT called).
  *   3. Filled form + agreed → email link path (linkEmailToCurrentUser
  *      called with trimmed email + nickname).
  *   4. Pre-fill from firebaseUser when email/displayName already exist.
- *   5. Forward navigation only — never goBack to SignupStep1.
+ *   5. Forward navigation only — the first screen after a Kakao sign-in has no back.
  */
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -78,6 +78,13 @@ describe('SignupStep2Screen', () => {
     expect(getByTestId('signup-step2-cta')).toBeTruthy();
   });
 
+  it('is step 1 of the 2-step signup, without a back button', () => {
+    const { getByTestId, queryByTestId } = render(<SignupStep2Screen />);
+
+    expect(getByTestId('signup-step2-header-counter')).toHaveTextContent('1 / 2');
+    expect(queryByTestId('signup-step2-header-back')).toBeNull();
+  });
+
   it('describes email signup benefits without claiming pattern learning', () => {
     const { getByText } = render(<SignupStep2Screen />);
     expect(getByText(/출퇴근 기록 저장과/)).toBeTruthy();
@@ -111,7 +118,7 @@ describe('SignupStep2Screen', () => {
     });
   });
 
-  it('proceeds phone-only (linkEmailToCurrentUser NOT called) when form empty + required agreements met', async () => {
+  it('proceeds without an email (linkEmailToCurrentUser NOT called) when form empty + required agreements met', async () => {
     const { getByTestId } = render(<SignupStep2Screen />);
     fireEvent.press(getByTestId('agreement-terms'));
     fireEvent.press(getByTestId('agreement-privacy'));
