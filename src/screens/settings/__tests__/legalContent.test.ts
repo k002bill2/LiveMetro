@@ -315,15 +315,15 @@ describe('개정일·시행일과 빈칸', () => {
   });
 
   it('최종 개정일과 시행일을 나눠 적는다', () => {
-    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 27일');
-    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 27일');
-    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 3일');
+    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 28일');
+    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 28일');
+    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 4일');
   });
 
   it('방침 제1조와 약관 제3조에 시행일이 보인다', () => {
-    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 3일');
+    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 4일');
     expect(TERMS_SECTIONS[2]?.num).toBe('제 3 조');
-    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 3일');
+    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 4일');
   });
 });
 

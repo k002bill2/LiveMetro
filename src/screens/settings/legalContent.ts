@@ -21,10 +21,10 @@ export interface LegalDocumentMeta {
 const OPERATOR_NAME = '강영환';
 
 /** 방침과 약관의 최종 개정일. 문장을 고치면 이 값도 고치고 PRIVACY_POLICY.md를 다시 생성한다. */
-const LEGAL_LAST_UPDATED = '2026년 12월 27일';
+const LEGAL_LAST_UPDATED = '2026년 12월 28일';
 
 /** 방침과 약관의 시행일. 고치면 PRIVACY_POLICY.md를 다시 생성한다. */
-export const LEGAL_EFFECTIVE_DATE = '2027년 1월 3일';
+export const LEGAL_EFFECTIVE_DATE = '2027년 1월 4일';
 
 export const PRIVACY_POLICY_META: LegalDocumentMeta = {
   version: '4.2',
