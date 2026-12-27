@@ -22,6 +22,7 @@ import { AuthScreen } from '../screens/auth/AuthScreen';
 import { EmailLoginScreen } from '../screens/auth/EmailLoginScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { SignupStep2Screen } from '../screens/auth/SignupStep2Screen';
+import { TermsConsentScreen } from '../screens/auth/TermsConsentScreen';
 import { SignupStep3Screen } from '../screens/auth/SignupStep3Screen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { SubwayMapScreen } from '../screens/map/SubwayMapScreen';
@@ -65,6 +66,7 @@ export type RootStackParamList = {
   EmailLogin: undefined;
   SignUp: undefined;
   SignupStep2: undefined;
+  TermsConsent: undefined;
   SignupStep3: undefined;
   EmailLink: undefined;
   PrivacyPolicy: undefined;
@@ -318,11 +320,13 @@ const RootNavigatorContent: React.FC = () => {
 
   // Authenticated but hasn't completed onboarding (or DEBUG mode).
   //
-  // Three possible first screens, in priority order:
-  //   1. SignupStep2 — user without an email (e.g. Kakao) who hasn't accepted terms yet.
+  // Possible first screens, in priority order:
+  //   1. Terms — signed-in user without an agreement record on this device.
   //      Required by 정보통신망법 (Terms of Service) + 개인정보보호법
-  //      §22-2 (만 14세 이상 확인). Email signup users skip this because
-  //      they collect agreements inline in SignUpScreen 'create' mode.
+  //      §22-2 (만 14세 이상 확인). SignupStep2 (also offers to add an email)
+  //      without an email (e.g. Kakao), TermsConsent with one. Email signup
+  //      collects the agreements in SignUpScreen and AuthContext records them
+  //      before the user reaches this point.
   //   2. SignupStep3 — fresh signup celebration (once per user, gated by
   //      `hasSeenSignupCelebration`).
   //   3. Onboarding — returning user who hasn't completed onboarding.
@@ -331,11 +335,11 @@ const RootNavigatorContent: React.FC = () => {
   // unauth stack to avoid the race where the unauth stack unmounts before
   // a navigate call lands.
   if (!hasCompletedOnboarding || DEBUG_FORCE_ONBOARDING) {
-    const hasNoEmail = !user.isAnonymous && (user.email == null || user.email === '');
-    const needsTerms = hasNoEmail && hasAgreedToTerms === false;
+    const needsTerms = !user.isAnonymous && hasAgreedToTerms === false;
+    const termsScreen = user.email ? 'TermsConsent' : 'SignupStep2';
     const showCelebration = hasSeenSignupCelebration === false;
-    const initial: 'SignupStep2' | 'SignupStep3' | 'Onboarding' = needsTerms
-      ? 'SignupStep2'
+    const initial: 'SignupStep2' | 'TermsConsent' | 'SignupStep3' | 'Onboarding' = needsTerms
+      ? termsScreen
       : showCelebration
         ? 'SignupStep3'
         : 'Onboarding';
@@ -351,6 +355,7 @@ const RootNavigatorContent: React.FC = () => {
           {() => <SignUpScreen mode="link" />}
         </Stack.Screen>
         <Stack.Screen name="SignupStep2" component={SignupStep2Screen} />
+        <Stack.Screen name="TermsConsent" component={TermsConsentScreen} />
         <Stack.Screen name="SignupStep3" component={SignupStep3Screen} />
         {legalDocumentScreens}
         <Stack.Screen name="Onboarding">

@@ -33,6 +33,7 @@ import {
 } from '@/services/auth/social/socialSdkSessions';
 import { purgeLegacyPlaintextCredentials } from '@/services/auth/legacyCredentialPurge';
 import { UserDocumentError } from '@/services/auth/userDocumentError';
+import { saveTermsConsent } from '@/services/auth/termsConsent';
 import { dropPendingBiometricCredentialsUnlessFor } from '@/services/auth/pendingBiometricSetup';
 
 interface AuthContextType {
@@ -42,7 +43,14 @@ interface AuthContextType {
   signInAnonymously: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   // Rejects with UserDocumentError when the account exists but its document failed.
-  signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>;
+  // `agreedToTerms`: the form collected the required agreements; they are
+  // recorded for the new account before it becomes the current user.
+  signUpWithEmail: (
+    email: string,
+    password: string,
+    displayName?: string,
+    options?: { agreedToTerms: boolean },
+  ) => Promise<void>;
   // Social sign-in. On failure these reject with a SocialAuthError (Korean
   // userMessage); user cancellation resolves to { status: 'cancelled' } instead
   // of throwing so callers can no-op silently.
@@ -166,6 +174,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // The listener's current user-document read/creation.
   const userDocReadyRef = useRef<{ uid: string; ready: Promise<User> } | null>(null);
 
+  // The latest email signup that collected the agreements. `recorded` settles once
+  // they are saved for the new account, or at once if the signup failed.
+  const signupConsentRef = useRef<{ email: string; recorded: Promise<unknown> } | null>(null);
+
   const getSignupName = (uid: string): string | undefined =>
     signupNameRef.current?.uid === uid ? signupNameRef.current.displayName : undefined;
 
@@ -261,6 +273,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const ready = createOrGetUserDocument(firebaseUser);
           userDocReadyRef.current = { uid: firebaseUser.uid, ready };
           const userData = await ready;
+          // The first screen depends on the agreement record. Other accounts
+          // must not wait for this signup.
+          const consent = signupConsentRef.current;
+          if (consent !== null && consent.email === firebaseUser.email?.toLowerCase()) {
+            await consent.recorded;
+          }
           if (isStale()) return;
           // The signup name may have arrived after the document was built.
           setUser({
@@ -396,11 +414,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const handleSignUpWithEmail = useCallback(async (
     email: string,
     password: string,
-    displayName?: string
+    displayName?: string,
+    options?: { agreedToTerms: boolean },
   ): Promise<void> => {
     let account: FirebaseUser;
     try {
-      ({ user: account } = await createUserWithEmailAndPassword(auth, email, password));
+      const created = createUserWithEmailAndPassword(auth, email, password);
+      signupConsentRef.current = options?.agreedToTerms
+        ? {
+            email: email.toLowerCase(),
+            recorded: created.then(({ user: { uid } }) => saveTermsConsent(uid), () => undefined),
+          }
+        : null;
+      ({ user: account } = await created);
 
       if (displayName) {
         await saveSignupName(account, displayName);

@@ -146,7 +146,7 @@ describe('SignUpScreen', () => {
     fireEvent.press(getByTestId('submit-button'));
 
     await waitFor(() => {
-      expect(mockSignUp).toHaveBeenCalledWith('jisoo@livemetro.app', 'Pass1234!', '지수');
+      expect(mockSignUp).toHaveBeenCalledWith('jisoo@livemetro.app', 'Pass1234!', '지수', { agreedToTerms: true });
     });
     expect(mockLink).not.toHaveBeenCalled();
   });

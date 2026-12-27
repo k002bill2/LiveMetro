@@ -248,7 +248,7 @@ describe('OnboardingContext', () => {
       ),
     });
     await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(false));
-    let saving: Promise<void> = Promise.resolve();
+    let saving: Promise<unknown> = Promise.resolve();
     act(() => { saving = result.current.markTermsAgreed(); });
 
     userId = 'B';

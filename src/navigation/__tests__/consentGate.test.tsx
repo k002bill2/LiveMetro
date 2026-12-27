@@ -73,6 +73,7 @@ jest.mock('@/screens/auth/AuthScreen', () => ({ AuthScreen: () => null }));
 jest.mock('@/screens/auth/EmailLoginScreen', () => ({ EmailLoginScreen: () => null }));
 jest.mock('@/screens/auth/SignUpScreen', () => ({ SignUpScreen: () => null }));
 jest.mock('@/screens/auth/SignupStep2Screen', () => ({ SignupStep2Screen: () => { mockSeen.push('terms'); return null; } }));
+jest.mock('@/screens/auth/TermsConsentScreen', () => ({ TermsConsentScreen: () => { mockSeen.push('terms-with-email'); return null; } }));
 jest.mock('@/screens/auth/SignupStep3Screen', () => ({ SignupStep3Screen: () => { mockSeen.push('celebration'); return null; } }));
 jest.mock('@/navigation/OnboardingNavigator', () => ({ OnboardingNavigator: () => { mockSeen.push('onboarding'); return null; } }));
 jest.mock('@/screens/home/HomeScreen', () => ({ HomeScreen: () => { mockSeen.push('main'); return null; } }));
@@ -150,7 +151,7 @@ afterEach(() => {
 describe.each(ORDERS)('%s', (_name, order) => {
   it.each([
     ['new Kakao user starts at the terms', null, null, 'terms'],
-    ['new email user starts at the celebration', 'a@test.com', null, 'celebration'],
+    ['new Google user starts at the terms', 'a@test.com', null, 'terms-with-email'],
     ['onboarded Kakao user goes straight to main', null, 'true', 'main'],
     ['onboarded email user goes straight to main', 'a@test.com', 'true', 'main'],
   ])('%s', async (_case, email, stored, expected) => {
