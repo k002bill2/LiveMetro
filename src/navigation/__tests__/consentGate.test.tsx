@@ -73,6 +73,7 @@ jest.mock('@/screens/auth/AuthScreen', () => ({ AuthScreen: () => null }));
 jest.mock('@/screens/auth/EmailLoginScreen', () => ({ EmailLoginScreen: () => null }));
 jest.mock('@/screens/auth/SignUpScreen', () => ({ SignUpScreen: () => null }));
 jest.mock('@/screens/auth/SignupStep2Screen', () => ({ SignupStep2Screen: () => { mockSeen.push('terms'); return null; } }));
+jest.mock('@/screens/auth/TermsConsentScreen', () => ({ TermsConsentScreen: () => { mockSeen.push('terms-with-email'); return null; } }));
 jest.mock('@/screens/auth/SignupStep3Screen', () => ({ SignupStep3Screen: () => { mockSeen.push('celebration'); return null; } }));
 jest.mock('@/navigation/OnboardingNavigator', () => ({ OnboardingNavigator: () => { mockSeen.push('onboarding'); return null; } }));
 jest.mock('@/screens/home/HomeScreen', () => ({ HomeScreen: () => { mockSeen.push('main'); return null; } }));
@@ -94,9 +95,9 @@ jest.mock('@/screens/route/RoutesTabScreen', () => ({ __esModule: true, default:
 jest.mock('@/screens/prediction', () => ({ __esModule: true, default: () => null, WeeklyPredictionScreen: () => null }));
 jest.mock('@/navigation/SettingsNavigator', () => ({ SettingsNavigator: () => null }));
 
-type Flag = 'onboarding_complete' | 'signup_celebration_seen' | 'signup_terms_agreed';
+type Flag = 'onboarding_complete' | 'signup_celebration_seen' | 'signup_terms_agreed' | 'started_browsing';
 type Step = Flag | 'server';
-const FLAGS: readonly Flag[] = ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed'];
+const FLAGS: readonly Flag[] = ['onboarding_complete', 'signup_celebration_seen', 'signup_terms_agreed', 'started_browsing'];
 
 const reads: Record<string, { resolve: (value: string | null) => void; reject: (error: Error) => void }> = {};
 let openServer: () => void = () => undefined;
@@ -123,7 +124,8 @@ const permutations = (steps: readonly Step[]): Step[][] =>
   steps.length === 0
     ? [[]]
     : steps.flatMap((step) => permutations(steps.filter((s) => s !== step)).map((rest) => [step, ...rest]));
-const ORDERS = permutations([...FLAGS, 'server']).map((order) => [order.join(' > '), order] as const);
+// 'server' (the last-active save) stays pending in these: nothing waits for it.
+const ORDERS = permutations(FLAGS).map((order) => [order.join(' > '), order] as const);
 
 beforeEach(async () => {
   mockSeen.length = 0;
@@ -150,7 +152,7 @@ afterEach(() => {
 describe.each(ORDERS)('%s', (_name, order) => {
   it.each([
     ['new Kakao user starts at the terms', null, null, 'terms'],
-    ['new email user starts at the celebration', 'a@test.com', null, 'celebration'],
+    ['new Google user starts at the terms', 'a@test.com', null, 'terms-with-email'],
     ['onboarded Kakao user goes straight to main', null, 'true', 'main'],
     ['onboarded email user goes straight to main', 'a@test.com', 'true', 'main'],
   ])('%s', async (_case, email, stored, expected) => {

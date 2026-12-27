@@ -176,6 +176,7 @@ export type AppStackParamList = {
   EmailLogin: undefined;
   SignUp: undefined;
   SignupStep2: undefined;
+  TermsConsent: undefined;
   SignupStep3: undefined;
   // Post-auth/!hasCompletedOnboarding stack — for a signed-in user
   // without an email who needs to attach email + password.
