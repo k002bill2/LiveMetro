@@ -27,6 +27,7 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { analyzeAuthError, printFirebaseDebugInfo } from '@/utils/firebaseDebug';
 import { AppStackParamList } from '@/navigation/types';
 import { SignupHeader } from '@/components/auth/SignupHeader';
+import { UserDocumentError } from '@/services/auth/userDocumentError';
 import {
   consumePendingBiometricCredentials,
   setPendingBiometricCredentials,
@@ -178,6 +179,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
       // Auth state transition + SignupStep3 celebration handle the rest.
     } catch (err) {
       consumePendingBiometricCredentials();
+      if (err instanceof UserDocumentError) {
+        Alert.alert('가입은 완료됐어요', err.message);
+        return;
+      }
       console.error('Signup error:', err);
       const debugInfo = analyzeAuthError(err);
       printFirebaseDebugInfo(debugInfo);
