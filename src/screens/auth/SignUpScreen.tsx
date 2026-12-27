@@ -27,7 +27,10 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { analyzeAuthError, printFirebaseDebugInfo } from '@/utils/firebaseDebug';
 import { AppStackParamList } from '@/navigation/types';
 import { SignupHeader } from '@/components/auth/SignupHeader';
-import { setPendingBiometricCredentials } from '@/services/auth/pendingBiometricSetup';
+import {
+  consumePendingBiometricCredentials,
+  setPendingBiometricCredentials,
+} from '@/services/auth/pendingBiometricSetup';
 
 const isValidEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
@@ -130,10 +133,9 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
   }, []);
 
   const openDocument = useCallback((document: AgreementRow['document']) => {
-    // The EmailLink stack (link mode) registers no legal document routes.
-    if (!document || isLinkMode) return;
+    if (!document) return;
     navigation.navigate(document);
-  }, [isLinkMode, navigation]);
+  }, [navigation]);
 
   const handleSubmit = useCallback(async () => {
     if (!email.trim()) {
@@ -162,6 +164,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
     }
 
     setLoading(true);
+    // Stash credentials so SignupStep3 can offer a biometric setup prompt when
+    // the user taps the celebration CTA. Must precede the call: the auth
+    // listener can show SignupStep3 before the call resolves.
+    setPendingBiometricCredentials({ email: email.trim(), password });
     try {
       const trimmedNickname = nickname.trim();
       if (isLinkMode) {
@@ -169,12 +175,9 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
       } else {
         await signUpWithEmail(email.trim(), password, trimmedNickname);
       }
-      // Stash credentials so SignupStep3 can offer a biometric setup prompt
-      // when the user taps the celebration CTA. The pending module clears
-      // them after a single consume.
-      setPendingBiometricCredentials({ email: email.trim(), password });
       // Auth state transition + SignupStep3 celebration handle the rest.
     } catch (err) {
+      consumePendingBiometricCredentials();
       console.error('Signup error:', err);
       const debugInfo = analyzeAuthError(err);
       printFirebaseDebugInfo(debugInfo);

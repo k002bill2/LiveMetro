@@ -32,6 +32,7 @@ import {
   getSocialRevocationTargets,
 } from '@/services/auth/social/socialSdkSessions';
 import { purgeLegacyPlaintextCredentials } from '@/services/auth/legacyCredentialPurge';
+import { dropPendingBiometricCredentialsUnlessFor } from '@/services/auth/pendingBiometricSetup';
 
 interface AuthContextType {
   user: User | null;
@@ -157,6 +158,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     units: 'metric',
   });
 
+  // Nickname entered at signup. The auth listener builds the user from
+  // firebaseUser.displayName, which is still empty while updateProfile runs.
+  const signupNameRef = useRef<{ uid: string; displayName: string } | null>(null);
+  // The listener's current user-document read/creation.
+  const userDocReadyRef = useRef<{ uid: string; ready: Promise<User> } | null>(null);
+
+  const getSignupName = (uid: string): string | undefined =>
+    signupNameRef.current?.uid === uid ? signupNameRef.current.displayName : undefined;
+
   // Create or get user document
   const createOrGetUserDocument = async (firebaseUser: FirebaseUser): Promise<User> => {
     const userRef = doc(firestore, 'users', firebaseUser.uid);
@@ -167,7 +177,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return {
         id: firebaseUser.uid,
         email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || '익명 사용자',
+        // The document name covers a signup whose Auth profile save failed.
+        displayName: firebaseUser.displayName || userData.displayName || '익명 사용자',
         isAnonymous: firebaseUser.isAnonymous,
         profilePicture: firebaseUser.photoURL,
         preferences: userData.preferences || getDefaultPreferences(),
@@ -180,7 +191,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const newUser: User = {
         id: firebaseUser.uid,
         email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || '익명 사용자',
+        displayName: getSignupName(firebaseUser.uid) || firebaseUser.displayName || '익명 사용자',
         isAnonymous: firebaseUser.isAnonymous,
         profilePicture: firebaseUser.photoURL,
         preferences: getDefaultPreferences(),
@@ -234,11 +245,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       // Any auth transition invalidates the previous user's doc subscription.
       detachUserDocListener();
+      // A previous account's signup password and nickname must not carry over.
+      dropPendingBiometricCredentialsUnlessFor(firebaseUser?.email);
+      if (signupNameRef.current?.uid !== firebaseUser?.uid) {
+        signupNameRef.current = null;
+      }
 
       if (firebaseUser) {
         try {
-          const userData = await createOrGetUserDocument(firebaseUser);
-          setUser(userData);
+          const ready = createOrGetUserDocument(firebaseUser);
+          userDocReadyRef.current = { uid: firebaseUser.uid, ready };
+          const userData = await ready;
+          // The signup name may have arrived after the document was built.
+          setUser({
+            ...userData,
+            displayName: getSignupName(firebaseUser.uid) || userData.displayName,
+          });
           setFirebaseUser(firebaseUser);
 
           // Subscribe to the user document so server-side writes that bypass
@@ -272,6 +294,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           await updateLastActive(firebaseUser.uid);
         } catch (error) {
           console.error('Error creating/getting user document:', error);
+          dropPendingBiometricCredentialsUnlessFor(null);
           setUser(null);
           setFirebaseUser(null);
         }
@@ -310,6 +333,40 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, []);
 
+  // Saves a signup nickname to local state, the Auth profile and the user
+  // document, whichever of this and the auth listener finishes first. Never
+  // throws: the account already exists, so failing the signup here would leave
+  // the user unable to retry with the same email.
+  const saveSignupName = useCallback(async (
+    account: FirebaseUser,
+    displayName: string,
+  ): Promise<void> => {
+    const { uid } = account;
+    signupNameRef.current = { uid, displayName };
+    setUser((prev) => (prev?.id === uid ? { ...prev, displayName } : prev));
+
+    const saveToDocument = async (): Promise<void> => {
+      // If the listener has not started, it creates the document with this name.
+      if (userDocReadyRef.current?.uid !== uid) return;
+      try {
+        // Wait for creation: a merge into a missing document would leave it
+        // without preferences, and creation would overwrite the name.
+        await userDocReadyRef.current.ready;
+        await setDoc(doc(firestore, 'users', uid), { displayName }, { merge: true });
+      } catch (error) {
+        console.error('Error saving signup name to user document:', error);
+      }
+    };
+    // Not awaited: Firestore writes stay pending while offline.
+    void saveToDocument();
+
+    try {
+      await updateProfile(account, { displayName });
+    } catch (error) {
+      console.error('Error saving signup name to auth profile:', error);
+    }
+  }, []);
+
   const handleSignUpWithEmail = useCallback(async (
     email: string,
     password: string,
@@ -319,13 +376,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
 
       if (displayName && userCredential.user) {
-        await updateProfile(userCredential.user, { displayName });
+        await saveSignupName(userCredential.user, displayName);
       }
     } catch (error) {
       console.error('Email sign up error:', error);
       throw new Error('계정 생성에 실패했습니다.');
     }
-  }, []);
+  }, [saveSignupName]);
 
   // Thin delegates to the social sign-in services. Error/cancel semantics are
   // owned by the services (SocialAuthError / { status: 'cancelled' }); no local
@@ -483,7 +540,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await linkWithCredential(current, credential);
       }
       if (displayName) {
-        await updateProfile(current, { displayName });
+        await saveSignupName(current, displayName);
       }
       syncLocalUser();
     } catch (error: unknown) {
@@ -492,11 +549,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // 경쟁 상태로 이미 연결됨 — 인증·연결은 완료된 상태이므로 성공으로 간주한다.
       if (firebaseError.code === 'auth/provider-already-linked') {
         if (displayName) {
-          try {
-            await updateProfile(current, { displayName });
-          } catch {
-            // best-effort: 프로필 갱신 실패가 가입 성공을 막지 않는다.
-          }
+          await saveSignupName(current, displayName);
         }
         syncLocalUser();
         return;
@@ -512,7 +565,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       throw new Error('계정 생성에 실패했습니다.');
     }
-  }, []);
+  }, [saveSignupName]);
 
   const handleChangePassword = useCallback(async (
     currentPassword: string,

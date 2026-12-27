@@ -9,13 +9,16 @@
  * tools / state persistence).
  *
  * This module is the minimal in-memory bridge: SignUpScreen.handleSubmit
- * sets credentials on link/signup success; SignupStep3.handleCta consumes
- * (read + clear). The credentials live only in JS heap for the few
- * seconds between SignUp success and the user tapping the Step3 CTA.
+ * sets credentials before the signup call (a slow call must not stash them
+ * after SignupStep3 is already done) and clears them if it fails;
+ * SignupStep3.handleCta consumes (read + clear). The credentials live only in
+ * JS heap for the few seconds between submit and the user tapping the Step3 CTA.
  *
  * Safety:
  * - No persistence (no AsyncStorage / SecureStore writes from this module).
  * - `consume()` always clears, so a successful read can only happen once.
+ * - They are only handed to the account they belong to; AuthContext drops them
+ *   on sign-out, account switch, and user-document failure.
  * - On app foreground/background or unmount, the module-level ref drops
  *   with the JS context.
  */
@@ -33,6 +36,27 @@ let pending: PendingBiometricCredentials | null = null;
  */
 export const setPendingBiometricCredentials = (creds: PendingBiometricCredentials): void => {
   pending = { ...creds };
+};
+
+const isPendingFor = (email: string | null | undefined): boolean =>
+  pending !== null && pending.email.trim().toLowerCase() === email?.trim().toLowerCase();
+
+/**
+ * Drop stashed credentials unless they belong to `email` (case-insensitive).
+ * With no email, always drops them.
+ */
+export const dropPendingBiometricCredentialsUnlessFor = (email?: string | null): void => {
+  if (!isPendingFor(email)) pending = null;
+};
+
+/**
+ * Clear stashed credentials and return them only if they belong to `email`.
+ */
+export const consumePendingBiometricCredentialsFor = (
+  email: string | null | undefined,
+): PendingBiometricCredentials | null => {
+  dropPendingBiometricCredentialsUnlessFor(email);
+  return consumePendingBiometricCredentials();
 };
 
 /**

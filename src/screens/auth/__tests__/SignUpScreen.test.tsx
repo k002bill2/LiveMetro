@@ -36,6 +36,7 @@ jest.mock('@/utils/firebaseDebug', () => ({
 
 jest.mock('@/services/auth/pendingBiometricSetup', () => ({
   setPendingBiometricCredentials: jest.fn(),
+  consumePendingBiometricCredentials: jest.fn(),
 }));
 
 jest.mock('lucide-react-native', () => {

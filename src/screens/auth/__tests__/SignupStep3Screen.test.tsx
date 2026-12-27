@@ -37,8 +37,8 @@ jest.mock('@/services/theme/themeContext', () => ({
 
 jest.mock('@/services/auth/AuthContext', () => ({
   useAuth: jest.fn(() => ({
-    user: { id: 'u1', displayName: '홍길동', email: 'gildong@test.com' },
-    firebaseUser: { email: 'gildong@test.com', phoneNumber: '+821012345678' },
+    user: { id: 'u1', displayName: '홍길동', email: 'a@test.com' },
+    firebaseUser: { email: 'a@test.com', phoneNumber: '+821012345678' },
   })),
 }));
 
@@ -105,7 +105,7 @@ describe('SignupStep3Screen', () => {
     expect(getByTestId('signup-step3-subtitle')).toBeTruthy();
     expect(getByText(/가입이 완료되었어요/)).toBeTruthy();
     expect(getByTestId('signup-step3-avatar-initial').props.children).toBe('홍');
-    expect(getByText('gildong@test.com')).toBeTruthy();
+    expect(getByText('a@test.com')).toBeTruthy();
     expect(getByTestId('signup-step3-verify-badge')).toBeTruthy();
     expect(getByTestId('signup-step3-checklist-label').props.children).toBe('다음 단계 · 1분이면 끝나요');
     expect(getByTestId('checklist-commute')).toBeTruthy();
@@ -193,6 +193,19 @@ describe('SignupStep3Screen', () => {
     // Both Alerts fired (setup prompt + success acknowledgement).
     expect(alertSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
     alertSpy.mockRestore();
+  });
+
+  it('drops credentials that belong to another account without offering them', async () => {
+    const typed = `Aa1!${Date.now()}`;
+    setPendingBiometricCredentials({ email: 'other@test.com', password: typed });
+    mockIsBiometricAvailable.mockResolvedValue(true);
+
+    const { getByTestId } = render(<SignupStep3Screen />);
+    fireEvent.press(getByTestId('signup-step3-cta'));
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('Onboarding'));
+    expect(mockIsBiometricAvailable).not.toHaveBeenCalled();
+    expect(consumePendingBiometricCredentials()).toBeNull();
   });
 
   it('clears pending biometric credentials when the screen unmounts before CTA', () => {

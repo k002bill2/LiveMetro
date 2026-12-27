@@ -52,7 +52,10 @@ import {
   isBiometricAvailable,
   isBiometricLoginEnabled,
 } from '@/services/auth/biometricService';
-import { consumePendingBiometricCredentials } from '@/services/auth/pendingBiometricSetup';
+import {
+  consumePendingBiometricCredentials,
+  consumePendingBiometricCredentialsFor,
+} from '@/services/auth/pendingBiometricSetup';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -124,7 +127,7 @@ export const SignupStep3Screen: React.FC = () => {
   }, []);
 
   const promptBiometricSetup = useCallback(async (): Promise<void> => {
-    const creds = consumePendingBiometricCredentials();
+    const creds = consumePendingBiometricCredentialsFor(user?.email);
     if (!creds) return;
     try {
       const available = await isBiometricAvailable();
@@ -162,7 +165,7 @@ export const SignupStep3Screen: React.FC = () => {
     } catch (err) {
       console.error('Biometric setup prompt error:', err);
     }
-  }, []);
+  }, [user?.email]);
 
   const handleCta = useCallback(async () => {
     if (submitting) return;
