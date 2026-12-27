@@ -98,7 +98,7 @@ describe('개인정보처리방침 원본', () => {
   });
 
   it.each([
-    ['Google의 전화번호 보관 기간', '제3자 제공과 외부 조회', /전화번호[^\n]*일시적으로[^\n]*보관 기간은 운영자가 확인하지 못했습니다/],
+    ['Google의 전화번호 보관 기간', '제3자 제공과 외부 조회', /이전 버전에서 휴대전화 인증을 이용했다면 전화번호[^\n]*일시적으로[^\n]*보관 기간은 운영자가 확인하지 못했습니다/],
   ])('찾지 못한 값(%s)은 운영자가 확인하지 못했다고 알린다', (_label, title, pattern) => {
     expect(bodyOf(title)).toMatch(pattern);
   });
@@ -170,21 +170,23 @@ describe('개인정보처리방침 원본', () => {
     expect(bodyOf(title)).toMatch(pattern);
   });
 
-  it('이전 방침 두 가지를 실제 본문이 있는 주소로 연결한다', () => {
+  it('이전 방침 세 가지를 실제 본문이 있는 주소로 연결한다', () => {
     const history = bodyOf('보호책임자와 방침 변경');
     const base = 'https://github.com/k002bill2/LiveMetro/blob/8ba583e879d65e5468bdbe1a92906486e0f11858';
 
     expect(history).toMatch(/3\.2\(2025년 11월 1일\)\. 앱 소스 파일의 앞부분에 있습니다/);
     expect(history).toContain(`${base}/src/screens/settings/legalContent.ts`);
     expect(history).toContain(`${base}/PRIVACY_POLICY.md`);
+    expect(history).toMatch(
+      /4\.0\(2026년 12월 26일\)\. https:\/\/github\.com\/k002bill2\/LiveMetro\/blob\/6f285a43da6bc05bd7cbb467e2ed1d3ce858fa1d\/PRIVACY_POLICY\.md/,
+    );
   });
 
-  it('reCAPTCHA가 처리하는 항목과 쿠키, 광고 미사용을 알린다', () => {
-    const automatic = bodyOf('자동 수집 장치');
-
-    expect(automatic).toContain('IP 주소, 기기 정보, 이용 행동 정보');
-    expect(automatic).toContain('필수 쿠키');
-    expect(automatic).toMatch(/맞춤 광고에 쓰지 않는다/);
+  it('없앤 휴대전화 가입, 인증번호, reCAPTCHA를 안내하지 않는다', () => {
+    expect(policyText).not.toMatch(/reCAPTCHA|_GRECAPTCHA|쿠키|인증번호|인증 문자|휴대전화 가입과 로그인|휴대전화 가입 화면|이메일, 휴대전화/);
+    expect(bodyOf('보호책임자와 방침 변경').split('\n')).toContain(
+      '4.1 버전에서 바뀐 내용: 휴대전화 가입을 없애고 관련 설명을 고쳤습니다.',
+    );
   });
 
   it('문의 이메일 보관 기간과 Google 계약 법인을 알린다', () => {
@@ -196,12 +198,12 @@ describe('개인정보처리방침 원본', () => {
     );
   });
 
-  it('웹 삭제 요청과 휴대전화 인증의 사실 설명은 그대로 둔다', () => {
+  it('웹 삭제 요청과 이전 버전 휴대전화 인증의 사실 설명을 둔다', () => {
     expect(bodyOf('탈퇴와 파기 방법').split('\n')).toContain(
       `앱을 쓸 수 없으면 ${SUPPORT_EMAIL}으로 삭제를 요청할 수 있습니다.`,
     );
     expect(bodyOf('제3자 제공과 외부 조회').split('\n')).toContain(
-      '휴대전화 인증을 이용하면 전화번호가 Google에 전송됩니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
+      '이전 버전에서 휴대전화 인증을 이용했다면 전화번호가 Google에 전송되었습니다. Google은 이 번호를 인증 처리 외에 자사 서비스 전반의 스팸과 악용을 막는 데에도 일시적으로 보관하고 이용합니다. 구체적인 보관 기간은 운영자가 확인하지 못했습니다.',
     );
   });
 
@@ -233,15 +235,18 @@ describe('이용약관 원본', () => {
     expect(termsText).not.toMatch(/주식회사|회사/);
   });
 
-  it('없는 공지 기능이나 일괄 개별 통지를 약속하지 않고, 법령상 통지는 남긴다', () => {
+  it('없는 공지 기능을 약속하지 않고, 불리한 변경의 이메일 통지와 법령상 통지를 알린다', () => {
     expect(termsText).not.toMatch(/앱 내 공지|이메일 등으로 개별 통지/);
-    expect(termsText).toMatch(/30일 이전부터 이 화면에 공지/);
+    expect(TERMS_SECTIONS[2]?.body).toContain(
+      '이용자에게 불리한 변경은 시행일 30일 이전부터 이 화면에 공지하고, 이메일 주소가 등록된 회원에게는 이메일로도 개별 통지합니다. 법령에 따라 개별 통지가 필요한 변경은 법령이 정한 방법으로 따로 알립니다.',
+    );
+    expect(termsText).not.toContain('휴대전화');
     expect(termsText).toMatch(/법령에 따라 개별 통지가 필요한 변경은/);
   });
 
   it('동의한 것으로 간주한다고 쓰지 않고 가입 방법별 동의 방식을 안내한다', () => {
     expect(TERMS_OF_SERVICE_META.intro).not.toContain('간주');
-    expect(TERMS_OF_SERVICE_META.intro).toMatch(/이메일, 휴대전화, Kakao로 가입할 때[^.]*직접 체크/);
+    expect(TERMS_OF_SERVICE_META.intro).toMatch(/이메일, Kakao로 가입할 때[^.]*직접 체크/);
     expect(TERMS_OF_SERVICE_META.intro).toMatch(/Google이나 Apple로 로그인하거나 둘러보기[^.]*계속 진행하면/);
   });
 });
@@ -264,28 +269,29 @@ describe('개정일·시행일과 빈칸', () => {
   });
 
   it('최종 개정일과 시행일을 나눠 적는다', () => {
-    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 26일');
-    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 26일');
-    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 2일');
+    expect(PRIVACY_POLICY_META.lastUpdated).toBe('2026년 12월 27일');
+    expect(TERMS_OF_SERVICE_META.lastUpdated).toBe('2026년 12월 27일');
+    expect(LEGAL_EFFECTIVE_DATE).toBe('2027년 1월 3일');
   });
 
   it('방침 제1조와 약관 제3조에 시행일이 보인다', () => {
-    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 2일');
+    expect(PRIVACY_SECTIONS[0]?.body).toContain('시행일: 2027년 1월 3일');
     expect(TERMS_SECTIONS[2]?.num).toBe('제 3 조');
-    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 2일');
+    expect(TERMS_SECTIONS[2]?.body[0]).toBe('이 약관의 시행일: 2027년 1월 3일');
   });
 });
 
 describe('가입 수단별 동의 방식', () => {
-  it('방침은 휴대전화번호를 동의받고 Google에 보낸다고 안내하고, 받지 않는 가입 항목을 적지 않는다', () => {
-    expect(bodyOf('처리 목적과 항목')).toMatch(/휴대전화번호\(가입 화면에서 동의를 받습니다\)/);
-    expect(bodyOf('제3자 제공과 외부 조회')).toMatch(/동의한 경우에만 인증 문자를 요청합니다/);
+  it('방침은 휴대전화번호를 새로 받지 않고 기존 계정의 번호는 탈퇴할 때 지운다고 안내한다', () => {
+    expect(bodyOf('처리 목적과 항목').split('\n')).toContain(
+      '휴대전화번호: 새로 받지 않습니다. 이전 버전에서 휴대전화로 가입한 계정에는 번호가 남아 있으며, 탈퇴하면 계정과 함께 삭제합니다.',
+    );
     expect(policyText).not.toMatch(/통신사|생년월일/);
   });
 
-  // RootNavigator는 이메일이 없는 계정(휴대전화·Kakao)을 체크 화면(SignupStep2)으로 보낸다.
+  // RootNavigator는 이메일이 없는 계정(Kakao)을 체크 화면(SignupStep2)으로 보낸다.
   it('방침은 Kakao 가입에서도 만 14세 이상인지 체크한다고 안내한다', () => {
     const body = PRIVACY_SECTIONS.flatMap((section) => section.body).join('\n');
-    expect(body).toContain('이메일, 휴대전화, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
+    expect(body).toContain('이메일, Kakao로 가입할 때 만 14세 이상인지 직접 체크하도록 합니다');
   });
 });

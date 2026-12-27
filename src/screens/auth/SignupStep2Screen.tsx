@@ -1,5 +1,7 @@
 /**
- * SignupStep2Screen — 회원가입 2/3 (계정 정보 + 약관 동의 하이브리드).
+ * SignupStep2Screen — 회원가입 1/2 (계정 정보 + 약관 동의 하이브리드).
+ *
+ * 이메일이 없는 계정(Kakao)이 로그인한 뒤 처음 보는 화면이다.
  *
  * Wanted v6 hand-off (auth-signup-steps.jsx Step 2 + auth.jsx 폼):
  *   상단 입력 폼 (이메일 + 닉네임 + 비밀번호 + 비밀번호 확인 + 4-bar 강도 미터)
@@ -7,13 +9,13 @@
  *
  * Pre-fill 정책:
  *   - email / nickname: firebaseUser.email / displayName이 있으면 채움
- *     (한 번 link한 적 있는 phone-only 사용자가 다시 들어왔을 때).
+ *     (Kakao 닉네임이 있거나, 이메일을 link한 적 있는 사용자가 다시 들어왔을 때).
  *   - password / passwordConfirm: 항상 빈칸 (보안 — 절대 영속 저장 안 함).
  *
  * 제출 모드:
- *   A) 이메일 + 비밀번호 입력 → linkEmailToCurrentUser (phone user에 email
+ *   A) 이메일 + 비밀번호 입력 → linkEmailToCurrentUser (현재 계정에 email
  *      credential 부착) + markTermsAgreed + navigate('SignupStep3').
- *   B) 입력 모두 비움 → markTermsAgreed만 (phone-only로 진행)
+ *   B) 입력 모두 비움 → markTermsAgreed만 (이메일 없이 진행)
  *      + navigate('SignupStep3'). 이메일은 향후 Settings에서 추가 가능.
  *
  * 필수 약관 3종은 두 모드 모두에서 정통망법/개인정보보호법 §22-2 충족 위해
@@ -85,11 +87,13 @@ interface AgreementRow {
   id: keyof Agreements;
   label: string;
   required: boolean;
+  /** Legal document opened by the row's detail button. */
+  document?: 'TermsOfService' | 'PrivacyPolicy';
 }
 
 const AGREEMENT_ROWS: readonly AgreementRow[] = [
-  { id: 'terms', label: '이용약관', required: true },
-  { id: 'privacy', label: '개인정보 처리방침', required: true },
+  { id: 'terms', label: '이용약관', required: true, document: 'TermsOfService' },
+  { id: 'privacy', label: '개인정보 처리방침', required: true, document: 'PrivacyPolicy' },
   { id: 'age', label: '만 14세 이상입니다', required: true },
   { id: 'marketing', label: '마케팅 정보 수신', required: false },
 ];
@@ -101,7 +105,7 @@ export const SignupStep2Screen: React.FC = () => {
   const { markTermsAgreed } = useOnboarding();
 
   // Pre-fill from Firebase user only — never from a stash, never from
-  // password storage. Phone-only users with a previously linked email
+  // password storage. Users with a previously linked email
   // see their address pre-filled here; fresh users get empty fields.
   const [email, setEmail] = useState(firebaseUser?.email ?? '');
   const [nickname, setNickname] = useState(firebaseUser?.displayName ?? '');
@@ -119,7 +123,7 @@ export const SignupStep2Screen: React.FC = () => {
 
   // Mode detection: if user typed ANY email/password char they're opting
   // into the email-link mode and must complete the form fully. Otherwise
-  // (all empty) they proceed phone-only.
+  // (all empty) they proceed without an email.
   const wantsEmailLink = email.trim().length > 0 || password.length > 0;
   const emailFormValid =
     isValidEmail(email.trim()) &&
@@ -142,6 +146,11 @@ export const SignupStep2Screen: React.FC = () => {
     setAgreements((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const openDocument = useCallback((document: AgreementRow['document']) => {
+    if (!document) return;
+    navigation.navigate(document);
+  }, [navigation]);
+
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
     if (!requiredAgreed) {
@@ -151,7 +160,7 @@ export const SignupStep2Screen: React.FC = () => {
     if (wantsEmailLink && !emailFormValid) {
       Alert.alert(
         '오류',
-        '입력하신 이메일/비밀번호가 형식에 맞지 않습니다. 비워두면 휴대폰 인증만으로 진행할 수 있어요.',
+        '입력하신 이메일/비밀번호가 형식에 맞지 않습니다. 비워두면 이메일 없이 진행할 수 있어요.',
       );
       return;
     }
@@ -223,7 +232,7 @@ export const SignupStep2Screen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
-        <SignupHeader currentStep={2} testID="signup-step2-header" />
+        <SignupHeader currentStep={1} testID="signup-step2-header" />
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text
             style={[styles.title, { color: semantic.labelStrong }]}
@@ -463,8 +472,7 @@ export const SignupStep2Screen: React.FC = () => {
                     accessibilityRole="button"
                     accessibilityLabel={`${row.label} 자세히 보기`}
                     hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                    // TODO: route to terms detail screen — placeholder noop
-                    onPress={() => undefined}
+                    onPress={() => openDocument(row.document)}
                     style={styles.agreementDetail}
                     testID={`agreement-${row.id}-detail`}
                   >
@@ -518,7 +526,7 @@ interface CheckBoxProps {
   mark: string;
 }
 
-export const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
+const CheckBox: React.FC<CheckBoxProps> = ({ checked, primary, subtle, base, mark }) => (
   <View
     style={[
       checkBoxStyles.box,

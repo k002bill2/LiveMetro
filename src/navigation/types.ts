@@ -174,12 +174,11 @@ export type AppStackParamList = {
   // Unauthenticated screens
   Auth: undefined;
   EmailLogin: undefined;
-  SignupStep1: undefined;
   SignUp: undefined;
   SignupStep2: undefined;
   SignupStep3: undefined;
-  // Post-auth/!hasCompletedOnboarding stack — shown when a phone-only user
-  // (created by Step1 OTP verification) needs to attach email + password.
+  // Post-auth/!hasCompletedOnboarding stack — for a signed-in user
+  // without an email who needs to attach email + password.
   EmailLink: undefined;
   // Legal documents opened from the login screen footer.
   PrivacyPolicy: undefined;

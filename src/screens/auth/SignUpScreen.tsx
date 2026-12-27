@@ -1,15 +1,15 @@
 /**
- * SignUpScreen — 회원가입 2/3 (계정 만들기).
+ * SignUpScreen — 회원가입 1/2 (계정 만들기).
  *
  * Wanted v6 hand-off (auth.jsx:324) — full signup form: email + nickname
  * (2~10자) + password (8자 이상 · 영문/숫자/기호) + password confirm + terms
- * box (전체 동의 + 4행). Mirrors SignupStep1's prefix-icon input row pattern.
+ * box (전체 동의 + 4행).
  *
  * Two modes:
  * - 'create' (default): plain signup via createUserWithEmailAndPassword.
- * - 'link': legacy mode for attaching email + password to a phone-only
- *   Firebase user via linkWithCredential. As of the v6 flow, phone-only
- *   users skip this screen and go straight to SignupStep3 celebration.
+ * - 'link': legacy mode for attaching email + password to a signed-in
+ *   Firebase user without an email via linkWithCredential. Those users
+ *   (Kakao) currently go through SignupStep2 instead of this mode.
  *   The `EmailLink` route stays registered in RootNavigator so future
  *   "add email" entry points (e.g., Settings) can navigate here.
  */
@@ -27,7 +27,10 @@ import { useAuth } from '@/services/auth/AuthContext';
 import { analyzeAuthError, printFirebaseDebugInfo } from '@/utils/firebaseDebug';
 import { AppStackParamList } from '@/navigation/types';
 import { SignupHeader } from '@/components/auth/SignupHeader';
-import { setPendingBiometricCredentials } from '@/services/auth/pendingBiometricSetup';
+import {
+  consumePendingBiometricCredentials,
+  setPendingBiometricCredentials,
+} from '@/services/auth/pendingBiometricSetup';
 
 const isValidEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
@@ -79,11 +82,13 @@ interface AgreementRow {
   id: keyof Agreements;
   label: string;
   required: boolean;
+  /** Legal document opened by the row's detail button. */
+  document?: 'TermsOfService' | 'PrivacyPolicy';
 }
 
 const AGREEMENT_ROWS: readonly AgreementRow[] = [
-  { id: 'terms', label: '이용약관', required: true },
-  { id: 'privacy', label: '개인정보 처리방침', required: true },
+  { id: 'terms', label: '이용약관', required: true, document: 'TermsOfService' },
+  { id: 'privacy', label: '개인정보 처리방침', required: true, document: 'PrivacyPolicy' },
   { id: 'age', label: '만 14세 이상입니다', required: true },
   { id: 'marketing', label: '마케팅 정보 수신', required: false },
 ];
@@ -127,6 +132,11 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
     setAgreements((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const openDocument = useCallback((document: AgreementRow['document']) => {
+    if (!document) return;
+    navigation.navigate(document);
+  }, [navigation]);
+
   const handleSubmit = useCallback(async () => {
     if (!email.trim()) {
       Alert.alert('오류', '이메일을 입력해주세요.');
@@ -154,6 +164,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
     }
 
     setLoading(true);
+    // Stash credentials so SignupStep3 can offer a biometric setup prompt when
+    // the user taps the celebration CTA. Must precede the call: the auth
+    // listener can show SignupStep3 before the call resolves.
+    setPendingBiometricCredentials({ email: email.trim(), password });
     try {
       const trimmedNickname = nickname.trim();
       if (isLinkMode) {
@@ -161,12 +175,9 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
       } else {
         await signUpWithEmail(email.trim(), password, trimmedNickname);
       }
-      // Stash credentials so SignupStep3 can offer a biometric setup prompt
-      // when the user taps the celebration CTA. The pending module clears
-      // them after a single consume.
-      setPendingBiometricCredentials({ email: email.trim(), password });
       // Auth state transition + SignupStep3 celebration handle the rest.
     } catch (err) {
+      consumePendingBiometricCredentials();
       console.error('Signup error:', err);
       const debugInfo = analyzeAuthError(err);
       printFirebaseDebugInfo(debugInfo);
@@ -237,7 +248,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
         style={styles.flex}
       >
         <SignupHeader
-          currentStep={2}
+          currentStep={1}
           onBack={
             isLinkMode
               ? undefined
@@ -476,8 +487,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({ mode = 'create' }) =
                     accessibilityRole="button"
                     accessibilityLabel={`${row.label} 자세히 보기`}
                     hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                    // TODO: route to terms detail screen — placeholder noop
-                    onPress={() => undefined}
+                    onPress={() => openDocument(row.document)}
                     style={styles.agreementDetail}
                     testID={`agreement-${row.id}-detail`}
                   >

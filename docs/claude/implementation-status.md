@@ -66,7 +66,7 @@
 | 출퇴근 예측 | 주간 예측 화면, 출발 권장 알림 | ⚠️ | 기록 기반 통계 예측. 신뢰도 낮으면 표시 안 함 |
 | 접근성 | 고대비 모드(앱 전체), 동작 줄이기, 최소 글자 13px | ✅ | — |
 | 다국어 | 한국어·영어 | ✅ | — |
-| 로그인 | 이메일, Google·Kakao·Apple, 휴대폰 인증(Android SMS 자동 입력), 생체 인증 | ✅ | — |
+| 로그인 | 이메일, Google·Kakao·Apple, 생체 인증 | ✅ | — |
 
 ### 1.4 써도 되는 주장 / 쓰면 안 되는 주장
 
@@ -96,9 +96,8 @@
 | 기능 | 상태 | 주요 파일 |
 |---|---|---|
 | 온보딩 5단계(환영 → 출퇴근 경로 → 시간 → 알림 권한 → 자주 가는 역) | ✅ | `src/navigation/OnboardingNavigator.tsx`, `src/screens/onboarding/*` |
-| 이메일 로그인·가입 마법사, 휴대폰 OTP(Firebase Phone Auth) | ✅ | `src/screens/auth/*` |
+| 이메일 로그인·2단계 가입(계정 만들기 → 가입 완료) | ✅ | `src/screens/auth/*` |
 | Google·Kakao·Apple 소셜 로그인 (Kakao는 Cloud Function 커스텀 토큰) | ✅ | `functions/src/services/kakaoAuthService.ts` (#301) |
-| Android SMS 사용자 동의 OTP 자동 입력 | ✅ | `modules/sms-user-consent` (#378) |
 | 생체 인증 로그인 (OS 보안 저장소 사용 가능할 때만) | ✅ | `src/services/auth/biometricService.ts` (#356, #359) |
 | 계정 삭제 + 개인정보 전수 파기 | ✅ | `functions/src/services/accountDeletion*.ts` (#317, #373, #374) |
 | 익명 로그인 | 확인 필요 | 이전 판에 기재. 현재 진입 경로 미확인 |

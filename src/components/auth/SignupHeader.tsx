@@ -1,8 +1,8 @@
 /**
- * SignupHeader — shared progress indicator across signup wizard steps 1/3 → 3/3.
+ * SignupHeader — shared progress indicator across signup wizard steps 1/2 → 2/2.
  *
  * Renders an optional ChevronLeft (in a soft circular tap target), a
- * 3-segment horizontal progress bar highlighting filled steps, and a
+ * 2-segment horizontal progress bar highlighting filled steps, and a
  * "{current}/{total}" caption on the right. Aligned with the Wanted v6
  * hand-off (auth-signup-steps.jsx SignupHeader): segment bars, not dots.
  */
@@ -13,16 +13,16 @@ import { ChevronLeft } from 'lucide-react-native';
 
 import { WANTED_TOKENS, typeStyle } from '@/styles/modernTheme';
 
-export type SignupStep = 1 | 2 | 3;
+export type SignupStep = 1 | 2;
 
 interface SignupHeaderProps {
   currentStep: SignupStep;
-  totalSteps?: 3;
+  totalSteps?: 2;
   onBack?: () => void;
   testID?: string;
 }
 
-const TOTAL_DEFAULT: 3 = 3;
+const TOTAL_DEFAULT: 2 = 2;
 
 export const SignupHeader: React.FC<SignupHeaderProps> = ({
   currentStep,

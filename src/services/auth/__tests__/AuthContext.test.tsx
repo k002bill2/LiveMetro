@@ -18,12 +18,7 @@ const mockUpdateProfile = jest.fn();
 const mockSendPasswordResetEmail = jest.fn();
 const mockUpdatePassword = jest.fn();
 const mockReauthenticateWithCredential = jest.fn();
-const mockSignInWithPhoneNumber = jest.fn();
-const mockSignInWithCredential = jest.fn();
 const mockLinkWithCredential = jest.fn();
-const mockPhoneAuthProviderCredential = jest.fn(
-  (..._args: unknown[]) => 'mockPhoneCredential' as unknown,
-);
 const mockCurrentUser: {
   value: { uid?: string; providerData?: { providerId: string }[] } | null;
 } = { value: null };
@@ -39,15 +34,10 @@ jest.mock('firebase/auth', () => ({
   sendPasswordResetEmail: (...args: unknown[]) => mockSendPasswordResetEmail(...args),
   updatePassword: (...args: unknown[]) => mockUpdatePassword(...args),
   reauthenticateWithCredential: (...args: unknown[]) => mockReauthenticateWithCredential(...args),
-  signInWithPhoneNumber: (...args: unknown[]) => mockSignInWithPhoneNumber(...args),
-  signInWithCredential: (...args: unknown[]) => mockSignInWithCredential(...args),
   linkWithCredential: (...args: unknown[]) => mockLinkWithCredential(...args),
   EmailAuthProvider: {
     credential: jest.fn(() => 'mockCredential'),
     PROVIDER_ID: 'password',
-  },
-  PhoneAuthProvider: {
-    credential: (...args: unknown[]) => mockPhoneAuthProviderCredential(...args),
   },
 }));
 
@@ -678,71 +668,6 @@ describe('AuthContext', () => {
     });
   });
 
-  describe('requestPhoneVerification', () => {
-    it('returns the verificationId from signInWithPhoneNumber', async () => {
-      mockSignInWithPhoneNumber.mockResolvedValue({ verificationId: 'vid-123' });
-      const { result } = renderHook(() => useAuth(), { wrapper });
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      let verificationId = '';
-      await act(async () => {
-        verificationId = await result.current.requestPhoneVerification(
-          '+821012345678',
-          {} as never,
-        );
-      });
-
-      expect(verificationId).toBe('vid-123');
-      expect(mockSignInWithPhoneNumber).toHaveBeenCalledWith(
-        expect.anything(),
-        '+821012345678',
-        expect.anything(),
-      );
-    });
-
-    it('maps auth/invalid-phone-number to a Korean message', async () => {
-      mockSignInWithPhoneNumber.mockRejectedValue({ code: 'auth/invalid-phone-number' });
-      const { result } = renderHook(() => useAuth(), { wrapper });
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      await expect(
-        act(async () => {
-          await result.current.requestPhoneVerification('+82bad', {} as never);
-        }),
-      ).rejects.toThrow(/휴대폰 번호 형식/);
-    });
-  });
-
-  describe('confirmPhoneCode', () => {
-    it('signs in with PhoneAuthProvider credential on success', async () => {
-      mockSignInWithCredential.mockResolvedValue({ user: { uid: 'phone-uid' } });
-      const { result } = renderHook(() => useAuth(), { wrapper });
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      await act(async () => {
-        await result.current.confirmPhoneCode('vid-123', '654321');
-      });
-
-      expect(mockPhoneAuthProviderCredential).toHaveBeenCalledWith('vid-123', '654321');
-      expect(mockSignInWithCredential).toHaveBeenCalledWith(
-        expect.anything(),
-        'mockPhoneCredential',
-      );
-    });
-
-    it('maps auth/invalid-verification-code to a Korean message', async () => {
-      mockSignInWithCredential.mockRejectedValue({ code: 'auth/invalid-verification-code' });
-      const { result } = renderHook(() => useAuth(), { wrapper });
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      await expect(
-        act(async () => {
-          await result.current.confirmPhoneCode('vid-123', '000000');
-        }),
-      ).rejects.toThrow(/인증번호가 올바르지 않습니다/);
-    });
-  });
-
   describe('linkEmailToCurrentUser', () => {
     it('throws when there is no current user', async () => {
       mockCurrentUser.value = null;
@@ -753,11 +678,11 @@ describe('AuthContext', () => {
         act(async () => {
           await result.current.linkEmailToCurrentUser('a@test.com', 'pw123456');
         }),
-      ).rejects.toThrow(/로그인된 사용자가 없습니다/);
+      ).rejects.toThrow('로그인된 사용자가 없습니다. 다시 로그인해주세요.');
     });
 
     it('calls linkWithCredential and updateProfile when displayName is provided', async () => {
-      const fakeUser = { uid: 'phone-uid' };
+      const fakeUser = { uid: 'kakao-uid' };
       mockCurrentUser.value = fakeUser;
       mockLinkWithCredential.mockResolvedValue({ user: fakeUser });
       mockUpdateProfile.mockResolvedValue(undefined);
@@ -775,12 +700,12 @@ describe('AuthContext', () => {
       mockCurrentUser.value = null; // reset for other tests
     });
 
-    // 멱등성: phone-only user 에 이미 email/password provider 가 연결된 상태(재시도·
-    // 동일 전화번호 재가입)에서 link 를 다시 호출하면 auth/provider-already-linked 로
+    // 멱등성: 이메일 없이 가입한 user 에 이미 email/password provider 가 연결된 상태(재시도·
+    // 중복 제출)에서 link 를 다시 호출하면 auth/provider-already-linked 로
     // "계정 생성에 실패했습니다" 가 떠 가입이 막힌다 (관찰된 버그).
     it('skips linkWithCredential when the email provider is already linked (idempotent retry)', async () => {
       const fakeUser = {
-        uid: 'phone-uid',
+        uid: 'kakao-uid',
         email: 'a@test.com',
         providerData: [{ providerId: 'password' }],
       };
@@ -801,7 +726,7 @@ describe('AuthContext', () => {
     });
 
     it('treats auth/provider-already-linked as success instead of failing signup', async () => {
-      const fakeUser = { uid: 'phone-uid', email: 'a@test.com', providerData: [] };
+      const fakeUser = { uid: 'kakao-uid', email: 'a@test.com', providerData: [] };
       mockCurrentUser.value = fakeUser;
       mockLinkWithCredential.mockRejectedValue({ code: 'auth/provider-already-linked' });
       mockUpdateProfile.mockResolvedValue(undefined);
