@@ -15,9 +15,13 @@ export interface OutgoingMail extends NoticeMail {
 
 export type SendOutcome =
   | { readonly kind: 'sent' }
-  /** This address was refused; others can still be tried. */
+  /** Not a usable address: refused before any mail was attempted. */
+  | { readonly kind: 'invalid'; readonly code: string }
+  /** The server refused this address for good. */
   | { readonly kind: 'rejected'; readonly code: string }
-  /** The message was refused (content, quota); the next one would be too. */
+  /** The server refused this address or message for now. */
+  | { readonly kind: 'deferred'; readonly code: string }
+  /** The server refused the message for good (content, quota); the next one may fail too. */
   | { readonly kind: 'refused'; readonly code: string }
   /** Sign-in, connection or sender problem; nothing can be sent now. */
   | { readonly kind: 'unavailable'; readonly code: string };
@@ -53,8 +57,13 @@ export interface MailTransport {
   }): Promise<{ accepted: unknown[] }>;
 }
 
-/** One plain address: no list, display name, quoting or line break. */
-const SINGLE_ADDRESS = /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+$/;
+/**
+ * One plain address: no list, display name, quoting or control character. nodemailer
+ * drops an address with a leading dot, which would also empty the sender, and passes
+ * empty domain labels on to the server.
+ */
+const SINGLE_ADDRESS =
+  /^(?!\.)[^\s\p{Cc}@<>()[\],;:"\\]+@[^\s\p{Cc}@<>()[\],;:"\\.]+(?:\.[^\s\p{Cc}@<>()[\],;:"\\.]+)*$/u;
 
 const SENDER_NAME = 'LiveMetro';
 
@@ -93,7 +102,6 @@ export function buildTransportOptions(config: SmtpConfig) {
   };
 }
 
-const RECIPIENT_REFUSED = 'RCPT TO';
 /** nodemailer codes that say nothing about this message or address. */
 const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
   'EAUTH',
@@ -109,15 +117,33 @@ const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
   'ETLS',
 ]);
 
+/**
+ * nodemailer reports a bad sender and a bad recipient with the same code and command.
+ * Only the second one lists `rejected` addresses or, once it has dropped the only
+ * recipient, says that none is left.
+ */
+function isRecipientProblem({ rejected, message }: Record<string, unknown>): boolean {
+  return (
+    (Array.isArray(rejected) && rejected.length > 0) ||
+    /^(No recipients defined|Invalid recipient)/.test(String(message))
+  );
+}
+
 function classifyError(error: unknown): SendOutcome {
-  const { code, command, responseCode } = (error ?? {}) as Record<string, unknown>;
+  const details = (error ?? {}) as Record<string, unknown>;
+  const { code, command, responseCode } = details;
   if (typeof code !== 'string' || !/^E[A-Z0-9]+$/.test(code)) {
-    return { kind: 'refused', code: 'unknown' };
+    return { kind: 'deferred', code: 'unknown' };
   }
   const label = typeof responseCode === 'number' ? `${code}_${responseCode}` : code;
-  if (code === 'EENVELOPE' && command === RECIPIENT_REFUSED) return { kind: 'rejected', code: label };
+  if (UNAVAILABLE_CODES.has(code)) return { kind: 'unavailable', code: label };
   if (code === 'EENVELOPE' && command === 'MAIL FROM') return { kind: 'unavailable', code: label };
-  return { kind: UNAVAILABLE_CODES.has(code) ? 'unavailable' : 'refused', code: label };
+  if (code === 'EENVELOPE' && command === 'API') {
+    return { kind: isRecipientProblem(details) ? 'invalid' : 'unavailable', code: label };
+  }
+  const isPermanent = typeof responseCode === 'number' && responseCode >= 500;
+  if (!isPermanent) return { kind: 'deferred', code: label };
+  return { kind: command === 'RCPT TO' ? 'rejected' : 'refused', code: label };
 }
 
 function messageIdFor(idempotencyKey: string, from: string): string {
@@ -128,7 +154,7 @@ function messageIdFor(idempotencyKey: string, from: string): string {
 export function createSmtpMailer(config: SmtpConfig, transport: MailTransport): LegalMailer {
   return {
     async send({ to, subject, text, html, idempotencyKey }) {
-      if (!SINGLE_ADDRESS.test(to)) return { kind: 'rejected', code: 'INVALID_ADDRESS' };
+      if (!SINGLE_ADDRESS.test(to)) return { kind: 'invalid', code: 'INVALID_ADDRESS' };
       try {
         const { accepted } = await transport.sendMail({
           from: { name: SENDER_NAME, address: config.from },

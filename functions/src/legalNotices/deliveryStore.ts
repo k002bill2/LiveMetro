@@ -33,9 +33,15 @@ export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claim: DeliveryClaim }
   | { readonly kind: 'sent' | 'busy' | 'exhausted' };
 
+export interface DeliveryProgress {
+  readonly isSent: boolean;
+  /** Epoch milliseconds of the last attempt, whatever came of it. */
+  readonly triedAt: number;
+}
+
 export interface DeliveryStore {
-  /** uids that already received the notice. */
-  sentUids(noticeId: string): Promise<ReadonlySet<string>>;
+  /** Progress by uid; members who were never tried are absent. */
+  progress(noticeId: string): Promise<ReadonlyMap<string, DeliveryProgress>>;
   claim(target: DeliveryTarget, now: Date): Promise<ClaimResult>;
   markSent(claim: DeliveryClaim, now: Date): Promise<void>;
   markFailed(claim: DeliveryClaim, now: Date): Promise<void>;
@@ -75,10 +81,13 @@ export function createDeliveryStore(db: Firestore, collection: string): Delivery
     });
 
   return {
-    async sentUids(noticeId) {
+    async progress(noticeId) {
       const { docs } = await db.collection(collection).where('noticeId', '==', noticeId).get();
-      return new Set(
-        docs.filter((doc) => doc.get('status') === 'sent').map((doc) => String(doc.get('uid'))),
+      return new Map(
+        docs.map((doc) => [
+          String(doc.get('uid')),
+          { isSent: doc.get('status') === 'sent', triedAt: millisOf(doc.get('claimedAt')) },
+        ]),
       );
     },
 

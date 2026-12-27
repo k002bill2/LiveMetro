@@ -11,7 +11,7 @@
 2. 약관이면 `functions/src/legalNotices/termsVersions.ts`에 새 버전과 `isAdverse: true`, 근거를 추가한다.
 3. 병합한다. 배포와 발송은 자동이다. 보낸 항목은 목록에 남겨 둔다.
 
-대상은 게시일까지 가입했고 이메일이 있으며 비활성이 아닌 계정이다. 하루 300통까지 보내고 나머지는 다음 날 잇는다.
+대상은 게시일까지 가입했고 이메일이 있으며 비활성이 아닌 계정이다. 하루에 서버로 300통까지 시도하고 나머지는 다음 날 잇는다. 아직 시도하지 않은 회원이 먼저이고, 그다음은 마지막 시도가 오래된 순서다.
 
 ## 처음 켜기
 
@@ -56,8 +56,11 @@ firebase functions:log --only sendLegalNotices
 |---|---|
 | `mode is off, notices are waiting` | 보낼 통지가 있는데 꺼져 있다. `live`로 바꾼다 |
 | `SMTP settings are incomplete` | `invalid`에 나온 설정을 채운다 |
-| `mail server unavailable, run stopped` | 로그인·연결 문제. `EAUTH`면 비밀번호를 다시 등록하고 배포한다. 시도 횟수는 줄지 않고 다음 날 다시 보낸다 |
-| `message refused, run stopped` | 서버가 메일 자체를 거절했다(하루 한도, 내용). 다음 날 잇는다 |
+| `mail server unavailable, run stopped` | 로그인·연결·TLS·보내는 주소 문제. `EAUTH`면 비밀번호를 다시 등록하고 배포한다. `EENVELOPE`면 `LEGAL_SMTP_FROM`을 확인한다. 시도 횟수는 줄지 않고 다음 날 다시 보낸다 |
+| `address rejected` | 주소 형식이 잘못됐거나 서버가 주소를 영구 거절했다. 시도 1번으로 세고 다음 회원으로 넘어간다 |
+| `message refused` | 서버가 메일을 영구 거절했다(내용, 하루 한도). 시도 1번으로 세고 다음 회원으로 넘어간다 |
+| `mail put off by the server` | 서버가 주소나 메일을 일시 거절했다(4xx). 시도 횟수는 줄지 않는다. 다음 회원으로 넘어가고 다른 날 다시 보낸다 |
+| `mails refused in a row, run stopped` | `message refused`나 `mail put off by the server`가 연속 3번 나와 그날 발송을 멈췄다. 하루 한도와 메일 내용을 확인한다. 다음 날은 다른 회원부터 보낸다 |
 | `some members could not be reached` | 3번 실패한 주소가 있다. 그 회원에게는 더 보내지 않는다 |
 | `already in effect with members not told` | 시행일이 지났는데 못 받은 회원이 있다. 30일 동안 매일 남는다. 시행일을 미룰지 따로 알릴지 운영자가 정한다 |
 

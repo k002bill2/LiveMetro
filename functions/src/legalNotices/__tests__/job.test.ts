@@ -1,7 +1,9 @@
+import { randomUUID } from 'crypto';
+import nodemailer from 'nodemailer';
 import { createDeliveryStore, deliveryDocId } from '../deliveryStore';
 import { AuthMember, LegalNoticeJobDeps, runLegalNoticeJob } from '../job';
 import { LegalNotice } from '../notices';
-import { OutgoingMail, SendOutcome } from '../smtpMailer';
+import { OutgoingMail, SendOutcome, createSmtpMailer } from '../smtpMailer';
 import { FakeFirestore } from './fakeFirestore';
 
 const HOUR = 60 * 60 * 1000;
@@ -28,6 +30,8 @@ const member = (uid: string, over: Partial<AuthMember> = {}): AuthMember => ({
   createdAt: Date.parse('2027-01-01T00:00:00Z'),
   ...over,
 });
+
+const membersNamed = (names: string): AuthMember[] => names.split('').map((name) => member(name));
 
 const makeWorld = (members: AuthMember[], notices: readonly LegalNotice[] = [notice]) => {
   const db = new FakeFirestore();
@@ -149,9 +153,9 @@ describe('runLegalNoticeJob live', () => {
       await w.run();
       w.now += DAY;
     }
-    expect(w.mails).toHaveLength(4);
+    expect(w.recipients()).toEqual(['a', 'b', 'a', 'b'].map((uid) => `${uid}@example.com`));
     expect(w.record('a')).toMatchObject({ status: 'failed', attempts: 0 });
-    expect(w.record('b')).toBeUndefined();
+    expect(w.record('b')).toMatchObject({ status: 'failed', attempts: 0 });
     expect(JSON.stringify(w.levels('error'))).toContain('EAUTH');
 
     w.respond = async () => ({ kind: 'sent' });
@@ -160,12 +164,92 @@ describe('runLegalNoticeJob live', () => {
     expect(w.record('b')?.status).toBe('sent');
   });
 
-  it('stops the run when the server refuses the message itself, counting one attempt', async () => {
-    const w = makeWorld([member('a'), member('b')]);
-    w.respond = async () => ({ kind: 'refused', code: 'EMESSAGE_550' });
+  it('tells everyone else the same day when one message is refused, counting an attempt', async () => {
+    const w = makeWorld(membersNamed('abcdef'));
+    w.respond = async ({ to }) =>
+      to === 'a@example.com' ? { kind: 'refused', code: 'EMESSAGE_550' } : { kind: 'sent' };
     await w.run();
-    expect(w.mails).toHaveLength(1);
+    expect(w.mails).toHaveLength(6);
     expect(w.record('a')).toMatchObject({ status: 'failed', attempts: 1 });
+    expect('bcdef'.split('').map((uid) => w.record(uid)?.status)).toEqual(Array(5).fill('sent'));
+  });
+
+  it('keeps the attempts of members who were only put off and tells them once the server recovers', async () => {
+    const w = makeWorld(membersNamed('abcdef'));
+    w.respond = async () => ({ kind: 'deferred', code: 'EENVELOPE_452' });
+    for (let day = 0; day < 3; day += 1) {
+      await w.run();
+      w.now += DAY;
+    }
+    expect(w.record('a')).toMatchObject({ status: 'failed', attempts: 0 });
+    w.respond = async () => ({ kind: 'sent' });
+    await w.run();
+    expect('abcdef'.split('').map((uid) => w.record(uid)?.status)).toEqual(Array(6).fill('sent'));
+  });
+
+  it.each(['deferred', 'refused'] as const)(
+    'stops after three %s mails in a row and starts with other members the next day',
+    async (kind) => {
+      const w = makeWorld(membersNamed('abcdefgh'));
+      w.respond = async () => ({ kind, code: 'EMESSAGE' });
+      const days: string[] = [];
+      for (let day = 0; day < 3; day += 1) {
+        w.mails.length = 0;
+        await w.run();
+        days.push(w.recipients().map((to) => to[0]).join(''));
+        w.now += DAY;
+      }
+      expect(days).toEqual(['abc', 'def', 'gha']);
+      expect(JSON.stringify(w.levels('error'))).toContain('run stopped');
+    },
+  );
+
+  it('starts counting again after a success but not after a refused address', async () => {
+    const w = makeWorld(membersNamed('abcdefghij'));
+    const answers: Record<string, SendOutcome['kind']> = {
+      a: 'deferred', b: 'refused', c: 'sent', d: 'deferred', e: 'rejected', f: 'invalid', g: 'refused', h: 'deferred',
+    };
+    w.respond = async ({ to }) => ({ kind: answers[to[0]] ?? 'sent', code: 'X' });
+    await w.run();
+    expect(w.recipients().map((to) => to[0]).join('')).toBe('abcdefgh');
+  });
+
+  it('does not let members who are always put off block a later notice', async () => {
+    const later = { ...notice, id: 'privacy-5-0', documentName: '개인정보처리방침', publishedAt: '2027-03-02' };
+    const w = makeWorld(membersNamed('abcd'), [notice, later]);
+    w.respond = async ({ to }) => (to === 'd@example.com' ? { kind: 'sent' } : { kind: 'deferred', code: 'X' });
+    for (let day = 0; day < 4; day += 1) {
+      await w.run();
+      w.now += DAY;
+    }
+    const told = [...w.db.docs.values()].filter(({ status }) => status === 'sent');
+    expect(told.map(({ noticeId, uid }) => `${noticeId}/${uid}`).sort()).toEqual([
+      'privacy-5-0/d', 'terms-3-0/d',
+    ]);
+  });
+
+  it('tells members behind malformed addresses on the first day', async () => {
+    const malformed = Array.from({ length: 10 }, (_, i) =>
+      member(`x${i}`, { email: i % 2 === 0 ? `.x${i}@example.com` : `x${i}@exa..mple.com` }));
+    const w = makeWorld([...malformed, ...membersNamed('abcdef')]);
+    const stream = nodemailer.createTransport({ streamTransport: true, buffer: true });
+    const from = 'operator@example.com';
+    const mailer = createSmtpMailer(
+      { host: 'smtp.test', port: 465, user: from, from, password: randomUUID() },
+      { sendMail: async (message) => ({ accepted: (await stream.sendMail(message)).envelope.to }) },
+    );
+    await w.run({ openMailer: () => mailer });
+    expect('abcdef'.split('').map((uid) => w.record(uid)?.status)).toEqual(Array(6).fill('sent'));
+    expect(w.record('x0')).toMatchObject({ status: 'failed', attempts: 1 });
+    expect(w.record('x1')).toMatchObject({ status: 'failed', attempts: 1 });
+  });
+
+  it('does not count malformed addresses towards the daily limit', async () => {
+    const w = makeWorld([...membersNamed('xyz'), ...Array.from({ length: 305 }, (_, i) => member(`m${i}`))]);
+    w.respond = async ({ to }) =>
+      to.startsWith('m') ? { kind: 'sent' } : { kind: 'invalid', code: 'INVALID_ADDRESS' };
+    await w.run();
+    expect(w.recipients().filter((to) => to.startsWith('m'))).toHaveLength(300);
   });
 
   it('sends at most 300 a day and continues the next day', async () => {

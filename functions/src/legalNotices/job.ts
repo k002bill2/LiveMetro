@@ -10,6 +10,8 @@ import { LegalNotice, activeNotices, kstDateOf, recentlyExpiredNotices } from '.
 import type { LegalMailer, SendOutcome } from './smtpMailer';
 
 const MAX_MAILS_PER_RUN = 300;
+/** This many mails refused in a row point to the server, not to the members. */
+const MAX_REFUSALS_IN_A_ROW = 3;
 const TEST_SUBJECT_PREFIX = '[테스트]';
 
 export interface AuthMember {
@@ -49,9 +51,9 @@ function shouldReceive(notice: LegalNotice, member: AuthMember): boolean {
   return Number.isNaN(member.createdAt) || kstDateOf(new Date(member.createdAt)) <= notice.publishedAt;
 }
 
-type Delivery = 'sent' | 'failed' | 'skipped' | 'busy' | 'exhausted' | 'stopped';
+type Delivery = SendOutcome['kind'] | 'skipped' | 'busy' | 'exhausted';
 
-/** Claims, sends and records one mail. `stopped` means the run must not go on. */
+/** Claims, sends and records one mail. After `unavailable` the run must not go on. */
 async function deliver(
   deps: LegalNoticeJobDeps,
   store: DeliveryStore,
@@ -99,72 +101,112 @@ async function recordOutcome(
   if (outcome.kind === 'unavailable') {
     await store.release(claim, now());
     logger.error('sendLegalNotices: mail server unavailable, run stopped', details);
-    return 'stopped';
+  } else if (outcome.kind === 'deferred') {
+    await store.release(claim, now());
+    logger.warn('sendLegalNotices: mail put off by the server', details);
+  } else {
+    await store.markFailed(claim, now());
+    const what = outcome.kind === 'refused' ? 'message refused' : 'address rejected';
+    logger.warn(`sendLegalNotices: ${what}`, details);
   }
-  await store.markFailed(claim, now());
-  if (outcome.kind === 'refused') {
-    logger.error('sendLegalNotices: message refused, run stopped', details);
-    return 'stopped';
-  }
-  logger.warn('sendLegalNotices: address rejected', details);
-  return 'failed';
+  return outcome.kind;
 }
 
-/** Sends one notice; returns how many mails may still go out in this run. */
-async function sendToMembers(
-  deps: LegalNoticeJobDeps,
+interface PendingDelivery {
+  readonly notice: LegalNotice;
+  readonly uid: string;
+  readonly triedAt: number;
+}
+
+async function pendingDeliveries(
+  { memberDeliveries }: LegalNoticeJobDeps,
   notice: LegalNotice,
   members: readonly AuthMember[],
-  mailer: LegalMailer,
-  limit: number,
-): Promise<number> {
-  const sentUids = await deps.memberDeliveries.sentUids(notice.id);
-  const waiting = members.filter(
-    (member) => shouldReceive(notice, member) && !sentUids.has(member.uid),
-  );
-  const mail = buildNoticeMail(notice);
-  const counts = { sent: 0, failed: 0, exhausted: 0, busy: 0, skipped: 0 };
-  let left = limit;
-  let handled = 0;
+): Promise<PendingDelivery[]> {
+  const progress = await memberDeliveries.progress(notice.id);
+  return members
+    .filter((member) => shouldReceive(notice, member) && !progress.get(member.uid)?.isSent)
+    .map(({ uid }) => ({ notice, uid, triedAt: progress.get(uid)?.triedAt ?? 0 }));
+}
 
-  for (const { uid } of waiting) {
-    if (left === 0) break;
+function logSummaries(
+  { logger }: LegalNoticeJobDeps,
+  notices: readonly LegalNotice[],
+  queue: readonly PendingDelivery[],
+  results: readonly Delivery[],
+): void {
+  for (const { id: noticeId } of notices) {
+    const counts: Partial<Record<Delivery, number>> = {};
+    let remaining = 0;
+    queue.forEach(({ notice }, index) => {
+      if (notice.id !== noticeId) return;
+      const result = results[index];
+      if (result === undefined || result === 'unavailable') remaining += 1;
+      else counts[result] = (counts[result] ?? 0) + 1;
+    });
+    const summary = { noticeId, ...counts, remaining };
+    if (counts.exhausted) {
+      logger.error('sendLegalNotices: some members could not be reached', summary);
+    } else {
+      logger.info('sendLegalNotices: notice processed', summary);
+    }
+  }
+}
+
+/**
+ * Goes through all notices in one queue, least recently tried first, so that members who
+ * fail every day hold up neither the others nor a later notice.
+ */
+async function sendToMembers(
+  deps: LegalNoticeJobDeps,
+  notices: readonly LegalNotice[],
+  members: readonly AuthMember[],
+  mailer: LegalMailer,
+): Promise<void> {
+  const pending = await Promise.all(
+    notices.map((notice) => pendingDeliveries(deps, notice, members)),
+  );
+  const queue = pending
+    .reduce((all, one) => all.concat(one), [])
+    .sort((a, b) => a.triedAt - b.triedAt);
+  const results: Delivery[] = [];
+  let attempted = 0;
+  let refusalsInARow = 0;
+
+  for (const { notice, uid } of queue) {
+    if (attempted === MAX_MAILS_PER_RUN) break;
     const resolveAddress = async (): Promise<string | null> => {
       const current = await deps.getMember(uid);
       return current && shouldReceive(notice, current) ? (current.email ?? null) : null;
     };
-    const delivery = await deliver(
-      deps, deps.memberDeliveries, { noticeId: notice.id, uid }, resolveAddress, mail, mailer,
+    const result = await deliver(
+      deps, deps.memberDeliveries, { noticeId: notice.id, uid }, resolveAddress,
+      buildNoticeMail(notice), mailer,
     );
-    if (delivery === 'stopped') {
-      left = 0;
+    results.push(result);
+    if (result === 'unavailable') break;
+    if (['sent', 'rejected', 'deferred', 'refused'].includes(result)) attempted += 1;
+    if (result === 'sent') refusalsInARow = 0;
+    if (result === 'deferred' || result === 'refused') refusalsInARow += 1;
+    if (refusalsInARow === MAX_REFUSALS_IN_A_ROW) {
+      deps.logger.error('sendLegalNotices: mails refused in a row, run stopped', {
+        noticeId: notice.id,
+        refusalsInARow,
+      });
       break;
     }
-    handled += 1;
-    counts[delivery] += 1;
-    if (delivery === 'sent' || delivery === 'failed') left -= 1;
   }
-
-  const summary = { noticeId: notice.id, ...counts, remaining: waiting.length - handled };
-  if (counts.exhausted > 0) {
-    deps.logger.error('sendLegalNotices: some members could not be reached', summary);
-  } else {
-    deps.logger.info('sendLegalNotices: notice processed', summary);
-  }
-  return left;
+  logSummaries(deps, notices, queue, results);
 }
 
 async function reportMissed(
-  { memberDeliveries, logger }: LegalNoticeJobDeps,
+  deps: LegalNoticeJobDeps,
   notice: LegalNotice,
   members: readonly AuthMember[],
 ): Promise<void> {
-  const sentUids = await memberDeliveries.sentUids(notice.id);
-  const unsent = members.filter(
-    (member) => shouldReceive(notice, member) && !sentUids.has(member.uid),
-  ).length;
+  const unsent = (await pendingDeliveries(deps, notice, members)).length;
   if (unsent > 0) {
-    logger.error('sendLegalNotices: already in effect with members not told', {
+    deps.logger.error('sendLegalNotices: already in effect with members not told', {
       noticeId: notice.id,
       unsent,
     });
@@ -181,12 +223,7 @@ async function runLive(
   for (const notice of expired) await reportMissed(deps, notice, members);
 
   const mailer = active.length > 0 ? await deps.openMailer() : null;
-  if (!mailer) return;
-  let left = MAX_MAILS_PER_RUN;
-  for (const notice of active) {
-    if (left === 0) return;
-    left = await sendToMembers(deps, notice, members, mailer, left);
-  }
+  if (mailer) await sendToMembers(deps, active, members, mailer);
 }
 
 async function runTest(deps: LegalNoticeJobDeps, active: readonly LegalNotice[]): Promise<void> {
@@ -210,7 +247,7 @@ async function runTest(deps: LegalNoticeJobDeps, active: readonly LegalNotice[])
       mailer,
     );
     deps.logger.info('sendLegalNotices: test processed', { noticeId: notice.id, delivery });
-    if (delivery === 'stopped') return;
+    if (delivery === 'unavailable') return;
   }
 }
 
