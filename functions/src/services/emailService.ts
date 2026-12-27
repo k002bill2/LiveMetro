@@ -24,21 +24,26 @@ class EmailService {
   private senderEmail = '';
 
   /**
-   * Initialize SendGrid with API key from params (functions/.env)
+   * Initialize SendGrid with API key and sender from params (functions/.env)
    */
   initialize(): boolean {
     if (this.initialized) return true;
 
     try {
       const apiKey = sendgridApiKey.value();
-      this.senderEmail = sendgridSender.value() || 'noreply@livemetro.app';
+      const sender = sendgridSender.value();
 
       if (!apiKey) {
         console.error('SendGrid API key not configured. Set SENDGRID_API_KEY in functions/.env');
         return false;
       }
+      if (!sender) {
+        console.error('SendGrid sender not configured. Set SENDGRID_SENDER in functions/.env');
+        return false;
+      }
 
       sgMail.setApiKey(apiKey);
+      this.senderEmail = sender;
       this.initialized = true;
       return true;
     } catch (error) {
