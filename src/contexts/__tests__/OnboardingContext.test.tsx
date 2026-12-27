@@ -236,6 +236,33 @@ describe('OnboardingContext', () => {
     consoleSpy.mockRestore();
   });
 
+  it('does not apply a save of the previous user to the next user', async () => {
+    let finishSave: () => void = () => undefined;
+    (AsyncStorage.setItem as jest.Mock).mockReturnValue(
+      new Promise<void>((resolve) => { finishSave = resolve; }),
+    );
+    let userId = 'A';
+    const { result, rerender } = renderHook(() => useOnboarding(), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <OnboardingProvider userId={userId}>{children}</OnboardingProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(false));
+    let saving: Promise<void> = Promise.resolve();
+    act(() => { saving = result.current.markTermsAgreed(); });
+
+    userId = 'B';
+    rerender({});
+    expect(result.current.isCheckingStatus).toBe(true);
+    await waitFor(() => expect(result.current.hasAgreedToTerms).toBe(false));
+    await act(async () => {
+      finishSave();
+      await saving;
+    });
+
+    expect(result.current.hasAgreedToTerms).toBe(false);
+  });
+
   it('should handle storage error on complete', async () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
     (AsyncStorage.setItem as jest.Mock).mockRejectedValue(new Error('Write error'));

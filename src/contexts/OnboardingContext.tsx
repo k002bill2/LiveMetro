@@ -21,6 +21,7 @@ interface OnboardingContextType {
    * after `markTermsAgreed`.
    */
   hasAgreedToTerms: boolean | null;
+  /** True until the records of the current user have been read. */
   isCheckingStatus: boolean;
   completeOnboarding: () => Promise<void>;
   skipOnboarding: () => Promise<void>;
@@ -39,6 +40,14 @@ interface OnboardingContextType {
 
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 
+/** Signup records, tagged with the user they were read for. */
+interface OnboardingRecord {
+  userId: string;
+  hasCompletedOnboarding: boolean;
+  hasSeenSignupCelebration: boolean;
+  hasAgreedToTerms: boolean;
+}
+
 interface OnboardingProviderProps {
   children: React.ReactNode;
   userId: string | undefined;
@@ -48,44 +57,51 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
   children,
   userId,
 }) => {
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(null);
-  const [hasSeenSignupCelebration, setHasSeenSignupCelebration] = useState<boolean | null>(null);
-  const [hasAgreedToTerms, setHasAgreedToTerms] = useState<boolean | null>(null);
-  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
+  const [record, setRecord] = useState<OnboardingRecord | null>(null);
+  // Derived in render, so the first render after a user change is already "checking".
+  const current = record !== null && record.userId === userId ? record : null;
+  const isCheckingStatus = Boolean(userId) && current === null;
 
   useEffect(() => {
-    const checkOnboardingStatus = async (): Promise<void> => {
-      if (!userId) {
-        setHasCompletedOnboarding(null);
-        setHasSeenSignupCelebration(null);
-        setHasAgreedToTerms(null);
-        setIsCheckingStatus(false);
-        return;
-      }
+    setRecord(null);
+    if (!userId) return undefined;
 
+    let cancelled = false;
+    const readRecord = async (): Promise<OnboardingRecord> => {
       try {
-        const onboardingKey = `${ONBOARDING_COMPLETE_KEY}_${userId}`;
-        const celebrationKey = `${SIGNUP_CELEBRATION_SEEN_KEY}_${userId}`;
-        const termsKey = `${SIGNUP_TERMS_AGREED_KEY}_${userId}`;
         const [onboardingValue, celebrationValue, termsValue] = await Promise.all([
-          AsyncStorage.getItem(onboardingKey),
-          AsyncStorage.getItem(celebrationKey),
-          AsyncStorage.getItem(termsKey),
+          AsyncStorage.getItem(`${ONBOARDING_COMPLETE_KEY}_${userId}`),
+          AsyncStorage.getItem(`${SIGNUP_CELEBRATION_SEEN_KEY}_${userId}`),
+          AsyncStorage.getItem(`${SIGNUP_TERMS_AGREED_KEY}_${userId}`),
         ]);
-        setHasCompletedOnboarding(onboardingValue === 'true');
-        setHasSeenSignupCelebration(celebrationValue === 'true');
-        setHasAgreedToTerms(termsValue === 'true');
+        return {
+          userId,
+          hasCompletedOnboarding: onboardingValue === 'true',
+          hasSeenSignupCelebration: celebrationValue === 'true',
+          hasAgreedToTerms: termsValue === 'true',
+        };
       } catch (error) {
         console.error('Error checking onboarding status:', error);
-        setHasCompletedOnboarding(false);
-        setHasSeenSignupCelebration(false);
-        setHasAgreedToTerms(false);
-      } finally {
-        setIsCheckingStatus(false);
+        return {
+          userId,
+          hasCompletedOnboarding: false,
+          hasSeenSignupCelebration: false,
+          hasAgreedToTerms: false,
+        };
       }
     };
 
-    checkOnboardingStatus();
+    void readRecord().then((next) => {
+      if (!cancelled) setRecord(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // A save can finish after the user changed; it must not touch the next user's record.
+  const updateRecord = useCallback((changes: Partial<Omit<OnboardingRecord, 'userId'>>): void => {
+    setRecord((prev) => (prev !== null && prev.userId === userId ? { ...prev, ...changes } : prev));
   }, [userId]);
 
   const completeOnboarding = useCallback(async (): Promise<void> => {
@@ -93,33 +109,33 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
     try {
       const key = `${ONBOARDING_COMPLETE_KEY}_${userId}`;
       await AsyncStorage.setItem(key, 'true');
-      setHasCompletedOnboarding(true);
+      updateRecord({ hasCompletedOnboarding: true });
     } catch (error) {
       console.error('Error saving onboarding status:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   const skipOnboarding = useCallback(async (): Promise<void> => {
     if (!userId) return;
     try {
       const key = `${ONBOARDING_COMPLETE_KEY}_${userId}`;
       await AsyncStorage.setItem(key, 'true');
-      setHasCompletedOnboarding(true);
+      updateRecord({ hasCompletedOnboarding: true });
     } catch (error) {
       console.error('Error saving onboarding status:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   const resetOnboarding = useCallback(async (): Promise<void> => {
     if (!userId) return;
     try {
       const key = `${ONBOARDING_COMPLETE_KEY}_${userId}`;
       await AsyncStorage.removeItem(key);
-      setHasCompletedOnboarding(false);
+      updateRecord({ hasCompletedOnboarding: false });
     } catch (error) {
       console.error('Error resetting onboarding status:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   const resetSignupFlow = useCallback(async (): Promise<void> => {
     if (!userId) return;
@@ -132,42 +148,44 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({
         AsyncStorage.removeItem(celebrationKey),
         AsyncStorage.removeItem(termsKey),
       ]);
-      setHasCompletedOnboarding(false);
-      setHasSeenSignupCelebration(false);
-      setHasAgreedToTerms(false);
+      updateRecord({
+        hasCompletedOnboarding: false,
+        hasSeenSignupCelebration: false,
+        hasAgreedToTerms: false,
+      });
     } catch (error) {
       console.error('Error resetting signup flow:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   const markTermsAgreed = useCallback(async (): Promise<void> => {
     if (!userId) return;
     try {
       const key = `${SIGNUP_TERMS_AGREED_KEY}_${userId}`;
       await AsyncStorage.setItem(key, 'true');
-      setHasAgreedToTerms(true);
+      updateRecord({ hasAgreedToTerms: true });
     } catch (error) {
       console.error('Error saving terms agreement:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   const markCelebrationSeen = useCallback(async (): Promise<void> => {
     if (!userId) return;
     try {
       const key = `${SIGNUP_CELEBRATION_SEEN_KEY}_${userId}`;
       await AsyncStorage.setItem(key, 'true');
-      setHasSeenSignupCelebration(true);
+      updateRecord({ hasSeenSignupCelebration: true });
     } catch (error) {
       console.error('Error saving signup celebration flag:', error);
     }
-  }, [userId]);
+  }, [userId, updateRecord]);
 
   return (
     <OnboardingContext.Provider
       value={{
-        hasCompletedOnboarding,
-        hasSeenSignupCelebration,
-        hasAgreedToTerms,
+        hasCompletedOnboarding: current?.hasCompletedOnboarding ?? null,
+        hasSeenSignupCelebration: current?.hasSeenSignupCelebration ?? null,
+        hasAgreedToTerms: current?.hasAgreedToTerms ?? null,
         isCheckingStatus,
         completeOnboarding,
         skipOnboarding,
