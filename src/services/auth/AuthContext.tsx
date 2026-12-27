@@ -32,6 +32,7 @@ import {
   getSocialRevocationTargets,
 } from '@/services/auth/social/socialSdkSessions';
 import { purgeLegacyPlaintextCredentials } from '@/services/auth/legacyCredentialPurge';
+import { UserDocumentError } from '@/services/auth/userDocumentError';
 import { dropPendingBiometricCredentialsUnlessFor } from '@/services/auth/pendingBiometricSetup';
 
 interface AuthContextType {
@@ -40,6 +41,7 @@ interface AuthContextType {
   loading: boolean;
   signInAnonymously: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  // Rejects with UserDocumentError when the account exists but its document failed.
   signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<void>;
   // Social sign-in. On failure these reject with a SocialAuthError (Korean
   // userMessage); user cancellation resolves to { status: 'cancelled' } instead
@@ -252,10 +254,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       if (firebaseUser) {
+        // After a wait another account may be signed in; its own listener run
+        // owns the state then.
+        const isStale = (): boolean => auth.currentUser?.uid !== firebaseUser.uid;
         try {
           const ready = createOrGetUserDocument(firebaseUser);
           userDocReadyRef.current = { uid: firebaseUser.uid, ready };
           const userData = await ready;
+          if (isStale()) return;
           // The signup name may have arrived after the document was built.
           setUser({
             ...userData,
@@ -292,8 +298,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
           // Update last active time
           await updateLastActive(firebaseUser.uid);
+          if (isStale()) return;
         } catch (error) {
           console.error('Error creating/getting user document:', error);
+          if (isStale()) return;
           dropPendingBiometricCredentialsUnlessFor(null);
           setUser(null);
           setFirebaseUser(null);
@@ -367,22 +375,42 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, []);
 
+  // Rejects with UserDocumentError if the auth listener could not load or create
+  // the new account's document.
+  const requireUserDocument = useCallback(async (uid: string): Promise<void> => {
+    if (userDocReadyRef.current?.uid !== uid) return;
+    try {
+      await userDocReadyRef.current.ready;
+    } catch {
+      // Firebase does not notify the auth listener when the same uid signs in
+      // again, so without a sign-out the next login would never load the user.
+      if (auth.currentUser?.uid === uid) {
+        await signOut(auth).catch((error: unknown) => {
+          console.error('Sign out after user document failure:', error);
+        });
+      }
+      throw new UserDocumentError();
+    }
+  }, []);
+
   const handleSignUpWithEmail = useCallback(async (
     email: string,
     password: string,
     displayName?: string
   ): Promise<void> => {
+    let account: FirebaseUser;
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      ({ user: account } = await createUserWithEmailAndPassword(auth, email, password));
 
-      if (displayName && userCredential.user) {
-        await saveSignupName(userCredential.user, displayName);
+      if (displayName) {
+        await saveSignupName(account, displayName);
       }
     } catch (error) {
       console.error('Email sign up error:', error);
       throw new Error('계정 생성에 실패했습니다.');
     }
-  }, [saveSignupName]);
+    await requireUserDocument(account.uid);
+  }, [saveSignupName, requireUserDocument]);
 
   // Thin delegates to the social sign-in services. Error/cancel semantics are
   // owned by the services (SocialAuthError / { status: 'cancelled' }); no local
@@ -515,7 +543,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // 계정은 displayName === '익명 사용자'일 수 있다)을 보여준다.
     const syncLocalUser = (): void => {
       setUser((prev) =>
-        prev
+        prev?.id === current.uid
           ? {
               ...prev,
               displayName: displayName || prev.displayName,

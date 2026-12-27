@@ -24,22 +24,35 @@ interface FakeUser {
   photoURL: null;
   providerData: { providerId: string }[];
 }
-type Step = 'createUser' | 'getDoc' | 'createDoc' | 'updateProfile';
+type Step = 'createUser' | 'getDoc' | 'createDoc' | 'updateProfile' | 'lastActive';
 
 const mockGates: Partial<Record<Step, Promise<void>>> = {};
 const mockDocs: Record<string, Record<string, unknown>> = {};
 const mockFb: {
   listener: (user: FakeUser | null) => Promise<void>;
   current: FakeUser | null;
+  /** Like the SDK, the listener only fires when the signed-in uid changes. */
+  notify: (user: FakeUser | null) => Promise<void>;
+  lastNotifiedUid: string | null;
   account: FakeUser;
   listenerFiresLate: boolean;
   mergeError: Error | null;
+  signOutError: Error | null;
 } = {
   listener: async () => undefined,
   current: null,
+  notify: async (user) => {
+    mockFb.current = user;
+    const uid = user?.uid ?? null;
+    if (mockFb.lastNotifiedUid === uid) return;
+    mockFb.lastNotifiedUid = uid;
+    await mockFb.listener(user);
+  },
+  lastNotifiedUid: null,
   account: {} as FakeUser,
   listenerFiresLate: false,
   mergeError: null,
+  signOutError: null,
 };
 const mockEnable = jest.fn((..._args: unknown[]) => Promise.resolve(true));
 
@@ -50,7 +63,7 @@ jest.mock('firebase/auth', () => ({
   },
   createUserWithEmailAndPassword: async () => {
     mockFb.current = mockFb.account;
-    if (!mockFb.listenerFiresLate) void mockFb.listener(mockFb.account);
+    if (!mockFb.listenerFiresLate) void mockFb.notify(mockFb.account);
     await mockGates.createUser;
     return { user: mockFb.account };
   },
@@ -58,11 +71,16 @@ jest.mock('firebase/auth', () => ({
     await mockGates.updateProfile;
     Object.assign(user, profile);
   },
+  signInWithEmailAndPassword: async () => {
+    void mockFb.notify(mockFb.account);
+    return { user: mockFb.account };
+  },
   linkWithCredential: async (user: FakeUser) => {
     user.email = 'link@test.com';
   },
   signOut: async () => {
-    await mockFb.listener(null);
+    if (mockFb.signOutError) throw mockFb.signOutError;
+    await mockFb.notify(null);
   },
   EmailAuthProvider: { PROVIDER_ID: 'password', credential: jest.fn() },
 }));
@@ -83,6 +101,7 @@ jest.mock('firebase/firestore', () => ({
       mockDocs[ref] = { ...data };
       return;
     }
+    if (!('displayName' in data)) await mockGates.lastActive;
     if (mockFb.mergeError && 'displayName' in data) throw mockFb.mergeError;
     mockDocs[ref] = { ...mockDocs[ref], ...data };
   },
@@ -151,6 +170,7 @@ const Probe = (): React.ReactElement => {
 const emit = async (user: FakeUser | null): Promise<void> =>
   act(async () => {
     mockFb.current = user;
+    mockFb.lastNotifiedUid = user?.uid ?? null;
     await mockFb.listener(user);
   });
 const submitSignUpForm = async (): Promise<void> => {
@@ -180,6 +200,7 @@ beforeEach(() => {
   for (const key of Object.keys(mockDocs)) delete mockDocs[key];
   Object.assign(mockFb, {
     current: null, account: fakeUser('A', 'a@test.com'), listenerFiresLate: false, mergeError: null,
+    signOutError: null, lastNotifiedUid: null,
   });
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
@@ -294,6 +315,112 @@ describe('nickname after linking an email to a signed-in user', () => {
     await failures.updateProfile?.();
     expect(outcome).toBe('linked');
     expect(names()).toEqual({ screen: '지수', profile: null, document: '지수' });
+  });
+});
+
+describe('user document failure right after email signup', () => {
+  const NOTICE = [
+    '가입은 완료됐어요',
+    '계정은 만들어졌지만 정보를 불러오지 못했습니다. 잠시 후 이메일로 로그인해 주세요.',
+  ];
+
+  it.each<['getDoc' | 'createDoc', string]>([
+    ['getDoc', 'before'], ['getDoc', 'after'], ['createDoc', 'before'], ['createDoc', 'after'],
+  ])('%s failing %s the profile save tells the user once', async (step, when) => {
+    hold(step);
+    const openProfile = hold('updateProfile');
+    await submitSignUpForm();
+    if (when === 'after') await openProfile();
+    await failures[step]?.();
+    if (when === 'before') await openProfile();
+
+    expect((Alert.alert as jest.Mock).mock.calls).toEqual([NOTICE]);
+    expect(auth.user).toBeNull();
+  });
+
+  it('logging in again with the email continues normally', async () => {
+    hold('createDoc');
+    await submitSignUpForm();
+    await failures.createDoc?.();
+    delete mockGates.createDoc;
+
+    await act(async () => auth.signInWithEmail('a@test.com', typed));
+    expect(auth.user?.id).toBe('A');
+    expect(auth.loading).toBe(false);
+    expect(names()).toEqual(ALL_SAVED);
+  });
+
+  it('still tells the user when the sign-out fails', async () => {
+    mockFb.signOutError = new Error('unavailable');
+    hold('getDoc');
+    await submitSignUpForm();
+    await failures.getDoc?.();
+    expect((Alert.alert as jest.Mock).mock.calls).toEqual([NOTICE]);
+  });
+
+  it('drops the stashed password before the signup call returns', async () => {
+    hold('createDoc');
+    hold('updateProfile');
+    await submitSignUpForm();
+    await failures.createDoc?.();
+    expect(consumePendingBiometricCredentials()).toBeNull();
+  });
+});
+
+describe('work of A that finishes after B signed in', () => {
+  const startAThenB = async (step: 'getDoc' | 'createDoc'): Promise<() => Promise<void>> => {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    const open = hold(step);
+    await act(async () => {
+      void mockFb.notify(mockFb.account);
+    });
+    delete mockGates[step];
+    await emit(fakeUser('B', 'b@test.com', '비'));
+    return open;
+  };
+
+  it.each(['getDoc', 'createDoc'] as const)('%s success does not replace B', async (step) => {
+    const open = await startAThenB(step);
+    await open();
+    expect(auth.user?.id).toBe('B');
+    expect(auth.firebaseUser?.uid).toBe('B');
+  });
+
+  it.each(['getDoc', 'createDoc'] as const)('%s failure neither signs B out nor drops the password of B', async (step) => {
+    await startAThenB(step);
+    setPendingBiometricCredentials({ email: 'b@test.com', password: typed });
+    await failures[step]?.();
+    expect(auth.user?.id).toBe('B');
+    expect(consumePendingBiometricCredentials()).not.toBeNull();
+  });
+
+  it.each(['getDoc', 'lastActive'] as const)('%s does not end the loading state of B', async (step) => {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    const openA = hold(step);
+    await act(async () => {
+      void mockFb.notify(mockFb.account);
+    });
+    const openB = hold('getDoc');
+    await act(async () => {
+      void mockFb.notify(fakeUser('B', 'b@test.com'));
+    });
+    await openA();
+    expect(auth.loading).toBe(true);
+    await openB();
+    expect(auth.loading).toBe(false);
+    expect(auth.user?.id).toBe('B');
+  });
+
+  it('email linking does not put the email and nickname of A on B', async () => {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await emit(mockFb.account);
+    const openProfile = hold('updateProfile');
+    await act(async () => {
+      void auth.linkEmailToCurrentUser('link@test.com', typed, '지수');
+    });
+    await emit(fakeUser('B', 'b@test.com', '비'));
+    await openProfile();
+    expect(auth.user).toMatchObject({ id: 'B', email: 'b@test.com', displayName: '비' });
   });
 });
 
