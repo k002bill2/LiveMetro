@@ -248,9 +248,9 @@ const MainTabNavigator: React.FC = () => {
   );
 };
 
-// The logged-out stack has no tab bar, so legal documents must clear the system
+// The logged-out and signup stacks have no tab bar, so legal documents must clear the system
 // navigation bar themselves (the Settings stack gets that from the tab bar).
-const LoggedOutLegalLayout: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+const NoTabBarLegalLayout: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const semantic = useSemanticTokens();
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: semantic.bgSubtlePage }}>
@@ -260,8 +260,25 @@ const LoggedOutLegalLayout: React.FC<{ children: React.ReactElement }> = ({ chil
 };
 
 // `layout` is called as a plain function, so hooks must live in the component above.
-const renderLoggedOutLegalLayout = ({ children }: { children: React.ReactElement }): React.ReactElement => (
-  <LoggedOutLegalLayout>{children}</LoggedOutLegalLayout>
+const renderNoTabBarLegalLayout = ({ children }: { children: React.ReactElement }): React.ReactElement => (
+  <NoTabBarLegalLayout>{children}</NoTabBarLegalLayout>
+);
+
+const legalDocumentScreens = (
+  <>
+    <Stack.Screen
+      name="TermsOfService"
+      component={TermsOfServiceScreen}
+      layout={renderNoTabBarLegalLayout}
+      options={{ headerShown: true, title: '서비스이용약관' }}
+    />
+    <Stack.Screen
+      name="PrivacyPolicy"
+      component={PrivacyPolicyScreen}
+      layout={renderNoTabBarLegalLayout}
+      options={{ headerShown: true, title: '개인정보처리방침' }}
+    />
+  </>
 );
 
 // Inner navigator component that uses onboarding context
@@ -294,18 +311,7 @@ const RootNavigatorContent: React.FC = () => {
         <Stack.Screen name="Auth" component={AuthScreen} />
         <Stack.Screen name="EmailLogin" component={EmailLoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
-        <Stack.Screen
-          name="TermsOfService"
-          component={TermsOfServiceScreen}
-          layout={renderLoggedOutLegalLayout}
-          options={{ headerShown: true, title: '서비스이용약관' }}
-        />
-        <Stack.Screen
-          name="PrivacyPolicy"
-          component={PrivacyPolicyScreen}
-          layout={renderLoggedOutLegalLayout}
-          options={{ headerShown: true, title: '개인정보처리방침' }}
-        />
+        {legalDocumentScreens}
       </Stack.Navigator>
     );
   }
@@ -335,7 +341,10 @@ const RootNavigatorContent: React.FC = () => {
         : 'Onboarding';
     return (
       <Stack.Navigator
-        screenOptions={{ headerShown: false }}
+        screenOptions={(props) => ({
+          ...buildStackScreenOptions(semantic)(props),
+          headerShown: false,
+        })}
         initialRouteName={initial}
       >
         <Stack.Screen name="EmailLink">
@@ -343,6 +352,7 @@ const RootNavigatorContent: React.FC = () => {
         </Stack.Screen>
         <Stack.Screen name="SignupStep2" component={SignupStep2Screen} />
         <Stack.Screen name="SignupStep3" component={SignupStep3Screen} />
+        {legalDocumentScreens}
         <Stack.Screen name="Onboarding">
           {() => (
             <OnboardingNavigator

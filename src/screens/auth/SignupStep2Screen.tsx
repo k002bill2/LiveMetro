@@ -87,11 +87,13 @@ interface AgreementRow {
   id: keyof Agreements;
   label: string;
   required: boolean;
+  /** Legal document opened by the row's detail button. */
+  document?: 'TermsOfService' | 'PrivacyPolicy';
 }
 
 const AGREEMENT_ROWS: readonly AgreementRow[] = [
-  { id: 'terms', label: '이용약관', required: true },
-  { id: 'privacy', label: '개인정보 처리방침', required: true },
+  { id: 'terms', label: '이용약관', required: true, document: 'TermsOfService' },
+  { id: 'privacy', label: '개인정보 처리방침', required: true, document: 'PrivacyPolicy' },
   { id: 'age', label: '만 14세 이상입니다', required: true },
   { id: 'marketing', label: '마케팅 정보 수신', required: false },
 ];
@@ -143,6 +145,11 @@ export const SignupStep2Screen: React.FC = () => {
   const toggleOne = useCallback((id: keyof Agreements) => {
     setAgreements((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
+
+  const openDocument = useCallback((document: AgreementRow['document']) => {
+    if (!document) return;
+    navigation.navigate(document);
+  }, [navigation]);
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
@@ -465,8 +472,7 @@ export const SignupStep2Screen: React.FC = () => {
                     accessibilityRole="button"
                     accessibilityLabel={`${row.label} 자세히 보기`}
                     hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-                    // TODO: route to terms detail screen — placeholder noop
-                    onPress={() => undefined}
+                    onPress={() => openDocument(row.document)}
                     style={styles.agreementDetail}
                     testID={`agreement-${row.id}-detail`}
                   >
