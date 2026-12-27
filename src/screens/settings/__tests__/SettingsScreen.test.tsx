@@ -976,7 +976,7 @@ describe('SettingsScreen', () => {
 
       expect(alertSpy).toHaveBeenCalledWith(
         expect.stringContaining('회원 정보 모두 삭제'),
-        expect.stringContaining('Firebase 계정'),
+        expect.stringContaining('• Firebase 계정 (로그인 정보 포함)'),
         expect.arrayContaining([
           expect.objectContaining({ text: '취소' }),
           expect.objectContaining({ text: '모두 삭제', style: 'destructive' }),

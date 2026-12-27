@@ -121,6 +121,23 @@ describe('signInOrLinkWithCredential', () => {
     });
   });
 
+  it.each([
+    [['phone', 'google.com'], '이미 Google(으)로 가입된 이메일입니다. 해당 방법으로 로그인해주세요.'],
+    [['phone'], '이미 다른 방법으로 가입된 이메일입니다. 기존 로그인 방법으로 로그인해주세요.'],
+  ])('never recommends the removed phone sign-in on account-exists (%j)', async (methods, userMessage) => {
+    mockCurrentUser.value = { isAnonymous: false, uid: 'user-1' };
+    mockSignInWithCredential.mockRejectedValue({
+      code: 'auth/account-exists-with-different-credential',
+      customData: { email: 'a@b.com' },
+    });
+    mockFetchSignInMethodsForEmail.mockResolvedValue(methods);
+
+    await expect(signInOrLinkWithCredential(fakeCredential, 'Google')).rejects.toMatchObject({
+      code: 'account-exists',
+      userMessage,
+    });
+  });
+
   it('uses a generic message on account-exists when methods are empty (enumeration protection)', async () => {
     mockCurrentUser.value = { isAnonymous: false, uid: 'user-1' };
     mockSignInWithCredential.mockRejectedValue({

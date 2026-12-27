@@ -7,7 +7,7 @@ description: Firebase integration for authentication, Firestore database, and re
 
 ## When to Use This Skill
 
-- Firebase 인증 설정 / 익명 로그인 / Phone Auth
+- Firebase 인증 설정 / 익명 로그인
 - Firestore 컬렉션 쿼리 (one-shot or paginated)
 - 실시간 데이터 구독 (`onSnapshot`)
 - 사용자별 데이터 관리 (favorites, settings)
@@ -30,7 +30,7 @@ description: Firebase integration for authentication, Firestore database, and re
 
 | 하고 싶은 일 | 참고 |
 |--------------|------|
-| 인증 / 익명 로그인 / Phone Auth 코드 | [references/patterns.md](references/patterns.md) §1 |
+| 인증 / 익명 로그인 코드 | [references/patterns.md](references/patterns.md) §1 |
 | Firestore 쿼리 (where/orderBy/limit) | [references/patterns.md](references/patterns.md) §2 |
 | 실시간 구독 + cleanup | [references/patterns.md](references/patterns.md) §3 |
 | FirebaseError 매핑 / 사용자 메시지 | [references/patterns.md](references/patterns.md) §4 |

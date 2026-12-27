@@ -1,5 +1,5 @@
 /**
- * SignupStep3Screen — 회원가입 3/3 (가입 완료 celebration).
+ * SignupStep3Screen — 회원가입 2/2 (가입 완료 celebration).
  *
  * Lives in the post-auth/!hasCompletedOnboarding stack as `initialRoute`
  * when `hasSeenSignupCelebration === false`. Both the primary CTA and the
@@ -52,7 +52,10 @@ import {
   isBiometricAvailable,
   isBiometricLoginEnabled,
 } from '@/services/auth/biometricService';
-import { consumePendingBiometricCredentials } from '@/services/auth/pendingBiometricSetup';
+import {
+  consumePendingBiometricCredentials,
+  consumePendingBiometricCredentialsFor,
+} from '@/services/auth/pendingBiometricSetup';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -81,7 +84,7 @@ export const SignupStep3Screen: React.FC = () => {
   const { isDark } = useTheme();
   const semantic = useSemanticTokens();
   const navigation = useNavigation<Nav>();
-  const { user, firebaseUser } = useAuth();
+  const { user } = useAuth();
   const { markCelebrationSeen } = useOnboarding();
 
   const [submitting, setSubmitting] = useState(false);
@@ -124,7 +127,7 @@ export const SignupStep3Screen: React.FC = () => {
   }, []);
 
   const promptBiometricSetup = useCallback(async (): Promise<void> => {
-    const creds = consumePendingBiometricCredentials();
+    const creds = consumePendingBiometricCredentialsFor(user?.email);
     if (!creds) return;
     try {
       const available = await isBiometricAvailable();
@@ -162,7 +165,7 @@ export const SignupStep3Screen: React.FC = () => {
     } catch (err) {
       console.error('Biometric setup prompt error:', err);
     }
-  }, []);
+  }, [user?.email]);
 
   const handleCta = useCallback(async () => {
     if (submitting) return;
@@ -177,7 +180,7 @@ export const SignupStep3Screen: React.FC = () => {
   }, [submitting, promptBiometricSetup, markCelebrationSeen, navigation]);
 
   // Defensive fallback: '익명 사용자' is the AuthContext default for a
-  // phone-only Firebase user with no displayName set yet (createOrGetUser-
+  // Firebase user with no displayName set yet (createOrGetUser-
   // Document line 137/150). On the celebration screen that label feels
   // unwelcoming, so we treat it as "no name set" and substitute '신규
   // 사용자'. When the user has actually set a nickname via SignupStep2's
@@ -187,22 +190,13 @@ export const SignupStep3Screen: React.FC = () => {
   const displayName =
     rawName && rawName !== '익명 사용자' ? rawName : '신규 사용자';
   const email = user?.email ?? '';
-  const phoneNumber = firebaseUser?.phoneNumber ?? '';
-  // Phone-only users land here without an email. Fall back to a masked
-  // phone (010-****-XXXX) so the summary card has a meaningful identifier
-  // rather than an empty row. Korean E.164 (+82) is normalized to 010-…
-  // before masking.
-  const maskedPhone = phoneNumber
-    ? phoneNumber.replace(/^\+82/, '0').replace(/^(\d{3})\d{4}(\d{4}).*$/, '$1-****-$2')
-    : '';
-  const contactLabel = email || maskedPhone;
   const avatarInitial = displayName.charAt(0) || '?';
 
   const pulseScale = pulseValue.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: semantic.bgBase }]} testID="signup-step3">
-      <SignupHeader currentStep={3} testID="signup-step3-header" />
+      <SignupHeader currentStep={2} testID="signup-step3-header" />
 
       <ScrollView contentContainerStyle={styles.body}>
         {/* Hero — soft primary ring (pulses) + solid check core */}
@@ -263,13 +257,13 @@ export const SignupStep3Screen: React.FC = () => {
             >
               {displayName}
             </Text>
-            {contactLabel ? (
+            {email ? (
               <Text
                 style={[styles.summaryEmail, { color: semantic.labelAlt }]}
                 numberOfLines={1}
                 testID="signup-step3-contact"
               >
-                {contactLabel}
+                {email}
               </Text>
             ) : null}
           </View>
@@ -282,7 +276,7 @@ export const SignupStep3Screen: React.FC = () => {
           >
             <BadgeCheck size={12} color={semantic.statusPositive} strokeWidth={2.2} />
             <Text style={[styles.verifyText, { color: semantic.statusPositive }]}>
-              인증 완료
+              가입 완료
             </Text>
           </View>
         </View>

@@ -36,6 +36,7 @@ jest.mock('@/utils/firebaseDebug', () => ({
 
 jest.mock('@/services/auth/pendingBiometricSetup', () => ({
   setPendingBiometricCredentials: jest.fn(),
+  consumePendingBiometricCredentials: jest.fn(),
 }));
 
 jest.mock('lucide-react-native', () => {
@@ -83,6 +84,13 @@ describe('SignUpScreen', () => {
     expect(getByTestId('agreement-marketing')).toBeTruthy();
     expect(getByTestId('submit-button')).toBeTruthy();
     expect(getByText(/로그인/)).toBeTruthy();
+  });
+
+  it('is step 1 of the 2-step signup', () => {
+    const { getByTestId } = render(<SignUpScreen />);
+
+    expect(getByTestId('signup-step2-header-counter')).toHaveTextContent('1 / 2');
+    expect(getByTestId('signup-step2-header-gauge').props.accessibilityLabel).toBe('회원가입 1단계, 전체 2단계');
   });
 
   it('describes email signup benefits without claiming pattern learning', () => {
