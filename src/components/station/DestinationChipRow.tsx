@@ -17,6 +17,7 @@ import { useSemanticTokens } from '@/services/theme';
 import { FlatList, ListRenderItem, Pressable, StyleSheet, Text } from 'react-native';
 
 import { WANTED_TOKENS, weightToFontFamily } from '@/styles/modernTheme';
+import { TOUCH_TARGET } from '@/utils/themeUtils';
 
 export interface DestinationChipRowProps {
   /** 시간표에서 추출된 unique destination names */
@@ -97,6 +98,7 @@ const styles = StyleSheet.create({
     paddingVertical: WANTED_TOKENS.spacing.s1,
   },
   chip: {
+    minHeight: TOUCH_TARGET.min,
     paddingHorizontal: WANTED_TOKENS.spacing.s3,
     paddingVertical: WANTED_TOKENS.spacing.s2,
     borderRadius: 999,

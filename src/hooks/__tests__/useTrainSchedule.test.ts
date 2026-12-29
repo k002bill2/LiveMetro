@@ -974,6 +974,20 @@ describe('useTrainSchedule — 1~9호선 실제 응답 행', () => {
     await waitFor(() => expect(result.current.schedules).not.toEqual([]));
     expect(result.current.schedules.map((item) => item.trainNumber)).toEqual(['MIDNIGHT']);
   });
+
+  // 합성 데이터: 실제 응답에서 관측된 행이 아니다. 도착역 조건만 따로 고정한다.
+  it('도착역이 다른 역이면 LEFTTIME 00:00:00 행도 남긴다 (합성 데이터)', async () => {
+    const base = seoulTimetableRows['0211-1-1'][0]!;
+    (findStationCdByNameAndLine as jest.Mock).mockReturnValue('0211');
+    (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
+      { ...base, TRAIN_NO: 'SYNTHETIC', STATION_CD: '0211', DESTSTATION: '0201', LEFTTIME: '00:00:00' },
+    ]);
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '성수', lineNumber: '2', dayType: 'weekday' })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.schedules.map((item) => item.trainNumber)).toEqual(['SYNTHETIC']);
+  });
 });
 
 describe('displayTimeOf (출발 시각 우선 표시 — 실기기 2026-12-02 공식 시간표 대조)', () => {

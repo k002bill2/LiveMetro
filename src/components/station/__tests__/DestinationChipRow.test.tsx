@@ -7,6 +7,7 @@
 
 import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { DestinationChipRow } from '../DestinationChipRow';
 
@@ -105,6 +106,18 @@ describe('DestinationChipRow', () => {
   });
 
   describe('Accessibility', () => {
+    it('keeps chip touch height at least 44pt', () => {
+      const { getByTestId } = render(
+        <DestinationChipRow
+          destinations={['잠실', '서울대입구']}
+          selected={null}
+          onSelect={jest.fn()}
+          testID="dest"
+        />,
+      );
+      expect(StyleSheet.flatten(getByTestId('dest-chip-잠실').props.style).minHeight).toBe(44);
+    });
+
     it('exposes accessibilityLabel for destination chips', () => {
       const { getByLabelText } = render(
         <DestinationChipRow
