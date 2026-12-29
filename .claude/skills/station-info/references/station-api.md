@@ -32,15 +32,23 @@ interface SeoulStationInfo {
 ### 시간표 (SeoulTimetableRow)
 ```typescript
 interface SeoulTimetableRow {
+  LINE_NUM: string;
+  FR_CODE: string;
   STATION_CD: string;         // "0222"
   STATION_NM: string;         // "강남"
   TRAIN_NO: string;           // 열차 번호
-  ARRIVETIME: string;         // "08:30:00"
-  LEFTTIME: string;           // "08:31:00"
-  ORIGIN_STATION_NM: string;  // 출발역
-  DEST_STATION_NM: string;    // 도착역
+  ARRIVETIME: string;         // "08:30:00" (이 역에서 출발하는 열차는 "00:00:00")
+  LEFTTIME: string;           // "08:31:00" ("00:00:00"은 이 역에서 끝나는 종착 열차, 자정 이후 출발은 "24:xx:xx")
+  ORIGINSTATION: string;      // 출발역 코드
+  DESTSTATION: string;        // 도착역 코드
+  SUBWAYSNAME: string;        // 출발역 이름
+  SUBWAYENAME: string;        // 도착역 이름 (영문명이 아니다)
   WEEK_TAG: string;           // '1'평일 '2'토 '3'휴일
   INOUT_TAG: string;          // '1'상행 '2'하행
+  FL_FLAG: string;
+  DESTSTATION2: string;
+  EXPRESS_YN: string;
+  BRANCH_LINE: string;
 }
 ```
 
