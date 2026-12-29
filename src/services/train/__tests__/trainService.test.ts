@@ -498,17 +498,23 @@ describe('TrainService', () => {
     it('should fetch station timetable from Seoul API', async () => {
       const mockSchedule = [
         {
+          LINE_NUM: '02호선',
+          FR_CODE: '222',
           STATION_CD: '0222',
           STATION_NM: '강남',
           TRAIN_NO: '2001',
           ARRIVETIME: '05:30:00',
-          LEFTTIME: '05:25:00',
-          ORIGIN_STATION_NM: '시청',
-          DEST_STATION_NM: '강남',
-          SUBWAYSNAME: '2호선',
+          LEFTTIME: '05:30:30',
+          ORIGINSTATION: '0201',
+          DESTSTATION: '0211',
+          SUBWAYSNAME: '시청',
+          SUBWAYENAME: '성수',
           WEEK_TAG: '1',
           INOUT_TAG: '1',
-          FLAG: '0',
+          FL_FLAG: '',
+          DESTSTATION2: '',
+          EXPRESS_YN: 'G',
+          BRANCH_LINE: '',
         },
       ];
 

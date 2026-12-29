@@ -681,12 +681,13 @@ describe('SeoulSubwayApiService', () => {
               TRAIN_NO: '2101',
               ARRIVETIME: '05:30:00',
               LEFTTIME: '05:30:30',
-              ORIGIN_STATION_NM: '성수',
-              DEST_STATION_NM: '시청',
-              SUBWAYSNAME: '2호선',
+              ORIGINSTATION: '0211',
+              DESTSTATION: '0201',
+              SUBWAYSNAME: '성수',
+              SUBWAYENAME: '시청',
               WEEK_TAG: '1',
               INOUT_TAG: '1',
-              FLAG: '',
+              FL_FLAG: '',
             },
           ],
         },
@@ -703,7 +704,7 @@ describe('SeoulSubwayApiService', () => {
       expect(result[0]?.ARRIVETIME).toBe('05:30:00');
     });
 
-    it('requests a full-day timetable range, not only the first 30 rows', async () => {
+    it('requests the API maximum of 1000 rows so busy stations (성수 591행) are not truncated', async () => {
       const mockData = {
         SearchSTNTimeTableByIDService: {
           list_total_count: 0,
@@ -720,7 +721,7 @@ describe('SeoulSubwayApiService', () => {
       await seoulSubwayApi.getStationTimetable('0222', '1', '1');
 
       expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('/SearchSTNTimeTableByIDService/1/500/0222/1/1/'),
+        expect.stringContaining('/SearchSTNTimeTableByIDService/1/1000/0222/1/1/'),
         expect.any(Object)
       );
     });

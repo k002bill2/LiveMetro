@@ -233,7 +233,8 @@ export class TimetableUnsupportedOnWebError extends Error {
   }
 }
 
-const TIMETABLE_FULL_DAY_END_INDEX = 500;
+/** API 1회 요청 상한. 성수 평일은 한 방향이 591·593행이라 500이면 오후 시간표가 잘린다. */
+const TIMETABLE_FULL_DAY_END_INDEX = 1000;
 
 /**
  * Seoul Open Data Portal error categories.
@@ -450,20 +451,31 @@ interface SeoulStationInfo {
   YPOS: string;
 }
 
+/** SearchSTNTimeTableByIDService 행 — 실제 응답 키 그대로 (2026-12-30 1~9호선 실측) */
 interface SeoulTimetableRow {
+  LINE_NUM: string;
+  FR_CODE: string;
   STATION_CD: string;
   STATION_NM: string;
   TRAIN_NO: string;
+  /** 도착 시각. 이 역에서 출발하는 열차는 '00:00:00' */
   ARRIVETIME: string;
+  /** 출발 시각. 이 역에서 끝나는 열차는 '00:00:00', 자정 이후 출발은 '24:xx:xx' */
   LEFTTIME: string;
-  ORIGIN_STATION_NM: string;
-  DEST_STATION_NM: string;
+  /** 출발역 코드 */
+  ORIGINSTATION: string;
+  /** 도착역 코드 */
+  DESTSTATION: string;
+  /** 출발역 이름 */
   SUBWAYSNAME: string;
+  /** 도착역 이름 (영문명이 아니다) */
+  SUBWAYENAME: string;
   WEEK_TAG: string;
   INOUT_TAG: string;
-  FLAG: string;
-  STATION_NM_ENG?: string;
-  TYPE?: string; // 급행 여부 등
+  FL_FLAG: string;
+  DESTSTATION2: string;
+  EXPRESS_YN: string;
+  BRANCH_LINE: string;
 }
 
 interface SeoulTimetableResponse {

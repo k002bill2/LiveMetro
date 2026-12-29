@@ -29,7 +29,8 @@ const TIMETABLE_UNSUPPORTED_LINE_MESSAGE = '이 노선의 시간표는 제공되
 
 /** 시간표 캐시 TTL: 24시간 (시간표는 일 단위 변경) */
 const TIMETABLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const TIMETABLE_CACHE_SCHEMA = 'full-day-v1';
+/** v2: 500행에서 잘린 v1 캐시를 다시 쓰지 않는다. */
+const TIMETABLE_CACHE_SCHEMA = 'full-day-v2';
 /**
  * KRIC 캐시 스키마. 행 형태가 Seoul과 달라 별도 버전.
  * v2: stinCd가 노선 간에 겹치므로(수인분당·경의중앙 청량리 K209) 운영기관·노선 코드를 키에 포함.
@@ -266,6 +267,13 @@ export function getLastTrain(
 }
 
 /**
+ * 이 역에서 운행이 끝나 탈 수 없는 행인지.
+ * 2호선 성수처럼 도착역이 현재 역이어도 출발 시각이 있으면 정상 출발이다.
+ */
+const isTerminatingRow = (row: SeoulTimetableRow): boolean =>
+  row.DESTSTATION === row.STATION_CD && (!row.LEFTTIME || row.LEFTTIME === '00:00:00');
+
+/**
  * SeoulTimetableRow를 TrainScheduleItem으로 변환
  */
 const convertToScheduleItem = (
@@ -283,8 +291,8 @@ const convertToScheduleItem = (
     trainNumber: row.TRAIN_NO,
     arrivalTime: row.ARRIVETIME,
     departureTime: row.LEFTTIME,
-    destinationName: row.DEST_STATION_NM,
-    originStationName: row.ORIGIN_STATION_NM,
+    destinationName: row.SUBWAYENAME,
+    originStationName: row.SUBWAYSNAME,
     dayType: dayTypeMap[weekTag],
     direction: inoutTag === '1' ? 'up' : 'down',
   };
@@ -315,7 +323,7 @@ type ScheduleLoadResult =
   | { readonly kind: 'ok'; readonly items: TrainScheduleItem[] }
   | { readonly kind: 'error'; readonly message: string };
 
-/** 서울교통공사(1~9호선) 경로 — 기존 동작 그대로 */
+/** 서울교통공사(1~9호선) 경로 — 캐시에는 원본 행을 두고, 종착 행은 화면에 넘기기 전에 뺀다. */
 const loadSeoulSchedule = async (
   stationName: string,
   lineNumber: string,
@@ -337,7 +345,10 @@ const loadSeoulSchedule = async (
       await setCachedTimetable(cacheKey, data);
     }
   }
-  return { kind: 'ok', items: data.map((row) => convertToScheduleItem(row, weekTag, direction)) };
+  const items = data
+    .filter((row) => !isTerminatingRow(row))
+    .map((row) => convertToScheduleItem(row, weekTag, direction));
+  return { kind: 'ok', items };
 };
 
 /**

@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTrainSchedule, getFirstTrain, getLastTrain, displayTimeOf } from '../useTrainSchedule';
 import { seoulSubwayApi, TimetableUnsupportedOnWebError } from '@/services/api/seoulSubwayApi';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
+import seoulTimetableRows from '@/services/api/__tests__/fixtures/seoulTimetableRows.json';
 import {
   findKricStationCode,
   fetchKricStationTimetable,
@@ -111,13 +112,13 @@ describe('useTrainSchedule', () => {
         TRAIN_NO: '2001',
         ARRIVETIME: '06:00:00',
         LEFTTIME: '06:00:30',
-        DEST_STATION_NM: '성수',
-        ORIGIN_STATION_NM: '신도림',
+        SUBWAYENAME: '성수',
+        SUBWAYSNAME: '신도림',
         STATION_CD: '0222',
         LINE_NUM: '02호선',
         INOUT_TAG: '1',
-        FL_FLAG: '0',
-        EXPRESS_YN: 'N',
+        FL_FLAG: '',
+        EXPRESS_YN: 'G',
       },
     ];
 
@@ -215,7 +216,7 @@ describe('useTrainSchedule', () => {
     );
   });
 
-  it('uses a full-day cache namespace so stale 30-row caches are bypassed', async () => {
+  it('uses a full-day cache namespace so caches truncated at 500 rows are bypassed', async () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2026, 3, 27, 10, 0, 0));
     (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([]);
@@ -229,7 +230,7 @@ describe('useTrainSchedule', () => {
     });
 
     expect(AsyncStorage.getItem).toHaveBeenCalledWith(
-      'timetable:full-day-v1:0222:2:1:1'
+      'timetable:full-day-v2:0222:2:1:1'
     );
     jest.useRealTimers();
   });
@@ -248,12 +249,12 @@ describe('useTrainSchedule', () => {
       jest.setSystemTime(new Date(2026, 3, 27, 23, 55, 0));
 
       const mockData = [
-        { TRAIN_NO: 'L1', ARRIVETIME: '23:50:00', LEFTTIME: '23:50:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
-        { TRAIN_NO: 'L2', ARRIVETIME: '00:05:00', LEFTTIME: '00:05:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
-        { TRAIN_NO: 'L3', ARRIVETIME: '00:30:00', LEFTTIME: '00:30:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
+        { TRAIN_NO: 'L1', ARRIVETIME: '23:50:00', LEFTTIME: '23:50:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
+        { TRAIN_NO: 'L2', ARRIVETIME: '00:05:00', LEFTTIME: '00:05:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
+        { TRAIN_NO: 'L3', ARRIVETIME: '00:30:00', LEFTTIME: '00:30:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
       ];
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue(mockData);
 
@@ -274,8 +275,8 @@ describe('useTrainSchedule', () => {
 
     it('01:24 새벽: 22·23시대는 지나간 열차(upcoming 제외), 00:xx 이전도 제외, 이후만 포함', async () => {
       jest.setSystemTime(new Date(2026, 3, 27, 1, 24, 0));
-      const row = (no: string, t: string) => ({ TRAIN_NO: no, ARRIVETIME: t, LEFTTIME: t, DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-        STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' });
+      const row = (no: string, t: string) => ({ TRAIN_NO: no, ARRIVETIME: t, LEFTTIME: t, SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+        STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' });
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
         row('A', '22:10:00'), row('B', '23:50:00'), row('C', '24:10:00'), row('D', '01:30:00'), row('E', '25:40:00'),
       ]);
@@ -289,10 +290,10 @@ describe('useTrainSchedule', () => {
       jest.setSystemTime(new Date(2026, 3, 27, 14, 0, 0));
 
       const mockData = [
-        { TRAIN_NO: 'M1', ARRIVETIME: '00:05:00', LEFTTIME: '00:05:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
-        { TRAIN_NO: 'M2', ARRIVETIME: '15:30:00', LEFTTIME: '15:30:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
+        { TRAIN_NO: 'M1', ARRIVETIME: '00:05:00', LEFTTIME: '00:05:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
+        { TRAIN_NO: 'M2', ARRIVETIME: '15:30:00', LEFTTIME: '15:30:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
       ];
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue(mockData);
 
@@ -323,12 +324,12 @@ describe('useTrainSchedule', () => {
     it('treats non-padded "9:35:00" as past noon, not future evening', async () => {
       const mockData = [
         // Two non-padded morning entries (9:35, 9:40) and one padded afternoon entry (15:30)
-        { TRAIN_NO: 'A', ARRIVETIME: '9:35:00', LEFTTIME: '9:35:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
-        { TRAIN_NO: 'B', ARRIVETIME: '9:40:00', LEFTTIME: '9:40:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
-        { TRAIN_NO: 'C', ARRIVETIME: '15:30:00', LEFTTIME: '15:30:30', DEST_STATION_NM: 'X', ORIGIN_STATION_NM: 'Y',
-          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '0', EXPRESS_YN: 'N' },
+        { TRAIN_NO: 'A', ARRIVETIME: '9:35:00', LEFTTIME: '9:35:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
+        { TRAIN_NO: 'B', ARRIVETIME: '9:40:00', LEFTTIME: '9:40:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
+        { TRAIN_NO: 'C', ARRIVETIME: '15:30:00', LEFTTIME: '15:30:30', SUBWAYENAME: 'X', SUBWAYSNAME: 'Y',
+          STATION_CD: '0222', LINE_NUM: '02호선', INOUT_TAG: '1', FL_FLAG: '', EXPRESS_YN: 'G' },
       ];
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue(mockData);
 
@@ -439,12 +440,12 @@ describe('useTrainSchedule', () => {
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
         {
           STATION_CD: '0222', TRAIN_NO: 'S-1', LEFTTIME: '05:31:00',
-          ARRIVETIME: '05:31:00', DEST_STATION_NM: '신도림', ORIGIN_STATION_NM: '강남',
+          ARRIVETIME: '05:31:00', SUBWAYENAME: '신도림', SUBWAYSNAME: '강남',
           WEEK_TAG: '2', INOUT_TAG: '1',
         },
         {
           STATION_CD: '0222', TRAIN_NO: 'S-2', LEFTTIME: '09:00:00',
-          ARRIVETIME: '09:00:00', DEST_STATION_NM: '신도림', ORIGIN_STATION_NM: '강남',
+          ARRIVETIME: '09:00:00', SUBWAYENAME: '신도림', SUBWAYSNAME: '강남',
           WEEK_TAG: '2', INOUT_TAG: '1',
         },
       ]);
@@ -469,12 +470,12 @@ describe('useTrainSchedule', () => {
       (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
         {
           STATION_CD: '0222', TRAIN_NO: 'W-1', LEFTTIME: '05:31:00',
-          ARRIVETIME: '05:31:00', DEST_STATION_NM: '신도림', ORIGIN_STATION_NM: '강남',
+          ARRIVETIME: '05:31:00', SUBWAYENAME: '신도림', SUBWAYSNAME: '강남',
           WEEK_TAG: '1', INOUT_TAG: '1',
         },
         {
           STATION_CD: '0222', TRAIN_NO: 'W-2', LEFTTIME: '11:00:00',
-          ARRIVETIME: '11:00:00', DEST_STATION_NM: '신도림', ORIGIN_STATION_NM: '강남',
+          ARRIVETIME: '11:00:00', SUBWAYENAME: '신도림', SUBWAYSNAME: '강남',
           WEEK_TAG: '1', INOUT_TAG: '1',
         },
       ]);
@@ -897,6 +898,83 @@ describe('useTrainSchedule — KRIC provider (수인분당선)', () => {
   });
 });
 
+
+// 2026-12-30 실제 SearchSTNTimeTableByIDService 평일 응답에서 줄인 행 (키: <station_cd>-<요일>-<방향>)
+describe('useTrainSchedule — 1~9호선 실제 응답 행', () => {
+  const load = async (
+    key: keyof typeof seoulTimetableRows,
+    stationName: string,
+    lineNumber: string
+  ): Promise<ReturnType<typeof useTrainSchedule>> => {
+    const [stationCode, , direction] = key.split('-');
+    (findStationCdByNameAndLine as jest.Mock).mockReturnValue(stationCode);
+    (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue(seoulTimetableRows[key]);
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName, lineNumber, direction: direction === '1' ? '1' : '2', dayType: 'weekday' })
+    );
+    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    return result.current;
+  };
+  const timeAndDestination = (
+    item: ReturnType<typeof getLastTrain>
+  ): readonly [string, string] | null => (item ? [displayTimeOf(item), item.destinationName] : null);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+  });
+
+  it('행선지·출발역 이름을 SUBWAYENAME·SUBWAYSNAME에서 읽는다', async () => {
+    const { schedules } = await load('3763-1-1', '석남', '7');
+    expect(schedules[0]).toEqual(expect.objectContaining({ destinationName: '장암', originStationName: '석남' }));
+  });
+
+  it('건대입구 상행 막차는 종착 열차(00:55)가 아니라 00:41 태릉입구행이다', async () => {
+    const { schedules } = await load('2729-1-1', '건대입구', '7');
+    expect(timeAndDestination(getLastTrain(schedules))).toEqual(['24:41:30', '태릉입구']);
+  });
+
+  it('산곡 상행은 첫차 05:31, 막차 00:33 온수행이다', async () => {
+    const { schedules } = await load('3762-1-1', '산곡', '7');
+    expect(timeAndDestination(getFirstTrain(schedules))).toEqual(['05:31:30', '장암']);
+    expect(timeAndDestination(getLastTrain(schedules))).toEqual(['24:33:30', '온수']);
+  });
+
+  it.each([
+    ['3763-1-2', '석남'],
+    ['2711-1-1', '장암'],
+  ] as const)('%s %s: 모두 종착 열차면 0행이고 오류가 아니다', async (key, stationName) => {
+    const { schedules, upcomingTrains, error } = await load(key, stationName, '7');
+    expect(schedules).toEqual([]);
+    expect(upcomingTrains).toEqual([]);
+    expect(error).toBeNull();
+  });
+
+  it('성수 방향 1: 성수행이라도 출발 시각이 있으면 남기고 종착 행만 뺀다', async () => {
+    const rows = seoulTimetableRows['0211-1-1'];
+    const { schedules } = await load('0211-1-1', '성수', '2');
+    const departing = rows.filter((row) => row.LEFTTIME !== '00:00:00');
+    expect(departing.length).toBeLessThan(rows.length);
+    expect(schedules.map((item) => item.trainNumber)).toEqual(departing.map((row) => row.TRAIN_NO));
+    expect(schedules.some((item) => item.destinationName === '성수')).toBe(true);
+    expect(schedules.some((item) => item.departureTime > '17:24:00')).toBe(true);
+  });
+
+  it('자정 출발(24:00:00)은 종착 자리표시(00:00:00)와 구분해 남긴다', async () => {
+    const base = seoulTimetableRows['0211-1-1'][0]!;
+    (findStationCdByNameAndLine as jest.Mock).mockReturnValue('0211');
+    (seoulSubwayApi.getStationTimetable as jest.Mock).mockResolvedValue([
+      { ...base, TRAIN_NO: 'MIDNIGHT', DESTSTATION: '0211', LEFTTIME: '24:00:00' },
+      { ...base, TRAIN_NO: 'BLANK', DESTSTATION: '0211', LEFTTIME: '' },
+    ]);
+    const { result } = renderHook(() =>
+      useTrainSchedule({ stationName: '성수', lineNumber: '2', dayType: 'weekday' })
+    );
+    await waitFor(() => expect(result.current.schedules).not.toEqual([]));
+    expect(result.current.schedules.map((item) => item.trainNumber)).toEqual(['MIDNIGHT']);
+  });
+});
 
 describe('displayTimeOf (출발 시각 우선 표시 — 실기기 2026-12-02 공식 시간표 대조)', () => {
   const item = (arrivalTime: string, departureTime: string) => ({
