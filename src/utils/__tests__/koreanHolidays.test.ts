@@ -2,7 +2,7 @@
  * Korean Holidays Tests
  */
 
-import { isKoreanHoliday, __toLocalIsoDate } from '../koreanHolidays';
+import { getOperatingDayType, isKoreanHoliday, __toLocalIsoDate } from '../koreanHolidays';
 
 describe('koreanHolidays', () => {
   describe('isKoreanHoliday', () => {
@@ -58,6 +58,32 @@ describe('koreanHolidays', () => {
     it('defaults to current date when no argument given', () => {
       // Just ensure it doesn't throw and returns a boolean
       expect(typeof isKoreanHoliday()).toBe('boolean');
+    });
+  });
+
+  describe('getOperatingDayType', () => {
+    it.each([
+      ['2027-01-01T14:00:00+09:00', 'holiday', '신정(금) 낮'],
+      ['2027-01-01T00:20:00+09:00', 'weekday', '신정 새벽 → 전년도 12/31(목) 운행일'],
+      ['2027-01-09T00:20:00+09:00', 'weekday', '토 새벽 → 금 운행일'],
+      ['2027-01-02T00:20:00+09:00', 'holiday', '토 새벽 → 신정 운행일'],
+      ['2027-01-11T00:20:00+09:00', 'holiday', '월 새벽 → 일 운행일'],
+      ['2027-01-09T03:59:59+09:00', 'weekday', '토 03:59 → 아직 금 운행일'],
+      ['2027-01-09T04:00:00+09:00', 'saturday', '토 04:00 → 토 운행일 시작'],
+      ['2027-01-10T03:59:59+09:00', 'saturday', '일 03:59 → 아직 토 운행일'],
+      ['2027-01-10T04:00:00+09:00', 'holiday', '일 04:00 → 일 운행일 시작'],
+      ['2027-02-01T00:20:00+09:00', 'holiday', '월 경계: 2/1(월) 새벽 → 1/31(일)'],
+      ['2026-08-15T14:00:00+09:00', 'holiday', '공휴일인 토요일은 휴일'],
+      ['2027-01-04T14:00:00+09:00', 'weekday', '평범한 월요일'],
+    ] as const)('%s → %s (%s)', (iso, expected, _reason) => {
+      expect(getOperatingDayType(new Date(iso))).toBe(expected);
+    });
+
+    it('입력 Date를 변경하지 않는다', () => {
+      const now = new Date('2027-01-01T00:20:00+09:00');
+      const before = now.getTime();
+      getOperatingDayType(now);
+      expect(now.getTime()).toBe(before);
     });
   });
 

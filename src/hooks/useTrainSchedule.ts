@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seoulSubwayApi, SeoulTimetableRow, TimetableUnsupportedOnWebError } from '@/services/api/seoulSubwayApi';
 import { findStationCdByNameAndLine } from '@/services/data/stationsDataService';
 import { operatingSecondsOfDate, toOperatingSeconds, toSecondsOfDay } from '@/utils/dateUtils';
-import { isKoreanHoliday } from '@/utils/koreanHolidays';
+import { getOperatingDayType } from '@/utils/koreanHolidays';
 import {
   fetchKricStationTimetable,
   findKricStationCode,
@@ -87,7 +87,7 @@ type WeekTagCode = '1' | '2' | '3';
 
 /**
  * dayType 사용자 override.
- * - 'auto' (default): 현재 요일 자동 감지 (공휴일 → holiday, 토 → saturday, 일 → holiday, 평일 → weekday)
+ * - 'auto' (default): 지금 운행 중인 요일 자동 감지 (04시 시작 운행일 기준 — getOperatingDayType)
  * - 'weekday' / 'saturday' / 'holiday': 사용자가 선택한 요일별 시간표 강제 조회
  *
  * 이미지 디자인(2026-05-17)의 평일/토요일/일요일·공휴일 3-segment tab을
@@ -106,7 +106,7 @@ interface UseTrainScheduleOptions {
   enabled?: boolean;
   /** 향후 몇 분 이내 열차만 표시 */
   minutesAhead?: number;
-  /** 요일 override. 미지정/`'auto'`이면 현재 요일 자동 감지 */
+  /** 요일 override. 미지정/`'auto'`이면 지금 운행 중인 요일 자동 감지 */
   dayType?: DayTypeOverride;
 }
 
@@ -133,33 +133,13 @@ interface UseTrainScheduleResult {
   /** 새로고침 */
   refresh: () => Promise<void>;
   /**
-   * 현재 fetch된 시간표가 오늘 요일과 일치하는지 (dayType auto + 사용자
+   * 현재 fetch된 시간표가 지금 운행일의 요일 구분과 일치하는지 (dayType auto + 사용자
    * 전환 모두 반영). UI 컴포넌트가 "현재 시각 이전 strikethrough / 다음
    * 출발 highlight" 분기를 결정하는 신호. false면 사용자가 다른 요일
    * 시간표를 browsing 중이므로 시각 기반 분류 무의미.
    */
   isViewingToday: boolean;
 }
-
-/**
- * 현재 요일 코드 반환
- *
- * 우선순위:
- * 1. 한국 공휴일 → '3' (휴일/일요일 시간표)
- * 2. 토요일 → '2'
- * 3. 일요일 → '3'
- * 4. 평일 → '1'
- *
- * 공휴일이 평일에 떨어지는 경우(예: 어린이날 화요일)에도 휴일 시간표가 운행되므로
- * isKoreanHoliday 체크가 요일 분기보다 먼저 수행되어야 합니다.
- */
-const getCurrentWeekTag = (now: Date = new Date()): WeekTagCode => {
-  if (isKoreanHoliday(now)) return '3';
-  const day = now.getDay();
-  if (day === 0) return '3'; // 일요일
-  if (day === 6) return '2'; // 토요일
-  return '1'; // 평일
-};
 
 /**
  * DayType override(사용자 선택) → Seoul API weekTag 매핑.
@@ -417,7 +397,7 @@ export const useTrainSchedule = (
   const [upcomingTrains, setUpcomingTrains] = useState<TrainScheduleItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  // 마지막 성공 fetch가 오늘 요일이었는지. setSchedules와 동기 업데이트.
+  // 마지막 성공 fetch가 지금 운행일의 요일 구분이었는지. setSchedules와 동기 업데이트.
   const [isViewingToday, setIsViewingToday] = useState<boolean>(true);
 
   const fetchSchedule = useCallback(async () => {
@@ -449,9 +429,9 @@ export const useTrainSchedule = (
       setLoading(true);
       setError(null);
 
-      // dayType override가 'auto'면 현재 요일 자동 감지, 아니면 사용자 선택 매핑.
+      // dayType override가 'auto'면 지금 운행 중인 요일 자동 감지, 아니면 사용자 선택 매핑.
       // weekday → '1' / saturday → '2' / holiday → '3' (Seoul API weekTag 규격).
-      const todayWeekTag = getCurrentWeekTag();
+      const todayWeekTag = DAY_TYPE_TO_WEEK_TAG[getOperatingDayType()];
       const weekTag: WeekTagCode =
         dayType === 'auto' ? todayWeekTag : DAY_TYPE_TO_WEEK_TAG[dayType];
 

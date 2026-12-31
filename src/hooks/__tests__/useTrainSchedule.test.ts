@@ -420,6 +420,35 @@ describe('useTrainSchedule', () => {
     });
   });
 
+  describe('auto 요일은 운행일(04:00 시작) 기준', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ['2027-01-01T14:00:00+09:00', '3'],
+      ['2027-01-01T00:20:00+09:00', '1'],
+      ['2027-01-09T00:20:00+09:00', '1'],
+      ['2027-01-02T00:20:00+09:00', '3'],
+      ['2027-01-11T00:20:00+09:00', '3'],
+      ['2027-01-09T03:59:00+09:00', '1'],
+      ['2027-01-09T04:00:00+09:00', '2'],
+    ] as const)('%s → weekTag %s', async (iso, weekTag) => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(iso));
+
+      const { result } = renderHook(() =>
+        useTrainSchedule({ stationName: '강남', lineNumber: '2' })
+      );
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      expect((seoulSubwayApi.getStationTimetable as jest.Mock).mock.calls).toEqual([
+        ['0222', weekTag, '1'],
+      ]);
+      expect(result.current.isViewingToday).toBe(true);
+    });
+  });
+
   // F3.1.1 — Gemini cross-review follow-up (PR #130).
   // When the user manually overrides dayType to a non-today value, the
   // "current time" upcoming filter would incorrectly hide trains that depart
