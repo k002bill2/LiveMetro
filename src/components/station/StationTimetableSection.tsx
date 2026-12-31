@@ -8,8 +8,8 @@
  * 빠르게 판단할 수 있게 한다.
  *
  * Scope (F3.1 update — dayType 사용자 전환 tab 추가):
- *   - dayType 3-segment tab (평일/토요일/일요일·공휴일) — 기본은 오늘
- *     자동 감지, 사용자 전환 가능
+ *   - dayType 3-segment tab (평일/토요일/일요일·공휴일) — 기본은 지금
+ *     운행 중인 요일(04시 시작 운행일·공휴일 기준) 자동 감지, 사용자 전환 가능
  *   - 선택된 dayType 기준 첫차/막차 시각 표시
  *   - 전체 시간표 그리드 + 방면 chip은 별도 PR (F3.2, F3.3)
  *
@@ -31,6 +31,7 @@ import {
 } from '@/hooks/useTrainSchedule';
 import { WANTED_TOKENS, weightToFontFamily, MIN_FONT_SIZE } from '@/styles/modernTheme';
 import { formatClockHHMM } from '@/utils/dateUtils';
+import { getOperatingDayType } from '@/utils/koreanHolidays';
 import { LineBadge, type LineId } from '@/components/design';
 import { directionToDisplay } from '@/models/route';
 
@@ -78,24 +79,14 @@ const TAB_SEGMENTS: readonly { key: Exclude<DayTypeOverride, 'auto'>; label: str
   { key: 'holiday', label: '일요일·공휴일' },
 ];
 
-// 자동 감지된 dayType('weekday'/'saturday'/'holiday')를 사용자 선택 초기값으로 변환
-const detectInitialDayType = (now: Date = new Date()): Exclude<DayTypeOverride, 'auto'> => {
-  const day = now.getDay();
-  // 공휴일은 hook 내부 isKoreanHoliday로 추가 분기되지만, 초기 tab은 요일 기반으로 만들어 두고
-  // hook의 첫 fetch가 정확한 dayType을 schedules에 채워 넣음 (item.dayType 신호로 보정 가능)
-  if (day === 6) return 'saturday';
-  if (day === 0) return 'holiday';
-  return 'weekday';
-};
-
 export const StationTimetableSection: React.FC<StationTimetableSectionProps> = memo(
   ({ stationName, lineId, direction, enabled, onSwitchDirection, testID }) => {
     const semantic = useSemanticTokens();
 
-    // 사용자가 선택한 dayType. 초기값은 오늘 요일 자동 감지 결과 — useState
-    // initializer 함수로 mount 시 1회만 평가.
+    // 사용자가 선택한 dayType. 초기값은 지금 운행 중인 요일 구분(훅의 isViewingToday
+    // 판정과 같은 함수)이고 mount 시 1회만 평가 — 이후에는 사용자 선택만 바꾼다.
     const [selectedDayType, setSelectedDayType] = useState<Exclude<DayTypeOverride, 'auto'>>(
-      detectInitialDayType,
+      () => getOperatingDayType(),
     );
 
     const handleSelectDayType = useCallback((key: Exclude<DayTypeOverride, 'auto'>) => {

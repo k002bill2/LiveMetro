@@ -108,3 +108,82 @@ describe('StationTimetableSection + 서울 시간표 실제 행', () => {
     expect(onSwitch).toHaveBeenCalledWith('up');
   });
 });
+
+describe('StationTimetableSection 초기 요일 탭은 운행일·공휴일 기준', () => {
+  // 산곡 7호선 상행의 요일별 첫차·막차(평일 00:33, 휴일 23:48)를 줄인 행.
+  const LAST_TRAIN_BY_WEEK_TAG: Readonly<Record<string, string>> = {
+    '1': '00:33:00',
+    '2': '23:48:00',
+    '3': '23:48:00',
+  };
+  const makeRow = (trainNo: string, time: string, weekTag: string): Record<string, string> => ({
+    STATION_CD: '3762',
+    TRAIN_NO: trainNo,
+    ARRIVETIME: time,
+    LEFTTIME: time,
+    SUBWAYSNAME: '석남',
+    SUBWAYENAME: '장암',
+    DESTSTATION: '2711',
+    WEEK_TAG: weekTag,
+    INOUT_TAG: '1',
+  });
+  const getTimetable = seoulSubwayApi.getStationTimetable as jest.Mock;
+
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: [
+        'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate',
+        'clearImmediate', 'nextTick', 'queueMicrotask', 'performance',
+        'requestAnimationFrame', 'cancelAnimationFrame',
+      ],
+    });
+    getTimetable.mockReset();
+    getTimetable.mockImplementation(async (_stationCode: string, weekTag: string) => [
+      makeRow('7001', '05:40:00', weekTag),
+      makeRow('7999', LAST_TRAIN_BY_WEEK_TAG[weekTag] ?? '', weekTag),
+    ]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['2027-01-01T14:00:00+09:00', 'holiday', '3', '23:48', '14:00'],
+    ['2027-01-01T00:20:00+09:00', 'weekday', '1', '00:33', '00:20'],
+    ['2027-01-09T00:20:00+09:00', 'weekday', '1', '00:33', '00:20'],
+    ['2027-01-02T00:20:00+09:00', 'holiday', '3', '23:48', '00:20'],
+    ['2027-01-11T00:20:00+09:00', 'holiday', '3', '23:48', '00:20'],
+    ['2027-01-09T03:59:00+09:00', 'weekday', '1', '00:33', '03:59'],
+    ['2027-01-09T04:00:00+09:00', 'saturday', '2', '23:48', '04:00'],
+  ] as const)('%s → %s 탭, weekTag %s, 막차 %s, 현재 %s', async (iso, tab, weekTag, last, clock) => {
+    jest.setSystemTime(new Date(iso));
+    const { getByTestId, getByText } = renderSection('산곡', 'up');
+
+    await waitFor(() => expect(getByText(/^첫차 /)).toBeTruthy());
+    expect(getByTestId(`tt-tab-${tab}`).props.accessibilityState).toEqual({ selected: true });
+    expect(getTimetable.mock.calls.map((call) => call[1])).toEqual([weekTag]);
+    expect(getByText(`첫차 05:40 ・ 막차 ${last}`)).toBeTruthy();
+    expect(getByTestId('tt-now')).toHaveTextContent(`현재 ${clock}`);
+  });
+
+  it('직접 고른 탭은 운행일이 바뀐 뒤 다시 조회해도 유지한다', async () => {
+    jest.setSystemTime(new Date('2027-01-09T03:59:00+09:00'));
+    const { getByTestId, getByText, rerender } = renderSection('산곡', 'up');
+    await waitFor(() => expect(getByText('첫차 05:40 ・ 막차 00:33')).toBeTruthy());
+
+    fireEvent.press(getByTestId('tt-tab-holiday'));
+    await waitFor(() => expect(getByText('첫차 05:40 ・ 막차 23:48')).toBeTruthy());
+
+    jest.setSystemTime(new Date('2027-01-09T04:01:00+09:00'));
+    getTimetable.mockClear();
+    rerender(
+      <StationTimetableSection stationName="산곡" lineId="7" direction="down" enabled testID="tt" />
+    );
+    await waitFor(() => expect(getTimetable).toHaveBeenCalled());
+    await waitFor(() => expect(getByText('첫차 05:40 ・ 막차 23:48')).toBeTruthy());
+
+    expect(getTimetable.mock.calls.map((call) => call[1])).toEqual(['3']);
+    expect(getByTestId('tt-tab-holiday').props.accessibilityState).toEqual({ selected: true });
+  });
+});

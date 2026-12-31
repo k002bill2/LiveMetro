@@ -12,6 +12,8 @@
  * Last updated: 2026 — TODO(2028): regenerate before 2028.
  */
 
+import { OPERATING_DAY_START_HOUR } from '@/utils/dateUtils';
+
 /**
  * Set of Korean public holiday dates in YYYY-MM-DD form.
  * Includes substitute holidays (대체공휴일) when applicable.
@@ -98,6 +100,25 @@ const toLocalIsoDate = (date: Date): string => {
  */
 export const isKoreanHoliday = (date: Date = new Date()): boolean => {
   return KOREAN_HOLIDAYS.has(toLocalIsoDate(date));
+};
+
+/** 시간표 요일 구분 */
+export type OperatingDayType = 'weekday' | 'saturday' | 'holiday';
+
+/**
+ * 지금 운행 중인 시간표의 요일 구분.
+ *
+ * 운행일은 04시에 시작한다 — 00:20 막차는 전날 시간표의 열차이므로 04시 전이면 전날 날짜로 판정한다.
+ * 공휴일은 요일과 관계없이 휴일 시간표로 운행하므로 요일보다 먼저 본다(공휴일인 토요일 → holiday).
+ */
+export const getOperatingDayType = (now: Date = new Date()): OperatingDayType => {
+  const dayOffset = now.getHours() < OPERATING_DAY_START_HOUR ? 1 : 0;
+  const operatingDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOffset);
+  if (isKoreanHoliday(operatingDate)) return 'holiday';
+  const day = operatingDate.getDay();
+  if (day === 6) return 'saturday';
+  if (day === 0) return 'holiday';
+  return 'weekday';
 };
 
 /**
