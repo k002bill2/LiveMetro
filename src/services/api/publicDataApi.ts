@@ -4,18 +4,14 @@
  *
  * APIs:
  * 1. 서울교통공사_지하철혼잡도정보 (api.odcloud.kr - 15071311)
- * 2. 서울교통공사_교통약자이용정보 (apis.data.go.kr - B553766/wksn)
- * 3. 서울교통공사_지하철알림정보 (apis.data.go.kr - B553766/ntce)
- * 4. 국가철도공단_출구별주요장소 (api.odcloud.kr - 15073460)
+ * 2. 서울교통공사_지하철알림정보 (apis.data.go.kr - B553766/ntce)
+ * 3. 국가철도공단_출구별주요장소 (api.odcloud.kr - 15073460)
  */
 
 import {
-  DataGoKrResponse,
   // CongestionRawData,
   // CongestionInfo,
   // CurrentCongestion,
-  AccessibilityRawData,
-  AccessibilityInfo,
   AlertRawData,
   SubwayAlert,
   ExitLandmark,
@@ -34,14 +30,12 @@ import { getStaticExitLandmarks } from './staticExitLandmarks';
 // Constants
 // ============================================================================
 
-const API_KEY = process.env.EXPO_PUBLIC_DATA_PORTAL_API_KEY || '';
 const API_TIMEOUT = 10000;
 
 // NOTE: apis.data.go.kr endpoints don't support CORS (browser access blocked)
 // These APIs work on native platforms (iOS/Android) but NOT on web
 const ENDPOINTS = {
   // CONGESTION: 'https://api.odcloud.kr/api/15071311/v1/uddi:f5381f71-5c8a-4a78-9773-1327922dc657',
-  ACCESSIBILITY: 'https://apis.data.go.kr/B553766/wksn/stnInfoList',
   ALERTS: 'https://apis.data.go.kr/B553766/ntce/getNtceList',
   // EXIT_LANDMARKS removed (Issue #173): odcloud REST 출구 API 는 존재하지 않았다.
   // 출구 데이터는 staticExitLandmarks(파일 기반 정적 JSON)로 제공한다.
@@ -238,58 +232,7 @@ class PublicDataApiService {
   // }
 
   // ==========================================================================
-  // 2. 교통약자 이용 정보
-  // ==========================================================================
-
-  /**
-   * 교통약자 편의시설 정보 조회
-   * NOTE: apis.data.go.kr doesn't support CORS - returns null on web platform
-   */
-  async getAccessibilityInfo(stationName: string): Promise<AccessibilityInfo | null> {
-    // Skip API call on web platform (CORS not supported)
-    if (isWebPlatform()) {
-      return null;
-    }
-
-    return withRetry(async () => {
-      await this.rateLimiter.throttle('accessibility');
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT);
-
-      try {
-        const url = new URL(ENDPOINTS.ACCESSIBILITY);
-        url.searchParams.append('serviceKey', decodeURIComponent(API_KEY));
-        url.searchParams.append('numOfRows', '10');
-        url.searchParams.append('pageNo', '1');
-        url.searchParams.append('stinNm', stationName);
-        url.searchParams.append('type', 'json');
-
-        const response = await fetch(url.toString(), {
-          signal: controller.signal,
-          headers: { 'Accept': 'application/json' },
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-
-        const data: DataGoKrResponse<AccessibilityRawData> = await response.json();
-        const firstItem = data.response.body.items[0];
-
-        if (!firstItem) {
-          return null;
-        }
-
-        return this.convertAccessibilityData(firstItem);
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    });
-  }
-
-  // ==========================================================================
-  // 3. 지하철 알림 정보
+  // 2. 지하철 알림 정보
   // ==========================================================================
 
   /**
@@ -356,7 +299,7 @@ class PublicDataApiService {
   }
 
   // ==========================================================================
-  // 4. 출구별 주요 장소
+  // 3. 출구별 주요 장소
   // ==========================================================================
 
   /**
@@ -396,7 +339,7 @@ class PublicDataApiService {
   }
 
   // ==========================================================================
-  // 5. 열차시간표 정보 (DEPRECATED)
+  // 4. 열차시간표 정보 (DEPRECATED)
   // ==========================================================================
   // NOTE: 이 API들은 더 이상 사용되지 않습니다.
   // 대신 seoulSubwayApi.getStationTimetable() 또는 useTrainSchedule 훅을 사용하세요.
@@ -474,27 +417,6 @@ class PublicDataApiService {
       // };
     // });
   // }
-
-  private convertAccessibilityData(raw: AccessibilityRawData): AccessibilityInfo {
-    return {
-      stationCode: raw.stinCd,
-      stationName: raw.stinNm,
-      lineName: raw.routNm,
-      elevator: {
-        available: raw.elvtrSttus !== '0' && raw.elvtrSttus !== '',
-        count: parseInt(raw.elvtrSttus) || 0,
-        status: 'normal',
-      },
-      escalator: {
-        available: raw.esltrSttus !== '0' && raw.esltrSttus !== '',
-        count: parseInt(raw.esltrSttus) || 0,
-        status: 'normal',
-      },
-      wheelchairLift: raw.wlchUseYn === 'Y',
-      tactilePaving: raw.tctlPvmtYn === 'Y',
-      accessibleRestroom: raw.bndFreeYn === 'Y',
-    };
-  }
 
   // private parseDayType(dayStr: string): 'weekday' | 'saturday' | 'holiday' {
     // if (dayStr.includes('토')) return 'saturday';

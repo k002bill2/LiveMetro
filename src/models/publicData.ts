@@ -17,22 +17,6 @@ export interface PublicDataResponse<T> {
   readonly totalCount: number;
 }
 
-/** data.go.kr API 공통 응답 형식 */
-export interface DataGoKrResponse<T> {
-  readonly response: {
-    readonly header: {
-      readonly resultCode: string;
-      readonly resultMsg: string;
-    };
-    readonly body: {
-      readonly items: readonly T[];
-      readonly numOfRows: number;
-      readonly pageNo: number;
-      readonly totalCount: number;
-    };
-  };
-}
-
 // ============================================================================
 // 1. 지하철 혼잡도 정보
 // ============================================================================
@@ -106,46 +90,7 @@ export interface CurrentCongestion {
 }
 
 // ============================================================================
-// 2. 교통약자 이용 정보
-// ============================================================================
-
-/** 교통약자 시설 원시 데이터 (API 응답) */
-export interface AccessibilityRawData {
-  readonly stinCd: string;        // 역 코드
-  readonly stinNm: string;        // 역명
-  readonly routNm: string;        // 노선명
-  readonly elvtrSttus: string;    // 엘리베이터 상태
-  readonly esltrSttus: string;    // 에스컬레이터 상태
-  readonly wlchUseYn: string;     // 휠체어리프트 여부
-  readonly tctlPvmtYn: string;    // 점자블록 여부
-  readonly bndFreeYn: string;     // 장애인화장실 여부
-}
-
-/** 교통약자 편의시설 정보 (앱 사용) */
-export interface AccessibilityInfo {
-  readonly stationCode: string;
-  readonly stationName: string;
-  readonly lineName: string;
-  readonly elevator: {
-    readonly available: boolean;
-    readonly count: number;
-    readonly status: 'normal' | 'maintenance' | 'broken';
-  };
-  readonly escalator: {
-    readonly available: boolean;
-    readonly count: number;
-    readonly status: 'normal' | 'maintenance' | 'broken';
-  };
-  readonly wheelchairLift: boolean;
-  readonly tactilePaving: boolean;
-  readonly accessibleRestroom: boolean;
-}
-
-/** 편의시설 타입 */
-export type FacilityType = 'elevator' | 'escalator' | 'wheelchairLift' | 'tactilePaving' | 'accessibleRestroom';
-
-// ============================================================================
-// 3. 지하철 알림 정보
+// 2. 지하철 알림 정보
 // ============================================================================
 
 /** 알림 원시 데이터 (getNtceList 응답의 item) */
@@ -184,7 +129,7 @@ export type AlertType = 'delay' | 'accident' | 'maintenance' | 'crowded' | 'weat
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 
 // ============================================================================
-// 4. 출구별 주요 장소
+// 3. 출구별 주요 장소
 // ============================================================================
 
 /** 출구 장소 원시 데이터 (API 응답) */
@@ -238,7 +183,7 @@ export type LandmarkCategory =
   | 'other';
 
 // ============================================================================
-// 5. 열차시간표 정보
+// 4. 열차시간표 정보
 // ============================================================================
 
 /** 열차시간표 원시 데이터 (API 응답) */
