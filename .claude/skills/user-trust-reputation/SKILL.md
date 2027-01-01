@@ -24,8 +24,7 @@ DelayReportForm → userTrustService.recordReportSubmission()
 # verifyDelayReport)은 #221에서 제거됨 — processVerification()을 자동 호출하던 서버 경로 없음.
 # userTrustService.processVerification()은 여전히 존재하나 수동 호출용.
                 ├── 점수 갱신 → TrustLevel 재계산
-                ├── 뱃지 확인 → 신규 뱃지 수여
-                └── notificationTriggers.onBadgeEarned()
+                └── 뱃지 확인 → 신규 뱃지 수여
 ```
 
 ## TrustLevel 구조
@@ -182,9 +181,7 @@ if (!allowed) {
 
 ### Cloud Functions (asia-northeast3)
 
-| 함수 | 트리거 | 역할 |
-|------|--------|------|
-| `onBadgeEarned` | Firestore onUpdate (`user_trust_profiles/{userId}`) | 새 뱃지 → 푸시 알림. **현재 미발화** — `userTrustService`가 `user_trust_profiles`를 Firestore에 쓰지 않아 onUpdate 이벤트가 발생하지 않는다. |
+신뢰도·뱃지를 처리하는 Cloud Function은 없다.
 
 > 서버 측 검증 함수(`verifyDelayReport`/`autoVerifyReports`/`onDelayReportCreated`)는 #221에서 제거됨 — 현재 제보 검증을 호출하는 Cloud Function 없음.
 
@@ -217,7 +214,6 @@ expect(result.allowed).toBe(false);
 | `src/services/user/index.ts` | 타입/서비스 재Export |
 | `src/services/delay/fraudDetectionService.ts` | 부정행위 탐지 엔진 |
 | `src/models/user.ts` | User, UserPreferences 모델 (trust 타입은 서비스에 정의) |
-| `functions/src/triggers/notificationTriggers.ts` | 뱃지 알림 트리거 (`onBadgeEarned`) |
 | `src/services/user/__tests__/userTrustService.test.ts` | Trust 서비스 테스트 |
 | `src/services/delay/__tests__/fraudDetectionService.test.ts` | Fraud 서비스 테스트 |
 

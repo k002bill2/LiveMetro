@@ -224,7 +224,7 @@
 | 시간표 | 서울 API + KRIC | 앱 직접 호출 + 캐시 | #482~#486 |
 | 공식 지연 | data.go.kr 알림 | 앱 | #268 |
 | 날씨 | Open-Meteo | 앱 | `src/services/weather/weatherService.ts` |
-| 사용자 데이터 | Firebase Auth · Firestore · FCM/Expo Push · App Check(모니터링) | Cloud Functions: 계정 삭제, Kakao 토큰, 푸시, 도착 수집기 | `functions/src/` |
+| 사용자 데이터 | Firebase Auth · Firestore · Expo Push · App Check(모니터링) | Cloud Functions: 계정 삭제, Kakao 토큰, 푸시, 도착 수집기 | `functions/src/` |
 
 ---
 

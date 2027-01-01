@@ -577,7 +577,7 @@ describe('accountDeletionService', () => {
     });
 
     // fcm_tokens는 문서 ID가 uid가 아니라 userId **필드**로 소유를 표현한다.
-    // deviceId(기기 식별자)를 담고 있고 registerFcmToken이 실제 배포된다.
+    // deviceId(기기 식별자)를 담은 과거 문서가 남아 있을 수 있다.
     it('fcm_tokens에서 내 기기 토큰을 삭제하고 타인 것은 남긴다', async () => {
       const h = makeHarness();
       seedFullDataset(h.db);

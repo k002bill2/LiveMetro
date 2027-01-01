@@ -196,9 +196,6 @@ interface UserFraudProfile {
 
 > **#221에서 제거됨:** `verifyDelayReport`/`autoVerifyReports`/`onDelayReportCreated` 서버 검증 파이프라인은 삭제되었다 (`functions/src/admin/` 디렉토리 부재). 현재 제보 검증을 수행하는 Cloud Function은 없다 — 검증은 클라이언트 `userTrustService` 경로만 거친다.
 
-### onBadgeEarned (Firestore onUpdate: user_trust_profiles)
-before/after 뱃지 비교 → 새 뱃지 발견 시 FCM 푸시 알림. **현재 미발화** — `userTrustService`가 `user_trust_profiles`를 Firestore에 쓰지 않아 onUpdate 이벤트가 발생하지 않는다.
-
 ---
 
 ## Constants
