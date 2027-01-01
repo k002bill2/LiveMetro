@@ -1,9 +1,8 @@
 /**
  * LiveMetro Cloud Functions
- * Email notification service using SendGrid
  */
 
-import * as functions from 'firebase-functions/v1';
+import './firebaseAdmin';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, FieldPath } from 'firebase-admin/firestore';
 import {
@@ -12,13 +11,6 @@ import {
   FunctionsErrorCode,
 } from 'firebase-functions/v2/https';
 import { defineString } from 'firebase-functions/params';
-import {
-  emailService,
-  sendgridApiKey,
-  sendgridSender,
-} from './services/emailService';
-import { isEmailOptedIn } from './services/userService';
-import { resolveRecipientForUid } from './services/emailRecipient';
 import {
   verifyKakaoAccessToken,
   upsertKakaoFirebaseUser,
@@ -33,9 +25,6 @@ import {
   createDeleteFieldAdapter,
 } from './services/accountDeletionHandler';
 import {
-  NotificationType,
-  EmailNotificationRequest,
-  EmailNotificationResponse,
   KakaoLoginRequest,
   KakaoLoginResponse,
   DeleteAccountResponse,
@@ -77,13 +66,7 @@ const KAKAO_ERROR_MAP: Record<
 };
 
 // Export notification triggers
-export {
-  onDelayReportVerified,
-  onCertificateCreated,
-  onBadgeEarned,
-  registerFcmToken,
-  unregisterFcmToken,
-} from './triggers/notificationTriggers';
+export { onDelayReportVerified } from './triggers/notificationTriggers';
 
 // Server-side Seoul realtime arrival collector (docs/realtime-arrival-contract.md)
 export { collectRealtimeArrivals } from './triggers/realtimeArrivalCollector';
@@ -92,138 +75,12 @@ export { collectRealtimeArrivals } from './triggers/realtimeArrivalCollector';
 export { sendLegalNotices } from './triggers/legalNoticeSender';
 
 /**
- * Callable function to send email notifications
- *
- * Usage from client:
- * const sendEmail = httpsCallable(functions, 'sendEmailNotification');
- * await sendEmail({ type: 'DELAY_ALERT', data: { ... } });
- */
-export const sendEmailNotification = functions
-  .region('asia-northeast3') // Seoul region
-  .https.onCall(
-    async (
-      data: EmailNotificationRequest,
-      context: functions.https.CallableContext
-    ): Promise<EmailNotificationResponse> => {
-      // 1. Authentication check
-      if (!context.auth) {
-        throw new functions.https.HttpsError(
-          'unauthenticated',
-          '로그인이 필요합니다.'
-        );
-      }
-
-      const uid = context.auth.uid;
-
-      // 2. Validate request data
-      if (!data || !data.type) {
-        throw new functions.https.HttpsError(
-          'invalid-argument',
-          '알림 타입이 필요합니다.'
-        );
-      }
-
-      // Validate notification type
-      if (!Object.values(NotificationType).includes(data.type)) {
-        throw new functions.https.HttpsError(
-          'invalid-argument',
-          '유효하지 않은 알림 타입입니다.'
-        );
-      }
-
-      // 3. Check opt-in preferences (Firestore prefs only — the doc's
-      //    client-writable email/isAnonymous fields are NOT trusted)
-      const isEnabled = await isEmailOptedIn(uid);
-      if (!isEnabled) {
-        return {
-          success: false,
-          error: '이메일 알림이 비활성화되어 있습니다.',
-        };
-      }
-
-      // 4. Resolve recipient ONLY from Firebase Auth (verified email required)
-      const recipient = await resolveRecipientForUid(uid, (authUid) =>
-        getAuth().getUser(authUid)
-      );
-      if (!recipient.ok) {
-        return { success: false, error: recipient.error };
-      }
-
-      // 5. Send email
-      const result = await emailService.sendNotification(
-        recipient.email,
-        data.type,
-        data.data || {}
-      );
-
-      // 6. Log the result (uid only — no email address in logs)
-      if (result.success) {
-        console.log(
-          `Email sent successfully (uid: ${uid}, type: ${data.type}, messageId: ${result.messageId})`
-        );
-      } else {
-        console.error(
-          `Email send failed (uid: ${uid}, type: ${data.type}, error: ${result.error})`
-        );
-      }
-
-      return result;
-    }
-  );
-
-/**
- * Test function to verify SendGrid configuration
- * Only callable by authenticated users
- */
-export const testEmailConfiguration = functions
-  .region('asia-northeast3')
-  .https.onCall(
-    async (
-      _data: unknown,
-      context: functions.https.CallableContext
-    ): Promise<{ configured: boolean; error?: string }> => {
-      if (!context.auth) {
-        throw new functions.https.HttpsError(
-          'unauthenticated',
-          '로그인이 필요합니다.'
-        );
-      }
-
-      try {
-        const hasApiKey = !!sendgridApiKey.value();
-        const hasSender = !!sendgridSender.value();
-
-        if (!hasApiKey) {
-          return {
-            configured: false,
-            error: 'SendGrid API 키가 설정되지 않았습니다.',
-          };
-        }
-
-        if (!hasSender) {
-          return {
-            configured: false,
-            error: '발신자 이메일이 설정되지 않았습니다.',
-          };
-        }
-
-        return { configured: true };
-      } catch (error) {
-        return {
-          configured: false,
-          error: error instanceof Error ? error.message : '설정 확인 실패',
-        };
-      }
-    }
-  );
-
-/**
  * Callable (v2) that exchanges a Kakao access token for a Firebase custom token.
  *
  * Called BEFORE the user has a Firebase session, so it requires no auth. The
  * access token is verified server-side against kapi.kakao.com (rejecting tokens
  * issued for a different Kakao app), then a `kakao:{id}` user is upserted and a
- * custom token minted. Admin is already initialized by userService's import.
+ * custom token minted. Admin is initialized by `./firebaseAdmin`.
  *
  * Usage from client:
  *   const kakaoLogin = httpsCallable(functions, 'kakaoLogin');

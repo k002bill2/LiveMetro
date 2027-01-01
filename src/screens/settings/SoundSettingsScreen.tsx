@@ -8,8 +8,7 @@
  * - `soundId` is a stored preference only. Delivered notifications always use
  *   the system default sound, so no copy claims the chosen sound plays.
  * - There is no push toggle here: `pushNotifications` gated nothing (phantom).
- * - `emailNotifications` does gate the Cloud Functions email digest, so the
- *   email channel toggle stays.
+ * - `emailNotifications` is a stored preference only: no server code reads it.
  *
  * Phase 46 — migrated to Wanted Design System tokens.
  */
@@ -316,7 +315,7 @@ export const SoundSettingsScreen: React.FC = () => {
           <Text style={styles.footer}>개별 이벤트마다 소리를 끄거나 켤 수 있어요.</Text>
         </SettingSection>
 
-        {/* 6) Email channel — the only real delivery channel toggle here */}
+        {/* 6) Email channel (stored preference only) */}
         <SettingSection title="알림 채널">
           <SettingToggle
             icon={Mail}

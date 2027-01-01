@@ -106,7 +106,7 @@ Seoul API(`getAllStations`) 순 폴백.
 - **계정/Firebase**: `auth` · `firebase` · `user` · `favorites`
 - **출퇴근/경로 지능**: `commute` · `guidance` · `route` · `ml` · `pattern`
 - **지연/혼잡/통계**: `delay` · `congestion` · `statistics` · `certificate`
-- **알림/소셜**: `notification` · `sound` · `email` · `social` · `feedback`
+- **알림/소셜**: `notification` · `sound` · `social` · `feedback`
 - **위치/맥락**: `location` · `map` · `weather`
 - **표현/접근성**: `theme` · `i18n` · `accessibility` · `speech`
 

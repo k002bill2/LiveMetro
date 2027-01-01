@@ -442,13 +442,12 @@ const deleteFeedback = deleteQueriedDocuments('feedback', 'userId');
 const deleteLegacyFavorites = deleteQueriedDocuments('favorites', 'userId');
 
 /**
- * FCM 기기 토큰 — `tokenManagementService.ts:41`이 `fcm_tokens` 컬렉션에
- * `{token, userId, deviceId, platform, appVersion}`을 쓴다. `deviceId`는
+ * FCM 기기 토큰 — `fcm_tokens` 문서는
+ * `{token, userId, deviceId, platform, appVersion}`을 담는다. `deviceId`는
  * 기기 식별자(PII)다. 문서 ID가 uid가 아니라 `userId` 필드로 소유를 표현한다.
  *
- * 현재 클라이언트 호출처는 0이지만 `registerFcmToken`이 실제로 배포되는
- * 살아 있는 엔드포인트라(인증만 하면 호출 가능) 데이터가 실재할 수 있다 —
- * rules default-deny로 물리적 쓰기가 불가능한 컬렉션들과 다르다.
+ * 이 컬렉션에 쓰던 서버 함수는 제거됐지만, 과거에 저장된 문서가 남아 있을
+ * 수 있어 계속 지운다(비어 있으면 no-op).
  */
 const deleteFcmTokens = deleteQueriedDocuments('fcm_tokens', 'userId');
 
