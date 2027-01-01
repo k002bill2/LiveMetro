@@ -68,7 +68,6 @@ jest.mock('@/hooks/useCongestion', () => ({
 
 jest.mock('@/hooks/usePublicData', () => ({
   usePublicDataForStation: jest.fn(() => ({
-    accessibility: null,
     exitInfo: [],
     alerts: [],
     loading: false,

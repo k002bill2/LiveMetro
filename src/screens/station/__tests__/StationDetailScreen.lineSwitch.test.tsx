@@ -49,7 +49,7 @@ jest.mock('@/hooks/useCongestion', () => ({
   useCongestion: jest.fn(() => ({ trainCongestion: null, loading: false })),
 }));
 jest.mock('@/hooks/usePublicData', () => ({
-  usePublicDataForStation: jest.fn(() => ({ accessibility: null, exitInfo: [], alerts: [], loading: false })),
+  usePublicDataForStation: jest.fn(() => ({ exitInfo: [], alerts: [], loading: false })),
 }));
 jest.mock('@/hooks/useFavorites', () => ({
   useFavorites: jest.fn(() => ({ isFavorite: jest.fn(() => false), toggleFavorite: jest.fn() })),

@@ -6,7 +6,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { publicDataApi } from '@/services/api';
 import type {
-  AccessibilityInfo,
   ExitInfo,
   SubwayAlert,
 } from '@/models/publicData';
@@ -16,7 +15,6 @@ import type {
 // ============================================================================
 
 interface UsePublicDataState {
-  accessibility: AccessibilityInfo | null;
   exitInfo: ExitInfo[];
   alerts: SubwayAlert[];
   loading: boolean;
@@ -62,7 +60,7 @@ function useUnexpiredAlerts(alerts: SubwayAlert[]): SubwayAlert[] {
 // ============================================================================
 
 /**
- * Fetches public data (accessibility, exits, alerts) for a station
+ * Fetches public data (exits, alerts) for a station
  */
 export function usePublicDataForStation(
   stationName: string,
@@ -71,7 +69,6 @@ export function usePublicDataForStation(
   const { enabled = true, lineName } = options;
 
   const [state, setState] = useState<UsePublicDataState>({
-    accessibility: null,
     exitInfo: [],
     alerts: [],
     loading: true,
@@ -84,7 +81,7 @@ export function usePublicDataForStation(
   const requestIdRef = useRef(0);
   // lineName of the previous fetch (undefined until the first fetch starts).
   const lastLineRef = useRef<{ lineName: string | undefined } | null>(null);
-  // Station whose accessibility/exit data is already committed to state.
+  // Station whose exit data is already committed to state.
   const loadedStationRef = useRef<string | null>(null);
 
   const fetchData = useCallback(async () => {
@@ -116,59 +113,36 @@ export function usePublicDataForStation(
       error: null,
     }));
 
-    try {
-      // Fetch all data in parallel
-      const [accessibilityResult, exitResult, alertsResult] = await Promise.allSettled([
-        reuseStationData ? null : publicDataApi.getAccessibilityInfo(stationName),
-        reuseStationData ? null : publicDataApi.getExitInfoGrouped(stationName),
+    // Each result is committed as soon as its own request settles, so a slow or
+    // retrying request never delays the other one.
+    const loadExitInfo = async (): Promise<void> => {
+      const [result] = await Promise.allSettled([
+        publicDataApi.getExitInfoGrouped(stationName),
+      ]);
+      if (!isLatest()) return;
+
+      // An empty exit list means "no exits" and counts as loaded; only a
+      // rejected call is retried on the next line switch.
+      loadedStationRef.current = result.status === 'fulfilled' ? stationName : null;
+      const exitInfo = result.status === 'fulfilled' ? result.value : [];
+      setState((prev) => ({ ...prev, exitInfo }));
+    };
+
+    const loadAlerts = async (): Promise<void> => {
+      const [result] = await Promise.allSettled([
         lineName
           ? publicDataApi.getAlertsByLine(lineName)
           : publicDataApi.getActiveAlerts(),
       ]);
-
       if (!isLatest()) return;
 
-      const alerts =
-        alertsResult.status === 'fulfilled' ? alertsResult.value : [];
+      const alerts = result.status === 'fulfilled' ? result.value : [];
+      setState((prev) => ({ ...prev, alerts }));
+    };
 
-      if (reuseStationData) {
-        setState((prev) => ({ ...prev, alerts, loading: false, error: null }));
-        return;
-      }
-
-      // Extract results with fallbacks
-      const accessibility =
-        accessibilityResult.status === 'fulfilled' ? accessibilityResult.value : null;
-      const exitInfo =
-        exitResult.status === 'fulfilled' && exitResult.value ? exitResult.value : [];
-
-      // Only a fully successful fetch marks the station as loaded. A rejected
-      // call (publicDataApi throws after its retries on network/API errors)
-      // must be retried on the next line switch. A fulfilled null accessibility
-      // result means "no data for this station" and an empty exit list means
-      // "no exits" — both count as success so they never cause re-fetching.
-      const stationFetchOk =
-        accessibilityResult.status === 'fulfilled' &&
-        exitResult.status === 'fulfilled';
-      loadedStationRef.current = stationFetchOk ? stationName : null;
-      setState({
-        accessibility,
-        exitInfo,
-        alerts,
-        loading: false,
-        error: null,
-      });
-    } catch (error) {
-      if (!isLatest()) return;
-
-      const errorMessage =
-        error instanceof Error ? error.message : 'Failed to fetch public data';
-      setState((prev) => ({
-        ...prev,
-        loading: false,
-        error: errorMessage,
-      }));
-    }
+    await Promise.all([reuseStationData ? undefined : loadExitInfo(), loadAlerts()]);
+    if (!isLatest()) return;
+    setState((prev) => ({ ...prev, loading: false }));
   }, [stationName, enabled, lineName]);
 
   // Fetch on mount and when station changes
@@ -195,54 +169,6 @@ export function usePublicDataForStation(
     alerts,
     refetch: fetchData,
   };
-}
-
-// ============================================================================
-// Hook: useAccessibilityInfo
-// ============================================================================
-
-/**
- * Fetches accessibility info for a single station
- */
-export function useAccessibilityInfo(stationName: string, enabled = true) {
-  const [accessibility, setAccessibility] = useState<AccessibilityInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!stationName || !enabled) {
-      setLoading(false);
-      return;
-    }
-
-    let mounted = true;
-    setLoading(true);
-
-    publicDataApi
-      .getAccessibilityInfo(stationName)
-      .then((data) => {
-        if (mounted) {
-          setAccessibility(data);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (mounted) {
-          setError(err instanceof Error ? err.message : 'Failed to fetch accessibility info');
-        }
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [stationName, enabled]);
-
-  return { accessibility, loading, error };
 }
 
 // ============================================================================

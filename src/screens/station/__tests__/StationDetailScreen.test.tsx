@@ -64,7 +64,6 @@ jest.mock('@/hooks/useCongestion', () => ({
 
 jest.mock('@/hooks/usePublicData', () => ({
   usePublicDataForStation: jest.fn(() => ({
-    accessibility: null,
     exitInfo: [],
     alerts: [],
     loading: false,
@@ -144,7 +143,6 @@ describe('StationDetailScreen', () => {
       toggleFavorite: jest.fn(),
     });
     mockedUsePublicData.mockReturnValue({
-      accessibility: null,
       exitInfo: [],
       alerts: [],
       loading: false,
@@ -521,7 +519,6 @@ describe('StationDetailScreen', () => {
 
   it('renders ExitInfoGrid with public data exits', () => {
     mockedUsePublicData.mockReturnValue({
-      accessibility: null,
       exitInfo: [
         {
           exitNumber: '1',
@@ -546,7 +543,6 @@ describe('StationDetailScreen', () => {
 
   it('renders the AlertBanner when alerts exist', () => {
     mockedUsePublicData.mockReturnValue({
-      accessibility: null,
       exitInfo: [],
       alerts: [{ id: 'a1', type: 'delay', severity: 'minor', title: 'X', message: 'Y' }],
       loading: false,

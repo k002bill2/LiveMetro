@@ -6,14 +6,12 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { publicDataApi } from '@/services/api';
 import {
   usePublicDataForStation,
-  useAccessibilityInfo,
   useExitInfo,
   useSubwayAlerts,
 } from '../usePublicData';
 
 jest.mock('@/services/api', () => ({
   publicDataApi: {
-    getAccessibilityInfo: jest.fn(),
     getExitInfoGrouped: jest.fn(),
     getActiveAlerts: jest.fn(),
     getAlertsByLine: jest.fn(),
@@ -23,7 +21,6 @@ jest.mock('@/services/api', () => ({
 describe('usePublicDataForStation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (publicDataApi.getAccessibilityInfo as jest.Mock).mockResolvedValue({ hasElevator: true });
     (publicDataApi.getExitInfoGrouped as jest.Mock).mockResolvedValue([{ exit: '1' }]);
     (publicDataApi.getActiveAlerts as jest.Mock).mockResolvedValue([]);
   });
@@ -33,10 +30,8 @@ describe('usePublicDataForStation', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledWith('강남');
     expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledWith('강남');
     expect(publicDataApi.getActiveAlerts).toHaveBeenCalled();
-    expect(result.current.accessibility).toEqual({ hasElevator: true });
     expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
   });
 
@@ -67,7 +62,7 @@ describe('usePublicDataForStation', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(publicDataApi.getAccessibilityInfo).not.toHaveBeenCalled();
+    expect(publicDataApi.getExitInfoGrouped).not.toHaveBeenCalled();
   });
 
   it('should not fetch with empty station name', async () => {
@@ -75,7 +70,7 @@ describe('usePublicDataForStation', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(publicDataApi.getAccessibilityInfo).not.toHaveBeenCalled();
+    expect(publicDataApi.getExitInfoGrouped).not.toHaveBeenCalled();
   });
 
   it('should fetch alerts by line when lineName provided', async () => {
@@ -92,16 +87,15 @@ describe('usePublicDataForStation', () => {
   });
 
   it('should handle partial failures gracefully', async () => {
-    (publicDataApi.getAccessibilityInfo as jest.Mock).mockRejectedValue(new Error('fail'));
     (publicDataApi.getExitInfoGrouped as jest.Mock).mockResolvedValue([{ exit: '2' }]);
-    (publicDataApi.getActiveAlerts as jest.Mock).mockResolvedValue([]);
+    (publicDataApi.getActiveAlerts as jest.Mock).mockRejectedValue(new Error('fail'));
 
     const { result } = renderHook(() => usePublicDataForStation('강남'));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.accessibility).toBeNull();
     expect(result.current.exitInfo).toEqual([{ exit: '2' }]);
+    expect(result.current.alerts).toEqual([]);
     expect(result.current.error).toBeNull();
   });
 
@@ -170,7 +164,6 @@ describe('usePublicDataForStation', () => {
 
       await waitFor(() => expect(result.current.loading).toBe(true));
       expect(result.current.alerts).toEqual([]);
-      expect(result.current.accessibility).toEqual({ hasElevator: true });
       expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
 
       await act(async () => {
@@ -180,7 +173,7 @@ describe('usePublicDataForStation', () => {
       expect(result.current.alerts).toEqual([{ id: 'alert-B' }]);
     });
 
-    it('does not re-call accessibility/exit APIs when only lineName changes', async () => {
+    it('does not re-call the exit API when only lineName changes', async () => {
       (publicDataApi.getAlertsByLine as jest.Mock).mockImplementation((line: string) =>
         Promise.resolve([{ id: `alert-${line}` }])
       );
@@ -196,18 +189,16 @@ describe('usePublicDataForStation', () => {
         expect(result.current.alerts).toEqual([{ id: 'alert-수인분당선' }])
       );
 
-      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(1);
       expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(1);
-      expect(result.current.accessibility).toEqual({ hasElevator: true });
       expect(result.current.exitInfo).toEqual([{ exit: '1' }]);
       expect(result.current.loading).toBe(false);
     });
 
-    it('re-fetches station data when the previous station fetch never completed', async () => {
-      const deferredAcc = createDeferred<{ hasElevator: boolean }>();
-      (publicDataApi.getAccessibilityInfo as jest.Mock)
-        .mockImplementationOnce(() => deferredAcc.promise)
-        .mockResolvedValue({ hasElevator: false });
+    it('re-fetches exits when the previous station fetch never completed', async () => {
+      const deferredExit = createDeferred<{ exit: string }[]>();
+      (publicDataApi.getExitInfoGrouped as jest.Mock)
+        .mockImplementationOnce(() => deferredExit.promise)
+        .mockResolvedValue([{ exit: '2' }]);
       (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([]);
 
       const { result, rerender } = renderHook(
@@ -217,19 +208,16 @@ describe('usePublicDataForStation', () => {
       rerender({ line: '수인분당선' });
 
       await waitFor(() => expect(result.current.loading).toBe(false));
-      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(2);
-      expect(result.current.accessibility).toEqual({ hasElevator: false });
+      expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(2);
+      expect(result.current.exitInfo).toEqual([{ exit: '2' }]);
 
       await act(async () => {
-        deferredAcc.resolve({ hasElevator: true });
+        deferredExit.resolve([{ exit: '1' }]);
       });
-      expect(result.current.accessibility).toEqual({ hasElevator: false });
+      expect(result.current.exitInfo).toEqual([{ exit: '2' }]);
     });
 
-    it('re-fetches accessibility/exit after a failed station fetch when lineName changes', async () => {
-      (publicDataApi.getAccessibilityInfo as jest.Mock)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValue({ hasElevator: true });
+    it('re-fetches exits after a failed station fetch when lineName changes', async () => {
       (publicDataApi.getExitInfoGrouped as jest.Mock)
         .mockRejectedValueOnce(new Error('fail'))
         .mockResolvedValue([{ exit: '3' }]);
@@ -240,35 +228,12 @@ describe('usePublicDataForStation', () => {
         { initialProps: { line: '2호선' } }
       );
       await waitFor(() => expect(result.current.loading).toBe(false));
-      expect(result.current.accessibility).toBeNull();
+      expect(result.current.exitInfo).toEqual([]);
 
       rerender({ line: '수인분당선' });
-      await waitFor(() =>
-        expect(result.current.accessibility).toEqual({ hasElevator: true })
-      );
+      await waitFor(() => expect(result.current.exitInfo).toEqual([{ exit: '3' }]));
 
-      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(2);
       expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(2);
-      expect(result.current.exitInfo).toEqual([{ exit: '3' }]);
-    });
-
-    it('treats a null accessibility result ("no data") as success (no re-fetch)', async () => {
-      (publicDataApi.getAccessibilityInfo as jest.Mock).mockResolvedValue(null);
-      (publicDataApi.getExitInfoGrouped as jest.Mock).mockResolvedValue([{ exit: '1' }]);
-      (publicDataApi.getAlertsByLine as jest.Mock).mockResolvedValue([]);
-
-      const { result, rerender } = renderHook(
-        ({ line }: { line: string }) => usePublicDataForStation('선릉', { lineName: line }),
-        { initialProps: { line: '2호선' } }
-      );
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      rerender({ line: '수인분당선' });
-      await waitFor(() => expect(publicDataApi.getAlertsByLine).toHaveBeenCalledTimes(2));
-
-      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(1);
-      expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(1);
-      expect(result.current.accessibility).toBeNull();
     });
 
     it('treats an empty exit list as success (no endless re-fetch)', async () => {
@@ -284,52 +249,8 @@ describe('usePublicDataForStation', () => {
       rerender({ line: '수인분당선' });
       await waitFor(() => expect(publicDataApi.getAlertsByLine).toHaveBeenCalledTimes(2));
 
-      expect(publicDataApi.getAccessibilityInfo).toHaveBeenCalledTimes(1);
       expect(publicDataApi.getExitInfoGrouped).toHaveBeenCalledTimes(1);
     });
-  });
-});
-
-describe('useAccessibilityInfo', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    (publicDataApi.getAccessibilityInfo as jest.Mock).mockResolvedValue({ hasElevator: true });
-  });
-
-  it('should fetch accessibility info', async () => {
-    const { result } = renderHook(() => useAccessibilityInfo('강남'));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.accessibility).toEqual({ hasElevator: true });
-    expect(result.current.error).toBeNull();
-  });
-
-  it('should not fetch when disabled', async () => {
-    const { result } = renderHook(() => useAccessibilityInfo('강남', false));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(publicDataApi.getAccessibilityInfo).not.toHaveBeenCalled();
-  });
-
-  it('should not fetch with empty station name', async () => {
-    const { result } = renderHook(() => useAccessibilityInfo(''));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(publicDataApi.getAccessibilityInfo).not.toHaveBeenCalled();
-  });
-
-  it('should handle error', async () => {
-    (publicDataApi.getAccessibilityInfo as jest.Mock).mockRejectedValue(new Error('Network error'));
-
-    const { result } = renderHook(() => useAccessibilityInfo('강남'));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.error).toBe('Network error');
-    expect(result.current.accessibility).toBeNull();
   });
 });
 
