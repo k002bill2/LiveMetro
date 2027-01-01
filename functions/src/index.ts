@@ -81,7 +81,6 @@ export {
   onDelayReportVerified,
   onCertificateCreated,
   onBadgeEarned,
-  cleanupExpiredTokens,
   registerFcmToken,
   unregisterFcmToken,
 } from './triggers/notificationTriggers';

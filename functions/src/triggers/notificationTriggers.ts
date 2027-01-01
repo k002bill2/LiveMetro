@@ -181,29 +181,6 @@ export const onBadgeEarned = functions
   });
 
 // ============================================================================
-// Scheduled Triggers
-// ============================================================================
-
-/**
- * Cleanup expired FCM tokens
- * Runs daily at 3 AM KST
- */
-export const cleanupExpiredTokens = functions
-  .region('asia-northeast3')
-  .pubsub.schedule('0 3 * * *')
-  .timeZone('Asia/Seoul')
-  .onRun(async () => {
-    try {
-      const cleanedCount = await tokenManagementService.cleanupExpiredTokens();
-      console.log(`Cleaned up ${cleanedCount} expired tokens`);
-      return null;
-    } catch (error) {
-      console.error('Failed to cleanup tokens:', error);
-      return null;
-    }
-  });
-
-// ============================================================================
 // Token Management Triggers
 // ============================================================================
 

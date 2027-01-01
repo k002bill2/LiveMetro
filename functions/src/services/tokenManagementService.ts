@@ -44,7 +44,6 @@ export interface TokenRegistrationRequest {
 // ============================================================================
 
 const COLLECTION = 'fcm_tokens';
-const TOKEN_EXPIRY_DAYS = 60;
 
 // ============================================================================
 // Service
@@ -246,44 +245,6 @@ class TokenManagementService {
     });
 
     await batch.commit();
-  }
-
-  /**
-   * Cleanup expired tokens
-   */
-  async cleanupExpiredTokens(): Promise<number> {
-    const expiryDate = new Date();
-    expiryDate.setDate(expiryDate.getDate() - TOKEN_EXPIRY_DAYS);
-    const expiryTimestamp = Timestamp.fromDate(expiryDate);
-
-    const snapshot = await this.db
-      .collection(COLLECTION)
-      .where('lastUsedAt', '<', expiryTimestamp)
-      .limit(500)
-      .get();
-
-    if (snapshot.empty) {
-      return 0;
-    }
-
-    const batch = this.db.batch();
-    let count = 0;
-
-    for (const doc of snapshot.docs) {
-      const data = doc.data() as DeviceToken;
-
-      batch.delete(doc.ref);
-
-      // Remove from user document
-      batch.update(this.db.collection('users').doc(data.userId), {
-        fcmTokens: FieldValue.arrayRemove(data.token),
-      });
-
-      count++;
-    }
-
-    await batch.commit();
-    return count;
   }
 
   /**
